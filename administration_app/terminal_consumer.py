@@ -133,6 +133,8 @@ class WebTerminalConsumer(AsyncWebsocketConsumer):
         self.session_pk: Optional[int] = None
         self.is_tmux: bool = False
         self.tab_id: str = "tab_1"
+        self.tmux_bin: Optional[str] = None
+        self.tmux_session_name: Optional[str] = None
 
     async def connect(self) -> None:
         """Обрабатывает подключение WebSocket и запускает PTY-сессию оболочки bash/tmux.
@@ -225,11 +227,25 @@ class WebTerminalConsumer(AsyncWebsocketConsumer):
                 clean_user = "".join(c for c in username if c.isalnum() or c in ("_", "-")) or "admin"
                 clean_tab = "".join(c for c in self.tab_id if c.isalnum() or c in ("_", "-")) or "tab_1"
                 session_name = f"barkol_{clean_user}_{clean_tab}"
-                cmd = [tmux_bin, "new-session", "-A", "-s", session_name]
+                cmd = [
+                    tmux_bin,
+                    "new-session",
+                    "-A",
+                    "-s",
+                    session_name,
+                    "-x",
+                    str(init_cols),
+                    "-y",
+                    str(init_rows),
+                ]
                 self.is_tmux = True
+                self.tmux_bin = tmux_bin
+                self.tmux_session_name = session_name
             else:
                 cmd = ["/bin/bash", "--login"]
                 self.is_tmux = False
+                self.tmux_bin = None
+                self.tmux_session_name = None
 
             # Запускаем интерактивную оболочку в собственной группе процессов
             proc = subprocess.Popen(
@@ -256,6 +272,8 @@ class WebTerminalConsumer(AsyncWebsocketConsumer):
 
             # Регистрируем callback для неблокирующего чтения вывода из master_fd
             self.loop.add_reader(self.master_fd, self._pty_read_callback)
+            if self.is_tmux and self.tmux_bin and self.tmux_session_name:
+                self.loop.create_task(self._resize_tmux_window(init_cols, init_rows))
             logger.info(
                 f"[WebTerminal] Успешно запущена сессия терминала для суперпользователя '{username}' "
                 f"(PID: {self.pid}, CWD: {working_dir}, IP: {client_ip}, tmux={self.is_tmux}, tab={self.tab_id})"
@@ -354,6 +372,8 @@ class WebTerminalConsumer(AsyncWebsocketConsumer):
                             rows = max(5, min(200, int(msg.get("rows", 24))))
                             winsize = struct.pack("HHHH", rows, cols, 0, 0)
                             fcntl.ioctl(self.master_fd, termios.TIOCSWINSZ, winsize)
+                            if self.is_tmux and self.tmux_bin and self.tmux_session_name:
+                                self.loop.create_task(self._resize_tmux_window(cols, rows))
                             return
                         elif msg_type == "input":
                             input_payload = msg.get("data", "")
@@ -373,6 +393,24 @@ class WebTerminalConsumer(AsyncWebsocketConsumer):
                 os.write(self.master_fd, bytes_data)
             except Exception as ex:
                 logger.error(f"[WebTerminal] Ошибка записи байт в master_fd: {ex}")
+
+    async def _resize_tmux_window(self, cols: int, rows: int) -> None:
+        """Принудительно синхронизирует размер окна существующей tmux-сессии с клиентом."""
+        if not self.tmux_bin or not self.tmux_session_name:
+            return
+        try:
+            for args in (
+                [self.tmux_bin, "set-option", "-t", self.tmux_session_name, "window-size", "latest"],
+                [self.tmux_bin, "resize-window", "-t", self.tmux_session_name, "-x", str(cols), "-y", str(rows)],
+            ):
+                proc = await asyncio.create_subprocess_exec(
+                    *args,
+                    stdout=asyncio.subprocess.DEVNULL,
+                    stderr=asyncio.subprocess.DEVNULL,
+                )
+                await proc.wait()
+        except Exception as ex:
+            logger.debug(f"[WebTerminal] Ошибка resize-window tmux: {ex}")
 
     async def disconnect(self, close_code: int) -> None:
         """Корректно завершает WebSocket соединение, логирует длительность и освобождает ресурсы PTY.
