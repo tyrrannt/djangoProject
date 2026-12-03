@@ -2210,6 +2210,10 @@ def ias_order(obj_model: CreatingTeam, filepath: str, filename: str, request, si
     company_property = ''
     for item in obj_model.company_property.all():
         company_property += f" {item.type_property} {item},"
+    if company_property == '':
+        company_template = f"для выполнения технического обслуживания прилетающих ВС"
+    else:
+        company_template = f"с включением в задание на полет для выполнения технического обслуживания закрепленных ВС:{company_property} и прилетающих ВС"
     context = {
         "DocNumber": '____' if obj_model.number == '' else obj_model.number,
         "DateDoc": f'{obj_model.date_create.strftime("%d.%m.%Y")} г.',
@@ -2217,7 +2221,7 @@ def ias_order(obj_model: CreatingTeam, filepath: str, filename: str, request, si
         "DateStart": obj_model.date_start.strftime("%d.%m.%Y"),
         "DateEnd": obj_model.date_end.strftime("%d.%m.%Y"),
         "Place": obj_model.place,
-        "CompanyProperty": company_property,
+        "CompanyProperty": company_template,
         "team_brigade": obj_model.senior_brigade,
         "team_brigade_job": obj_model.senior_brigade.user_work_profile.job,
         "ShortName": obj_model.place,
