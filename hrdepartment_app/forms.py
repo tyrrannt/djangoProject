@@ -2070,6 +2070,7 @@ class CreatingTeamAddForm(forms.ModelForm):
         self.fields["team_brigade"].queryset = DataBaseUser.objects.filter(
             user_work_profile__job__division_affiliation__name='Инженерный состав').exclude(is_active=False)
         self.fields["team_brigade"].widget.attrs.update({"multiple": "multiple"})
+        self.fields['company_property'].required = False
         for field in self.fields:
             make_custom_field(self.fields[field])
 
@@ -2115,6 +2116,7 @@ class CreatingTeamUpdateForm(forms.ModelForm):
         self.fields["team_brigade"].queryset = DataBaseUser.objects.filter(
             user_work_profile__job__division_affiliation__name='Инженерный состав').exclude(is_active=False)
         self.fields["team_brigade"].widget.attrs.update({"multiple": "multiple"})
+        self.fields['company_property'].required = False
         for field in self.fields:
             make_custom_field(self.fields[field])
 
