@@ -162,12 +162,20 @@ class WebTerminalConsumer(AsyncWebsocketConsumer):
             await self.close(code=4003)
             return
 
-        # Разбор параметров запроса (вкладка и режим tmux)
+        # Разбор параметров запроса (вкладка, режим tmux и начальные размеры окна)
         query_string = self.scope.get("query_string", b"").decode("utf-8", errors="ignore")
         params = urllib.parse.parse_qs(query_string)
         self.tab_id = params.get("tab_id", ["tab_1"])[0]
         use_tmux_param = params.get("use_tmux", ["0"])[0].lower()
         use_tmux = use_tmux_param in ("1", "true", "yes")
+        try:
+            init_cols = max(20, min(500, int(params.get("cols", ["120"])[0])))
+        except (ValueError, TypeError):
+            init_cols = 120
+        try:
+            init_rows = max(5, min(200, int(params.get("rows", ["30"])[0])))
+        except (ValueError, TypeError):
+            init_rows = 30
 
         await self.accept()
         self.loop = asyncio.get_running_loop()
@@ -175,6 +183,13 @@ class WebTerminalConsumer(AsyncWebsocketConsumer):
         try:
             # Создаем пару псевдотерминалов (master/slave)
             self.master_fd, slave_fd = pty.openpty()
+
+            # Устанавливаем начальный размер PTY до запуска bash/tmux
+            try:
+                winsize = struct.pack("HHHH", init_rows, init_cols, 0, 0)
+                fcntl.ioctl(self.master_fd, termios.TIOCSWINSZ, winsize)
+            except OSError:
+                pass
 
             # Устанавливаем неблокирующий режим для master_fd
             flags = fcntl.fcntl(self.master_fd, fcntl.F_GETFL)
@@ -335,8 +350,8 @@ class WebTerminalConsumer(AsyncWebsocketConsumer):
                             )
                             return
                         elif msg_type == "resize":
-                            cols = int(msg.get("cols", 80))
-                            rows = int(msg.get("rows", 24))
+                            cols = max(20, min(500, int(msg.get("cols", 80))))
+                            rows = max(5, min(200, int(msg.get("rows", 24))))
                             winsize = struct.pack("HHHH", rows, cols, 0, 0)
                             fcntl.ioctl(self.master_fd, termios.TIOCSWINSZ, winsize)
                             return

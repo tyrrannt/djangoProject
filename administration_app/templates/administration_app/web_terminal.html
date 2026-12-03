@@ -237,8 +237,8 @@
             background-color: var(--terminal-bg-default);
             padding: 8px 10px;
             position: relative;
-            min-height: 520px;
-            height: calc(100vh - 340px);
+            min-height: 340px;
+            height: clamp(340px, calc(100vh - 410px), 620px);
             width: 100%;
             box-sizing: border-box;
         }
@@ -255,6 +255,7 @@
 
         .terminal-tab-viewport .xterm {
             padding: 4px;
+            width: 100%;
             height: 100%;
         }
 
@@ -1037,6 +1038,9 @@
 
                 tabs[tabId] = tabObj;
 
+                // Первичная подгонка размеров до открытия WebSocket
+                fitTab(tabId);
+
                 term.onData(function (data) {
                     if (tabObj.socket && tabObj.socket.readyState === WebSocket.OPEN) {
                         tabObj.socket.send(data);
@@ -1045,6 +1049,47 @@
 
                 connectTabWebSocket(tabId);
                 return tabObj;
+            }
+
+            function fitTab(tabId) {
+                var tab = tabs[tabId];
+                if (!tab || !tab.term || !tab.container) return;
+                if (tab.container.offsetParent === null) return;
+
+                var prevCols = tab.term.cols;
+                var prevRows = tab.term.rows;
+
+                if (tab.fitAddon) {
+                    try {
+                        tab.fitAddon.fit();
+                    } catch (e) {}
+                }
+
+                // Резервный расчёт размеров, если FitAddon не смог измерить ячейку или не загрузился
+                var cw = tab.container.clientWidth;
+                var ch = tab.container.clientHeight;
+                if (cw > 100 && ch > 80) {
+                    var dims = tab.term._core && tab.term._core._renderService ? tab.term._core._renderService.dimensions : null;
+                    var cellW = (dims && dims.css && dims.css.cell && dims.css.cell.width > 0)
+                        ? dims.css.cell.width
+                        : (fontSize * 0.6);
+                    var cellH = (dims && dims.css && dims.css.cell && dims.css.cell.height > 0)
+                        ? dims.css.cell.height
+                        : (fontSize * 1.2);
+                    var availW = Math.max(100, cw - 24);
+                    var availH = Math.max(80, ch - 12);
+                    var calcCols = Math.max(20, Math.floor(availW / cellW));
+                    var calcRows = Math.max(5, Math.floor(availH / cellH));
+                    if (!tab.fitAddon || (tab.term.cols === 80 && calcCols > 90) || (tab.term.rows === 24 && Math.abs(calcRows - 24) >= 3)) {
+                        try {
+                            tab.term.resize(calcCols, calcRows);
+                        } catch (e) {}
+                    }
+                }
+
+                if (tab.term.cols !== prevCols || tab.term.rows !== prevRows) {
+                    sendResize(tabId);
+                }
             }
 
             function connectTabWebSocket(tabId) {
@@ -1067,9 +1112,14 @@
                     updateStatus('connecting', 'Подключение...');
                 }
 
+                fitTab(tabId);
                 var wsProtocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
                 var tmuxParam = isTmuxEnabled ? '1' : '0';
-                var wsUrl = wsProtocol + window.location.host + '/ws/terminal/?tab_id=' + tabId + '&use_tmux=' + tmuxParam;
+                var wsUrl = wsProtocol + window.location.host
+                    + '/ws/terminal/?tab_id=' + encodeURIComponent(tabId)
+                    + '&use_tmux=' + tmuxParam
+                    + '&cols=' + (tab.term.cols || 120)
+                    + '&rows=' + (tab.term.rows || 30);
 
                 tab.socket = new WebSocket(wsUrl);
 
@@ -1077,12 +1127,10 @@
                     if (tabId === activeTabId) {
                         updateStatus('connected', 'Онлайн');
                     }
-                    if (tab.fitAddon) {
-                        setTimeout(function () {
-                            tab.fitAddon.fit();
-                            sendResize(tabId);
-                        }, 50);
-                    }
+                    fitTab(tabId);
+                    sendResize(tabId);
+                    setTimeout(function () { fitTab(tabId); sendResize(tabId); }, 150);
+                    setTimeout(function () { fitTab(tabId); sendResize(tabId); }, 450);
                     tab.term.focus();
 
                     // Запуск Heartbeat Ping каждые 15 секунд
@@ -1707,14 +1755,32 @@
                 });
             });
 
-            // Адаптивное изменение размеров при ресайзе окна
-            window.addEventListener('resize', function () {
-                var curTab = tabs[activeTabId];
-                if (curTab && curTab.fitAddon) {
-                    curTab.fitAddon.fit();
+            // Адаптивное изменение размеров при ресайзе окна, контейнера и загрузке шрифтов
+            var resizeDebounceTimer = null;
+            function handleTerminalResize() {
+                clearTimeout(resizeDebounceTimer);
+                resizeDebounceTimer = setTimeout(function () {
+                    fitTab(activeTabId);
                     sendResize(activeTabId);
+                }, 60);
+            }
+
+            window.addEventListener('resize', handleTerminalResize);
+
+            if (typeof ResizeObserver !== 'undefined') {
+                var wrapperEl = document.getElementById('terminalWrapper');
+                if (wrapperEl) {
+                    var ro = new ResizeObserver(handleTerminalResize);
+                    ro.observe(wrapperEl);
                 }
-            });
+            }
+
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(function () {
+                    fitTab(activeTabId);
+                    sendResize(activeTabId);
+                });
+            }
 
             // Инициализация при загрузке документа
             document.addEventListener('DOMContentLoaded', function () {
