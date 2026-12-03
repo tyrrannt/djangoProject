@@ -1,6 +1,7 @@
 # views.py
 import calendar
 import io
+import json
 import logging
 import os
 import pathlib
@@ -63,7 +64,7 @@ from administration_app.utils import (
 )
 from contracts_app.models import Contract
 from contracts_app.templatetags.custom import FIO_format
-from customers_app.models import DataBaseUser, Counteragent, ApartmentBooking
+from customers_app.models import DataBaseUser, Counteragent, ApartmentBooking, StaffCategory
 from djangoProject.settings import EMAIL_HOST_USER
 from hrdepartment_app.forms import (
     MedicalExaminationAddForm,
@@ -5653,62 +5654,13 @@ def unacknowledge_document(request):
         return JsonResponse({'success': False, 'error': 'Ознакомление с документом не найдено'})
 
 
-@login_required
-def seasonality_report(request):
-    """Формирует отчет по сезонности отпусков и перегрузкам по месяцам года.
-
-    Анализирует фактические (основные и прочие) и запланированные отпуска
-    сотрудников за выбранный год, вычисляет процентные отклонения и определяет
-    статус загрузки каждого месяца.
-
-    Args:
-        request: HttpRequest объект с опциональным GET-параметром 'year'.
-
-    Returns:
-        HttpResponse: Отрендеренная страница отчета со статистикой и графиком.
-    """
-    # Получение выбранного года
-    selected_year = request.GET.get("year")
-    current_year = datetime.now().year
-    years = list(range(current_year - 5, current_year + 2))
-
-    selected_year = int(selected_year) if selected_year and selected_year.isdigit() else current_year
-
-    # Фильтрация данных:
-    # 1. Основные фактические отпуска (коды 2, 3)
-    main_vacations = ReportCard.objects.filter(
-        report_card_day__year=selected_year,
-        record_type__in=["2", "3"]
-    )
-    # 2. Прочие фактические отпуска (коды 4-12, 19)
-    other_vacations = ReportCard.objects.filter(
-        report_card_day__year=selected_year,
-        record_type__in=["4", "5", "6", "7", "8", "9", "10", "11", "12", "19"]
-    )
-    # 3. Запланированные отпуска (код 18)
-    planned_vacations = ReportCard.objects.filter(
-        report_card_day__year=selected_year,
-        record_type="18"
-    )
-
-    # Подсчет количества отпусков по месяцам
-    main_counts = [0] * 12
-    other_counts = [0] * 12
-    planned_counts = [0] * 12
-
-    for card in main_vacations:
-        month = card.report_card_day.month
-        main_counts[month - 1] += 1
-
-    for card in other_vacations:
-        month = card.report_card_day.month
-        other_counts[month - 1] += 1
-
-    for card in planned_vacations:
-        month = card.report_card_day.month
-        planned_counts[month - 1] += 1
-
-    # Расчет отклонений основных отпусков от запланированных
+def _build_seasonality_metrics(
+    main_counts: list[int],
+    other_counts: list[int],
+    planned_counts: list[int],
+    month_names_ru: list[str],
+) -> dict:
+    """Вычисляет отклонения, средние значения и анализ перегрузок по 12 месяцам."""
     deviation_main = []
     for main, planned in zip(main_counts, planned_counts):
         if planned != 0:
@@ -5716,27 +5668,19 @@ def seasonality_report(request):
         else:
             deviation_main.append(0 if main == 0 else 100)
 
-    # Общие фактические отпуска (основные + прочие)
     total_actual_counts = [main + other for main, other in zip(main_counts, other_counts)]
 
-    month_names_ru = [
-        "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
-        "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"
-    ]
-
-    # Анализ перегрузок
     overload_analysis = []
     for month_name, planned, main, other in zip(
-            month_names_ru,
-            planned_counts,
-            main_counts,
-            other_counts
+        month_names_ru,
+        planned_counts,
+        main_counts,
+        other_counts,
     ):
-        # Определение статуса
         if planned == 0:
             status = "⚠️ Нет плана"
             reason = "Не запланировано ни одного отпуска"
-        elif main > planned * 1.3:  # Перегруз >30%
+        elif main > planned * 1.3:
             status = "⚠️ Частичный перегруз"
             reason = f"Основных отпусков на {round((main / planned - 1) * 100)}% больше плана"
         elif main + other > planned * 1.5:
@@ -5752,37 +5696,169 @@ def seasonality_report(request):
             "reason": reason,
             "planned": planned,
             "main": main,
-            "other": other
+            "other": other,
         })
 
-    # Статистика
-    df_main = pd.DataFrame({"Months": range(1, 13), "Main": main_counts})
-    df_other = pd.DataFrame({"Months": range(1, 13), "Other": other_counts})
-    df_planned = pd.DataFrame({"Months": range(1, 13), "Planned": planned_counts})
+    avg_main = round(sum(main_counts) / 12, 2)
+    avg_other = round(sum(other_counts) / 12, 2)
+    avg_planned = round(sum(planned_counts) / 12, 2)
 
-    avg_main = df_main["Main"].mean()
-    avg_other = df_other["Other"].mean()
-    avg_planned = df_planned["Planned"].mean()
-
-    # Данные для шаблона
-    context = {
-        "months": month_names_ru,
-        "months_labels": month_names_ru,
+    return {
         "main_counts": main_counts,
         "other_counts": other_counts,
         "planned_counts": planned_counts,
         "total_actual_counts": total_actual_counts,
         "deviation_main": deviation_main,
+        "overload_analysis": overload_analysis,
+        "total_overloads": sum(1 for x in overload_analysis if "перегруз" in x["status"].lower()),
+        "avg_main": avg_main,
+        "avg_other": avg_other,
+        "avg_planned": avg_planned,
+        "total_planned": sum(planned_counts),
+        "total_main": sum(main_counts),
+        "total_other": sum(other_counts),
+        "total_actual": sum(total_actual_counts),
+    }
+
+
+@login_required
+def seasonality_report(request):
+    """Формирует отчет по сезонности отпусков и перегрузкам по месяцам года.
+
+    Анализирует фактические (основные и прочие) и запланированные отпуска
+    сотрудников за выбранный год как в целом по организации, так и в разрезе
+    категорий персонала (StaffCategory).
+
+    Args:
+        request: HttpRequest объект с опциональным GET-параметром 'year'.
+
+    Returns:
+        HttpResponse: Отрендеренная страница отчета с двумя вкладками.
+    """
+    selected_year = request.GET.get("year")
+    current_year = datetime.now().year
+    years = list(range(current_year - 5, current_year + 2))
+    selected_year = int(selected_year) if selected_year and selected_year.isdigit() else current_year
+
+    main_codes = {"2", "3"}
+    other_codes = {"4", "5", "6", "7", "8", "9", "10", "11", "12", "19"}
+    planned_code = "18"
+    all_codes = main_codes | other_codes | {planned_code}
+
+    active_categories = list(
+        StaffCategory.objects.filter(is_active=True).order_by("sort_order", "name")
+    )
+    other_cat = next((c for c in active_categories if c.short_name == "Прочий персонал"), None)
+
+    cat_buckets = {
+        cat.pk: {
+            "id": str(cat.pk),
+            "short_name": cat.short_name,
+            "name": cat.name,
+            "main": [0] * 12,
+            "other": [0] * 12,
+            "planned": [0] * 12,
+        }
+        for cat in active_categories
+    }
+    unassigned_bucket = {
+        "id": "none",
+        "short_name": "Без категории",
+        "name": "Сотрудники без назначенной категории",
+        "main": [0] * 12,
+        "other": [0] * 12,
+        "planned": [0] * 12,
+    }
+
+    main_counts = [0] * 12
+    other_counts = [0] * 12
+    planned_counts = [0] * 12
+
+    cards_rows = (
+        ReportCard.objects.filter(
+            report_card_day__year=selected_year,
+            record_type__in=all_codes,
+        )
+        .values_list(
+            "report_card_day",
+            "record_type",
+            "employee__user_work_profile__staff_category_id",
+            "employee__user_work_profile__job__staff_category_id",
+        )
+    )
+
+    for day, rtype, ind_cat_id, job_cat_id in cards_rows:
+        if not day:
+            continue
+        m_idx = day.month - 1
+        resolved_cat_id = ind_cat_id or job_cat_id
+        if resolved_cat_id in cat_buckets:
+            target_bucket = cat_buckets[resolved_cat_id]
+        elif other_cat is not None:
+            target_bucket = cat_buckets[other_cat.pk]
+        else:
+            target_bucket = unassigned_bucket
+
+        if rtype in main_codes:
+            main_counts[m_idx] += 1
+            target_bucket["main"][m_idx] += 1
+        elif rtype in other_codes:
+            other_counts[m_idx] += 1
+            target_bucket["other"][m_idx] += 1
+        elif rtype == planned_code:
+            planned_counts[m_idx] += 1
+            target_bucket["planned"][m_idx] += 1
+
+    month_names_ru = [
+        "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+        "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
+    ]
+
+    overall_metrics = _build_seasonality_metrics(main_counts, other_counts, planned_counts, month_names_ru)
+
+    category_reports = []
+    for bucket in cat_buckets.values():
+        metrics = _build_seasonality_metrics(bucket["main"], bucket["other"], bucket["planned"], month_names_ru)
+        category_reports.append({
+            "id": bucket["id"],
+            "short_name": bucket["short_name"],
+            "name": bucket["name"],
+            **metrics,
+        })
+
+    if any(unassigned_bucket["main"]) or any(unassigned_bucket["other"]) or any(unassigned_bucket["planned"]):
+        metrics = _build_seasonality_metrics(
+            unassigned_bucket["main"],
+            unassigned_bucket["other"],
+            unassigned_bucket["planned"],
+            month_names_ru,
+        )
+        category_reports.append({
+            "id": unassigned_bucket["id"],
+            "short_name": unassigned_bucket["short_name"],
+            "name": unassigned_bucket["name"],
+            **metrics,
+        })
+
+    category_charts_payload = [
+        {
+            "id": item["id"],
+            "planned": item["planned_counts"],
+            "main": item["main_counts"],
+            "other": item["other_counts"],
+        }
+        for item in category_reports
+    ]
+
+    context = {
+        "months": month_names_ru,
+        "months_labels": month_names_ru,
         "years": years,
         "selected_year": selected_year,
-        "avg_main": round(avg_main, 2),
-        "avg_other": round(avg_other, 2),
-        "avg_planned": round(avg_planned, 2),
+        **overall_metrics,
+        "category_reports": category_reports,
+        "category_charts_json": json.dumps(category_charts_payload),
     }
-    context.update({
-        "overload_analysis": overload_analysis,
-        "total_overloads": sum(1 for x in overload_analysis if "перегруз" in x["status"].lower())
-    })
     return render(request, "hrdepartment_app/seasonality_report.html", context)
 
 
