@@ -6895,3 +6895,35 @@ def invalidate_memo_notifications(sender, instance, **kwargs):
         # Если ключа еще нет в кэше, cache.incr выдаст ошибку. Создаем его.
         cache.set("memo_notif_version", 2, timeout=None)
 
+
+@receiver(pre_save, sender=PowerOfAttorney)
+def _remember_poa_prev_grantee(sender, instance: PowerOfAttorney, **kwargs) -> None:
+    """Запоминает предыдущего поверенного для отслеживания смены адресата уведомления."""
+    if instance.pk:
+        instance._prev_grantee_id = (
+            PowerOfAttorney.objects.filter(pk=instance.pk)
+            .values_list("grantee_name_user_id", flat=True)
+            .first()
+        )
+    else:
+        instance._prev_grantee_id = None
+
+
+@receiver(post_save, sender=PowerOfAttorney)
+def notify_grantee_on_poa_issued(sender, instance: PowerOfAttorney, created: bool, **kwargs) -> None:
+    """Отправляет email поверенному при выдаче доверенности или смене поверенного."""
+    prev_grantee_id = getattr(instance, "_prev_grantee_id", None)
+    grantee_changed = created or (instance.grantee_name_user_id != prev_grantee_id)
+    if (
+        not grantee_changed
+        or not instance.grantee_name_user_id
+        or instance.is_received
+        or instance.cancellation_date is not None
+    ):
+        return
+
+    from django.db import transaction
+    from hrdepartment_app.services.poa_notification_service import dispatch_poa_issued_notification_by_pk
+
+    transaction.on_commit(lambda poa_pk=instance.pk: dispatch_poa_issued_notification_by_pk(poa_pk))
+

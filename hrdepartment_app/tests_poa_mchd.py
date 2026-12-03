@@ -3,6 +3,7 @@
 
 import os
 from datetime import date
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
@@ -61,3 +62,31 @@ class PowerOfAttorneyMchdTests(TestCase):
         )
         self.assertFalse(invalid_form.is_valid())
         self.assertIn("mchd_file", invalid_form.errors)
+
+    @patch("hrdepartment_app.services.poa_notification_service.UniversalEmailService.send_async_email", return_value=True)
+    def test_poa_create_sends_email_notification_and_mark_received_does_not(self, mock_send_email) -> None:
+        """При выдаче доверенности отправляется письмо поверенному, а при подтверждении получения — нет."""
+        self.user.email = "ivan.testov@barkol.ru"
+        self.user.save(update_fields=["email"])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            poa = PowerOfAttorney.objects.create(
+                number="77 АЕ 888001",
+                issue_date=date(2026, 12, 3),
+                expiry_date=date(2027, 12, 3),
+                initiator_name_user=self.user,
+                grantee_name_user=self.user,
+            )
+
+        self.assertEqual(mock_send_email.call_count, 1)
+        kwargs = mock_send_email.call_args.kwargs
+        self.assertEqual(kwargs["recipient_list"], ["ivan.testov@barkol.ru"])
+        self.assertIn("77 АЕ 888001", kwargs["subject"])
+        self.assertIn(f"/hr/poa/{poa.pk}/", kwargs["html_message"])
+
+        # Повторное сохранение (например, подтверждение получения) не должно слать письмо заново
+        mock_send_email.reset_mock()
+        with self.captureOnCommitCallbacks(execute=True):
+            poa.is_received = True
+            poa.save()
+        self.assertEqual(mock_send_email.call_count, 0)
