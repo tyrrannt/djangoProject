@@ -211,6 +211,10 @@ def poa_directory_path_scan(instance, filename):
     return custom_upload_to(instance, filename)
 
 
+def poa_directory_path_mchd(instance, filename):
+    return custom_upload_to(instance, filename)
+
+
 def jds_directory_path(instance, filename):
     return custom_upload_to(instance, filename)
 
@@ -6745,6 +6749,8 @@ class PowerOfAttorney(models.Model):
     prefix_attr_scan_file = "POA"
     prefix_file_scan_file = "SCAN"
     prefix_ext_scan_file = "pdf"
+    prefix_attr_mchd_file = "POA"
+    prefix_file_mchd_file = "MCHD"
 
     number = models.CharField(
         verbose_name="Номер доверенности",
@@ -6801,6 +6807,15 @@ class PowerOfAttorney(models.Model):
         validators=[FileExtensionValidator(allowed_extensions=['pdf', 'jpg', 'jpeg', 'png'])]
     )
 
+    mchd_file = models.FileField(
+        verbose_name="Архив МЧД",
+        upload_to=poa_directory_path_mchd,
+        null=True,
+        blank=True,
+        validators=[FileExtensionValidator(allowed_extensions=['zip', 'rar', '7z', 'xml', 'sig', 'p7s'])],
+        help_text="Прикрепите архив машиночитаемой доверенности (ZIP, RAR, 7Z, XML, SIG, P7S)"
+    )
+
     # Отметка о получении
     is_received = models.BooleanField(
         verbose_name="Получена подпись",
@@ -6848,6 +6863,7 @@ class PowerOfAttorney(models.Model):
             "organization": str(self.organization.short_name) if self.organization else "",
             "is_received": self.is_received,
             "cancellation_date": self.cancellation_date,
+            "has_mchd": bool(self.mchd_file),
 
         }
 

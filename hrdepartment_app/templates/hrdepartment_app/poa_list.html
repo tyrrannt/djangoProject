@@ -40,6 +40,11 @@
             background-color: #f8d7da;
             color: #842029;
         }
+        .status-mchd {
+            background-color: #e0f2fe;
+            color: #0369a1;
+            border: 1px solid #bae6fd;
+        }
         .expiry-danger {
             color: #dc3545;
             font-weight: 700;
@@ -158,13 +163,18 @@
                 {
                     "data": "is_received",
                     "render": function(data, type, row) {
+                        var statusHtml = '';
                         if (row.cancellation_date) {
-                            return '<div class="text-center"><span class="status-badge status-cancelled"><i class="bx bx-x-circle"></i> Отменена</span></div>';
+                            statusHtml = '<span class="status-badge status-cancelled"><i class="bx bx-x-circle"></i> Отменена</span>';
                         } else if (data) {
-                            return '<div class="text-center"><span class="status-badge status-received"><i class="bx bx-check-circle"></i> Получена</span></div>';
+                            statusHtml = '<span class="status-badge status-received"><i class="bx bx-check-circle"></i> Получена</span>';
                         } else {
-                            return '<div class="text-center"><span class="status-badge status-pending"><i class="bx bx-time"></i> Ожидает</span></div>';
+                            statusHtml = '<span class="status-badge status-pending"><i class="bx bx-time"></i> Ожидает</span>';
                         }
+                        if (row.has_mchd) {
+                            statusHtml += '<span class="status-badge status-mchd" title="Машиночитаемая доверенность (прикреплен архив МЧД)"><i class="bx bx-chip"></i> МЧД</span>';
+                        }
+                        return '<div class="text-center d-flex justify-content-center align-items-center flex-wrap gap-1">' + statusHtml + '</div>';
                     },
                 }
             ],

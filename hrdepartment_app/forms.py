@@ -3465,7 +3465,7 @@ class PowerOfAttorneyForm(forms.ModelForm):
         fields = (
             'number', 'issue_date', 'expiry_date',
             'initiator_name_user', 'grantee_name_user',
-            'organization', 'cancellation_date', 'scan_file'
+            'organization', 'cancellation_date', 'scan_file', 'mchd_file'
         )
 
     def __init__(self, *args, **kwargs):

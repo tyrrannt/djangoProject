@@ -170,18 +170,34 @@
                         </div>
 
                         <div class="col-12 col-md-6">
-                            <div class="p-3 rounded border bg-light">
-                                <div class="d-flex align-items-center gap-3">
-                                    <i class="bx bx-file text-primary fs-1"></i>
-                                    <div class="flex-grow-1">
-                                        <div class="fw-bold text-dark mb-1">Скан-копия документа</div>
-                                        {% if poa.scan_file %}
-                                            <a href="{{ poa.scan_file.url }}" target="_blank" class="btn btn-outline-primary btn-touch">
-                                                <i class="bx bx-download me-1"></i> Скачать документ (.pdf)
-                                            </a>
-                                        {% else %}
-                                            <span class="text-muted small">Файл не прикреплен</span>
-                                        {% endif %}
+                            <div class="p-3 rounded border bg-light h-100">
+                                <div class="d-flex flex-column gap-3">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <i class="bx bx-file text-primary fs-1"></i>
+                                        <div class="flex-grow-1">
+                                            <div class="fw-bold text-dark mb-1">Скан-копия документа</div>
+                                            {% if poa.scan_file %}
+                                                <a href="{{ poa.scan_file.url }}" target="_blank" class="btn btn-outline-primary btn-touch">
+                                                    <i class="bx bx-download me-1"></i> Скачать документ (.pdf)
+                                                </a>
+                                            {% else %}
+                                                <span class="text-muted small">Файл не прикреплен</span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <hr class="my-0">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <i class="bx bx-archive text-info fs-1"></i>
+                                        <div class="flex-grow-1">
+                                            <div class="fw-bold text-dark mb-1">Архив МЧД</div>
+                                            {% if poa.mchd_file %}
+                                                <a href="{{ poa.mchd_file.url }}" download class="btn btn-outline-info btn-touch">
+                                                    <i class="bx bx-download me-1"></i> Скачать архив МЧД
+                                                </a>
+                                            {% else %}
+                                                <span class="text-muted small">Архив МЧД не прикреплен</span>
+                                            {% endif %}
+                                        </div>
                                     </div>
                                 </div>
                             </div>

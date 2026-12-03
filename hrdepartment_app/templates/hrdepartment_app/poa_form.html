@@ -149,13 +149,13 @@
                             </div>
                         </div>
 
-                        <!-- Section 3: Organization and Scan -->
+                        <!-- Section 3: Organization, Scan and MChD -->
                         <div class="mb-4">
                             <div class="form-section-title">
-                                <i class="bx bx-building text-primary me-2"></i>3. Организация и скан документа
+                                <i class="bx bx-building text-primary me-2"></i>3. Организация, скан и архив МЧД
                             </div>
                             <div class="row g-3">
-                                <div class="col-12 col-md-8">
+                                <div class="col-12 col-md-6">
                                     <label class="form-label font-weight-bold text-dark" for="{{ form.organization.id_for_label }}">
                                         Организация / Орган / Описание полномочий
                                     </label>
@@ -164,13 +164,22 @@
                                         <div class="text-danger small mt-1">{{ form.organization.errors.0 }}</div>
                                     {% endif %}
                                 </div>
-                                <div class="col-12 col-md-4">
+                                <div class="col-12 col-md-3">
                                     <label class="form-label font-weight-bold text-dark" for="{{ form.scan_file.id_for_label }}">
                                         Скан-копия документа (.pdf)
                                     </label>
                                     {{ form.scan_file|add_class:"form-control form-control-modern" }}
                                     {% if form.scan_file.errors %}
                                         <div class="text-danger small mt-1">{{ form.scan_file.errors.0 }}</div>
+                                    {% endif %}
+                                </div>
+                                <div class="col-12 col-md-3">
+                                    <label class="form-label font-weight-bold text-dark" for="{{ form.mchd_file.id_for_label }}">
+                                        Архив МЧД (.zip, .rar, .7z, .xml)
+                                    </label>
+                                    {{ form.mchd_file|add_class:"form-control form-control-modern" }}
+                                    {% if form.mchd_file.errors %}
+                                        <div class="text-danger small mt-1">{{ form.mchd_file.errors.0 }}</div>
                                     {% endif %}
                                 </div>
                             </div>
