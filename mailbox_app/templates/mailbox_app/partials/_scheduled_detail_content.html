@@ -1,5 +1,6 @@
 {% load static %}
 {% load static_version %}
+{% load mailbox_tags %}
 
 <!-- Содержимое запланированного письма (HTMX Target) -->
 <div class="inner-body mailbox-email" id="mailboxMainContent" data-mailbox-view="scheduled-detail" data-current-folder="scheduled">
@@ -193,7 +194,7 @@
         <div class="mailbox-message-content p-4 bg-white border rounded-3 mb-4 shadow-sm" style="min-height: 200px;">
             {% if scheduled_email.body_html %}
                 <div class="email-html-wrapper">
-                    {{ scheduled_email.body_html|safe }}
+                    {{ scheduled_email.body_html|sanitize_email_html|safe }}
                 </div>
             {% elif scheduled_email.body_text %}
                 <div style="white-space: pre-wrap; font-family: inherit;">{{ scheduled_email.body_text }}</div>

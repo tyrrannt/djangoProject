@@ -1032,6 +1032,9 @@ class ImapMailService:
         # Если текста нет, но есть реальные вложения — выводим информационную плашку
         if not body_html and not body_text and attachments:
             body_html = "<div class='text-muted fst-italic py-2'><i class='bx bx-paperclip me-1'></i> Письмо без текста сообщения (содержит прикрепленные файлы)</div>"
+        elif body_html:
+            from mailbox_app.services.html_sanitizer import sanitize_email_html
+            body_html = sanitize_email_html(body_html)
 
         return {
             "uid": uid,

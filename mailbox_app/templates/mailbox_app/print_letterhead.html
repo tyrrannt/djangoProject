@@ -1,3 +1,4 @@
+{% load mailbox_tags %}
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -296,7 +297,7 @@
         <!-- Содержимое письма -->
         <div class="message-body-section">
             {% if email.body_html %}
-                {{ email.body_html|safe }}
+                {{ email.body_html|sanitize_email_html|safe }}
             {% elif email.body_text %}
                 <div style="white-space: pre-wrap; font-family: inherit;">{{ email.body_text }}</div>
             {% else %}

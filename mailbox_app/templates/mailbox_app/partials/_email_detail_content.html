@@ -1,5 +1,6 @@
 {% load static %}
 {% load static_version %}
+{% load mailbox_tags %}
 
 <!-- Основная область просмотра письма (HTMX Target) -->
 <div class="inner-body mailbox-email" id="mailboxMainContent" data-mailbox-view="email" data-current-folder="{{ current_folder }}" data-email-uid="{{ email.uid }}">
@@ -213,8 +214,57 @@
         <div class="mailbox-message-content">
             {% if email.body_html %}
                 <div class="email-html-wrapper">
-                    {{ email.body_html|safe }}
+                    <iframe id="emailBodyFrame"
+                            class="email-html-iframe"
+                            title="Содержимое письма"
+                            sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                            srcdoc="{{ email.body_html|email_iframe_srcdoc }}"
+                            style="width: 100%; height: 160px; border: 0; display: block; overflow: hidden; background: transparent;"></iframe>
                 </div>
+                <script>
+                    (function () {
+                        var frame = document.getElementById('emailBodyFrame');
+                        if (!frame) return;
+
+                        function adjustIframeHeight() {
+                            try {
+                                var doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
+                                if (!doc || !doc.body) return;
+                                var h = Math.max(
+                                    doc.documentElement ? doc.documentElement.scrollHeight : 0,
+                                    doc.body.scrollHeight || 0,
+                                    120
+                                );
+                                frame.style.height = (h + 16) + 'px';
+                            } catch (e) {}
+                        }
+
+                        frame.addEventListener('load', function () {
+                            adjustIframeHeight();
+                            try {
+                                var doc = frame.contentDocument || frame.contentWindow.document;
+                                if (doc && doc.body) {
+                                    if (typeof ResizeObserver !== 'undefined') {
+                                        var ro = new ResizeObserver(adjustIframeHeight);
+                                        ro.observe(doc.body);
+                                    }
+                                    var imgs = doc.querySelectorAll('img');
+                                    for (var i = 0; i < imgs.length; i++) {
+                                        if (!imgs[i].complete) {
+                                            imgs[i].addEventListener('load', adjustIframeHeight);
+                                            imgs[i].addEventListener('error', adjustIframeHeight);
+                                        }
+                                    }
+                                }
+                            } catch (e) {}
+                        });
+
+                        if (frame.contentDocument && frame.contentDocument.readyState === 'complete') {
+                            adjustIframeHeight();
+                        }
+                        window.addEventListener('resize', adjustIframeHeight);
+                    })();
+                </script>
             {% elif email.body_text %}
                 <div style="white-space: pre-wrap; font-family: inherit;">{{ email.body_text }}</div>
             {% else %}
