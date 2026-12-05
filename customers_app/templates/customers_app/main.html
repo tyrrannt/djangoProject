@@ -6,31 +6,11 @@
 
 <html class="fixed" lang="ru">
 <head>
-    <!-- Passive Event Listeners Optimization -->
-    <script>
-        (function () {
-            var passiveEvents = ['touchstart', 'touchmove', 'wheel', 'mousewheel'];
-            var origAddEventListener = EventTarget.prototype.addEventListener;
-            EventTarget.prototype.addEventListener = function (type, listener, options) {
-                var opts = options;
-                if (passiveEvents.indexOf(type) !== -1) {
-                    if (typeof options === 'boolean') {
-                        opts = { capture: options, passive: true };
-                    } else if (typeof options === 'object' && options !== null) {
-                        if (options.passive === undefined) {
-                            opts = Object.assign({}, options, { passive: true });
-                        }
-                    } else if (options === undefined) {
-                        opts = { passive: true };
-                    }
-                }
-                return origAddEventListener.call(this, type, listener, opts);
-            };
-        })();
-    </script>
-
     <!-- Basic -->
     <meta charset="UTF-8">
+    <!-- Anti-FOUC: установка темы оформления до отрисовки CSS (CSP-safe external script) -->
+    <script src="{% static_version 'customers_app/js/theme_boot.js' %}"></script>
+    <meta name="htmx-config" content='{"selfRequestsOnly":true,"allowEval":false,"historyCacheSize":10}'/>
     <title>КОРПОРАТИВНЫЙ ПОРТАЛ // {% block title %}{% endblock %}</title>
 
     <meta name="keywords" content="BARKOL"/>
@@ -41,7 +21,7 @@
     <link rel="shortcut icon" href="{% static 'android/mipmap-hdpi/ic_launcher_round.png' %}">
 
     <!-- Mobile Metas & PWA Standalone Fullscreen -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
     <meta name="theme-color" content="#002b49"/>
     <meta name="mobile-web-app-capable" content="yes"/>
     <meta name="apple-mobile-web-app-capable" content="yes"/>
@@ -55,39 +35,37 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{% static 'android/mipmap-xxxhdpi/ic_launcher.png' %}"/>
     <link rel="apple-touch-icon" sizes="167x167" href="{% static 'android/mipmap-xxhdpi/ic_launcher.png' %}"/>
 
+    <!-- Preload критичных шрифтов и стилей (LCP / FOUT оптимизация) -->
+    <link rel="preload" href="{% static 'unfold/fonts/inter/Inter-Regular.woff2' %}" as="font" type="font/woff2" crossorigin/>
+    <link rel="preload" href="{% static 'unfold/fonts/inter/Inter-SemiBold.woff2' %}" as="font" type="font/woff2" crossorigin/>
+    <link rel="preload" href="{% static 'vendor/bootstrap-5.3.3/css/bootstrap.min.css' %}" as="style"/>
+    <link rel="preload" href="{% static_version 'customers_app/css/portal_tokens.css' %}" as="style"/>
+    <link rel="preload" href="{% static_version 'customers_app/css/portal_ui.css' %}" as="style"/>
+
     <!-- Local Typography (Inter with system fallbacks) -->
     <link rel="stylesheet" href="{% static 'unfold/fonts/inter/styles.css' %}"/>
 
     <!-- Vendor CSS -->
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/hover/hover.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/nanoscroller/nanoscroller.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/bootstrap/css/bootstrap.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/animate/animate.compat.css' %}"/>
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap-5.3.3/css/bootstrap.min.css' %}"/>
     <link rel="stylesheet" href="{% static 'admin_templates/vendor/font-awesome/css/all.min.css' %}"/>
     <link rel="stylesheet" href="{% static 'admin_templates/vendor/boxicons/css/boxicons.min.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/magnific-popup/magnific-popup.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/bootstrap-datepicker/css/bootstrap-datepicker3.css' %}"/>
+    <link rel="stylesheet" href="{% static 'vendor/flatpickr-4.6.13/flatpickr.min.css' %}"/>
     <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2/css/select2.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2-bootstrap-theme/select2-bootstrap.min.css' %}"/>
+    <link rel="stylesheet" href="{% static 'vendor/select2-bootstrap-5-theme/select2-bootstrap-5-theme.min.css' %}"/>
+    <link rel="stylesheet" href="{% static 'vendor/tom-select-2.4.3/tom-select.bootstrap5.min.css' %}"/>
     <link rel="stylesheet" href="{% static 'admin_templates/vendor/bootstrap-multiselect/css/bootstrap-multiselect.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/bootstrap-tagsinput/bootstrap-tagsinput.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/datatables/media/css/dataTables.bootstrap5.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/pnotify/pnotify.custom.css' %}"/>
+    <link rel="stylesheet" href="{% static 'vendor/datatables-2/css/dataTables.bootstrap5.min.css' %}"/>
+    <link rel="stylesheet" href="{% static 'vendor/datatables-2/css/buttons.bootstrap5.min.css' %}"/>
 
-    <!-- Conditional App Assets (Dropzone, Toastr, FullCalendar) -->
-    {% with my_list="tasks_app,customers_app,flight_planning"|split:"," %}
-        {% if request.resolver_match.app_name in my_list %}
-            <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/basic.css' %}"/>
-            <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/dropzone.css' %}"/>
-            <link rel="stylesheet" href="{% static 'admin_templates/vendor/toastr/toastr.min.css' %}"/>
-            <link rel="stylesheet" href="{% static 'admin_templates/vendor/fullcalendar/fullcalendar.css' %}"/>
-        {% endif %}
-    {% endwith %}
-    {% with ck_list="mailbox_app,customers_app,hrdepartment_app,library_app"|split:"," %}
-        {% if request.resolver_match.app_name in ck_list %}
-            <link rel="stylesheet" href="{% static_version 'django_ckeditor_5/dist/styles.css' %}"/>
-        {% endif %}
-    {% endwith %}
+    <!-- Conditional App Assets (Dropzone, FullCalendar) -->
+    {% if request.resolver_match.app_name == 'tasks_app' or request.resolver_match.app_name == 'flight_planning' or request.resolver_match.app_name == 'customers_app' and request.resolver_match.url_name == 'profile' or request.resolver_match.app_name == 'customers_app' and request.resolver_match.url_name == 'avatar_update' %}
+        <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/basic.css' %}"/>
+        <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/dropzone.css' %}"/>
+        <link rel="stylesheet" href="{% static 'admin_templates/vendor/fullcalendar/fullcalendar.css' %}"/>
+    {% endif %}
+    {% if request.resolver_match.app_name == 'mailbox_app' %}
+        <link rel="stylesheet" href="{% static_version 'django_ckeditor_5/dist/styles.css' %}"/>
+    {% endif %}
 
     <!-- Theme CSS -->
     <link rel="stylesheet" href="{% static 'admin_templates/vendor/jstree/themes/default/style.css' %}"/>
@@ -98,105 +76,23 @@
     <link rel="stylesheet" href="{% static 'vendor/driverjs/driver.css' %}"/>
     <link rel="stylesheet" href="{% static_version 'customers_app/css/onboarding_tour.css' %}"/>
 
-    <!-- Единые корпоративные стили списков и панелей портала -->
-    <style>
-        .portal-hero-banner {
-            position: relative;
-            overflow: hidden;
-            background: linear-gradient(125deg, #001f36 0%, #003459 52%, #0d5c91 100%);
-            color: #ffffff;
-            border-radius: 16px;
-            box-shadow: 0 12px 32px rgba(0, 43, 73, 0.18);
-        }
-        .portal-hero-banner::before {
-            content: "";
-            position: absolute;
-            top: -80px;
-            right: -60px;
-            width: 300px;
-            height: 300px;
-            background: radial-gradient(circle, rgba(56, 189, 248, 0.2) 0%, rgba(56, 189, 248, 0) 70%);
-            pointer-events: none;
-        }
-        .portal-hero-inner {
-            position: relative;
-            z-index: 2;
-        }
-        .portal-btn-glass {
-            background: rgba(255, 255, 255, 0.14);
-            border: 1px solid rgba(255, 255, 255, 0.28);
-            color: #ffffff !important;
-        }
-        .portal-btn-glass:hover {
-            background: rgba(255, 255, 255, 0.26);
-            color: #ffffff !important;
-        }
-        .portal-switch-pill {
-            background: rgba(255, 255, 255, 0.14);
-            border: 1px solid rgba(255, 255, 255, 0.24);
-            border-radius: 8px;
-            padding: 0.38rem 0.85rem;
-            color: #ffffff;
-        }
-        .portal-panel {
-            background: #ffffff;
-            border: 1px solid #e6ecf2;
-            border-radius: 14px;
-            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
-        }
-        .portal-panel .dataTables_wrapper thead input {
-            width: 100%;
-            padding: 6px 10px;
-            box-sizing: border-box;
-            border-radius: 8px;
-            border: 1px solid #cbd5e1;
-            background: #ffffff;
-            font-size: 0.82rem;
-            transition: all 0.2s ease;
-        }
-        .portal-panel .dataTables_wrapper thead input:focus {
-            border-color: #0d5c91;
-            outline: none;
-            box-shadow: 0 0 0 2px rgba(13, 92, 145, 0.12);
-        }
-        .portal-panel .table-ecommerce-simple tbody tr {
-            cursor: pointer;
-            transition: background-color 0.15s ease;
-        }
-        .portal-panel .table-ecommerce-simple tbody tr:hover {
-            background-color: #f0f7ff !important;
-        }
-        .portal-panel .dataTables_length select {
-            border-radius: 8px;
-            padding: 0.25rem 1.5rem 0.25rem 0.5rem;
-            border-color: #cbd5e1;
-        }
-    </style>
+    <!-- Единые корпоративные стили и токены портала (кэшируемые) -->
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/portal_tokens.css' %}"/>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/portal_ui.css' %}"/>
 
     {% block custom_css %}
     {% endblock %}
 
     {% block custom_top_script %}
     {% endblock %}
-
-    <!-- Head Libs -->
-    <script src="{% static 'admin_templates/vendor/modernizr/modernizr.js' %}"></script>
 </head>
-<body class="loading-overlay-showing" data-loading-overlay>
-    <!-- Loading Overlay -->
-    <div class="loading-overlay" id="LoadingOverlayApi">
-        <div class="bounce-loader">
-            <div class="bounce1"></div>
-            <div class="bounce2"></div>
-            <div class="bounce3"></div>
-        </div>
-    </div>
+<body>
 
     <section class="body">
         <!-- Шапка портала (Header) -->
         <header class="header">
             <div class="logo-container">
-                <a href="{% if user.is_superuser %}{% url 'admin:index' %}{% else %}/users/profile/{{ user.pk }}/{% endif %}"
+                <a href="{% if user.is_superuser %}{% url 'admin:index' %}{% elif user.is_authenticated and user.pk %}{% url 'customers_app:profile' user.pk %}{% else %}/{% endif %}"
                    class="logo" aria-label="На главную страницу">
                     <img src="{% static 'admin_templates/img/logo.png' %}" height="35" alt="Авиакомпания БАРКОЛ"/>
                 </a>
@@ -221,6 +117,18 @@
             <!-- Уведомления и выпадающее меню профиля -->
             {% block notifications %}
                 <div class="header-right">
+                    <div class="portal-header-tools">
+                        <button type="button" id="btn-command-palette" class="portal-cmd-trigger"
+                                title="Быстрый поиск (Ctrl+K)" aria-label="Быстрый поиск по порталу">
+                            <i class="bx bx-search" aria-hidden="true"></i>
+                            <span class="d-none d-sm-inline">Быстрый поиск...</span>
+                            <kbd class="portal-kbd d-none d-lg-inline-flex">Ctrl+K</kbd>
+                        </button>
+                        <button type="button" id="btn-theme-toggle" class="portal-theme-btn"
+                                title="Переключить тему оформления" aria-label="Переключить тему оформления">
+                            <i class="bx bx-sun" aria-hidden="true"></i>
+                        </button>
+                    </div>
                     <span class="separator"></span>
                     <div id="header-notifications-box" class="d-inline-flex align-items-center">
                         {% include 'customers_app/includes/notifications.html' %}
@@ -239,6 +147,11 @@
             <section role="main" class="content-body">
                 <!-- Хлебные крошки и заголовок -->
                 {% include 'customers_app/includes/breadcrumb.html' %}
+
+                <!-- Глобальные системные уведомления (Django messages) -->
+                {% block global_messages %}
+                    {% include 'customers_app/includes/_messages.html' %}
+                {% endblock %}
 
                 <!-- Глобальный вывод ошибок форм -->
                 {% include 'customers_app/includes/_form_errors.html' with form=form %}
@@ -273,7 +186,10 @@
     </div>
 
     <!-- Контейнер для всплывающих сообщений (Toasts) -->
-    <div id="toastAreaCenter" class="position-fixed bottom-0 end-0 p-4" style="z-index: 999999; pointer-events: none;"></div>
+    <div id="toastAreaCenter" class="toast-container position-fixed bottom-0 end-0 p-3 portal-toast-container"></div>
+
+    <!-- Command Palette (Ctrl+K) -->
+    {% include 'customers_app/includes/_command_palette.html' %}
 
 
     <!-- Мобильная нижняя навигация, FAB и шторка быстрых действий -->
@@ -281,59 +197,50 @@
 
 
     <!-- Базовые вендорные библиотеки -->
-    <script src="{% static 'admin_templates/vendor/jquery/jquery.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/jquery-browser-mobile/jquery.browser.mobile.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/popper/umd/popper.min.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/bootstrap-datepicker/js/bootstrap-datepicker.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/bootstrap-datepicker/locales/bootstrap-datepicker.ru.min.js' %}" charset="UTF-8"></script>
+    <script src="{% static 'admin_templates/vendor/jquery/jquery.min.js' %}"></script>
+    <script src="{% static 'vendor/bootstrap-5.3.3/js/bootstrap.bundle.min.js' %}"></script>
+    <script src="{% static_version 'customers_app/js/portal_toast.js' %}"></script>
+    <script src="{% static 'vendor/flatpickr-4.6.13/flatpickr.min.js' %}"></script>
+    <script src="{% static 'vendor/flatpickr-4.6.13/ru.js' %}" charset="UTF-8"></script>
     <script src="{% static 'admin_templates/vendor/common/common.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/nanoscroller/nanoscroller.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/magnific-popup/jquery.magnific-popup.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/jquery-placeholder/jquery.placeholder.js' %}"></script>
 
     <!-- Условные вендорные скрипты -->
-    {% with my_list="tasks_app,customers_app,flight_planning"|split:"," %}
-        {% if request.resolver_match.app_name in my_list %}
-            <script src="{% static 'admin_templates/vendor/jquery-ui/jquery-ui.js' %}"></script>
-            <script src="{% static 'admin_templates/vendor/jqueryui-touch-punch/jquery.ui.touch-punch.js' %}"></script>
-            <script src="{% static 'admin_templates/vendor/moment/moment.js' %}"></script>
-            <script src="{% static 'admin_templates/vendor/fullcalendar/rrule.min.js' %}"></script>
-            <script src="{% static 'admin_templates/vendor/fullcalendar/index.global.min.js' %}"></script>
-            <script src="{% static 'admin_templates/vendor/fullcalendar/rrule.index.global.min.js' %}"></script>
-            <script src="{% static 'admin_templates/vendor/fullcalendar/locales-all.js' %}"></script>
-            <script src="{% static 'admin_templates/vendor/dropzone/dropzone.js' %}"></script>
-            <script src="{% static 'admin_templates/vendor/toastr/toastr.min.js' %}"></script>
-        {% endif %}
-    {% endwith %}
+    {% if request.resolver_match.app_name == 'tasks_app' or request.resolver_match.app_name == 'flight_planning' or request.resolver_match.app_name == 'customers_app' and request.resolver_match.url_name == 'profile' or request.resolver_match.app_name == 'customers_app' and request.resolver_match.url_name == 'avatar_update' %}
+        <script src="{% static 'admin_templates/vendor/jquery-ui/jquery-ui.min.js' %}"></script>
+        <script src="{% static 'admin_templates/vendor/jqueryui-touch-punch/jquery.ui.touch-punch.js' %}"></script>
+        <script src="{% static 'admin_templates/vendor/moment/moment.min.js' %}"></script>
+        <script src="{% static 'admin_templates/vendor/fullcalendar/rrule.min.js' %}"></script>
+        <script src="{% static 'admin_templates/vendor/fullcalendar/index.global.min.js' %}"></script>
+        <script src="{% static 'admin_templates/vendor/fullcalendar/rrule.index.global.min.js' %}"></script>
+        <script src="{% static 'admin_templates/vendor/fullcalendar/locales-all.js' %}"></script>
+        <script src="{% static 'admin_templates/vendor/dropzone/dropzone.js' %}"></script>
+    {% endif %}
 
-    <!-- Специфичные библиотеки страниц (DataTables, Select2, Switches, MultiSelect) -->
-    <script src="{% static 'admin_templates/vendor/select2/js/select2.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/datatables/media/js/jquery.dataTables.min.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/datatables/media/js/dataTables.bootstrap5.min.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/dataTables.buttons.min.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.bootstrap4.min.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.html5.min.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/datatables/extras/TableTools/Buttons-1.4.2/js/buttons.print.min.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/datatables/extras/TableTools/JSZip-2.5.0/jszip.min.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/datatables/extras/TableTools/pdfmake-0.1.32/pdfmake.min.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/datatables/extras/TableTools/pdfmake-0.1.32/vfs_fonts.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/ios7-switch/ios7-switch.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/bootstrap-tagsinput/bootstrap-tagsinput.js' %}"></script>
+    <!-- Специфичные библиотеки страниц (DataTables 2.x + ленивый экспорт, Select2, Tom Select, MultiSelect) -->
+    <script src="{% static 'admin_templates/vendor/select2/js/select2.min.js' %}"></script>
+    <script src="{% static 'vendor/tom-select-2.4.3/tom-select.complete.min.js' %}"></script>
+    <script src="{% static_version 'customers_app/js/portal_widgets.js' %}"></script>
+    <script src="{% static 'vendor/datatables-2/js/dataTables.min.js' %}"></script>
+    <script src="{% static 'vendor/datatables-2/js/dataTables.bootstrap5.min.js' %}"></script>
+    <script src="{% static 'vendor/datatables-2/js/dataTables.buttons.min.js' %}"></script>
+    <script src="{% static 'vendor/datatables-2/js/buttons.bootstrap5.min.js' %}"></script>
+    <script src="{% static 'vendor/datatables-2/js/buttons.html5.min.js' %}"></script>
+    <script src="{% static 'vendor/datatables-2/js/buttons.print.min.js' %}"></script>
+    <script src="{% static_version 'customers_app/js/portal_dt_lazy_export.js' %}"
+            data-jszip-url="{% static 'vendor/datatables-2/export/jszip.min.js' %}"
+            data-pdfmake-url="{% static 'vendor/datatables-2/export/pdfmake.min.js' %}"
+            data-vfs-fonts-url="{% static 'vendor/datatables-2/export/vfs_fonts.js' %}"></script>
     <script src="{% static 'admin_templates/vendor/bootstrapv5-multiselect/js/bootstrap-multiselect.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/pnotify/pnotify.custom.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/nprogress/nprogress.js' %}"></script>
+    <script src="{% static 'admin_templates/vendor/nprogress/nprogress.js' %}" defer></script>
 
-    <!-- HTMX: реактивная загрузка HTML-фрагментов и глобальная конфигурация -->
-    <script src="{% static 'admin_templates/vendor/htmx/htmx.min.js' %}"></script>
-    <script src="{% static_version 'customers_app/js/htmx_config.js' %}"></script>
+    <!-- HTMX 2.0.4: реактивная загрузка HTML-фрагментов и глобальная конфигурация -->
+    <script src="{% static 'vendor/htmx-2.0.4/htmx.min.js' %}" defer></script>
+    <script src="{% static_version 'customers_app/js/htmx_config.js' %}" defer></script>
 
-    <!-- CKEditor 5: WYSIWYG редактор для почты и документов -->
-    {% with ck_list="mailbox_app,customers_app,hrdepartment_app,library_app"|split:"," %}
-        {% if request.resolver_match.app_name in ck_list %}
-            <script src="{% static_version 'django_ckeditor_5/dist/bundle.js' %}"></script>
-        {% endif %}
-    {% endwith %}
+    <!-- CKEditor 5: WYSIWYG редактор для почты (формы подключают свои ассеты через form.media) -->
+    {% if request.resolver_match.app_name == 'mailbox_app' %}
+        <script src="{% static_version 'django_ckeditor_5/dist/bundle.js' %}"></script>
+    {% endif %}
 
     <!-- Пользовательские скрипты страницы -->
     {% block custom_script %}
@@ -343,21 +250,23 @@
     <script src="{% static_version 'admin_templates/js/theme.js' %}"></script>
     <script src="{% static_version 'admin_templates/js/custom.js' %}"></script>
     <script src="{% static_version 'admin_templates/js/theme.init.js' %}"></script>
-    <script id="myAdminSpinnerScript" src="{% static 'admin_templates/js/examples/examples.loading.overlay.js' %}"></script>
 
-    <!-- Ядро клиентских скриптов портала (WebSockets, NanoScroller, QR-код, защита от зависания) -->
+    <!-- Ядро клиентских скриптов портала и контроллер оболочки 2026 -->
     <script src="{% static_version 'customers_app/js/portal_core.js' %}"></script>
+    <script src="{% static_version 'customers_app/js/portal_shell.js' %}" defer></script>
 
     <!-- Менеджер PWA (Service Worker и баннер установки) -->
-    <script src="{% static_version 'customers_app/js/pwa_manager.js' %}"></script>
+    <script src="{% static_version 'customers_app/js/pwa_manager.js' %}" defer></script>
 
     <!-- Сенсорная оптимизация, тактильный отклик и Pull-to-Refresh -->
-    <script src="{% static_version 'customers_app/js/touch_ux.js' %}"></script>
+    <script src="{% static_version 'customers_app/js/touch_ux.js' %}" defer></script>
 
     <!-- Фоновые уведомления о новых письмах корпоративной почты (Web Notifications & Badges) -->
-    <script src="{% static_version 'customers_app/js/mailbox_notifications.js' %}"></script>
-    <script src="{% static_version 'customers_app/js/mailbox_actions.js' %}"></script>
-    <script src="{% static_version 'customers_app/js/mailbox_compose.js' %}"></script>
+    <script src="{% static_version 'customers_app/js/mailbox_notifications.js' %}" defer></script>
+    {% if request.resolver_match.app_name == 'mailbox_app' %}
+        <script src="{% static_version 'customers_app/js/mailbox_actions.js' %}"></script>
+        <script src="{% static_version 'customers_app/js/mailbox_compose.js' %}"></script>
+    {% endif %}
 
     {% if user.is_authenticated and user.pk %}
     <!-- Конфигурация и движок ознакомительной экскурсии по порталу (Onboarding Tour) -->
@@ -368,8 +277,8 @@
          data-user-name="{{ user.first_name|default:user.username }}"
          data-complete-url="{% url 'customers_app:onboarding_complete' %}">
     </div>
-    <script src="{% static 'vendor/driverjs/driver.js.iife.js' %}"></script>
-    <script src="{% static_version 'customers_app/js/onboarding_tour.js' %}"></script>
+    <script src="{% static 'vendor/driverjs/driver.js.iife.js' %}" defer></script>
+    <script src="{% static_version 'customers_app/js/onboarding_tour.js' %}" defer></script>
     {% endif %}
 
 

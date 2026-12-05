@@ -1,25 +1,27 @@
-<header class="page-header">
-    <h2>{{ title|default:"КОРПОРАТИВНЫЙ ПОРТАЛ" }}</h2>
-    <div class="right-wrapper text-end">
-        <ol class="breadcrumbs">
+<nav class="portal-breadcrumb-bar" aria-label="Навигационная цепочка">
+    <ol class="portal-breadcrumbs">
+        <li>
+            <a href="{% if user.is_authenticated and user.pk %}{% url 'customers_app:profile' user.pk %}{% else %}/{% endif %}" title="На главную">
+                <i class="bx bx-home-alt"></i>
+            </a>
+        </li>
+        {% for crumb in breadcrumbs %}
             <li>
-                <a href="{% if user.is_authenticated and user.pk %}{% url 'customers_app:profile' user.pk %}{% else %}/{% endif %}" title="На главную">
-                    <i class="bx bx-home-alt"></i>
-                </a>
+                {% if crumb.url %}
+                    <a href="{{ crumb.url }}"><span>{{ crumb.name }}</span></a>
+                {% else %}
+                    <span>{{ crumb.name }}</span>
+                {% endif %}
             </li>
-            {% for crumb in breadcrumbs %}
-                <li>
-                    {% if crumb.url %}
-                        <a href="{{ crumb.url }}"><span>{{ crumb.name }}</span></a>
-                    {% else %}
-                        <span>{{ crumb.name }}</span>
-                    {% endif %}
-                </li>
-            {% endfor %}
-        </ol>
+        {% empty %}
+            {% if title %}
+                <li><span>{{ title }}</span></li>
+            {% endif %}
+        {% endfor %}
+    </ol>
 
-        <a class="sidebar-right-toggle" data-open="sidebar-right" title="Панель инструментов" aria-label="Открыть правую панель">
-            <i class="fas fa-chevron-left"></i>
-        </a>
-    </div>
-</header>
+    <a class="sidebar-right-toggle portal-right-toggle" data-open="sidebar-right"
+       title="Панель инструментов" aria-label="Открыть правую панель">
+        <i class="bx bx-dock-right"></i>
+    </a>
+</nav>

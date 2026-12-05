@@ -1198,8 +1198,7 @@ def make_custom_field(f: forms.Field) -> forms.Field:
             "data-plugin-options": '{"format": "dd.mm.yyyy hh:ii", "language": "ru", "autoclose": true, "todayBtn": true, "minuteStep": 1, "forceParse": false}',
         }),
         (forms.BooleanField, {
-            "class": "todo-check",
-            "data-plugin-ios-switch": "true",
+            "class": "form-check-input",
         }),
         (forms.DecimalField, {
             "class": "form-control form-control-modern",

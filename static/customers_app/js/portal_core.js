@@ -26,7 +26,7 @@
     setTimeout(dismissLoadingOverlay, 1200);
 
     // =========================================================================
-    // 2. Инициализация и сохранение позиции NanoScroller в боковом меню
+    // 2. Нативный скролл и сохранение позиции в боковом меню
     // =========================================================================
     function initSidebarNanoScroll() {
         var nanoContainer = document.querySelector('#sidebar-left .nano');
@@ -37,42 +37,26 @@
             var windowHeight = window.innerHeight;
             var headerEl = document.querySelector('header.header');
             var sidebarHeaderEl = document.querySelector('.sidebar-header');
+            var sidebarSearchEl = document.querySelector('#sidebar-left .portal-sidebar-search');
             var headerHeight = headerEl ? headerEl.offsetHeight : 60;
             var sidebarHeaderHeight = sidebarHeaderEl ? sidebarHeaderEl.offsetHeight : 40;
-            var nanoHeight = windowHeight - headerHeight - sidebarHeaderHeight;
+            var sidebarSearchHeight = sidebarSearchEl ? sidebarSearchEl.offsetHeight : 0;
+            var nanoHeight = windowHeight - headerHeight - sidebarHeaderHeight - sidebarSearchHeight;
             nanoContainer.style.height = Math.max(nanoHeight, 200) + 'px';
-        }
-
-        if (typeof jQuery !== 'undefined' && jQuery.fn.nanoScroller) {
-            var initialPosition = 0;
-            if (typeof localStorage !== 'undefined') {
-                var savedPos = localStorage.getItem('sidebar-left-position');
-                if (savedPos !== null) {
-                    initialPosition = parseInt(savedPos, 10) || 0;
-                }
-            }
-
-            try {
-                jQuery(nanoContainer).nanoScroller({ destroy: true });
-            } catch (e) {
-                // Игнорируем если не был инициализирован
-            }
-
-            jQuery(nanoContainer).nanoScroller({
-                scrollTop: initialPosition,
-                alwaysVisible: true,
-                preventPageScrolling: true
-            });
         }
     }
 
-    // Сохранение скролла при прокрутке
+    // Сохранение скролла при прокрутке и настройка BS5-темы для Select2
     document.addEventListener('DOMContentLoaded', function () {
+        if (typeof window.jQuery !== 'undefined' && jQuery.fn && jQuery.fn.select2 && jQuery.fn.select2.defaults) {
+            jQuery.fn.select2.defaults.set('theme', 'bootstrap-5');
+        }
+
         var sidebarNanoContent = document.querySelector('#sidebar-left .nano-content');
         if (sidebarNanoContent && typeof localStorage !== 'undefined') {
             sidebarNanoContent.addEventListener('scroll', function () {
                 localStorage.setItem('sidebar-left-position', sidebarNanoContent.scrollTop);
-            });
+            }, { passive: true });
             var initialPos = localStorage.getItem('sidebar-left-position');
             if (initialPos !== null) {
                 sidebarNanoContent.scrollTop = parseInt(initialPos, 10) || 0;

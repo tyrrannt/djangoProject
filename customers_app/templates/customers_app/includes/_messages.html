@@ -1,0 +1,21 @@
+{% if messages %}
+    <div class="portal-global-messages mb-3" role="region" aria-label="Системные уведомления">
+        {% for message in messages %}
+            <div class="alert alert-{% if 'error' in message.tags %}danger{% elif 'debug' in message.tags %}secondary{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show d-flex align-items-center justify-content-between gap-2 mb-2" role="alert">
+                <div class="d-flex align-items-center gap-2">
+                    {% if 'success' in message.tags %}
+                        <i class="bx bx-check-circle fs-5 flex-shrink-0"></i>
+                    {% elif 'error' in message.tags %}
+                        <i class="bx bx-error-circle fs-5 flex-shrink-0"></i>
+                    {% elif 'warning' in message.tags %}
+                        <i class="bx bx-error fs-5 flex-shrink-0"></i>
+                    {% else %}
+                        <i class="bx bx-info-circle fs-5 flex-shrink-0"></i>
+                    {% endif %}
+                    <div>{{ message }}</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}

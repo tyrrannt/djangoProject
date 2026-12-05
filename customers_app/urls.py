@@ -11,6 +11,7 @@ from . import views_onboarding
 from . import views_onboarding_docs
 from . import views_payroll_reports
 from . import views_staff_categories
+from . import views_command_search
 from .views import lock_screen, DataBaseUserViewSet, ApartmentsUsageReportView, BiometricConsentListView, \
     BiometricConsentDetailView, BiometricConsentCreateView, BiometricConsentUpdateView, BiometricConsentDeleteView, \
     BiometricConsentRevokeView, EmployeeBiometricConsentsListView, ApiGetEmployeeConsentStatusView, \
@@ -52,6 +53,8 @@ urlpatterns = [
     # Интерактивная ознакомительная экскурсия по порталу (Onboarding Tour)
     path('api/onboarding/complete/', views_onboarding.onboarding_complete_api, name='onboarding_complete'),
     path('api/onboarding/reset/', views_onboarding.onboarding_reset_api, name='onboarding_reset'),
+    # Быстрый глобальный поиск (Command Palette Ctrl+K)
+    path('api/command-search/', views_command_search.command_search_api, name='command_search_api'),
     path("", views.index, name="index"),
     path("login/", views.login, name="login"),
     path("logout/", views.logout, name="logout"),

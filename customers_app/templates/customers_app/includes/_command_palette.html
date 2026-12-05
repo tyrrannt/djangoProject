@@ -1,0 +1,32 @@
+{% comment %}Модальное окно быстрого глобального поиска (Command Palette Ctrl+K){% endcomment %}
+<div class="modal fade portal-cmd-modal" id="portalCommandPaletteModal" tabindex="-1"
+     aria-labelledby="portalCommandPaletteLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable mt-4 mt-md-5">
+        <div class="modal-content portal-cmd-content">
+            <h2 id="portalCommandPaletteLabel" class="visually-hidden">Быстрый поиск по порталу</h2>
+            <div class="portal-cmd-header">
+                <i class="bx bx-search portal-cmd-search-icon" aria-hidden="true"></i>
+                <input type="search"
+                       id="command-palette-input"
+                       class="form-control border-0 shadow-none portal-cmd-input"
+                       placeholder="Поиск по разделам меню, сотрудникам и приказам..."
+                       autocomplete="off"
+                       spellcheck="false"
+                       data-search-url="{% url 'customers_app:command_search_api' %}">
+                <kbd class="portal-kbd">ESC</kbd>
+            </div>
+            <div class="modal-body p-2">
+                <div id="command-palette-results" class="portal-cmd-results" role="listbox"
+                     aria-label="Результаты поиска"></div>
+            </div>
+            <div class="portal-cmd-footer">
+                <div class="d-flex flex-wrap gap-3 align-items-center">
+                    <span><kbd class="portal-kbd">↑</kbd><kbd class="portal-kbd">↓</kbd> навигация</span>
+                    <span><kbd class="portal-kbd">Enter</kbd> открыть</span>
+                    <span><kbd class="portal-kbd">Esc</kbd> закрыть</span>
+                </div>
+                <span class="text-muted small d-none d-sm-inline">BARKOL Command Palette</span>
+            </div>
+        </div>
+    </div>
+</div>
