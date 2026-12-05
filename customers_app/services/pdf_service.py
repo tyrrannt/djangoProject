@@ -30,34 +30,32 @@ from reportlab.platypus import (
 
 from customers_app.models import DataBaseUser
 
-# Регистрация кириллических шрифтов DejaVuSans
-FONT_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-FONT_BOLD_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+# Регистрация кириллических шрифтов (Linux DejaVuSans + Windows Arial/Calibri)
+FONT_CANDIDATES = [
+    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+    ("/usr/share/fonts/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"),
+    (r"C:\Windows\Fonts\arial.ttf", r"C:\Windows\Fonts\arialbd.ttf"),
+    (r"C:\Windows\Fonts\calibri.ttf", r"C:\Windows\Fonts\calibrib.ttf"),
+]
 
 _FONTS_INITIALIZED = False
 
 
 def register_dejavu_fonts() -> None:
-    """Выполняет регистрацию кириллических шрифтов DejaVuSans для ReportLab.
-
-    Проверяет наличие файлов шрифтов в операционной системе и регистрирует
-    их в реестре pdfmetrics, предотвращая повторную регистрацию.
-    """
+    """Выполняет регистрацию кириллических шрифтов для ReportLab (Linux и Windows)."""
     global _FONTS_INITIALIZED
     if _FONTS_INITIALIZED:
         return
 
-    if os.path.exists(FONT_PATH):
-        try:
-            pdfmetrics.registerFont(TTFont("DejaVuSans", FONT_PATH))
-        except Exception:
-            pass
-
-    if os.path.exists(FONT_BOLD_PATH):
-        try:
-            pdfmetrics.registerFont(TTFont("DejaVuSans-Bold", FONT_BOLD_PATH))
-        except Exception:
-            pass
+    for regular_path, bold_path in FONT_CANDIDATES:
+        if os.path.exists(regular_path):
+            try:
+                pdfmetrics.registerFont(TTFont("DejaVuSans", regular_path))
+                if os.path.exists(bold_path):
+                    pdfmetrics.registerFont(TTFont("DejaVuSans-Bold", bold_path))
+                break
+            except Exception:
+                continue
 
     _FONTS_INITIALIZED = True
 

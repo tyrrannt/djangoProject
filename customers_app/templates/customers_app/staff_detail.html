@@ -2,508 +2,799 @@
 {% load static %}
 {% load custom %}
 {% load widget_tweaks %}
+
+{% block title %}{{ title }}{% endblock %}
+
 {% block custom_css %}
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2/css/select2.css' %}"/>
-    <link rel="stylesheet"
-          href="{% static 'admin_templates/vendor/select2-bootstrap-theme/select2-bootstrap.min.css' %}"/>
-    <link rel="stylesheet"
-          href="{% static 'admin_templates/vendor/bootstrap-multiselect/css/bootstrap-multiselect.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/bootstrap-tagsinput/bootstrap-tagsinput.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/basic.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/dropzone.css' %}"/>
-{% endblock %}
-
-{% block custom_script %}
-    <script src="{% static 'admin_templates/vendor/bootstrap-tagsinput/bootstrap-tagsinput.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/select2/js/select2.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/bootstrapv5-multiselect/js/bootstrap-multiselect.js' %}"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            document.querySelectorAll('.toggle-password').forEach(button => {
-                button.addEventListener('click', function () {
-                    const targetId = this.dataset.target;
-                    const input = document.getElementById(targetId);
-                    if (input) {
-                        const type = input.getAttribute('type') === 'password' ? 'text' : 'password';
-                        input.setAttribute('type', type);
-                        const icon = this.querySelector('i');
-                        if (icon) {
-                            icon.classList.toggle('fa-eye');
-                            icon.classList.toggle('fa-eye-slash');
-                        }
-                    }
-                });
-            });
-        });
-    </script>
-{% endblock %}
-
-{% block title %}
-    {{ title }}
+<style>
+    .staff-hero-banner {
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(125deg, #001f36 0%, #003459 52%, #0d5c91 100%);
+        color: #ffffff;
+        border-radius: 16px;
+        box-shadow: 0 12px 32px rgba(0, 43, 73, 0.18);
+    }
+    .staff-hero-banner::before {
+        content: "";
+        position: absolute;
+        top: -80px;
+        right: -60px;
+        width: 320px;
+        height: 320px;
+        background: radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, rgba(56, 189, 248, 0) 70%);
+        pointer-events: none;
+    }
+    .staff-hero-banner::after {
+        content: "";
+        position: absolute;
+        bottom: -90px;
+        left: 28%;
+        width: 260px;
+        height: 260px;
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 70%);
+        pointer-events: none;
+    }
+    .staff-hero-inner {
+        position: relative;
+        z-index: 2;
+    }
+    .staff-avatar-box {
+        position: relative;
+        display: inline-block;
+    }
+    .staff-avatar-box img {
+        width: 118px;
+        height: 118px;
+        object-fit: cover;
+        border-radius: 16px;
+        border: 3px solid rgba(255, 255, 255, 0.45);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+        background: #0b2d48;
+    }
+    .staff-status-dot {
+        position: absolute;
+        bottom: -4px;
+        right: -4px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 3px solid #003459;
+    }
+    .staff-hero-name {
+        color: #ffffff !important;
+        font-size: 1.55rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+    }
+    .staff-hero-sub {
+        color: rgba(255, 255, 255, 0.85) !important;
+        font-size: 0.98rem;
+    }
+    .staff-glass-pill {
+        background: rgba(255, 255, 255, 0.13);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: #ffffff !important;
+        border-radius: 8px;
+        padding: 0.35rem 0.7rem;
+        font-size: 0.82rem;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        backdrop-filter: blur(6px);
+    }
+    .staff-hero-stats {
+        background: rgba(0, 15, 28, 0.25);
+        border-top: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 0 0 16px 16px;
+    }
+    .staff-stat-cell {
+        padding: 0.75rem 1rem;
+        border-right: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .staff-stat-cell:last-child {
+        border-right: 0;
+    }
+    .staff-stat-label {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: rgba(255, 255, 255, 0.65);
+    }
+    .staff-stat-value {
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: #ffffff;
+    }
+    .staff-btn-glass {
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        color: #ffffff !important;
+    }
+    .staff-btn-glass:hover {
+        background: rgba(255, 255, 255, 0.26);
+        color: #ffffff !important;
+    }
+    .staff-panel {
+        background: #ffffff;
+        border: 1px solid #e6ecf2;
+        border-radius: 14px;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        height: 100%;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .staff-panel:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(0, 43, 73, 0.08);
+    }
+    .staff-panel-head {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid #eef2f6;
+        background: linear-gradient(180deg, #fafcfe 0%, #f4f7fb 100%);
+        border-radius: 14px 14px 0 0;
+    }
+    .staff-icon-badge {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.15rem;
+        flex-shrink: 0;
+    }
+    .staff-kv-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        padding: 0.62rem 0;
+        border-bottom: 1px dashed #edf2f7;
+    }
+    .staff-kv-row:last-child {
+        border-bottom: 0;
+        padding-bottom: 0;
+    }
+    .staff-kv-label {
+        color: #64748b;
+        font-size: 0.85rem;
+        font-weight: 500;
+        flex: 0 0 42%;
+    }
+    .staff-kv-val {
+        color: #0f172a;
+        font-size: 0.92rem;
+        font-weight: 600;
+        text-align: right;
+        word-break: break-word;
+        flex: 1;
+    }
+    .btn-copy-mini {
+        border: 0;
+        background: transparent;
+        color: #94a3b8;
+        padding: 0 4px;
+        cursor: pointer;
+    }
+    .btn-copy-mini:hover {
+        color: #0d5c91;
+    }
+    .staff-copyable {
+        cursor: pointer;
+        border-radius: 6px;
+        padding: 2px 6px;
+        margin: -2px -6px;
+        transition: background-color 0.15s ease;
+    }
+    .staff-copyable:hover {
+        background-color: rgba(13, 92, 145, 0.08);
+    }
+    .staff-hero-copy {
+        cursor: pointer;
+        transition: opacity 0.15s ease;
+    }
+    .staff-hero-copy:hover {
+        opacity: 0.88;
+    }
+    #staff-copy-toast {
+        position: fixed;
+        bottom: 24px;
+        right: 24px;
+        z-index: 1080;
+        background: #002b49;
+        color: #ffffff;
+        padding: 0.65rem 1.1rem;
+        border-radius: 10px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+        font-size: 0.9rem;
+        display: none;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    @media (max-width: 767px) {
+        .staff-stat-cell {
+            border-right: 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .staff-stat-cell:last-child {
+            border-bottom: 0;
+        }
+    }
+    @media (max-width: 576px) {
+        .staff-kv-row {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.2rem;
+        }
+        .staff-kv-val {
+            text-align: left;
+        }
+    }
+</style>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="ecommerce-form action-buttons-fixed">
-        {% if pass_change %}
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                <strong>{{ pass_change }}</strong>.
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true"
-                        aria-label="Close"></button>
-            </div>
-        {% endif %}
-        <div class="row">
-            <div class="col">
-                <section class="card card-modern card-big-info">
-                    <div class="card-body">
-                        <div class="tabs-modern row" style="min-height: 490px;">
-                            <div class="col-lg-3 col-xl-2 mb-4 mb-lg-0">
-                                <div class="nav flex-column nav-tabs-modern" id="tab" role="tablist"
-                                     aria-orientation="vertical">
-                                    <div class="thumb-info mb-3">
-                                        {% if object.avatar %}
-                                            <img src="{{ object.avatar.url }}?v={{ object.updated_at.timestamp }}"
-                                                 class="rounded img-fluid"
-                                                 alt="{{ object.username }}">
-                                        {% else %}
-                                            <img src="{% static 'admin_templates/img/!logged-user.jpg' %}"
-                                                 class="rounded img-fluid"
-                                                 alt="{{ object.username }}">
-                                        {% endif %}
-                                    <div class="thumb-info-title">
-                                                <span class="thumb-info-inner d-block text-truncate">Возраст: {{ birthday_difference }}</span>
-                                                <span class="thumb-info-type">Стаж: {{ employment_difference }}</span>
-                                            </div>
-                                    </div>
-                                    <!-- Навигация по вкладкам -->
-                                    <a class="nav-link active" id="general-tab" data-bs-toggle="pill"
-                                       data-bs-target="#general" role="tab" aria-controls="general"
-                                       aria-selected="true">
-                                        <i class="bx bx-cog me-2"></i> Личные данные
-                                    </a>
-                                    <a class="nav-link" id="usage-restriction-tab" data-bs-toggle="pill"
-                                       data-bs-target="#usage-restriction" role="tab"
-                                       aria-controls="usage-restriction" aria-selected="false">
-                                        <i class="bx bx-block me-2"></i> Контактные данные
-                                    </a>
-                                    <a class="nav-link" id="personal-profile-tab" data-bs-toggle="pill"
-                                       data-bs-target="#personal-profile" role="tab"
-                                       aria-controls="personal-profile" aria-selected="false">
-                                        <i class="bx bxs-user-check me-2"></i> Личный профиль
-                                    </a>
-                                    <a class="nav-link" id="usage-limits-tab" data-bs-toggle="pill"
-                                       data-bs-target="#usage-limits" role="tab" aria-controls="usage-limits"
-                                       aria-selected="false">
-                                        <i class="bx bxs-buildings me-2"></i> Рабочий профиль
-                                    </a>
-                                    <a class="nav-link" id="maintenance-tab" data-bs-toggle="pill"
-                                       data-bs-target="#maintenance" role="tab" aria-controls="maintenance"
-                                       aria-selected="false">
-                                        <i class="bx bx-wrench me-2"></i> Квалификация ТО ВС
-                                    </a>
-                                </div>
-
-                            </div>
-                            <div class="col-lg-9 col-xl-10">
-                                <div class="tab-content" id="tabContent">
-                                    <!-- ВКЛАДКА 1: ЛИЧНЫЕ ДАННЫЕ -->
-                                    <div class="tab-pane fade show active" id="general" role="tabpanel"
-                                         aria-labelledby="general-tab">
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Фамилия</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       value="{{ object.last_name|empty_item }}" name="last_name"
-                                                       id="id_last_name"/>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Имя</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       value="{{ object.first_name|empty_item }}" name="first_name"
-                                                       id="id_first_name"/>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Отчество</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       value="{{ object.surname|empty_item }}" name="surname"
-                                                       id="id_surname"/>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">День
-                                                рождения</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       name="birthday" id="id_birthday"
-                                                       placeholder="Данные отсутствуют..."
-                                                       value="{{ object.birthday|empty_item }}"/>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Пол</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       name="gender" id="id_gender"
-                                                       value="{{ object.get_gender_display|empty_item }}"
-                                                       placeholder="Данные отсутствуют..."/>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Код
-                                                привязки Telegram</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       name="person_ref_key" id="id_person_ref_key"
-                                                       value="{{ object.person_ref_key }}"
-                                                       placeholder="Данные отсутствуют..."/>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- ВКЛАДКА 2: КОНТАКТНЫЕ ДАННЫЕ -->
-                                    <div class="tab-pane fade" id="usage-restriction" role="tabpanel"
-                                         aria-labelledby="usage-restriction-tab">
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Тип
-                                                пользователя</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       name="type_users" id="id_type_users"
-                                                       value="{{ object.get_type_users_display|empty_item }}"
-                                                       placeholder="Данные отсутствуют..."/>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Адрес</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                    <textarea type="text" class="form-control form-control-modern"
-                                                              disabled name="address" id="id_address"
-                                                              rows="3"
-                                                              style="resize: none;">{{ object.address|empty_item }}
-                                                    </textarea>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Email</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <div class="input-group">
-                                                    <input type="email" class="form-control form-control-modern" disabled
-                                                           name="email" id="id_email"
-                                                           value="{{ object.email|empty_item }}"/>
-                                                    {% if user|has_group:"password" or user.is_superuser or user|has_group:"Администраторы почты" or user|has_group:"ИТ" or user|has_group:"IT" %}
-                                                        {% if object.email %}
-                                                            <a href="{% url 'mailbox_app:kerio_admin_users' %}?q={{ object.email }}"
-                                                               class="btn btn-outline-primary d-flex align-items-center"
-                                                               title="Перейти к управлению ящиком Kerio Connect">
-                                                                <i class="bx bx-envelope me-1"></i> <span class="d-none d-sm-inline">Почта Kerio</span>
-                                                            </a>
-                                                        {% else %}
-                                                            <a href="{% url 'mailbox_app:kerio_admin_user_create' %}?user={{ object.pk }}"
-                                                               class="btn btn-primary d-flex align-items-center"
-                                                               title="Создать почтовый ящик сотрудника">
-                                                                <i class="bx bx-plus me-1"></i> <span class="d-none d-sm-inline">Создать ящик</span>
-                                                            </a>
-                                                        {% endif %}
-                                                    {% endif %}
-                                                </div>
-                                            </div>
-                                        </div>
-                                        {% if user|has_group:"password" %}
-                                            <div class="form-group row align-items-center pb-3">
-                                                <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Логин:</label>
-                                                <div class="col-lg-7 col-xl-6">
-                                                    <input type="text" class="form-control form-control-modern" disabled
-                                                           name="username" id="id_username"
-                                                           value="{{ object.username }}"/>
-                                                </div>
-                                            </div>
-                                            <div class="form-group row align-items-center pb-3">
-                                                <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Внутренний
-                                                    пароль:</label>
-                                                <div class="col-lg-7 col-xl-6">
-                                                    <div class="input-group">
-                                                        <input type="password" class="form-control form-control-modern"
-                                                               disabled
-                                                               name="work_email_password" id="id_work_email_password"
-                                                               value="{{ object.user_work_profile.work_email_password|empty_item }}"/>
-                                                        <button class="btn btn-outline-secondary toggle-password"
-                                                                type="button" data-target="id_work_email_password">
-                                                            <i class="fas fa-eye"></i>
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="form-group row align-items-center pb-3">
-                                                <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Внешний
-                                                    пароль:</label>
-                                                <div class="col-lg-7 col-xl-6">
-                                                    <div class="input-group">
-                                                        <input type="password" class="form-control form-control-modern"
-                                                               disabled
-                                                               name="work_application_password"
-                                                               id="id_work_application_password"
-                                                               value="{{ object.user_work_profile.work_application_password|empty_item }}"/>
-                                                        <button class="btn btn-outline-secondary toggle-password"
-                                                                type="button"
-                                                                data-target="id_work_application_password">
-                                                            <i class="fas fa-eye"></i>
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        {% endif %}
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Номер
-                                                телефона</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       name="personal_phone" id="id_personal_phone"
-                                                       value="{{ object.personal_phone|empty_item }}"/>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- ВКЛАДКА 3: ЛИЧНЫЙ ПРОФИЛЬ -->
-                                    <div class="tab-pane fade" id="personal-profile" role="tabpanel"
-                                         aria-labelledby="personal-profile-tab">
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Гражданство</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       name="citizenship" id="id_citizenship"
-                                                       value="{{ object.user_profile.citizenship|empty_item }}"
-                                                       placeholder="Данные отсутствуют..."/>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Паспорт</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                    <textarea type="text" class="form-control form-control-modern"
-                                                              disabled name="passport" rows="4"
-                                                              id="id_passport"
-                                                              style="resize: none;">{{ object.user_profile.passport|empty_item }}</textarea>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">СНИЛС</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       name="snils" id="id_snils"
-                                                       value="{{ object.user_profile.snils|empty_item }}"
-                                                       placeholder="Данные отсутствуют..."/>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Полис
-                                                ОМС</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       name="oms" id="id_oms"
-                                                       value="{{ object.user_profile.oms|empty_item }}"/>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">ИНН</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       name="inn" id="id_inn"
-                                                       value="{{ object.user_profile.inn|empty_item }}"/>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- ВКЛАДКА 4: РАБОЧИЙ ПРОФИЛЬ -->
-                                    <div class="tab-pane fade" id="usage-limits" role="tabpanel"
-                                         aria-labelledby="usage-limits-tab">
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Дата
-                                                приема на работу</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       name="date_of_employment" id="id_date_of_employment"
-                                                       value="{{ object.user_work_profile.date_of_employment|empty_item }}"
-                                                       placeholder="Данные отсутствуют..."/>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Подразделение</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       name="divisions" id="id_divisions"
-                                                       value="{{ object.user_work_profile.divisions|empty_item }}"
-                                                       placeholder="Данные отсутствуют..."/>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Должность</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <div class="input-group">
-                                                    <input type="text" class="form-control form-control-modern" disabled
-                                                           name="job" id="id_job"
-                                                           value="{{ object.user_work_profile.job|empty_item }}"
-                                                           placeholder="Данные отсутствуют..."/>
-                                                    {% if perms.customers_app.change_jobs or user.is_superuser %}
-                                                        {% if object.user_work_profile.job %}
-                                                            <a href="{% url 'customers_app:jobs_update' object.user_work_profile.job.pk %}"
-                                                               class="btn btn-outline-secondary edit-icon-link">
-                                                                <i class='bx bxs-edit h4 mb-0'></i>
-                                                            </a>
-                                                        {% endif %}
-                                                    {% endif %}
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Внутренний
-                                                номер телефона</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       name="internal_phone" id="id_internal_phone"
-                                                       value="{{ object.user_work_profile.internal_phone|empty_item }}"/>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Время
-                                                прихода</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="time" class="form-control form-control-modern" disabled
-                                                       name="personal_work_schedule_start"
-                                                       id="id_personal_work_schedule_start"
-                                                       value="{{ object.user_work_profile.personal_work_schedule_start|time:"H:i" }}"/>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Время
-                                                ухода</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="time" class="form-control form-control-modern" disabled
-                                                       name="personal_work_schedule_end"
-                                                       id="id_personal_work_schedule_end"
-                                                       value="{{ object.user_work_profile.personal_work_schedule_end|time:"H:i" }}"/>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Права
-                                                доступа</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       name="user_access" id="id_user_access"
-                                                       value="{{ object.user_access.name }}"/>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- ВКЛАДКА 5: КВАЛИФИКАЦИЯ ТО ВС (ФАП-145 / ФАП-147) -->
-                                    <div class="tab-pane fade" id="maintenance" role="tabpanel"
-                                         aria-labelledby="maintenance-tab">
-                                        <div class="form-group row align-items-center pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold">Свидетельство специалиста по ТО ВС</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                <input type="text" class="form-control form-control-modern" disabled
-                                                       name="maintenance_staff_certificate" id="id_maintenance_staff_certificate"
-                                                       value="{{ object.maintenance_staff_certificate|empty_item }}"/>
-                                            </div>
-                                        </div>
-                                        <div class="form-group row align-items-start pb-3">
-                                            <label class="col-lg-5 col-xl-3 control-label text-lg-end mb-2 mb-lg-0 fw-semibold pt-1">Типы ВС по свидетельству</label>
-                                            <div class="col-lg-7 col-xl-6">
-                                                {% if object.allowed_aircraft_types.exists %}
-                                                    <div class="d-flex flex-wrap gap-2 pt-1">
-                                                        {% for ac in object.allowed_aircraft_types.all %}
-                                                            <span class="badge badge-primary px-3 py-2 text-2 font-weight-semibold">
-                                                                <i class="bx bxs-plane-alt me-1"></i>{{ ac.type_property }}
-                                                            </span>
-                                                        {% endfor %}
-                                                    </div>
-                                                {% else %}
-                                                    <input type="text" class="form-control form-control-modern" disabled
-                                                           value="Данные отсутствуют..."/>
-                                                {% endif %}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-            </div>
+<div class="container-fluid px-0">
+    {% if pass_change %}
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <strong>{{ pass_change }}</strong>.
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true" aria-label="Close"></button>
         </div>
-        <div class="row action-buttons mt-3 g-2">
-            {% if user.is_staff or user.is_superuser %}
-                <div class="col-12 col-md-auto">
-                    <a href="{% url 'customers_app:staff_update' object.pk %}"
-                       class="btn btn-outline-success btn-px-4 py-3 d-flex align-items-center justify-content-center font-weight-semibold line-height-1 w-100">
-                        <i class="bx bx-edit text-4 me-2"></i> Изменить
-                    </a>
-                </div>
-            {% endif %}
+    {% endif %}
 
-            {% if user|has_group:"password" %}
-                <div class="col-12 col-md-auto">
-                    <a href="{% url 'customers_app:staff' object.pk %}?update=0"
-                       class="btn btn-outline-success btn-px-4 py-3 d-flex align-items-center justify-content-center font-weight-semibold line-height-1 w-100">
-                        <i class="bx bx-key text-4 me-2"></i> Изменить пароль
-                    </a>
+    <!-- Корпоративная шапка профиля -->
+    <div class="staff-hero-banner mb-4">
+        <div class="staff-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col-auto">
+                    <div class="staff-avatar-box">
+                        {% if object.avatar %}
+                            <img src="{{ object.avatar.url }}?v={{ object.updated_at.timestamp }}" alt="{{ object.username }}">
+                        {% else %}
+                            <img src="{% static 'admin_templates/img/!logged-user.jpg' %}" alt="{{ object.username }}">
+                        {% endif %}
+                        <span class="staff-status-dot {% if object.is_active %}bg-success{% else %}bg-danger{% endif %}"
+                              title="{% if object.is_active %}Активен{% else %}Уволен{% endif %}"></span>
+                    </div>
                 </div>
-                <div class="col-12 col-md-auto">
-                    <a href="{% url 'customers_app:generate_employee_file' object.pk %}"
-                       target="_blank"
-                       class="btn btn-outline-info btn-px-4 py-3 d-flex align-items-center justify-content-center font-weight-semibold line-height-1 w-100">
-                        <i class="bx bx-printer text-4 me-2"></i> Данные для печати
-                    </a>
+                <div class="col">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <h3 class="staff-hero-name staff-hero-copy mb-0"
+                            data-copy-text="{{ object.last_name }} {{ object.first_name }} {{ object.surname }}"
+                            title="Нажмите, чтобы скопировать ФИО">
+                            {{ object.last_name }} {{ object.first_name }} {{ object.surname }}
+                        </h3>
+                        {% if object.is_active %}
+                            <span class="badge bg-success px-2 py-1">Активен</span>
+                        {% else %}
+                            <span class="badge bg-danger px-2 py-1">
+                                Уволен{% if object.user_work_profile.date_of_dismissal %} ({{ object.user_work_profile.date_of_dismissal|date:"d.m.Y" }}){% endif %}
+                            </span>
+                        {% endif %}
+                    </div>
+                    <div class="staff-hero-sub mb-3">
+                        <i class="bx bx-briefcase-alt-2 me-1"></i>
+                        {{ object.user_work_profile.job|default:"Должность не указана" }}
+                        {% if object.user_work_profile.divisions %}
+                            <span class="mx-2 opacity-50">|</span>
+                            <i class="bx bx-building me-1"></i>{{ object.user_work_profile.divisions }}
+                        {% endif %}
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% if object.service_number %}
+                            <span class="staff-glass-pill staff-hero-copy"
+                                  data-copy-text="{{ object.service_number }}"
+                                  title="Нажмите, чтобы скопировать табельный номер">
+                                <i class="bx bx-hash"></i>Таб. № {{ object.service_number }}
+                            </span>
+                        {% endif %}
+                        {% if object.email %}
+                            <a href="mailto:{{ object.email }}" class="staff-glass-pill text-decoration-none">
+                                <i class="bx bx-envelope"></i>{{ object.email }}
+                            </a>
+                        {% endif %}
+                        {% if object.personal_phone %}
+                            <a href="tel:{{ object.personal_phone }}" class="staff-glass-pill text-decoration-none">
+                                <i class="bx bx-phone"></i>{{ object.personal_phone }}
+                            </a>
+                        {% endif %}
+                        {% if object.user_work_profile.internal_phone %}
+                            <span class="staff-glass-pill"><i class="bx bx-phone-call"></i>Вн. {{ object.user_work_profile.internal_phone }}</span>
+                        {% endif %}
+                    </div>
                 </div>
-            {% endif %}
-
-            {% if user|has_group:"password" or user.is_superuser or user|has_group:"Администраторы почты" or user|has_group:"ИТ" or user|has_group:"IT" %}
-                <div class="col-12 col-md-auto">
-                    {% if object.email %}
-                        <a href="{% url 'mailbox_app:kerio_admin_users' %}?q={{ object.email }}"
-                           class="btn btn-outline-primary btn-px-4 py-3 d-flex align-items-center justify-content-center font-weight-semibold line-height-1 w-100">
-                            <i class="bx bx-envelope text-4 me-2"></i> Корпоративная почта
-                        </a>
-                    {% else %}
-                        <a href="{% url 'mailbox_app:kerio_admin_user_create' %}?user={{ object.pk }}"
-                           class="btn btn-outline-primary btn-px-4 py-3 d-flex align-items-center justify-content-center font-weight-semibold line-height-1 w-100">
-                            <i class="bx bx-envelope text-4 me-2"></i> Корпоративная почта
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    {% if user.is_staff or user.is_superuser %}
+                        <a href="{% url 'customers_app:staff_update' object.pk %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                            <i class="bx bx-edit me-1"></i> Изменить
                         </a>
                     {% endif %}
-                </div>
-            {% endif %}
-
-            <div class="col-12 col-md-auto">
-                <a href="{% url 'customers_app:generate_config_file' %}"
-                   class="btn btn-outline-info btn-px-4 py-3 d-flex align-items-center justify-content-center font-weight-semibold line-height-1 w-100">
-                    <i class="bx bx-download text-4 me-2"></i> Скачать конфигурацию
-                </a>
-            </div>
-
-            <div class="col-12 col-md-auto">
-                <a href="{% url 'customers_app:avatar_update' object.pk %}"
-                   class="btn btn-outline-success btn-px-4 py-3 d-flex align-items-center justify-content-center font-weight-semibold line-height-1 w-100">
-                    <i class="bx bx-image text-4 me-2"></i> Изменить фото
-                </a>
-            </div>
-
-            <div class="col-12 col-md-auto">
-                <a href="{% url 'customers_app:passphrase_update' object.pk %}"
-                   class="btn btn-outline-success btn-px-4 py-3 d-flex align-items-center justify-content-center font-weight-semibold line-height-1 w-100">
-                    <i class="bx bx-lock text-4 me-2"></i> Кодовое слово
-                </a>
-            </div>
-
-                <div class="col-12 col-md-auto">
-                    <a href="{% url 'customers_app:staff_list' %}"
-                       class="btn btn-outline-dark btn-px-4 py-3 d-flex align-items-center justify-content-center font-weight-semibold line-height-1 w-100">
-                        <i class='bx bx-log-out-circle text-4 me-2'></i> Закрыть
+                    {% if user|has_group:"password" %}
+                        <a href="{% url 'customers_app:staff' object.pk %}?update=0" class="btn staff-btn-glass btn-sm px-3 py-2">
+                            <i class="bx bx-key me-1"></i> Пароль
+                        </a>
+                        <a href="{% url 'customers_app:generate_employee_file' object.pk %}" target="_blank" class="btn staff-btn-glass btn-sm px-3 py-2">
+                            <i class="bx bx-printer me-1"></i> Печать
+                        </a>
+                    {% endif %}
+                    <a href="{% url 'customers_app:staff_list' %}" class="btn staff-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i> К списку
                     </a>
+                </div>
+            </div>
+        </div>
+        <div class="staff-hero-inner staff-hero-stats">
+            <div class="row g-0">
+                <div class="col-6 col-md-3 staff-stat-cell">
+                    <div class="staff-stat-label">Возраст</div>
+                    <div class="staff-stat-value">{{ birthday_difference|default:"—" }}</div>
+                </div>
+                <div class="col-6 col-md-3 staff-stat-cell">
+                    <div class="staff-stat-label">Стаж в компании</div>
+                    <div class="staff-stat-value">
+                        {{ employment_difference|default:"—" }}
+                        {% if object.user_work_profile.seniority_start_date %}
+                            <span class="badge bg-info text-dark ms-1" style="font-size: 10px;">
+                                с {{ object.user_work_profile.seniority_start_date|date:"d.m.Y" }}
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-6 col-md-3 staff-stat-cell">
+                    <div class="staff-stat-label">Трудовой договор</div>
+                    <div class="staff-stat-value">
+                        {% if object.employment_contract or object.employment_contract_date %}
+                            № {{ object.employment_contract|default:"б/н" }}
+                            {% if object.employment_contract_date %}от {{ object.employment_contract_date|date:"d.m.Y" }}{% endif %}
+                        {% else %}—{% endif %}
+                    </div>
+                </div>
+                <div class="col-6 col-md-3 staff-stat-cell">
+                    <div class="staff-stat-label">График работы</div>
+                    <div class="staff-stat-value">
+                        {{ object.user_work_profile.personal_work_schedule_start|time:"H:i"|default:"—" }} — {{ object.user_work_profile.personal_work_schedule_end|time:"H:i"|default:"—" }}
+                    </div>
                 </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+
+    <!-- Сетка информационных панелей -->
+    <div class="row g-3 mb-4">
+        <!-- 1. Личные и контактные данные -->
+        <div class="col-12 col-lg-6">
+            <div class="staff-panel">
+                <div class="staff-panel-head">
+                    <span class="staff-icon-badge bg-primary bg-opacity-10 text-primary">
+                        <i class="bx bx-user"></i>
+                    </span>
+                    <div>
+                        <h6 class="fw-bold text-dark mb-0">Личные и контактные данные</h6>
+                        <div class="small text-muted">Основные анкетные сведения и связь</div>
+                    </div>
+                </div>
+                <div class="p-3 px-4">
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Дата рождения</span>
+                        <span class="staff-kv-val">{% if object.birthday %}{{ object.birthday|date:"d.m.Y" }}{% else %}—{% endif %}</span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Пол</span>
+                        <span class="staff-kv-val">{{ object.get_gender_display|default:"—" }}</span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Тип пользователя</span>
+                        <span class="staff-kv-val">{{ object.get_type_users_display|default:"—" }}</span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Email</span>
+                        <span class="staff-kv-val">
+                            {% if object.email %}
+                                <a href="mailto:{{ object.email }}" class="text-decoration-none">{{ object.email }}</a>
+                                <button type="button" class="btn-copy-mini" data-copy="{{ object.email }}" title="Скопировать">
+                                    <i class="bx bx-copy"></i>
+                                </button>
+                            {% else %}—{% endif %}
+                            {% if user|has_group:"password" or user.is_superuser or user|has_group:"Администраторы почты" or user|has_group:"ИТ" or user|has_group:"IT" %}
+                                {% if object.email %}
+                                    <a href="{% url 'mailbox_app:kerio_admin_users' %}?q={{ object.email }}"
+                                       class="btn btn-xs btn-outline-primary ms-2 py-0 px-2"
+                                       title="Перейти к управлению ящиком Kerio Connect">
+                                        <i class="bx bx-envelope me-1"></i>Kerio
+                                    </a>
+                                {% else %}
+                                    <a href="{% url 'mailbox_app:kerio_admin_user_create' %}?user={{ object.pk }}"
+                                       class="btn btn-xs btn-primary ms-2 py-0 px-2"
+                                       title="Создать почтовый ящик сотрудника">
+                                        <i class="bx bx-plus me-1"></i>Создать ящик
+                                    </a>
+                                {% endif %}
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Личный телефон</span>
+                        <span class="staff-kv-val">
+                            {% if object.personal_phone %}
+                                <a href="tel:{{ object.personal_phone }}" class="text-decoration-none">{{ object.personal_phone }}</a>
+                                <button type="button" class="btn-copy-mini" data-copy="{{ object.personal_phone }}" title="Скопировать">
+                                    <i class="bx bx-copy"></i>
+                                </button>
+                            {% else %}—{% endif %}
+                        </span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Внутренний телефон</span>
+                        <span class="staff-kv-val">{{ object.user_work_profile.internal_phone|empty_item }}</span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Адрес</span>
+                        <span class="staff-kv-val">{{ object.address|empty_item }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Трудовая деятельность -->
+        <div class="col-12 col-lg-6">
+            <div class="staff-panel">
+                <div class="staff-panel-head">
+                    <span class="staff-icon-badge bg-info bg-opacity-10 text-info">
+                        <i class="bx bxs-buildings"></i>
+                    </span>
+                    <div>
+                        <h6 class="fw-bold text-dark mb-0">Трудовая деятельность</h6>
+                        <div class="small text-muted">Должность, стаж, договор и статус</div>
+                    </div>
+                </div>
+                <div class="p-3 px-4">
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Подразделение</span>
+                        <span class="staff-kv-val">{{ object.user_work_profile.divisions|empty_item }}</span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Должность</span>
+                        <span class="staff-kv-val">
+                            {{ object.user_work_profile.job|empty_item }}
+                            {% if perms.customers_app.change_jobs or user.is_superuser %}
+                                {% if object.user_work_profile.job %}
+                                    <a href="{% url 'customers_app:jobs_update' object.user_work_profile.job.pk %}"
+                                       class="btn btn-xs btn-outline-secondary ms-2 py-0 px-2"
+                                       title="Редактировать должность">
+                                        <i class="bx bx-edit-alt"></i>
+                                    </a>
+                                {% endif %}
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Дата приёма на работу</span>
+                        <span class="staff-kv-val">
+                            {% if object.user_work_profile.date_of_employment %}
+                                {{ object.user_work_profile.date_of_employment|date:"d.m.Y" }}
+                            {% else %}—{% endif %}
+                        </span>
+                    </div>
+                    {% if object.user_work_profile.seniority_start_date %}
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Дата начала стажа (для приказов)</span>
+                        <span class="staff-kv-val text-primary">
+                            {{ object.user_work_profile.seniority_start_date|date:"d.m.Y" }}
+                        </span>
+                    </div>
+                    {% endif %}
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Дата увольнения</span>
+                        <span class="staff-kv-val {% if object.user_work_profile.date_of_dismissal %}text-danger{% endif %}">
+                            {% if object.user_work_profile.date_of_dismissal %}
+                                {{ object.user_work_profile.date_of_dismissal|date:"d.m.Y" }}
+                            {% else %}—{% endif %}
+                        </span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Трудовой договор</span>
+                        <span class="staff-kv-val">
+                            {% if object.employment_contract or object.employment_contract_date %}
+                                № {{ object.employment_contract|default:"б/н" }}
+                                {% if object.employment_contract_date %}от {{ object.employment_contract_date|date:"d.m.Y" }}{% endif %}
+                            {% else %}—{% endif %}
+                        </span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">График работы</span>
+                        <span class="staff-kv-val">
+                            {{ object.user_work_profile.personal_work_schedule_start|time:"H:i"|default:"—" }} — {{ object.user_work_profile.personal_work_schedule_end|time:"H:i"|default:"—" }}
+                        </span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Права доступа</span>
+                        <span class="staff-kv-val">{{ object.user_access.name|default:"—" }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Документы (личный профиль) -->
+        <div class="col-12 col-lg-6">
+            <div class="staff-panel">
+                <div class="staff-panel-head">
+                    <span class="staff-icon-badge bg-success bg-opacity-10 text-success">
+                        <i class="bx bxs-id-card"></i>
+                    </span>
+                    <div>
+                        <h6 class="fw-bold text-dark mb-0">Документы (личный профиль)</h6>
+                        <div class="small text-muted">Паспортные и налоговые реквизиты</div>
+                    </div>
+                </div>
+                <div class="p-3 px-4">
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Гражданство</span>
+                        <span class="staff-kv-val">{{ object.user_profile.citizenship|empty_item }}</span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Паспорт</span>
+                        <span class="staff-kv-val">{{ object.user_profile.passport|empty_item }}</span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">СНИЛС</span>
+                        <span class="staff-kv-val font-monospace">
+                            {{ object.user_profile.snils|empty_item }}
+                            {% if object.user_profile.snils %}
+                                <button type="button" class="btn-copy-mini" data-copy="{{ object.user_profile.snils }}" title="Скопировать">
+                                    <i class="bx bx-copy"></i>
+                                </button>
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Полис ОМС</span>
+                        <span class="staff-kv-val font-monospace">
+                            {{ object.user_profile.oms|empty_item }}
+                            {% if object.user_profile.oms %}
+                                <button type="button" class="btn-copy-mini" data-copy="{{ object.user_profile.oms }}" title="Скопировать">
+                                    <i class="bx bx-copy"></i>
+                                </button>
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">ИНН</span>
+                        <span class="staff-kv-val font-monospace">
+                            {{ object.user_profile.inn|empty_item }}
+                            {% if object.user_profile.inn %}
+                                <button type="button" class="btn-copy-mini" data-copy="{{ object.user_profile.inn }}" title="Скопировать">
+                                    <i class="bx bx-copy"></i>
+                                </button>
+                            {% endif %}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Квалификация ТО ВС и Учётные данные -->
+        <div class="col-12 col-lg-6">
+            <div class="staff-panel">
+                <div class="staff-panel-head">
+                    <span class="staff-icon-badge bg-warning bg-opacity-10 text-warning">
+                        <i class="bx bx-wrench"></i>
+                    </span>
+                    <div>
+                        <h6 class="fw-bold text-dark mb-0">
+                            Квалификация ТО ВС{% if user|has_group:"password" %} и учётные данные{% endif %}
+                        </h6>
+                        <div class="small text-muted">Допуски ФАП-145/147{% if user|has_group:"password" %} и пароли доступа{% endif %}</div>
+                    </div>
+                </div>
+                <div class="p-3 px-4">
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Свидетельство ТО ВС</span>
+                        <span class="staff-kv-val">{{ object.maintenance_staff_certificate|empty_item }}</span>
+                    </div>
+                    <div class="staff-kv-row">
+                        <span class="staff-kv-label">Типы ВС по свидетельству</span>
+                        <span class="staff-kv-val">
+                            {% if object.allowed_aircraft_types.exists %}
+                                <div class="d-flex flex-wrap gap-1 justify-content-end">
+                                    {% for ac in object.allowed_aircraft_types.all %}
+                                        <span class="badge bg-primary"><i class="bx bxs-plane-alt me-1"></i>{{ ac.type_property }}</span>
+                                    {% endfor %}
+                                </div>
+                            {% else %}—{% endif %}
+                        </span>
+                    </div>
+
+                    {% if user|has_group:"password" %}
+                        <hr class="my-2">
+                        <div class="staff-kv-row">
+                            <span class="staff-kv-label">Логин</span>
+                            <span class="staff-kv-val font-monospace">
+                                {{ object.username }}
+                                <button type="button" class="btn-copy-mini" data-copy="{{ object.username }}" title="Скопировать">
+                                    <i class="bx bx-copy"></i>
+                                </button>
+                            </span>
+                        </div>
+                        <div class="staff-kv-row">
+                            <span class="staff-kv-label">Внутренний пароль</span>
+                            <span class="staff-kv-val">
+                                <div class="input-group input-group-sm justify-content-end">
+                                    <input type="password" class="form-control text-end" style="max-width: 180px;"
+                                           disabled id="id_work_email_password"
+                                           value="{{ object.user_work_profile.work_email_password|empty_item }}"/>
+                                    <button class="btn btn-outline-secondary toggle-password" type="button" data-target="id_work_email_password" title="Показать/скрыть">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-outline-primary copy-input-btn" type="button" data-target="id_work_email_password" title="Скопировать пароль">
+                                        <i class="bx bx-copy"></i>
+                                    </button>
+                                </div>
+                            </span>
+                        </div>
+                        <div class="staff-kv-row">
+                            <span class="staff-kv-label">Внешний пароль</span>
+                            <span class="staff-kv-val">
+                                <div class="input-group input-group-sm justify-content-end">
+                                    <input type="password" class="form-control text-end" style="max-width: 180px;"
+                                           disabled id="id_work_application_password"
+                                           value="{{ object.user_work_profile.work_application_password|empty_item }}"/>
+                                    <button class="btn btn-outline-secondary toggle-password" type="button" data-target="id_work_application_password" title="Показать/скрыть">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-outline-primary copy-input-btn" type="button" data-target="id_work_application_password" title="Скопировать пароль">
+                                        <i class="bx bx-copy"></i>
+                                    </button>
+                                </div>
+                            </span>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Нижняя панель дополнительных действий -->
+    <div class="staff-panel mb-4">
+        <div class="p-3 px-4 d-flex flex-wrap gap-2 align-items-center">
+            {% if user|has_group:"password" or user.is_superuser or user|has_group:"Администраторы почты" or user|has_group:"ИТ" or user|has_group:"IT" %}
+                {% if object.email %}
+                    <a href="{% url 'mailbox_app:kerio_admin_users' %}?q={{ object.email }}" class="btn btn-outline-primary">
+                        <i class="bx bx-envelope me-1"></i> Корпоративная почта
+                    </a>
+                {% else %}
+                    <a href="{% url 'mailbox_app:kerio_admin_user_create' %}?user={{ object.pk }}" class="btn btn-outline-primary">
+                        <i class="bx bx-envelope me-1"></i> Корпоративная почта
+                    </a>
+                {% endif %}
+            {% endif %}
+            <a href="{% url 'customers_app:generate_config_file' %}" class="btn btn-outline-info">
+                <i class="bx bx-download me-1"></i> Скачать конфигурацию
+            </a>
+            <a href="{% url 'customers_app:avatar_update' object.pk %}" class="btn btn-outline-success">
+                <i class="bx bx-image me-1"></i> Изменить фото
+            </a>
+            <a href="{% url 'customers_app:passphrase_update' object.pk %}" class="btn btn-outline-success">
+                <i class="bx bx-lock me-1"></i> Кодовое слово
+            </a>
+            <a href="{% url 'customers_app:staff_list' %}" class="btn btn-outline-dark ms-auto">
+                <i class="bx bx-log-out-circle me-1"></i> Закрыть
+            </a>
+        </div>
+    </div>
+</div>
+<div id="staff-copy-toast"><i class="bx bx-check-circle text-success fs-5"></i><span id="staff-copy-toast-text">Скопировано</span></div>
+{% endblock %}
+
+{% block custom_script %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.toggle-password').forEach(function (button) {
+            button.addEventListener('click', function () {
+                const input = document.getElementById(this.dataset.target);
+                if (!input) return;
+                input.setAttribute('type', input.getAttribute('type') === 'password' ? 'text' : 'password');
+                const icon = this.querySelector('i');
+                if (icon) {
+                    icon.classList.toggle('fa-eye');
+                    icon.classList.toggle('fa-eye-slash');
+                }
+            });
+        });
+
+        document.querySelectorAll('.btn-copy-mini').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                copyText(this.dataset.copy, this);
+            });
+        });
+
+        let toastTimer = null;
+        function showCopyToast(val) {
+            const toast = document.getElementById('staff-copy-toast');
+            const txt = document.getElementById('staff-copy-toast-text');
+            if (!toast || !txt) return;
+            const shortVal = val.length > 48 ? val.slice(0, 48) + '…' : val;
+            txt.textContent = 'Скопировано: ' + shortVal;
+            toast.style.display = 'flex';
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(function () {
+                toast.style.display = 'none';
+            }, 1600);
+        }
+
+        function fallbackCopy(text, cb) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            try {
+                if (document.execCommand('copy')) cb();
+            } catch (e) {}
+            document.body.removeChild(ta);
+        }
+
+        function copyText(text, iconBtn) {
+            const clean = (text || '').trim();
+            if (!clean || clean === '—' || clean === 'Данные отсутствуют...') return;
+
+            function onCopied() {
+                showCopyToast(clean);
+                if (iconBtn) {
+                    const icon = iconBtn.querySelector('i');
+                    if (icon) {
+                        const prevClass = icon.className;
+                        icon.className = 'bx bx-check text-success';
+                        setTimeout(function () { icon.className = prevClass; }, 1200);
+                    }
+                }
+            }
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(clean).then(onCopied).catch(function () {
+                    fallbackCopy(clean, onCopied);
+                });
+            } else {
+                fallbackCopy(clean, onCopied);
+            }
+        }
+
+        document.querySelectorAll('.copy-input-btn').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const input = document.getElementById(this.dataset.target);
+                if (input) copyText(input.value, this);
+            });
+        });
+
+        document.querySelectorAll('.staff-hero-copy').forEach(function (el) {
+            el.addEventListener('click', function (e) {
+                if (e.target.closest('a, button')) return;
+                copyText(this.dataset.copyText || this.textContent);
+            });
+        });
+
+        document.querySelectorAll('.staff-kv-val').forEach(function (el) {
+            if (el.querySelector('input')) return;
+            const raw = (el.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!raw || raw === '—' || raw === 'Данные отсутствуют...') return;
+            el.classList.add('staff-copyable');
+            if (!el.getAttribute('title')) {
+                el.setAttribute('title', 'Нажмите, чтобы скопировать');
+            }
+            el.addEventListener('click', function (e) {
+                if (e.target.closest('a, button, input')) return;
+                const clone = el.cloneNode(true);
+                clone.querySelectorAll('a.btn, button').forEach(function (n) { n.remove(); });
+                copyText(clone.textContent.replace(/\s+/g, ' ').trim());
+            });
+        });
+    });
+</script>
 {% endblock %}

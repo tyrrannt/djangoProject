@@ -117,69 +117,6 @@ class StaffSyncTests(TestCase):
         self.wp_existing.refresh_from_db()
         self.assertTrue(self.user_existing.is_active)
         self.assertIsNone(self.wp_existing.date_of_dismissal)
-
-    @patch("hrdepartment_app.services.celery_services.sync_identity_documents_with_diff")
-    @patch("hrdepartment_app.services.celery_services.sync_work_profiles_with_diff")
-    @patch("hrdepartment_app.services.celery_services.process_sync_database_users")
-    def test_full_sync_report_status_and_excel_export(
-        self,
-        mock_users_sync,
-        mock_wp_sync,
-        mock_docs_sync,
-    ) -> None:
-        """Полная синхронизация сохраняет diff-отчёт в кэш, отдаёт статус и выгружает .xlsx."""
-        mock_users_sync.return_value = {
-            "status": "success",
-            "created_users": 1,
-            "reactivated": 0,
-            "deactivated": 0,
-            "created_list": [{"full_name": "Новиков Н.Н.", "username": "0003_novikov_nn", "service_number": "003", "contract": "ТД-99"}],
-            "updated_list": [{"full_name": "Иванов И.И.", "fields": [{"label": "Телефон", "old": "—", "new": "+7999"}]}],
-            "deactivated_list": [],
-            "reactivated_list": [],
-        }
-        mock_wp_sync.return_value = {
-            "status": "success",
-            "updated": 1,
-            "created": 0,
-            "changes": [{"full_name": "Иванов И.И.", "fields": [{"label": "Должность", "old": "Инженер", "new": "Ведущий инженер"}]}],
-        }
-        mock_docs_sync.return_value = {"status": "success", "updated": 0, "changes": []}
-
-        cache.clear()
-        state = run_full_staff_sync("rep123")
-        self.assertEqual(state["status"], "finished")
-        self.assertEqual(state["summary"]["created"], 1)
-        self.assertEqual(state["summary"]["updated_work_profiles"], 1)
-
-        # Обычный пользователь (не is_staff) не имеет доступа к API синхронизации
-        self.client.force_login(self.user_existing)
-        self.assertEqual(
-            self.client.get(reverse("customers_app:staff_sync_status"), {"report_id": "rep123"}).status_code,
-            403,
-        )
-
-        # Сотрудник ОК (is_staff + view_databaseuser) видит кнопку, статус и скачивает .xlsx
-        self.user_existing.is_staff = True
-        self.user_existing.save(update_fields=["is_staff"])
-        self.user_existing.user_permissions.add(Permission.objects.get(codename="view_databaseuser"))
-        self.client.force_login(self.user_existing)
-
-        list_resp = self.client.get(reverse("customers_app:staff_list"))
-        self.assertEqual(list_resp.status_code, 200)
-        self.assertContains(list_resp, "btn-start-staff-sync")
-        self.assertNotContains(list_resp, "Скрыть уволенных")
-
-        status_resp = self.client.get(reverse("customers_app:staff_sync_status"), {"report_id": "rep123"})
-        self.assertEqual(status_resp.status_code, 200)
-        self.assertEqual(status_resp.json()["summary"]["created"], 1)
-
-        export_resp = self.client.get(reverse("customers_app:staff_sync_export"), {"report_id": "rep123"})
-        self.assertEqual(export_resp.status_code, 200)
-        wb = openpyxl.load_workbook(io.BytesIO(export_resp.content))
-        self.assertIn("Сводка", wb.sheetnames)
-        self.assertIn("Изменения", wb.sheetnames)
-        self.assertEqual(wb["Изменения"].cell(row=2, column=1).value, "Создан")
         self.assertEqual(self.user_existing.employment_contract, "ТД-10/20")
         self.assertEqual(self.user_existing.employment_contract_date, datetime.date(2020, 1, 10))
 
@@ -323,3 +260,70 @@ class StaffSyncTests(TestCase):
         self.assertIn("Сводка", wb.sheetnames)
         self.assertIn("Изменения", wb.sheetnames)
         self.assertEqual(wb["Изменения"].cell(row=2, column=1).value, "Создан")
+
+    def test_staff_list_dismissed_toggle_and_staff_detail_card(self) -> None:
+        """Переключатель уволенных работает только с правом change_databaseuser, а карточка показывает новые поля."""
+        wp_dism = DataBaseUserWorkProfile.objects.create(
+            ref_key="emp-dism-toggle",
+            date_of_employment=datetime.date(2015, 3, 1),
+            date_of_dismissal=datetime.date(2026, 10, 15),
+            seniority_start_date=datetime.date(2012, 1, 10),
+        )
+        dism_user = DataBaseUser.objects.create_user(
+            username="dism_toggle_u",
+            password="x",
+            last_name="Уволенов",
+            first_name="Тест",
+            ref_key="emp-dism-toggle",
+            user_work_profile=wp_dism,
+            employment_contract="ТД-777",
+            employment_contract_date=datetime.date(2015, 3, 1),
+            is_active=False,
+        )
+
+        self.user_existing.is_staff = True
+        self.user_existing.save(update_fields=["is_staff"])
+        self.user_existing.user_permissions.add(Permission.objects.get(codename="view_databaseuser"))
+        self.client.force_login(self.user_existing)
+
+        # Без change_databaseuser: тумблера нет, ?show_dismissed=1 игнорируется
+        html_no_perm = self.client.get(reverse("customers_app:staff_list"))
+        self.assertNotContains(html_no_perm, "Показывать уволенных")
+        ajax_no_perm = self.client.get(
+            reverse("customers_app:staff_list"),
+            {"show_dismissed": "1"},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        pks_no_perm = {r["pk"] for r in ajax_no_perm.json()["data"]}
+        self.assertNotIn(dism_user.pk, pks_no_perm)
+
+        # С change_databaseuser: тумблер есть, по умолчанию уволенный скрыт, с show_dismissed=1 виден
+        self.user_existing.user_permissions.add(Permission.objects.get(codename="change_databaseuser"))
+        self.client.force_login(self.user_existing)
+
+        html_with_perm = self.client.get(reverse("customers_app:staff_list"))
+        self.assertContains(html_with_perm, "toggle-show-dismissed")
+
+        ajax_default = self.client.get(
+            reverse("customers_app:staff_list"),
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertNotIn(dism_user.pk, {r["pk"] for r in ajax_default.json()["data"]})
+
+        ajax_shown = self.client.get(
+            reverse("customers_app:staff_list"),
+            {"show_dismissed": "1"},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        by_pk = {r["pk"]: r for r in ajax_shown.json()["data"]}
+        self.assertIn(dism_user.pk, by_pk)
+        self.assertFalse(by_pk[dism_user.pk]["is_active"])
+        self.assertEqual(by_pk[dism_user.pk]["date_of_dismissal"], "15.10.2026")
+
+        # Карточка сотрудника отображает новые поля и скрывает пароли без группы password
+        detail_resp = self.client.get(reverse("customers_app:staff", kwargs={"pk": dism_user.pk}))
+        self.assertEqual(detail_resp.status_code, 200)
+        self.assertContains(detail_resp, "15.10.2026")
+        self.assertContains(detail_resp, "ТД-777")
+        self.assertContains(detail_resp, "10.01.2012")
+        self.assertNotContains(detail_resp, "id_work_email_password")

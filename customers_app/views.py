@@ -1546,10 +1546,16 @@ class StaffListView(LoginRequiredMixin, PermissionRequiredMixin, ListView):
         context['title'] = f'Список пользователей'
         return context
 
+    def _can_view_dismissed(self) -> bool:
+        user = self.request.user
+        return bool(user.is_superuser or user.has_perm('customers_app.change_databaseuser'))
+
+    def _show_dismissed(self) -> bool:
+        return self._can_view_dismissed() and self.request.GET.get('show_dismissed') == '1'
+
     def get_queryset(self):
         qs = DataBaseUser.objects.all().order_by('pk').exclude(username='proxmox').exclude(is_ppa=True)
-        # Если не суперадмин — исключаем неактивных
-        if not self.request.user.is_superuser:
+        if not self._show_dismissed():
             qs = qs.exclude(is_active=False)
         return qs
 
@@ -1571,18 +1577,26 @@ class StaffListView(LoginRequiredMixin, PermissionRequiredMixin, ListView):
         # Определяем, пришел ли запрос как JSON? Если да, то возвращаем JSON ответ
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
             baseusers = (
-                DataBaseUser.objects.all()
+                DataBaseUser.objects.select_related('user_work_profile', 'user_work_profile__divisions', 'user_work_profile__job')
                 .order_by('last_name')
                 .exclude(username='proxmox')
                 .exclude(is_ppa=True)
             )
-            # Добавляем такую же проверку для JSON / AJAX ответа:
-            if not request.user.is_superuser:
+            if not self._show_dismissed():
                 baseusers = baseusers.exclude(is_active=False)
 
-            data = [baseuser.get_data() for baseuser in baseusers]
-            response = {'data': data}
-            return JsonResponse(response)
+            data = []
+            for baseuser in baseusers:
+                row = baseuser.get_data()
+                wp = baseuser.user_work_profile
+                row['is_active'] = baseuser.is_active
+                row['date_of_dismissal'] = (
+                    wp.date_of_dismissal.strftime('%d.%m.%Y')
+                    if (wp and wp.date_of_dismissal)
+                    else ''
+                )
+                data.append(row)
+            return JsonResponse({'data': data})
 
         return super(StaffListView, self).get(request, *args, **kwargs)
 
