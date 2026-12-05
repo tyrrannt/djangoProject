@@ -1857,8 +1857,16 @@ class StaffUpdate(LoginRequiredMixin, PermissionRequiredMixin, UpdateView):
             # Формируем словарь записей, которые будем записывать, поля job и division обрабатываем отдельно
             work_kwargs = {
                 'date_of_employment': content['date_of_employment'] if content.get('date_of_employment') else None,
+                'date_of_dismissal': content['date_of_dismissal'] if content.get('date_of_dismissal') else None,
+                'seniority_start_date': content['seniority_start_date'] if content.get('seniority_start_date') else None,
                 'internal_phone': content.get('internal_phone', ''),
             }
+            if 'employment_contract' in content:
+                obj_user.employment_contract = (content.get('employment_contract') or '').strip()[:15]
+            if 'employment_contract_date' in content:
+                obj_user.employment_contract_date = (
+                    content['employment_contract_date'] if content.get('employment_contract_date') else None
+                )
             if content.get('personal_work_schedule_start'):
                 work_kwargs['personal_work_schedule_start'] = content['personal_work_schedule_start']
             if content.get('personal_work_schedule_end'):

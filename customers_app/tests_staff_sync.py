@@ -327,3 +327,47 @@ class StaffSyncTests(TestCase):
         self.assertContains(detail_resp, "ТД-777")
         self.assertContains(detail_resp, "10.01.2012")
         self.assertNotContains(detail_resp, "id_work_email_password")
+
+        # Карточка редактирования открывается и сохраняет новые поля
+        edit_url = reverse("customers_app:staff_update", kwargs={"pk": dism_user.pk})
+        edit_get = self.client.get(edit_url)
+        self.assertEqual(edit_get.status_code, 200)
+        self.assertContains(edit_get, "id_date_of_dismissal")
+        self.assertContains(edit_get, "id_employment_contract")
+
+        edit_post = self.client.post(
+            edit_url,
+            data={
+                "last_name": "Уволенов",
+                "first_name": "Тест",
+                "surname": "",
+                "gender": "none",
+                "type_users": "none",
+                "email": "",
+                "personal_phone": "",
+                "internal_phone": "101",
+                "address": "",
+                "divisions": "none",
+                "job": "none",
+                "date_of_employment": "2015-03-01",
+                "seniority_start_date": "2011-05-20",
+                "date_of_dismissal": "2026-10-20",
+                "employment_contract": "ТД-888",
+                "employment_contract_date": "2015-03-01",
+                "citizenship": "none",
+                "series": "",
+                "number": "",
+                "issued_by_whom": "",
+                "date_of_issue": "",
+                "division_code": "",
+                "snils": "",
+                "oms": "",
+                "inn": "",
+            },
+        )
+        self.assertEqual(edit_post.status_code, 302)
+        dism_user.refresh_from_db()
+        wp_dism.refresh_from_db()
+        self.assertEqual(dism_user.employment_contract, "ТД-888")
+        self.assertEqual(wp_dism.date_of_dismissal, datetime.date(2026, 10, 20))
+        self.assertEqual(wp_dism.seniority_start_date, datetime.date(2011, 5, 20))
