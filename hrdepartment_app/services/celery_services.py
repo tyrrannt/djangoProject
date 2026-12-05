@@ -732,6 +732,8 @@ def _odata_fetch_all(entity: str, params: Dict[str, str], page_size: int = 2000)
     rows: List[Dict[str, Any]] = []
     skip = 0
     try:
+        session = requests.Session()
+        session.trust_env = False
         while True:
             page_params = {
                 **params,
@@ -740,7 +742,7 @@ def _odata_fetch_all(entity: str, params: Dict[str, str], page_size: int = 2000)
                 "$format": "application/json;odata=nometadata",
             }
             query = urlencode(page_params, quote_via=quote)
-            resp = requests.get(f"{base_url}/{entity}?{query}", auth=(login, password), timeout=30)
+            resp = session.get(f"{base_url}/{entity}?{query}", auth=(login, password), timeout=30)
             resp.raise_for_status()
             batch = resp.json().get("value", [])
             if not batch:
@@ -812,8 +814,8 @@ def _fetch_active_dismissals_map() -> Optional[Dict[str, datetime.date]]:
     rows = _odata_fetch_all(
         "InformationRegister_ДанныеСостоянийСотрудников_RecordType",
         {
-            "$filter": "Состояние eq 'Увольнение' and Active eq true",
-            "$select": "Сотрудник_Key,Начало,Period,Active",
+            "$filter": "Состояние eq 'Увольнение' and Active eq true and Сторно eq false",
+            "$select": "Сотрудник_Key,Начало,Active",
         },
     )
     if rows is None:
@@ -825,7 +827,7 @@ def _fetch_active_dismissals_map() -> Optional[Dict[str, datetime.date]]:
         emp_key = (row.get("Сотрудник_Key") or "").strip()
         if not emp_key or emp_key == empty_guid:
             continue
-        dism_date = _parse_1c_date(row.get("Начало")) or _parse_1c_date(row.get("Period"))
+        dism_date = _parse_1c_date(row.get("Начало"))
         if dism_date:
             prev = dismissals.get(emp_key)
             if not prev or dism_date > prev:
