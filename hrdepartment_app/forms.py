@@ -1055,6 +1055,8 @@ class DocumentsOrderAddForm(forms.ModelForm):
             "allowed_placed",
             "validity_period_start",
             "document_order_type",
+            "description",
+            "created_on_portal",
             "validity_period_end",
             "actuality",
             "previous_document",
@@ -1064,8 +1066,14 @@ class DocumentsOrderAddForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if "description" in self.fields:
+            self.fields["description"].widget.attrs.update(
+                {"class": "form-control django_ckeditor_5"}
+            )
+            self.fields["description"].required = False
         for field in self.fields:
-            make_custom_field(self.fields[field])
+            if field != "description":
+                make_custom_field(self.fields[field])
 
     def clean(self):
         cleaned_data = super().clean()
@@ -1108,7 +1116,8 @@ class DocumentsOrderUpdateForm(forms.ModelForm):
             .exclude(official_memo_type="3")
         )
         for field in self.fields:
-            make_custom_field(self.fields[field])
+            if field != "description":
+                make_custom_field(self.fields[field])
 
     class Meta:
         model = DocumentsOrder
@@ -1124,6 +1133,7 @@ class DocumentsOrderUpdateForm(forms.ModelForm):
             "validity_period_start",
             "document_order_type",
             "description",
+            "created_on_portal",
             "validity_period_end",
             "actuality",
             "previous_document",

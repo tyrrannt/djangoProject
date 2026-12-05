@@ -1920,6 +1920,7 @@ class DocumentsOrder(Documents):
         related_name="doc_foundation",
     )
     description = CKEditor5Field("Содержание", config_name="extends", blank=True)
+    created_on_portal = models.BooleanField(verbose_name="Создаётся на портале", default=False)
     approved = models.BooleanField(verbose_name="Утверждён", default=False)
     cancellation = models.BooleanField(verbose_name="Отмена", default=False)
     custom_file = models.BooleanField(verbose_name="Ручная загрузка приказа", default=False)
@@ -2018,6 +2019,7 @@ def order_doc(obj_model: DocumentsOrder, filepath: str, filename: str, request):
         new_parser = HtmlToDocx()
         new_parser.add_html_to_document(obj_model.description, desc_document)
         desc_result_path = sub_doc_file
+        desc_result_path.parent.mkdir(parents=True, exist_ok=True)
         desc_document.save(desc_result_path)
         sub_doc = doc.new_subdoc(desc_result_path)
         context = {
@@ -2063,7 +2065,7 @@ def rename_order_file_name(sender, instance: DocumentsOrder, **kwargs):
     # Добавь эту строку в самое начало функции:
     if kwargs.get('raw'):
         return  # Пропускаем выполнение при загрузке фикстур
-    if not instance.cancellation and not instance.custom_file:
+    if not instance.cancellation and not instance.custom_file and not instance.created_on_portal:
         # Формируем уникальное окончание файла. Длинна в 7 символов. В окончании номер записи: рк, спереди дополняющие нули
 
         # ext_scan = str(instance.scan_file).split('.')[-1]
@@ -2081,32 +2083,33 @@ def rename_order_file_name(sender, instance: DocumentsOrder, **kwargs):
             filename,
             instance.document_order_type,
         )
-        scan_name = pathlib.Path(created_pdf).name
         if f"docs/ORD/{date_doc.year}/{date_doc.month}/{filename}" != instance.doc_file:
             DocumentsOrder.objects.filter(pk=instance.pk).update(
                 doc_file=f"docs/ORD/{date_doc.year}/{date_doc.month}/{filename}"
             )
-        # if scanname != scan_name:
-        try:
-            pathlib.Path.rename(
-                pathlib.Path.joinpath(
-                    BASE_DIR,
-                    "media",
-                    f"docs/ORD/{date_doc.year}/{date_doc.month}",
-                    scan_name,
-                ),
-                pathlib.Path.joinpath(
-                    BASE_DIR,
-                    "media",
-                    f"docs/ORD/{date_doc.year}/{date_doc.month}",
-                    scanname,
-                ),
+        if created_pdf:
+            scan_name = pathlib.Path(created_pdf).name
+            # if scanname != scan_name:
+            try:
+                pathlib.Path.rename(
+                    pathlib.Path.joinpath(
+                        BASE_DIR,
+                        "media",
+                        f"docs/ORD/{date_doc.year}/{date_doc.month}",
+                        scan_name,
+                    ),
+                    pathlib.Path.joinpath(
+                        BASE_DIR,
+                        "media",
+                        f"docs/ORD/{date_doc.year}/{date_doc.month}",
+                        scanname,
+                    ),
+                )
+            except Exception as _ex0:
+                logger.error(f"Ошибка переименования файла: {_ex0}")
+            DocumentsOrder.objects.filter(pk=instance.pk).update(
+                scan_file=f"docs/ORD/{date_doc.year}/{date_doc.month}/{scanname}"
             )
-        except Exception as _ex0:
-            logger.error(f"Ошибка переименования файла: {_ex0}")
-        DocumentsOrder.objects.filter(pk=instance.pk).update(
-            scan_file=f"docs/ORD/{date_doc.year}/{date_doc.month}/{scanname}"
-        )
 
 
 class CreatingTeam(models.Model):

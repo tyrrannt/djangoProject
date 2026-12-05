@@ -1,443 +1,534 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
 {% load custom %}
-{% load widget_tweaks %}
 
-{% block title %}
-    Приказ № {{ object.document_number|default:"б/н" }} от {{ object.document_date|date:"d.m.Y" }} // Отдел кадров
-{% endblock %}
+{% block title %}Приказ № {{ object.document_number|default:"б/н" }} от {{ object.document_date|date:"d.m.Y" }} // Отдел кадров{% endblock %}
 
 {% block custom_css %}
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2/css/select2.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2-bootstrap-theme/select2-bootstrap.min.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/bootstrap-multiselect/css/bootstrap-multiselect.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/bootstrap-tagsinput/bootstrap-tagsinput.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/basic.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/dropzone.css' %}"/>
-    <style>
-        :root {
-            --touch-target-size: 42px;
+<style>
+    .order-hero-banner {
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(125deg, #001f36 0%, #003459 52%, #0d5c91 100%);
+        color: #ffffff;
+        border-radius: 16px;
+        box-shadow: 0 12px 32px rgba(0, 43, 73, 0.18);
+    }
+    .order-hero-banner::before {
+        content: "";
+        position: absolute;
+        top: -80px;
+        right: -60px;
+        width: 300px;
+        height: 300px;
+        background: radial-gradient(circle, rgba(56, 189, 248, 0.2) 0%, rgba(56, 189, 248, 0) 70%);
+        pointer-events: none;
+    }
+    .order-hero-inner {
+        position: relative;
+        z-index: 2;
+    }
+    .order-hero-stats {
+        background: rgba(0, 15, 28, 0.25);
+        border-top: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 0 0 16px 16px;
+    }
+    .order-stat-cell {
+        padding: 0.75rem 1rem;
+        border-right: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .order-stat-cell:last-child {
+        border-right: 0;
+    }
+    .order-stat-label {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: rgba(255, 255, 255, 0.65);
+    }
+    .order-stat-value {
+        font-size: 0.94rem;
+        font-weight: 600;
+        color: #ffffff;
+        word-break: break-word;
+    }
+    .order-hero-pill {
+        background: rgba(255, 255, 255, 0.16);
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        color: #ffffff;
+        font-weight: 500;
+        padding: 0.35em 0.7em;
+        border-radius: 6px;
+        font-size: 0.78rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+    .order-btn-glass {
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        color: #ffffff !important;
+    }
+    .order-btn-glass:hover {
+        background: rgba(255, 255, 255, 0.26);
+        color: #ffffff !important;
+    }
+    .order-panel {
+        background: #ffffff;
+        border: 1px solid #e6ecf2;
+        border-radius: 14px;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        height: 100%;
+    }
+    .order-panel-head {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.95rem 1.25rem;
+        border-bottom: 1px solid #eef2f6;
+        background: linear-gradient(180deg, #fafcfe 0%, #f4f7fb 100%);
+        border-radius: 14px 14px 0 0;
+    }
+    .order-icon-badge {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.15rem;
+        flex-shrink: 0;
+    }
+    .order-icon-primary { background: rgba(13, 110, 253, 0.12); color: #0d6efd; }
+    .order-icon-info    { background: rgba(8, 145, 178, 0.14); color: #0891b2; }
+    .order-icon-warning { background: rgba(217, 119, 6, 0.14); color: #d97706; }
+    .order-icon-success { background: rgba(21, 128, 61, 0.12); color: #15803d; }
+    .order-kv-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 1rem;
+        padding: 0.6rem 0;
+        border-bottom: 1px dashed #edf2f7;
+    }
+    .order-kv-row:last-child {
+        border-bottom: 0;
+        padding-bottom: 0;
+    }
+    .order-kv-label {
+        color: #64748b;
+        font-size: 0.85rem;
+        font-weight: 500;
+        flex: 0 0 40%;
+    }
+    .order-kv-val {
+        color: #0f172a;
+        font-size: 0.92rem;
+        font-weight: 600;
+        text-align: right;
+        word-break: break-word;
+        flex: 1;
+    }
+    .file-box-preview {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 16px;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 10px;
+        height: 100%;
+    }
+    @media (max-width: 767px) {
+        .order-stat-cell {
+            border-right: 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-            font-size: 0.875rem;
-            border-radius: 6px;
-            transition: all 0.2s ease;
+        .order-stat-cell:last-child {
+            border-bottom: 0;
         }
-        .btn-touch:hover {
-            transform: translateY(-1px);
+        .order-kv-row {
+            flex-direction: column;
+            gap: 0.2rem;
         }
-        /* Сброс плавающей панели кнопок PortoAdmin для фиксации внутри карточки */
-        .action-buttons {
-            position: static !important;
-            width: 100% !important;
-            background: transparent !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            z-index: auto !important;
+        .order-kv-val {
+            text-align: left;
         }
-        .toggle-content .form-label {
-            font-weight: 600;
-            color: #475569;
-            font-size: 0.85rem;
-            margin-bottom: 0.25rem;
-        }
-        .file-box-preview {
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 16px;
-            background: #f8fafc;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-        }
-        object, embed {
-            display: none;
-        }
-    </style>
-{% endblock %}
-
-{% block custom_script %}
-    <script src="{% static 'admin_templates/vendor/bootstrap-tagsinput/bootstrap-tagsinput.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/select2/js/select2.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/bootstrapv5-multiselect/js/bootstrap-multiselect.js' %}"></script>
+    }
+</style>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <div>
-                        <h4 class="card-title font-weight-bold text-dark mb-1">
-                            <i class="bx bx-file text-primary me-2"></i>Приказ № {{ object.document_number|default:"б/н" }} от {{ object.document_date|date:"d.m.Y" }}
-                        </h4>
-                        <div class="d-flex flex-wrap gap-2 align-items-center mt-1">
-                            <span class="badge bg-primary">{{ object.get_document_order_type_display|default:"Приказ" }}</span>
-                            {% if object.access %}
-                                <span class="badge bg-info text-dark"><i class="bx bx-lock-open-alt me-1"></i>{{ object.access }}</span>
-                            {% endif %}
-                            {% if object.actuality %}
-                                <span class="badge bg-success"><i class="bx bx-check me-1"></i>Актуален</span>
-                            {% else %}
-                                <span class="badge bg-secondary"><i class="bx bx-time-five me-1"></i>Не актуален</span>
-                            {% endif %}
-                            {% if object.allowed_placed %}
-                                <span class="badge bg-success"><i class="bx bx-globe me-1"></i>Опубликован</span>
-                            {% endif %}
-                        </div>
+<div class="container-fluid px-0">
+    <!-- Корпоративная шапка приказа -->
+    <div class="order-hero-banner mb-4">
+        <div class="order-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <h3 class="fw-bold text-white mb-0">
+                            <i class="bx bx-file me-2"></i>Приказ № {{ object.document_number|default:"б/н" }} от {{ object.document_date|date:"d.m.Y" }}
+                        </h3>
+                        {% if object.actuality %}
+                            <span class="badge bg-success">Актуален</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Не актуален</span>
+                        {% endif %}
+                        {% if object.cancellation %}
+                            <span class="badge bg-danger">Отменён</span>
+                        {% endif %}
+                        {% if object.allowed_placed %}
+                            <span class="badge bg-info text-dark">Опубликован</span>
+                        {% endif %}
+                        {% if object.created_on_portal %}
+                            <span class="badge bg-light text-dark">Создан на портале</span>
+                        {% endif %}
+                    </div>
+                    <div class="text-white-50 mb-2">
+                        {{ object.document_name|default:"Наименование не указано" }}
                     </div>
                     <div class="d-flex flex-wrap gap-2">
-                        {% if object.quarterly_bonus %}
-                            {% if perms.hrdepartment_app.change_quarterlybonusorder %}
-                                <a href="{% url 'hrdepartment_app:quarterly_bonus_edit' object.quarterly_bonus.pk %}" class="btn btn-primary btn-touch">
-                                    <i class="bx bx-award me-1"></i> Редактировать расчёт премии
-                                </a>
-                            {% endif %}
-                            {% if perms.hrdepartment_app.view_quarterlybonusorder %}
-                                {% if object.quarterly_bonus.calculation_file %}
-                                    <a href="{{ object.quarterly_bonus.calculation_file.url }}" download class="btn btn-success btn-touch">
-                                        <i class="bx bxs-spreadsheet me-1"></i> Скачать расчёт (.xlsx)
-                                    </a>
-                                {% endif %}
-                                <a href="{% url 'hrdepartment_app:quarterly_bonus_detail' object.quarterly_bonus.pk %}" class="btn btn-outline-info btn-touch">
-                                    <i class="bx bx-table me-1"></i> Сводка премии
-                                </a>
-                            {% endif %}
+                        <span class="order-hero-pill">
+                            {{ object.get_document_order_type_display|default:"Приказ" }}
+                        </span>
+                        {% if object.access %}
+                            <span class="order-hero-pill">
+                                <i class="bx bx-lock-open-alt me-1"></i>{{ object.access }}
+                            </span>
                         {% endif %}
-                        <a href="{% url 'hrdepartment_app:order_list' %}" class="btn btn-outline-secondary btn-touch">
-                            <i class="bx bx-arrow-back me-1"></i> К списку приказов
-                        </a>
-                    </div>
-                </header>
-
-                <div class="card-body p-4">
-                    <div class="toggle toggle-primary" data-plugin-toggle data-plugin-options="{ 'isAccordion': true }">
-                        <!-- Секция 1: Основные реквизиты -->
-                        <section class="toggle active">
-                            <label><i class="bx bx-info-circle me-1"></i> Основные реквизиты</label>
-                            <div class="toggle-content">
-                                <div class="row g-3">
-                                    <div class="col-12">
-                                        <label class="form-label" for="id_document_name">Наименование документа</label>
-                                        <input type="text" class="form-control form-control-modern bg-light"
-                                               name="document_name" value="{{ object.document_name }}"
-                                               id="id_document_name" readonly/>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label" for="id_document_foundation">Документ основание</label>
-                                        <input type="text" class="form-control form-control-modern bg-light"
-                                               name="document_foundation" value="{{ object.document_foundation|default:'—' }}"
-                                               id="id_document_foundation" readonly/>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label" for="id_document_date">Дата документа</label>
-                                        <input type="text" class="form-control form-control-modern bg-light"
-                                               name="document_date" value="{{ object.document_date|date:'d.m.Y' }}"
-                                               id="id_document_date" readonly/>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label" for="id_document_number">Номер документа</label>
-                                        <input type="text" class="form-control form-control-modern bg-light font-weight-bold"
-                                               name="document_number" value="{{ object.document_number }}"
-                                               id="id_document_number" readonly/>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label" for="id_access">Уровень доступа</label>
-                                        <input type="text" class="form-control form-control-modern bg-light"
-                                               name="access" value="{{ object.access|default:'—' }}" id="id_access" readonly/>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label" for="id_validity_period_start">Действителен с:</label>
-                                        <input type="text" class="form-control form-control-modern bg-light"
-                                               name="validity_period_start"
-                                               value="{{ object.validity_period_start|date:'d.m.Y'|default:'—' }}"
-                                               id="id_validity_period_start" readonly/>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label" for="id_validity_period_end">Действителен по:</label>
-                                        <input type="text" class="form-control form-control-modern bg-light"
-                                               name="validity_period_end"
-                                               value="{{ object.validity_period_end|date:'d.m.Y'|default:'—' }}"
-                                               id="id_validity_period_end" readonly/>
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-
-                        <!-- Секция 2: Служебная информация -->
-                        <section class="toggle">
-                            <label><i class="bx bx-user-check me-1"></i> Служебная информация</label>
-                            <div class="toggle-content">
-                                <div class="row g-3">
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label" for="id_executor">Исполнитель</label>
-                                        <input type="text" class="form-control form-control-modern bg-light"
-                                               value="{{ object.executor|default:'—' }}" id="id_executor" readonly/>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label" for="id_employee">Ответственные лица</label>
-                                        <select class="form-control form-control-modern bg-light"
-                                                name="employee" id="id_employee"
-                                                data-plugin-selectTwo multiple disabled>
-                                            {% for item in object.employee.all %}
-                                                <option value="{{ item.pk }}" selected>{{ item }}</option>
-                                            {% empty %}
-                                                <option selected>Не назначены</option>
-                                            {% endfor %}
-                                        </select>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label" for="id_document_order_type">Тип приказа</label>
-                                        <input type="text" class="form-control form-control-modern bg-light"
-                                               name="document_order_type"
-                                               value="{{ object.get_document_order_type_display|default:'—' }}"
-                                               id="id_document_order_type" readonly/>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label d-block">Разрешение на публикацию:</label>
-                                        <div class="form-check form-switch mt-1">
-                                            <input type="checkbox" class="form-check-input"
-                                                   name="allowed_placed"
-                                                   {% if object.allowed_placed %}checked{% endif %}
-                                                   id="id_allowed_placed" disabled/>
-                                            <label class="form-check-label ms-2" for="id_allowed_placed">
-                                                {% if object.allowed_placed %}Разрешено к публикации{% else %}Не разрешено{% endif %}
-                                            </label>
-                                        </div>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label d-block">Актуальность документа:</label>
-                                        <div class="form-check form-switch mt-1">
-                                            <input type="checkbox" class="form-check-input"
-                                                   name="actuality" {% if object.actuality %}checked{% endif %}
-                                                   id="id_actuality" disabled/>
-                                            <label class="form-check-label ms-2" for="id_actuality">
-                                                {% if object.actuality %}Актуальный документ{% else %}Архивный / не актуален{% endif %}
-                                            </label>
-                                        </div>
-                                    </div>
-                                    {% if object.description %}
-                                        <div class="col-12 mt-3">
-                                            <label class="form-label" for="id_description">Содержание приказа:</label>
-                                            <div class="p-3 bg-light border rounded ck ck-content">
-                                                {{ object.description | safe }}
-                                            </div>
-                                        </div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </section>
-
-                        <!-- Секция 3: Файлы документа и печать -->
-                        <section class="toggle">
-                            <label><i class="bx bx-paperclip me-1"></i> Файлы документа и печать</label>
-                            <div class="toggle-content">
-                                <div class="row g-3 align-items-center">
-                                    <div class="col-12 col-md-4">
-                                        <div class="file-box-preview">
-                                            <div class="d-flex align-items-center gap-2">
-                                                <img src="{% static 'Extension/docx.png' %}" width="32" height="32" alt="DOCX">
-                                                <div>
-                                                    <div class="font-weight-semibold text-dark small">Файл Word (.docx)</div>
-                                                    <div class="text-muted" style="font-size: 0.75rem;">Редактируемый бланк</div>
-                                                </div>
-                                            </div>
-                                            {% if object.doc_file %}
-                                                <a href="{{ object.doc_file.url }}?v={{ object.document_updated_at.timestamp }}"
-                                                   target="_blank" class="btn btn-sm btn-outline-primary btn-touch" title="Скачать">
-                                                    <i class="bx bx-download me-1"></i> Скачать
-                                                </a>
-                                            {% else %}
-                                                <span class="badge bg-light text-muted border">Отсутствует</span>
-                                            {% endif %}
-                                        </div>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <div class="file-box-preview">
-                                            <div class="d-flex align-items-center gap-2">
-                                                <img src="{% static 'Extension/pdf.png' %}" width="32" height="32" alt="PDF">
-                                                <div>
-                                                    <div class="font-weight-semibold text-dark small">Скан приказа (.pdf)</div>
-                                                    <div class="text-muted" style="font-size: 0.75rem;">Подписанный скан</div>
-                                                </div>
-                                            </div>
-                                            {% if object.scan_file %}
-                                                <a href="{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}"
-                                                   target="_blank" class="btn btn-sm btn-outline-danger btn-touch" title="Открыть PDF">
-                                                    <i class="bx bx-file me-1"></i> Открыть
-                                                </a>
-                                            {% else %}
-                                                <span class="badge bg-light text-muted border">Отсутствует</span>
-                                            {% endif %}
-                                        </div>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        {% if object.scan_file %}
-                                            <button type="button" class="btn btn-outline-warning btn-touch w-100 font-weight-semibold" id="btn-print-order" onclick="printPdfDocument('{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}', this)">
-                                                <i class="bx bx-printer text-4 me-2"></i> Распечатать приказ
-                                            </button>
-                                            <script>
-                                                /**
-                                                 * Универсальная кросс-браузерная функция печати PDF-документа.
-                                                 * Работает в Chrome, Edge, Firefox, Safari (macOS/iOS), Opera и мобильных браузерах.
-                                                 */
-                                                function printPdfDocument(pdfUrl, btnEl) {
-                                                    if (!pdfUrl) {
-                                                        alert('Скан документа для печати не прикреплен.');
-                                                        return;
-                                                    }
-
-                                                    var button = typeof btnEl === 'string' ? document.querySelector(btnEl) : btnEl;
-                                                    var originalHtml = '';
-                                                    if (button) {
-                                                        originalHtml = button.innerHTML;
-                                                        button.disabled = true;
-                                                        button.innerHTML = '<i class="bx bx-loader-alt bx-spin me-2"></i> Подготовка к печати...';
-                                                    }
-
-                                                    function restoreButton() {
-                                                        if (button) {
-                                                            button.disabled = false;
-                                                            button.innerHTML = originalHtml;
-                                                        }
-                                                    }
-
-                                                    var isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-                                                    if (isMobile) {
-                                                        restoreButton();
-                                                        var win = window.open(pdfUrl, '_blank');
-                                                        if (!win) {
-                                                            window.location.href = pdfUrl;
-                                                        }
-                                                        return;
-                                                    }
-
-                                                    fetch(pdfUrl, { cache: 'no-cache' })
-                                                        .then(function (res) {
-                                                            if (!res.ok) throw new Error('Ошибка загрузки PDF');
-                                                            return res.blob();
-                                                        })
-                                                        .then(function (blob) {
-                                                            var blobUrl = URL.createObjectURL(blob);
-                                                            var oldIframe = document.getElementById('pdfPrintIframe');
-                                                            if (oldIframe) {
-                                                                oldIframe.remove();
-                                                            }
-
-                                                            var iframe = document.createElement('iframe');
-                                                            iframe.id = 'pdfPrintIframe';
-                                                            iframe.style.position = 'fixed';
-                                                            iframe.style.right = '0';
-                                                            iframe.style.bottom = '0';
-                                                            iframe.style.width = '1px';
-                                                            iframe.style.height = '1px';
-                                                            iframe.style.border = 'none';
-                                                            iframe.style.opacity = '0.01';
-                                                            iframe.style.pointerEvents = 'none';
-                                                            iframe.style.zIndex = '-9999';
-                                                            iframe.src = blobUrl;
-
-                                                            iframe.onload = function () {
-                                                                restoreButton();
-                                                                setTimeout(function () {
-                                                                    try {
-                                                                        iframe.contentWindow.focus();
-                                                                        iframe.contentWindow.print();
-                                                                        setTimeout(function () {
-                                                                            URL.revokeObjectURL(blobUrl);
-                                                                        }, 120000);
-                                                                    } catch (e) {
-                                                                        console.warn('Iframe print failed, fallback to window.open:', e);
-                                                                        fallbackPrint(pdfUrl);
-                                                                    }
-                                                                }, 300);
-                                                            };
-
-                                                            iframe.onerror = function () {
-                                                                restoreButton();
-                                                                fallbackPrint(pdfUrl);
-                                                            };
-
-                                                            document.body.appendChild(iframe);
-                                                        })
-                                                        .catch(function (err) {
-                                                            console.warn('Fetch blob failed, fallback to window.open:', err);
-                                                            restoreButton();
-                                                            fallbackPrint(pdfUrl);
-                                                        });
-
-                                                    function fallbackPrint(url) {
-                                                        try {
-                                                            var printWin = window.open(url, '_blank');
-                                                            if (printWin) {
-                                                                printWin.focus();
-                                                                printWin.onload = function () {
-                                                                    try {
-                                                                        printWin.print();
-                                                                    } catch (e) {
-                                                                        console.log('Direct print error:', e);
-                                                                    }
-                                                                };
-                                                            } else {
-                                                                window.location.href = url;
-                                                            }
-                                                        } catch (e) {
-                                                            window.location.href = url;
-                                                        }
-                                                    }
-                                                }
-
-                                                function printPDF() {
-                                                    {% if object.scan_file %}
-                                                        printPdfDocument('{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}', document.getElementById('btn-print-order'));
-                                                    {% endif %}
-                                                }
-                                            </script>
-                                        {% else %}
-                                            <button type="button" class="btn btn-outline-secondary btn-touch w-100" disabled>
-                                                <i class="bx bx-printer text-4 me-2"></i> Печать недоступна (нет скана)
-                                            </button>
-                                        {% endif %}
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
                     </div>
                 </div>
-
-                <!-- Card Footer Action Buttons (Strictly within card boundaries) -->
-                <div class="card-footer bg-light px-4 py-3 border-top rounded-bottom">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div class="d-flex flex-wrap gap-2 align-items-center">
-                            <a href="{% url 'hrdepartment_app:order_update' object.pk %}"
-                               class="btn btn-primary btn-touch font-weight-semibold">
-                                <i class="bx bx-edit text-4 me-2"></i> Изменить
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    {% if perms.hrdepartment_app.change_documentsorder %}
+                        <a href="{% url 'hrdepartment_app:order_update' object.pk %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                            <i class="bx bx-edit me-1"></i> Изменить
+                        </a>
+                    {% endif %}
+                    {% if object.quarterly_bonus %}
+                        {% if perms.hrdepartment_app.change_quarterlybonusorder %}
+                            <a href="{% url 'hrdepartment_app:quarterly_bonus_edit' object.quarterly_bonus.pk %}" class="btn btn-warning text-dark btn-sm fw-semibold px-3 py-2">
+                                <i class="bx bx-award me-1"></i> Редактировать расчёт премии
                             </a>
-                            <a href="{% url 'hrdepartment_app:order_list' %}"
-                               class="btn btn-outline-secondary btn-touch font-weight-semibold">
-                                <i class="bx bx-x text-4 me-2"></i> Закрыть
-                            </a>
-                        </div>
-                        {% if user.is_superuser %}
-                            <div>
-                                <a href="#"
-                                   class="btn btn-outline-danger btn-touch font-weight-semibold">
-                                    <i class="bx bx-trash text-4 me-2"></i> Удалить
-                                </a>
-                            </div>
                         {% endif %}
+                        {% if perms.hrdepartment_app.view_quarterlybonusorder %}
+                            {% if object.quarterly_bonus.calculation_file %}
+                                <a href="{{ object.quarterly_bonus.calculation_file.url }}" download class="btn btn-success btn-sm px-3 py-2">
+                                    <i class="bx bxs-spreadsheet me-1"></i> Скачать расчёт (.xlsx)
+                                </a>
+                            {% endif %}
+                            <a href="{% url 'hrdepartment_app:quarterly_bonus_detail' object.quarterly_bonus.pk %}" class="btn order-btn-glass btn-sm px-3 py-2">
+                                <i class="bx bx-table me-1"></i> Сводка премии
+                            </a>
+                        {% endif %}
+                    {% endif %}
+                    <a href="{% url 'hrdepartment_app:order_list' %}" class="btn order-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i> К списку приказов
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="order-hero-inner order-hero-stats">
+            <div class="row g-0 no-gutters">
+                <div class="col-6 col-md-3 order-stat-cell">
+                    <div class="order-stat-label">Дата приказа</div>
+                    <div class="order-stat-value">{{ object.document_date|date:"d.m.Y" }}</div>
+                </div>
+                <div class="col-6 col-md-3 order-stat-cell">
+                    <div class="order-stat-label">Срок действия</div>
+                    <div class="order-stat-value">
+                        {% if object.validity_period_start or object.validity_period_end %}
+                            {{ object.validity_period_start|date:"d.m.Y"|default:"—" }} — {{ object.validity_period_end|date:"d.m.Y"|default:"—" }}
+                        {% else %}Бессрочно{% endif %}
+                    </div>
+                </div>
+                <div class="col-6 col-md-3 order-stat-cell">
+                    <div class="order-stat-label">Исполнитель</div>
+                    <div class="order-stat-value">{{ object.executor|default:"—" }}</div>
+                </div>
+                <div class="col-6 col-md-3 order-stat-cell">
+                    <div class="order-stat-label">Основание</div>
+                    <div class="order-stat-value">{{ object.document_foundation|default:"—" }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Информационные панели -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-6">
+            <div class="order-panel">
+                <div class="order-panel-head">
+                    <span class="order-icon-badge order-icon-primary">
+                        <i class="bx bx-info-circle"></i>
+                    </span>
+                    <div>
+                        <h6 class="fw-bold text-dark mb-0">Основные реквизиты</h6>
+                        <div class="small text-muted">Регистрационные данные документа</div>
+                    </div>
+                </div>
+                <div class="p-3 px-4">
+                    <div class="order-kv-row">
+                        <span class="order-kv-label">Наименование</span>
+                        <span class="order-kv-val">{{ object.document_name|default:"—" }}</span>
+                    </div>
+                    <div class="order-kv-row">
+                        <span class="order-kv-label">Номер документа</span>
+                        <span class="order-kv-val font-monospace">{{ object.document_number|default:"б/н" }}</span>
+                    </div>
+                    <div class="order-kv-row">
+                        <span class="order-kv-label">Дата документа</span>
+                        <span class="order-kv-val">{{ object.document_date|date:"d.m.Y" }}</span>
+                    </div>
+                    <div class="order-kv-row">
+                        <span class="order-kv-label">Документ основание</span>
+                        <span class="order-kv-val">{{ object.document_foundation|default:"—" }}</span>
+                    </div>
+                    <div class="order-kv-row">
+                        <span class="order-kv-label">Уровень доступа</span>
+                        <span class="order-kv-val">{{ object.access|default:"—" }}</span>
+                    </div>
+                    <div class="order-kv-row">
+                        <span class="order-kv-label">Период действия</span>
+                        <span class="order-kv-val">
+                            {% if object.validity_period_start or object.validity_period_end %}
+                                {{ object.validity_period_start|date:"d.m.Y"|default:"—" }} — {{ object.validity_period_end|date:"d.m.Y"|default:"—" }}
+                            {% else %}—{% endif %}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-6">
+            <div class="order-panel">
+                <div class="order-panel-head">
+                    <span class="order-icon-badge order-icon-info">
+                        <i class="bx bx-user-check"></i>
+                    </span>
+                    <div>
+                        <h6 class="fw-bold text-dark mb-0">Служебная информация</h6>
+                        <div class="small text-muted">Исполнитель, ответственные и статусы</div>
+                    </div>
+                </div>
+                <div class="p-3 px-4">
+                    <div class="order-kv-row">
+                        <span class="order-kv-label">Тип приказа</span>
+                        <span class="order-kv-val">{{ object.get_document_order_type_display|default:"—" }}</span>
+                    </div>
+                    <div class="order-kv-row">
+                        <span class="order-kv-label">Исполнитель</span>
+                        <span class="order-kv-val">{{ object.executor|default:"—" }}</span>
+                    </div>
+                    <div class="order-kv-row">
+                        <span class="order-kv-label">Ответственные лица</span>
+                        <span class="order-kv-val">
+                            {% if object.employee.exists %}
+                                <div class="d-flex flex-wrap gap-1 justify-content-end">
+                                    {% for item in object.employee.all %}
+                                        <span class="badge bg-light text-dark border">{{ item }}</span>
+                                    {% endfor %}
+                                </div>
+                            {% else %}Не назначены{% endif %}
+                        </span>
+                    </div>
+                    <div class="order-kv-row">
+                        <span class="order-kv-label">Публикация на портале</span>
+                        <span class="order-kv-val">
+                            {% if object.allowed_placed %}
+                                <span class="badge bg-success">Разрешена</span>
+                            {% else %}
+                                <span class="badge bg-light text-muted border">Не разрешена</span>
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="order-kv-row">
+                        <span class="order-kv-label">Актуальность</span>
+                        <span class="order-kv-val">
+                            {% if object.actuality %}
+                                <span class="badge bg-success">Актуальный</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Архивный / не актуален</span>
+                            {% endif %}
+                        </span>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+
+    <!-- Файлы и печать -->
+    <div class="order-panel mb-4">
+        <div class="order-panel-head">
+            <span class="order-icon-badge order-icon-warning">
+                <i class="bx bx-paperclip"></i>
+            </span>
+            <div>
+                <h6 class="fw-bold text-dark mb-0">Файлы документа и печать</h6>
+                <div class="small text-muted">Печатная форма Word и скан PDF</div>
+            </div>
+        </div>
+        <div class="p-4">
+            <div class="row g-3 align-items-stretch">
+                <div class="col-12 col-md-4">
+                    <div class="file-box-preview">
+                        <div class="d-flex align-items-center gap-2">
+                            <img src="{% static 'Extension/docx.png' %}" width="32" height="32" alt="DOCX">
+                            <div>
+                                <div class="fw-semibold text-dark small">Файл Word (.docx)</div>
+                                <div class="text-muted" style="font-size: 0.75rem;">Редактируемый бланк</div>
+                            </div>
+                        </div>
+                        {% if object.doc_file %}
+                            <a href="{{ object.doc_file.url }}?v={{ object.document_updated_at.timestamp }}"
+                               target="_blank" class="btn btn-sm btn-outline-primary">
+                                <i class="bx bx-download me-1"></i> Скачать
+                            </a>
+                        {% else %}
+                            <span class="badge bg-light text-muted border">Отсутствует</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="file-box-preview">
+                        <div class="d-flex align-items-center gap-2">
+                            <img src="{% static 'Extension/pdf.png' %}" width="32" height="32" alt="PDF">
+                            <div>
+                                <div class="fw-semibold text-dark small">Скан приказа (.pdf)</div>
+                                <div class="text-muted" style="font-size: 0.75rem;">Подписанный скан</div>
+                            </div>
+                        </div>
+                        {% if object.scan_file %}
+                            <a href="{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}"
+                               target="_blank" class="btn btn-sm btn-outline-danger">
+                                <i class="bx bx-file me-1"></i> Открыть
+                            </a>
+                        {% else %}
+                            <span class="badge bg-light text-muted border">Отсутствует</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-12 col-md-4 d-flex align-items-center">
+                    {% if object.scan_file %}
+                        <button type="button" class="btn btn-outline-warning w-100 py-3 fw-semibold" id="btn-print-order"
+                                onclick="printPdfDocument('{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}', this)">
+                            <i class="bx bx-printer me-2"></i> Распечатать приказ
+                        </button>
+                    {% else %}
+                        <button type="button" class="btn btn-outline-secondary w-100 py-3" disabled>
+                            <i class="bx bx-printer me-2"></i> Печать недоступна (нет скана)
+                        </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if object.description %}
+        <div class="order-panel mb-4">
+            <div class="order-panel-head">
+                <span class="order-icon-badge order-icon-success">
+                    <i class="bx bx-align-left"></i>
+                </span>
+                <div>
+                    <h6 class="fw-bold text-dark mb-0">Содержание приказа</h6>
+                    <div class="small text-muted">Текст приказа</div>
+                </div>
+            </div>
+            <div class="p-4 ck ck-content">
+                {{ object.description | safe }}
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- Нижняя панель действий -->
+    <div class="order-panel mb-4">
+        <div class="p-3 px-4 d-flex flex-wrap gap-2 align-items-center">
+            {% if perms.hrdepartment_app.change_documentsorder %}
+                <a href="{% url 'hrdepartment_app:order_update' object.pk %}" class="btn btn-primary px-4">
+                    <i class="bx bx-edit me-1"></i> Изменить
+                </a>
+            {% endif %}
+            <a href="{% url 'hrdepartment_app:order_list' %}" class="btn btn-outline-secondary ms-auto">
+                <i class="bx bx-x me-1"></i> Закрыть
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block custom_script %}
+{% if object.scan_file %}
+<script>
+    function printPdfDocument(pdfUrl, btnEl) {
+        if (!pdfUrl) {
+            alert('Скан документа для печати не прикреплен.');
+            return;
+        }
+        var button = typeof btnEl === 'string' ? document.querySelector(btnEl) : btnEl;
+        var originalHtml = '';
+        if (button) {
+            originalHtml = button.innerHTML;
+            button.disabled = true;
+            button.innerHTML = '<i class="bx bx-loader-alt bx-spin me-2"></i> Подготовка к печати...';
+        }
+        function restoreButton() {
+            if (button) {
+                button.disabled = false;
+                button.innerHTML = originalHtml;
+            }
+        }
+        var isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        if (isMobile) {
+            restoreButton();
+            var win = window.open(pdfUrl, '_blank');
+            if (!win) window.location.href = pdfUrl;
+            return;
+        }
+        fetch(pdfUrl, { cache: 'no-cache' })
+            .then(function (res) {
+                if (!res.ok) throw new Error('Ошибка загрузки PDF');
+                return res.blob();
+            })
+            .then(function (blob) {
+                var blobUrl = URL.createObjectURL(blob);
+                var oldIframe = document.getElementById('pdfPrintIframe');
+                if (oldIframe) oldIframe.remove();
+                var iframe = document.createElement('iframe');
+                iframe.id = 'pdfPrintIframe';
+                iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:none;opacity:0.01;pointer-events:none;z-index:-9999;';
+                iframe.src = blobUrl;
+                iframe.onload = function () {
+                    restoreButton();
+                    setTimeout(function () {
+                        try {
+                            iframe.contentWindow.focus();
+                            iframe.contentWindow.print();
+                            setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 120000);
+                        } catch (e) {
+                            fallbackPrint(pdfUrl);
+                        }
+                    }, 300);
+                };
+                iframe.onerror = function () { restoreButton(); fallbackPrint(pdfUrl); };
+                document.body.appendChild(iframe);
+            })
+            .catch(function () { restoreButton(); fallbackPrint(pdfUrl); });
+
+        function fallbackPrint(url) {
+            try {
+                var printWin = window.open(url, '_blank');
+                if (printWin) {
+                    printWin.focus();
+                    printWin.onload = function () { try { printWin.print(); } catch (e) {} };
+                } else {
+                    window.location.href = url;
+                }
+            } catch (e) { window.location.href = url; }
+        }
+    }
+    function printPDF() {
+        printPdfDocument('{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}', document.getElementById('btn-print-order'));
+    }
+</script>
+{% endif %}
 {% endblock %}

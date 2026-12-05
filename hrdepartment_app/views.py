@@ -2910,6 +2910,18 @@ class DocumentsOrderAdd(PermissionRequiredMixin, LoginRequiredMixin, CreateView)
         context["title"] = f"Добавление приказа"
         return context
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if self.object.created_on_portal and (self.object.description or "").strip():
+            from hrdepartment_app.services.portal_order_service import generate_portal_order_docx
+            tpl_err = generate_portal_order_docx(self.object)
+            if tpl_err:
+                messages.warning(
+                    self.request,
+                    f"Не удалось применить шаблон portal_order ({tpl_err}) — использован встроенный шаблон.",
+                )
+        return response
+
     def get(self, request, *args, **kwargs):
         document_foundation = request.GET.get("document_foundation", None)
         if document_foundation:
@@ -2997,6 +3009,18 @@ class DocumentsOrderUpdate(PermissionRequiredMixin, LoginRequiredMixin, UpdateVi
     model = DocumentsOrder
     form_class = DocumentsOrderUpdateForm
     permission_required = "hrdepartment_app.change_documentsorder"
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if self.object.created_on_portal and (self.object.description or "").strip():
+            from hrdepartment_app.services.portal_order_service import generate_portal_order_docx
+            tpl_err = generate_portal_order_docx(self.object)
+            if tpl_err:
+                messages.warning(
+                    self.request,
+                    f"Не удалось применить шаблон portal_order ({tpl_err}) — использован встроенный шаблон.",
+                )
+        return response
 
     def get_form_kwargs(self):
         """
