@@ -164,21 +164,9 @@ class MedicalOrganisationList(PermissionRequiredMixin, LoginRequiredMixin, ListV
             data = [medical.get_data() for medical in medicals]
             response = {"data": data}
             return JsonResponse(response)
-        count = 0
         if self.request.GET.get("update") == "0":
-            todos = get_jsons_data("Catalog", "МедицинскиеОрганизации", 0)
-            # ToDo: Счетчик добавленных контрагентов из 1С. Подумать как передать его значение
-            for item in todos["value"]:
-                if not item["DeletionMark"]:
-                    divisions_kwargs = {
-                        "ref_key": item["Ref_Key"],
-                        "description": item["Description"],
-                        "ogrn": item["ОГРН"],
-                        "address": item["Адрес"],
-                    }
-                    MedicalOrganisation.objects.update_or_create(
-                        ref_key=item["Ref_Key"], defaults=divisions_kwargs
-                    )
+            from hrdepartment_app.services.celery_services import sync_medical_orgs_from_1c
+            sync_medical_orgs_from_1c()
             url_match = reverse_lazy("hrdepartment_app:medicalorg_list")
             return redirect(url_match)
         change_session_get(self.request, self)

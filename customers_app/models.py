@@ -394,8 +394,11 @@ class Division(Category):
     def __init__(self, *args, **kwargs):
         super(Division, self).__init__(*args, **kwargs)
 
+    def __str__(self):
+        return self.name if self.active else f"{self.name} (расформировано)"
+
     def get_title(self):
-        return self.name
+        return self.name if self.active else f"{self.name} (расформировано)"
 
     def get_data(self):
         return {

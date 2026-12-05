@@ -11,8 +11,20 @@ from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
-from customers_app.models import DataBaseUser, DataBaseUserProfile, DataBaseUserWorkProfile
-from hrdepartment_app.services.celery_services import process_sync_database_users, run_full_staff_sync
+from customers_app.models import (
+    DataBaseUser,
+    DataBaseUserProfile,
+    DataBaseUserWorkProfile,
+    Division,
+    HarmfulWorkingConditions,
+    Job,
+)
+from hrdepartment_app.models import MedicalOrganisation
+from hrdepartment_app.services.celery_services import (
+    process_sync_database_users,
+    run_full_staff_sync,
+    sync_all_hr_directories,
+)
 
 
 class StaffSyncTests(TestCase):
@@ -371,3 +383,66 @@ class StaffSyncTests(TestCase):
         self.assertEqual(dism_user.employment_contract, "ТД-888")
         self.assertEqual(wp_dism.date_of_dismissal, datetime.date(2026, 10, 20))
         self.assertEqual(wp_dism.seniority_start_date, datetime.date(2011, 5, 20))
+
+    @patch("hrdepartment_app.services.celery_services._odata_fetch_all")
+    def test_sync_all_hr_directories_preserves_disbanded_and_excluded(self, mock_fetch) -> None:
+        """Синхронизация справочников сохраняет расформированные подразделения и исключённые должности."""
+        mock_fetch.side_effect = [
+            [
+                {
+                    "Ref_Key": "div-old-1",
+                    "Parent_Key": "00000000-0000-0000-0000-000000000000",
+                    "Code": "099",
+                    "Description": "Старый отдел",
+                    "ДатаСоздания": "2010-01-01T00:00:00",
+                    "КодОКВЭД2": "51.10",
+                    "Расформировано": True,
+                }
+            ],
+            [
+                {
+                    "Ref_Key": "job-old-1",
+                    "Description": "Старший техник (архив)",
+                    "ДатаВвода": "2010-01-01T00:00:00",
+                    "ДатаИсключения": "2024-05-01T00:00:00",
+                    "ТрудоваяФункция_Key": "tf-1",
+                    "ВведенаВШтатноеРасписание": False,
+                    "ИсключенаИзШтатногоРасписания": True,
+                }
+            ],
+            [{"Ref_Key": "tf-1", "ОКПДТРКод": "24901"}],
+            [
+                {
+                    "Ref_Key": "harm-1",
+                    "IsFolder": False,
+                    "Code": "1.1",
+                    "Description": "Шум",
+                    "ПериодичностьОсмотра": 12,
+                    "КратностьОсмотра": 1,
+                }
+            ],
+            [
+                {
+                    "Ref_Key": "med-1",
+                    "Description": "ООО Медцентр",
+                    "ОГРН": "1234567890123",
+                    "Адрес": "Москва",
+                }
+            ],
+        ]
+
+        res = sync_all_hr_directories()
+        self.assertEqual(res["divisions"]["synced"], 1)
+        self.assertEqual(res["jobs"]["synced"], 1)
+        self.assertEqual(res["harmful"]["synced"], 1)
+        self.assertEqual(res["medical_orgs"]["synced"], 1)
+
+        div = Division.objects.get(ref_key="div-old-1")
+        self.assertFalse(div.active)
+        self.assertIn("расформировано", str(div))
+
+        job = Job.objects.get(ref_key="job-old-1")
+        self.assertTrue(job.excluded_standard_spelling)
+        self.assertEqual(job.code, "24901")
+        self.assertTrue(HarmfulWorkingConditions.objects.filter(ref_key="harm-1").exists())
+        self.assertTrue(MedicalOrganisation.objects.filter(ref_key="med-1").exists())

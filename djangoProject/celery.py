@@ -15,6 +15,10 @@ app.conf.beat_schedule = {
         'task': 'hrdepartment_app.tasks.report_card_separator',
         'schedule': crontab(minute='*/5'),
     },
+    'sync_hr_directories': {
+        'task': 'hrdepartment_app.tasks.sync_hr_directories_task',
+        'schedule': crontab(minute='25,55'),
+    },
     'load_database_user': {
         'task': 'hrdepartment_app.tasks.get_database_user',
         'schedule': crontab(minute='*/30'),

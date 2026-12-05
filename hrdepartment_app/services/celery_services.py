@@ -7,7 +7,7 @@ import calendar
 import datetime
 import json
 from collections import defaultdict
-from typing import Dict, Any, List, Optional, Union
+from typing import Dict, Any, List, Optional, Tuple, Union
 from urllib.parse import quote, urlencode
 
 from dateutil import rrule
@@ -30,12 +30,13 @@ from customers_app.models import (
     DataBaseUserProfile,
     DataBaseUserWorkProfile,
     Division,
+    HarmfulWorkingConditions,
     IdentityDocuments,
     Job,
     VacationSchedule,
     VacationScheduleList,
 )
-from hrdepartment_app.models import ReportCard, WeekendDay, check_day, ProductionCalendar, get_norm_time_at_custom_day
+from hrdepartment_app.models import MedicalOrganisation, ReportCard, WeekendDay, check_day, ProductionCalendar, get_norm_time_at_custom_day
 
 
 def bulk_upsert_report_cards(to_create: List[ReportCard]):
@@ -871,9 +872,13 @@ def _apply_dismissals_sync(
                     "full_name": full_name,
                     "date": dism_date.strftime("%d.%m.%Y"),
                 })
-            if wp and wp.date_of_dismissal != dism_date:
-                wp.date_of_dismissal = dism_date
-                wp_to_update.append(wp)
+            if wp:
+                if wp.date_of_dismissal != dism_date:
+                    wp.date_of_dismissal = dism_date
+                    wp_to_update.append(wp)
+            else:
+                wp = DataBaseUserWorkProfile.objects.create(ref_key=user.ref_key, date_of_dismissal=dism_date)
+                DataBaseUser.objects.filter(pk=user.pk).update(user_work_profile=wp)
         else:
             # Нет активного увольнения (документ отменён/удалён или дата увольнения в будущем)
             had_dismissal_date = bool(wp and wp.date_of_dismissal is not None)
@@ -1140,6 +1145,49 @@ def process_sync_database_users() -> Dict[str, Any]:
                 if profile_modified:
                     profiles_to_bulk_update.append(profile_obj)
 
+    # 3б. Догрузка анкеты/договора для уже существующих (в т.ч. архивных) сотрудников, не попавших в ВАрхиве=false
+    for ref_key, user_obj in existing_users_dict.items():
+        if ref_key in staff_set:
+            continue
+        emp_name = user_obj.get_title() if hasattr(user_obj, "get_title") else user_obj.username
+        user_modified = False
+        if hiring_map is not None and ref_key in hiring_map:
+            h_info = hiring_map[ref_key]
+            if h_info["contract_number"] and user_obj.employment_contract != h_info["contract_number"]:
+                _push_diff(ref_key, emp_name, "№ трудового договора", user_obj.employment_contract, h_info["contract_number"])
+                user_obj.employment_contract = h_info["contract_number"]
+                user_modified = True
+            if h_info["contract_date"] and user_obj.employment_contract_date != h_info["contract_date"]:
+                _push_diff(ref_key, emp_name, "Дата трудового договора", user_obj.employment_contract_date, h_info["contract_date"])
+                user_obj.employment_contract_date = h_info["contract_date"]
+                user_modified = True
+        if user_modified:
+            users_to_bulk_update.append(user_obj)
+
+        p_key = user_obj.person_ref_key
+        find_item = individuals_dict.get(p_key) if p_key else None
+        if find_item:
+            p_kwargs = {
+                "inn": find_item.get("ИНН", ""),
+                "snils": find_item.get("СтраховойНомерПФР", ""),
+                "oms": insurance_dict.get(p_key, ""),
+            }
+            prof_obj = existing_profiles_dict.get(ref_key)
+            if prof_obj is None:
+                prof_obj, _ = DataBaseUserProfile.objects.update_or_create(ref_key=ref_key, defaults=p_kwargs)
+                if user_obj.user_profile_id != prof_obj.pk:
+                    DataBaseUser.objects.filter(pk=user_obj.pk).update(user_profile=prof_obj)
+            else:
+                prof_mod = False
+                for fname, nval in p_kwargs.items():
+                    cval = getattr(prof_obj, fname)
+                    if cval != nval:
+                        _push_diff(ref_key, emp_name, profile_field_labels[fname], cval, nval)
+                        setattr(prof_obj, fname, nval)
+                        prof_mod = True
+                if prof_mod:
+                    profiles_to_bulk_update.append(prof_obj)
+
     # 4. Пакетное обновление данных в базе
     with transaction.atomic():
         if users_to_bulk_update:
@@ -1187,9 +1235,9 @@ def sync_work_profiles_with_diff() -> Dict[str, Any]:
     empty_guid = "00000000-0000-0000-0000-000000000000"
     history_by_emp: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for item in rows:
-        rec = (item.get("RecordSet") or [None])[0]
-        if rec and rec.get("Сотрудник_Key"):
-            history_by_emp[rec["Сотрудник_Key"]].append(rec)
+        for rec in (item.get("RecordSet") or []):
+            if rec and rec.get("Сотрудник_Key"):
+                history_by_emp[rec["Сотрудник_Key"]].append(rec)
 
     jobs_map = {j.ref_key: j for j in Job.objects.all() if j.ref_key}
     divisions_map = {d.ref_key: d for d in Division.objects.all() if d.ref_key}
@@ -1287,7 +1335,7 @@ def sync_work_profiles_with_diff() -> Dict[str, Any]:
 
 
 def sync_identity_documents_with_diff() -> Dict[str, Any]:
-    """Пакетно обновляет паспортные данные активных сотрудников и возвращает список изменений."""
+    """Пакетно обновляет паспортные данные всех сотрудников (включая уволенных) и возвращает список изменений."""
     rows = _odata_fetch_all("InformationRegister_ДокументыФизическихЛиц", {})
     if rows is None:
         return {"status": "error", "updated": 0, "changes": []}
@@ -1301,7 +1349,7 @@ def sync_identity_documents_with_diff() -> Dict[str, Any]:
     citizenship = Citizenships.objects.filter(city="Российская Федерация").first()
     existing_docs = {d.ref_key: d for d in IdentityDocuments.objects.all() if d.ref_key}
     existing_profiles = {p.ref_key: p for p in DataBaseUserProfile.objects.all() if p.ref_key}
-    users_qs = DataBaseUser.objects.filter(is_active=True).exclude(is_superuser=True, is_ppa=True).exclude(is_ppa=True)
+    users_qs = DataBaseUser.objects.exclude(is_superuser=True, is_ppa=True).exclude(is_ppa=True)
 
     changes: List[Dict[str, Any]] = []
     updated_count = 0
@@ -1347,6 +1395,11 @@ def sync_identity_documents_with_diff() -> Dict[str, Any]:
 
         doc_obj, _ = IdentityDocuments.objects.update_or_create(ref_key=user.ref_key, defaults=defaults)
         prof = existing_profiles.get(user.ref_key)
+        if not prof:
+            prof, _ = DataBaseUserProfile.objects.get_or_create(ref_key=user.ref_key)
+            existing_profiles[user.ref_key] = prof
+            if user.user_profile_id != prof.pk:
+                DataBaseUser.objects.filter(pk=user.pk).update(user_profile=prof)
         if prof:
             upd_fields = []
             if prof.passport_id != doc_obj.pk:
@@ -1363,6 +1416,136 @@ def sync_identity_documents_with_diff() -> Dict[str, Any]:
             changes.append({"full_name": user.get_title(), "fields": doc_diffs})
 
     return {"status": "success", "updated": updated_count, "changes": changes}
+
+
+def sync_divisions_from_1c() -> Dict[str, Any]:
+    """Синхронизирует все подразделения из 1С (включая расформированные с active=False)."""
+    rows = _odata_fetch_all("Catalog_ПодразделенияОрганизаций", {})
+    if rows is None:
+        return {"status": "error", "synced": 0}
+
+    empty_guid = "00000000-0000-0000-0000-000000000000"
+    synced = 0
+    parent_links: List[Tuple[str, str]] = []
+    for item in rows:
+        name = (item.get("Description") or "").strip()
+        ref_key = (item.get("Ref_Key") or "").strip()
+        if not name or not ref_key:
+            continue
+        parent_key = (item.get("Parent_Key") or "").strip()
+        is_disbanded = bool(item.get("Расформировано"))
+        defaults = {
+            "code": (item.get("Code") or "")[:10],
+            "name": name[:128],
+            "description": name,
+            "history": _parse_1c_date(item.get("ДатаСоздания")),
+            "okved": (item.get("КодОКВЭД2") or "")[:8],
+            "active": not is_disbanded,
+        }
+        Division.objects.update_or_create(ref_key=ref_key, defaults=defaults)
+        synced += 1
+        if parent_key and parent_key != empty_guid:
+            parent_links.append((ref_key, parent_key))
+
+    div_map = {d.ref_key: d for d in Division.objects.all() if d.ref_key}
+    to_update_parent: List[Division] = []
+    for child_key, parent_key in parent_links:
+        child = div_map.get(child_key)
+        parent = div_map.get(parent_key)
+        if child and parent and child.parent_category_id != parent.pk:
+            child.parent_category = parent
+            to_update_parent.append(child)
+    if to_update_parent:
+        Division.objects.bulk_update(to_update_parent, fields=["parent_category"], batch_size=500)
+    return {"status": "success", "synced": synced}
+
+
+def sync_jobs_from_1c() -> Dict[str, Any]:
+    """Синхронизирует все должности из 1С (включая исключённые из штатного расписания)."""
+    rows = _odata_fetch_all("Catalog_Должности", {})
+    if rows is None:
+        return {"status": "error", "synced": 0}
+
+    funcs_rows = _odata_fetch_all("Catalog_ТрудовыеФункции", {"$select": "Ref_Key,ОКПДТРКод"}) or []
+    okpdtr_map = {
+        (f.get("Ref_Key") or "").strip(): (f.get("ОКПДТРКод") or "")[:5]
+        for f in funcs_rows
+        if f.get("Ref_Key")
+    }
+
+    synced = 0
+    for item in rows:
+        name = (item.get("Description") or "").strip()
+        ref_key = (item.get("Ref_Key") or "").strip()
+        if not name or not ref_key:
+            continue
+        emp_func = (item.get("ТрудоваяФункция_Key") or "").strip()
+        excluded = bool(item.get("ИсключенаИзШтатногоРасписания")) or not bool(item.get("ВведенаВШтатноеРасписание"))
+        defaults = {
+            "code": okpdtr_map.get(emp_func, ""),
+            "name": name[:200],
+            "date_entry": _parse_1c_date(item.get("ДатаВвода")),
+            "employment_function": emp_func[:37],
+            "date_exclusions": _parse_1c_date(item.get("ДатаИсключения")),
+            "excluded_standard_spelling": excluded,
+        }
+        Job.objects.update_or_create(ref_key=ref_key, defaults=defaults)
+        synced += 1
+    return {"status": "success", "synced": synced}
+
+
+def sync_harmful_conditions_from_1c() -> Dict[str, Any]:
+    """Синхронизирует справочник вредных условий труда из 1С."""
+    rows = _odata_fetch_all("Catalog_ВредныеОпасныеПроизводственныеФакторыИВыполняемыеРаботы", {})
+    if rows is None:
+        return {"status": "error", "synced": 0}
+    synced = 0
+    for item in rows:
+        if item.get("IsFolder") is True:
+            continue
+        ref_key = (item.get("Ref_Key") or "").strip()
+        if not ref_key:
+            continue
+        defaults = {
+            "code": item.get("Code") or "",
+            "name": item.get("Description") or "",
+            "frequency_inspection": item.get("ПериодичностьОсмотра") or 0,
+            "frequency_multiplicity": item.get("КратностьОсмотра") or 0,
+        }
+        HarmfulWorkingConditions.objects.update_or_create(ref_key=ref_key, defaults=defaults)
+        synced += 1
+    return {"status": "success", "synced": synced}
+
+
+def sync_medical_orgs_from_1c() -> Dict[str, Any]:
+    """Синхронизирует справочник медицинских организаций из 1С (сохраняя исторические записи)."""
+    rows = _odata_fetch_all("Catalog_МедицинскиеОрганизации", {})
+    if rows is None:
+        return {"status": "error", "synced": 0}
+    synced = 0
+    for item in rows:
+        ref_key = (item.get("Ref_Key") or "").strip()
+        desc = (item.get("Description") or "").strip()
+        if not ref_key or not desc:
+            continue
+        defaults = {
+            "description": desc,
+            "ogrn": item.get("ОГРН") or "",
+            "address": item.get("Адрес") or "",
+        }
+        MedicalOrganisation.objects.update_or_create(ref_key=ref_key, defaults=defaults)
+        synced += 1
+    return {"status": "success", "synced": synced}
+
+
+def sync_all_hr_directories() -> Dict[str, Any]:
+    """Пакетно синхронизирует все кадровые справочники (подразделения, должности, вредности, медорганизации)."""
+    return {
+        "divisions": sync_divisions_from_1c(),
+        "jobs": sync_jobs_from_1c(),
+        "harmful": sync_harmful_conditions_from_1c(),
+        "medical_orgs": sync_medical_orgs_from_1c(),
+    }
 
 
 def run_full_staff_sync(report_id: str) -> Dict[str, Any]:
@@ -1392,9 +1575,11 @@ def run_full_staff_sync(report_id: str) -> Dict[str, Any]:
             "status": "running",
             "stage": 2,
             "total_stages": 3,
-            "stage_label": "Этап 2/3: Рабочие профили (должность, подразделение, дата приёма)...",
+            "stage_label": "Этап 2/3: Подразделения, должности и рабочие профили...",
             "started_at": started_at,
         })
+        sync_divisions_from_1c()
+        sync_jobs_from_1c()
         res_wp = sync_work_profiles_with_diff()
 
         _save_state({

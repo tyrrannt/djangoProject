@@ -44,7 +44,8 @@ from celery import shared_task
 from hrdepartment_app.services.celery_services import (
     process_sick_leave, process_report_card_daily, process_vacation_check,
     process_save_report, process_vacation_schedule, process_get_vacation,
-    process_sync_database_users, get_type_of_employment, process_get_year_report, run_full_staff_sync
+    process_sync_database_users, get_type_of_employment, process_get_year_report, run_full_staff_sync,
+    sync_all_hr_directories,
 )
 
 
@@ -1211,6 +1212,15 @@ def sync_all_staff_from_1c_task(self, report_id: str):
     """Полная 3-этапная синхронизация сотрудников из 1С с сохранением отчёта изменений в кэш."""
     logger.info(f"Celery task sync_all_staff_from_1c_task started: report_id={report_id}")
     return run_full_staff_sync(report_id)
+
+
+@shared_task(bind=True, max_retries=2)
+def sync_hr_directories_task(self):
+    """Периодическая синхронизация кадровых справочников (подразделения, должности, вредности, медорганизации)."""
+    logger.info("Celery task sync_hr_directories_task started")
+    res = sync_all_hr_directories()
+    logger.info(f"Celery task sync_hr_directories_task completed: {res}")
+    return res
 
 
 @shared_task(
