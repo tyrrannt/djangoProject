@@ -148,7 +148,12 @@
                                                 <input type="checkbox" class="form-check-input row-included" {% if row.is_included %}checked{% endif %}>
                                             </td>
                                             <td>
-                                                <div class="fw-semibold text-dark">{{ row.full_name }}</div>
+                                                <div class="fw-semibold text-dark">
+                                                    {{ row.full_name }}
+                                                    {% if row.is_dismissed %}
+                                                        <span class="badge bg-warning text-dark ms-1" style="font-size: 10px;">Уволен</span>
+                                                    {% endif %}
+                                                </div>
                                                 <div class="small text-muted">{{ row.position|default:"—" }}</div>
                                             </td>
                                             <td><span class="badge bg-light text-dark border">{{ row.staff_category_name }}</span></td>

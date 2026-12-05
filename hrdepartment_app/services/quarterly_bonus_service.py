@@ -13,6 +13,7 @@ import requests
 from dateutil.relativedelta import relativedelta
 from decouple import config
 from django.db import transaction
+from django.db.models import Q
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -161,12 +162,17 @@ def fetch_planned_salaries_from_1c(target_date: datetime.date) -> Tuple[Dict[str
 
 
 def build_quarterly_bonus_preview(year: int, quarter: int) -> Dict[str, Any]:
-    """Собирает предварительный расчёт премии по всем активным сотрудникам."""
+    """Собирает предварительный расчёт премии по активным сотрудникам и работавшим на конец квартала."""
     roman, quarter_end, payment_period_text = get_quarter_info(year, quarter)
     salaries_map, warning_1c = fetch_planned_salaries_from_1c(quarter_end)
 
+    active_1c_emp_keys = [k for k in salaries_map["by_emp"].keys() if k]
+    emp_filter = Q(is_active=True)
+    if active_1c_emp_keys:
+        emp_filter = emp_filter | Q(is_active=False, ref_key__in=active_1c_emp_keys)
+
     employees = (
-        DataBaseUser.objects.filter(is_active=True, user_work_profile__isnull=False)
+        DataBaseUser.objects.filter(emp_filter, user_work_profile__isnull=False, is_ppa=False)
         .select_related(
             "user_work_profile",
             "user_work_profile__job",
@@ -210,6 +216,7 @@ def build_quarterly_bonus_preview(year: int, quarter: int) -> Dict[str, Any]:
             "bonus_percent": percent,
             "bonus_amount": f"{bonus_amount:.2f}",
             "is_included": is_included,
+            "is_dismissed": not emp.is_active,
             "comment": "",
         })
 

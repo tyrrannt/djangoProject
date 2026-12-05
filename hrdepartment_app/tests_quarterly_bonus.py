@@ -347,3 +347,49 @@ class QuarterlyBonusOrderTests(TestCase):
                 "delete_quarterlybonusorder",
             },
         )
+
+    @patch("hrdepartment_app.services.quarterly_bonus_service.fetch_planned_salaries_from_1c")
+    def test_dismissed_employee_with_fot_on_quarter_end_is_included(self, mock_fot: MagicMock) -> None:
+        """Уволенный после/в день окончания квартала сотрудник с ФОТ в 1С попадает в предпросмотр с флагом is_dismissed."""
+        from hrdepartment_app.services.quarterly_bonus_service import build_quarterly_bonus_preview
+
+        wp_dism_in = DataBaseUserWorkProfile.objects.create(
+            job=self.job_eng,
+            date_of_employment=date(2014, 1, 1),
+        )
+        emp_dism_in = DataBaseUser.objects.create_user(
+            username="dism_in",
+            password="x",
+            last_name="Уволенный",
+            first_name="Всрок",
+            ref_key="33333333-3333-3333-3333-333333333333",
+            user_work_profile=wp_dism_in,
+            is_active=False,
+        )
+        wp_dism_out = DataBaseUserWorkProfile.objects.create(
+            job=self.job_eng,
+            date_of_employment=date(2014, 1, 1),
+        )
+        emp_dism_out = DataBaseUser.objects.create_user(
+            username="dism_out",
+            password="x",
+            last_name="Уволенный",
+            first_name="Давно",
+            ref_key="44444444-4444-4444-4444-444444444444",
+            user_work_profile=wp_dism_out,
+            is_active=False,
+        )
+
+        mock_fot.return_value = (
+            {
+                "by_emp": {emp_dism_in.ref_key: Decimal("100000.00")},
+                "by_person": {},
+            },
+            None,
+        )
+        preview = build_quarterly_bonus_preview(2026, 3)
+        by_id = {r["employee_id"]: r for r in preview["rows"]}
+        self.assertIn(emp_dism_in.pk, by_id)
+        self.assertTrue(by_id[emp_dism_in.pk]["is_dismissed"])
+        self.assertTrue(by_id[emp_dism_in.pk]["is_included"])
+        self.assertNotIn(emp_dism_out.pk, by_id)

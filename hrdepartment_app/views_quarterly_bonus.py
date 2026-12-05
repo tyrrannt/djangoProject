@@ -152,6 +152,7 @@ class QuarterlyBonusUpdateView(QuarterlyBonusCreateView):
                 "bonus_percent": it.bonus_percent,
                 "bonus_amount": f"{it.bonus_amount:.2f}",
                 "is_included": it.is_included,
+                "is_dismissed": bool(it.employee and not it.employee.is_active),
                 "comment": it.comment or "",
             })
         return {
