@@ -8,12 +8,14 @@ import datetime
 import json
 from collections import defaultdict
 from typing import Dict, Any, List, Optional, Union
+from urllib.parse import quote, urlencode
 
 from dateutil import rrule
 from dateutil.relativedelta import relativedelta
 import pandas as pd
 import requests
 from decouple import config
+from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q
 
@@ -22,7 +24,17 @@ from administration_app.utils import (
     get_jsons_data_filter, get_jsons_data_filter2, get_jsons_data,
     get_date_interval, transliterate, adjust_time, process_group_year
 )
-from customers_app.models import DataBaseUser, DataBaseUserProfile, VacationScheduleList, VacationSchedule
+from customers_app.models import (
+    Citizenships,
+    DataBaseUser,
+    DataBaseUserProfile,
+    DataBaseUserWorkProfile,
+    Division,
+    IdentityDocuments,
+    Job,
+    VacationSchedule,
+    VacationScheduleList,
+)
 from hrdepartment_app.models import ReportCard, WeekendDay, check_day, ProductionCalendar, get_norm_time_at_custom_day
 
 
@@ -694,6 +706,214 @@ def get_type_of_employment(ref_key: str) -> bool:
         return False
 
 
+ODATA_1C_ZUP_BASE = "http://{host}/72095052-970f-11e3-84fb-00e05301b4e4/odata/standard.odata"
+
+
+def _parse_1c_date(raw_val: Any) -> Optional[datetime.date]:
+    """Парсит дату из строки 1С OData (YYYY-MM-DD...), отсекая пустую дату 0001-01-01."""
+    raw = str(raw_val or "").strip()
+    if len(raw) < 10 or raw.startswith("0001-01-01"):
+        return None
+    try:
+        return datetime.datetime.strptime(raw[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def _odata_fetch_all(entity: str, params: Dict[str, str], page_size: int = 2000) -> Optional[List[Dict[str, Any]]]:
+    """Выполняет постраничный OData-запрос к 1С ЗУП. При ошибке возвращает None."""
+    host = config("ODATA_1C_HOST", default="192.168.10.11").strip()
+    login = config("HRM_LOGIN", default="")
+    password = config("HRM_PASS", default="")
+    if not login or not password:
+        return None
+
+    base_url = ODATA_1C_ZUP_BASE.format(host=host)
+    rows: List[Dict[str, Any]] = []
+    skip = 0
+    try:
+        while True:
+            page_params = {
+                **params,
+                "$top": str(page_size),
+                "$skip": str(skip),
+                "$format": "application/json;odata=nometadata",
+            }
+            query = urlencode(page_params, quote_via=quote)
+            resp = requests.get(f"{base_url}/{entity}?{query}", auth=(login, password), timeout=30)
+            resp.raise_for_status()
+            batch = resp.json().get("value", [])
+            if not batch:
+                break
+            rows.extend(batch)
+            if len(batch) < page_size:
+                break
+            skip += page_size
+        return rows
+    except Exception as exc:
+        logger.error(f"Ошибка пакетного OData-запроса {entity}: {exc}")
+        return None
+
+
+def _fetch_hiring_contracts_map() -> Optional[Dict[str, Dict[str, Any]]]:
+    """Пакетно загружает Document_ПриемНаРаботу для определения типа занятости и трудового договора."""
+    rows = _odata_fetch_all(
+        "Document_ПриемНаРаботу",
+        {
+            "$filter": "Posted eq true and DeletionMark eq false",
+            "$select": "Ref_Key,Date,Сотрудник_Key,ВидЗанятости,ИсправленныйДокумент_Key,ТрудовойДоговорНомер,ТрудовойДоговорДата",
+        },
+    )
+    if rows is None:
+        return None
+
+    empty_guid = "00000000-0000-0000-0000-000000000000"
+    by_emp: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        emp_key = (row.get("Сотрудник_Key") or "").strip()
+        if emp_key and emp_key != empty_guid:
+            by_emp[emp_key].append(row)
+
+    result: Dict[str, Dict[str, Any]] = {}
+    for emp_key, docs in by_emp.items():
+        # Сортируем по дате документа, отдавая приоритет исправленным документам
+        docs.sort(
+            key=lambda d: (
+                1 if (d.get("ИсправленныйДокумент_Key") or empty_guid) != empty_guid else 0,
+                str(d.get("Date") or ""),
+            ),
+            reverse=True,
+        )
+        valid_docs = [
+            d for d in docs if d.get("ВидЗанятости") in ("ОсновноеМестоРаботы", "Совместительство")
+        ]
+        chosen = valid_docs[0] if valid_docs else docs[0]
+        if len(docs) == 1:
+            has_valid = bool(valid_docs)
+        else:
+            has_valid = any(
+                d.get("ВидЗанятости") in ("ОсновноеМестоРаботы", "Совместительство")
+                and (d.get("ИсправленныйДокумент_Key") or empty_guid) != empty_guid
+                for d in docs
+            ) or bool(valid_docs)
+
+        contract_num = (chosen.get("ТрудовойДоговорНомер") or "").strip()[:15]
+        contract_date = _parse_1c_date(chosen.get("ТрудовойДоговорДата"))
+        result[emp_key] = {
+            "has_valid_employment": has_valid,
+            "contract_number": contract_num,
+            "contract_date": contract_date,
+        }
+    return result
+
+
+def _fetch_active_dismissals_map() -> Optional[Dict[str, datetime.date]]:
+    """Пакетно загружает активные записи об увольнении из 1С (Состояние == 'Увольнение', Active == true)."""
+    rows = _odata_fetch_all(
+        "InformationRegister_ДанныеСостоянийСотрудников_RecordType",
+        {
+            "$filter": "Состояние eq 'Увольнение' and Active eq true",
+            "$select": "Сотрудник_Key,Начало,Period,Active",
+        },
+    )
+    if rows is None:
+        return None
+
+    empty_guid = "00000000-0000-0000-0000-000000000000"
+    dismissals: Dict[str, datetime.date] = {}
+    for row in rows:
+        emp_key = (row.get("Сотрудник_Key") or "").strip()
+        if not emp_key or emp_key == empty_guid:
+            continue
+        dism_date = _parse_1c_date(row.get("Начало")) or _parse_1c_date(row.get("Period"))
+        if dism_date:
+            prev = dismissals.get(emp_key)
+            if not prev or dism_date > prev:
+                dismissals[emp_key] = dism_date
+    return dismissals
+
+
+def _apply_dismissals_sync(
+    dismissals_map: Dict[str, datetime.date],
+    staff_set: Optional[set] = None,
+    today: Optional[datetime.date] = None,
+) -> Dict[str, int]:
+    """Синхронизирует is_active и date_of_dismissal по данным 1С (только наступившие увольнения <= today)."""
+    today = today or datetime.date.today()
+    users_qs = (
+        DataBaseUser.objects.select_related("user_work_profile")
+        .exclude(is_ppa=True)
+        .exclude(username="proxmox")
+    )
+
+    users_to_update: List[DataBaseUser] = []
+    wp_to_update: List[DataBaseUserWorkProfile] = []
+    deactivated = 0
+    reactivated = 0
+    deactivated_list: List[Dict[str, str]] = []
+    reactivated_list: List[Dict[str, str]] = []
+
+    for user in users_qs:
+        if not user.ref_key:
+            continue
+        wp = user.user_work_profile
+        dism_date = dismissals_map.get(user.ref_key)
+        full_name = user.get_title() if hasattr(user, "get_title") else f"{user.last_name} {user.first_name}".strip()
+
+        if dism_date is not None and dism_date <= today:
+            if user.is_active:
+                user.is_active = False
+                users_to_update.append(user)
+                deactivated += 1
+                deactivated_list.append({
+                    "full_name": full_name,
+                    "date": dism_date.strftime("%d.%m.%Y"),
+                })
+            if wp and wp.date_of_dismissal != dism_date:
+                wp.date_of_dismissal = dism_date
+                wp_to_update.append(wp)
+        else:
+            # Нет активного увольнения (документ отменён/удалён или дата увольнения в будущем)
+            had_dismissal_date = bool(wp and wp.date_of_dismissal is not None)
+            if wp and wp.date_of_dismissal is not None:
+                wp.date_of_dismissal = None
+                wp_to_update.append(wp)
+            in_active_catalog = staff_set is None or user.ref_key in staff_set
+            if not user.is_active and (had_dismissal_date or in_active_catalog):
+                user.is_active = True
+                users_to_update.append(user)
+                reactivated += 1
+                reactivated_list.append({"full_name": full_name})
+
+    with transaction.atomic():
+        if users_to_update:
+            DataBaseUser.objects.bulk_update(users_to_update, fields=["is_active"], batch_size=500)
+        if wp_to_update:
+            DataBaseUserWorkProfile.objects.bulk_update(
+                wp_to_update, fields=["date_of_dismissal"], batch_size=500
+            )
+
+    return {
+        "deactivated": deactivated,
+        "reactivated": reactivated,
+        "profiles_updated": len(wp_to_update),
+        "deactivated_list": deactivated_list,
+        "reactivated_list": reactivated_list,
+    }
+
+
+def sync_dismissals_from_1c() -> Dict[str, Any]:
+    """Пакетно обновляет статус активности и дату увольнения сотрудников из 1С."""
+    dismissals_map = _fetch_active_dismissals_map()
+    if dismissals_map is None:
+        return {"status": "error", "deactivated": 0, "reactivated": 0}
+    staff = get_jsons_data_filter("Catalog", "Сотрудники", "ВАрхиве", "false", 0, 0, False, False)
+    staff_list = staff.get("value", []) if isinstance(staff, dict) else []
+    staff_set = {item["Ref_Key"] for item in staff_list if item.get("Description") and item.get("Ref_Key")}
+    res = _apply_dismissals_sync(dismissals_map, staff_set=staff_set)
+    return {"status": "success", **res}
+
+
 def process_sync_database_users() -> Dict[str, Any]:
     """Синхронизирует справочник сотрудников и физлиц из 1С ЗУП с DataBaseUser и DataBaseUserProfile.
 
@@ -717,6 +937,8 @@ def process_sync_database_users() -> Dict[str, Any]:
     staff = get_jsons_data_filter("Catalog", "Сотрудники", "ВАрхиве", "false", 0, 0, False, False)
     individuals = get_jsons_data("Catalog", "ФизическиеЛица", 0)
     insurance_policy = get_jsons_data("InformationRegister", "ПолисыОМСФизическихЛиц", 0)
+    hiring_map = _fetch_hiring_contracts_map()
+    dismissals_map = _fetch_active_dismissals_map()
 
     staff_list = staff.get("value", []) if isinstance(staff, dict) else []
     individuals_list = individuals.get("value", []) if isinstance(individuals, dict) else []
@@ -740,15 +962,50 @@ def process_sync_database_users() -> Dict[str, Any]:
     users_set = set(existing_users_dict.keys()) & staff_set
     new_staff_keys = staff_set - users_set
 
-    # 3. Фильтрация новых сотрудников по типу занятости
+    # 3. Фильтрация новых сотрудников по типу занятости (без N+1 запросов к 1С при наличии пакетного словаря)
     staff_set_list = set()
     for unit_key in new_staff_keys:
-        if get_type_of_employment(unit_key):
+        if hiring_map is not None:
+            if hiring_map.get(unit_key, {}).get("has_valid_employment"):
+                staff_set_list.add(unit_key)
+        elif get_type_of_employment(unit_key):
             staff_set_list.add(unit_key)
 
     users_to_bulk_update = []
     profiles_to_bulk_update = []
     created_users_count = 0
+    created_list: List[Dict[str, str]] = []
+    updated_diffs: Dict[str, Dict[str, Any]] = {}
+
+    user_field_labels = {
+        "service_number": "Табельный номер",
+        "first_name": "Имя",
+        "last_name": "Фамилия",
+        "surname": "Отчество",
+        "birthday": "Дата рождения",
+        "gender": "Пол",
+        "email": "Email",
+        "personal_phone": "Телефон",
+        "address": "Адрес",
+        "employment_contract": "№ трудового договора",
+        "employment_contract_date": "Дата трудового договора",
+    }
+    profile_field_labels = {
+        "inn": "ИНН",
+        "snils": "СНИЛС",
+        "oms": "Полис ОМС",
+    }
+
+    def _fmt(val: Any) -> str:
+        if val is None or val == "":
+            return "—"
+        if isinstance(val, (datetime.date, datetime.datetime)):
+            return val.strftime("%d.%m.%Y")
+        return str(val)
+
+    def _push_diff(emp_key: str, full_name: str, label: str, old_val: Any, new_val: Any) -> None:
+        entry = updated_diffs.setdefault(emp_key, {"full_name": full_name, "fields": []})
+        entry["fields"].append({"label": label, "old": _fmt(old_val), "new": _fmt(new_val)})
 
     for item in staff_list:
         ref_key = item.get("Ref_Key")
@@ -807,6 +1064,13 @@ def process_sync_database_users() -> Dict[str, Any]:
             "personal_phone": telephone[:12] if telephone else "",
             "address": address,
         }
+        if hiring_map is not None:
+            hiring_info = hiring_map.get(ref_key)
+            if hiring_info:
+                if hiring_info["contract_number"]:
+                    divisions_kwargs["employment_contract"] = hiring_info["contract_number"]
+                if hiring_info["contract_date"]:
+                    divisions_kwargs["employment_contract_date"] = hiring_info["contract_date"]
 
         # Создание новых сотрудников
         if ref_key in staff_set_list:
@@ -833,12 +1097,19 @@ def process_sync_database_users() -> Dict[str, Any]:
                     user_obj.username = username
                     user_obj.save(update_fields=["username"])
                 created_users_count += 1
+                created_list.append({
+                    "full_name": f"{last_name} {first_name} {surname}".strip(),
+                    "username": username,
+                    "service_number": item.get("Code", ""),
+                    "contract": divisions_kwargs.get("employment_contract", "") or "—",
+                })
                 logger.info(f"Создан новый пользователь: {username} ({last_name} {first_name})")
             except Exception as ex:
                 logger.error(f"Ошибка создания пользователя {username} ({last_name} {first_name}): {ex}")
 
         # Обновление существующих сотрудников (через bulk_update)
         elif ref_key in users_set:
+            emp_name = f"{last_name} {first_name} {surname}".strip()
             user_obj = existing_users_dict.get(ref_key)
             if user_obj:
                 user_modified = False
@@ -846,6 +1117,8 @@ def process_sync_database_users() -> Dict[str, Any]:
                     if hasattr(user_obj, field_name):
                         cur_val = getattr(user_obj, field_name)
                         if cur_val != new_val:
+                            if field_name in user_field_labels:
+                                _push_diff(ref_key, emp_name, user_field_labels[field_name], cur_val, new_val)
                             setattr(user_obj, field_name, new_val)
                             user_modified = True
                 if user_modified:
@@ -858,6 +1131,8 @@ def process_sync_database_users() -> Dict[str, Any]:
                     if hasattr(profile_obj, field_name):
                         cur_val = getattr(profile_obj, field_name)
                         if cur_val != new_val:
+                            if field_name in profile_field_labels:
+                                _push_diff(ref_key, emp_name, profile_field_labels[field_name], cur_val, new_val)
                             setattr(profile_obj, field_name, new_val)
                             profile_modified = True
                 if profile_modified:
@@ -869,7 +1144,7 @@ def process_sync_database_users() -> Dict[str, Any]:
             update_fields = [
                 "person_ref_key", "service_number", "first_name", "last_name",
                 "surname", "birthday", "type_users", "gender", "email",
-                "personal_phone", "address"
+                "personal_phone", "address", "employment_contract", "employment_contract_date",
             ]
             DataBaseUser.objects.bulk_update(users_to_bulk_update, fields=update_fields, batch_size=500)
 
@@ -878,16 +1153,371 @@ def process_sync_database_users() -> Dict[str, Any]:
                 profiles_to_bulk_update, fields=["inn", "snils", "oms"], batch_size=500
             )
 
+    dismissal_stats = {"deactivated": 0, "reactivated": 0, "deactivated_list": [], "reactivated_list": []}
+    if dismissals_map is not None:
+        dismissal_stats = _apply_dismissals_sync(dismissals_map, staff_set=staff_set)
+
     logger.info(
         f"Синхронизация пользователей завершена: обновлено {len(users_to_bulk_update)} пользователей, "
-        f"{len(profiles_to_bulk_update)} профилей, создано {created_users_count} новых."
+        f"{len(profiles_to_bulk_update)} профилей, создано {created_users_count} новых, "
+        f"уволено {dismissal_stats['deactivated']}, восстановлено {dismissal_stats['reactivated']}."
     )
     return {
         "status": "success",
         "updated_users": len(users_to_bulk_update),
         "updated_profiles": len(profiles_to_bulk_update),
-        "created_users": created_users_count
+        "created_users": created_users_count,
+        "deactivated": dismissal_stats["deactivated"],
+        "reactivated": dismissal_stats["reactivated"],
+        "created_list": created_list,
+        "updated_list": list(updated_diffs.values()),
+        "deactivated_list": dismissal_stats["deactivated_list"],
+        "reactivated_list": dismissal_stats["reactivated_list"],
     }
+
+
+def sync_work_profiles_with_diff() -> Dict[str, Any]:
+    """Пакетно обновляет рабочие профили (должность, подразделение, дата приёма) и возвращает список изменений."""
+    rows = _odata_fetch_all("InformationRegister_КадроваяИсторияСотрудников", {})
+    if rows is None:
+        return {"status": "error", "updated": 0, "created": 0, "changes": []}
+
+    empty_guid = "00000000-0000-0000-0000-000000000000"
+    history_by_emp: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for item in rows:
+        rec = (item.get("RecordSet") or [None])[0]
+        if rec and rec.get("Сотрудник_Key"):
+            history_by_emp[rec["Сотрудник_Key"]].append(rec)
+
+    jobs_map = {j.ref_key: j for j in Job.objects.all() if j.ref_key}
+    divisions_map = {d.ref_key: d for d in Division.objects.all() if d.ref_key}
+    existing_profiles = {p.ref_key: p for p in DataBaseUserWorkProfile.objects.select_related("job", "divisions") if p.ref_key}
+
+    users_qs = DataBaseUser.objects.exclude(is_superuser=True, is_ppa=True).exclude(is_ppa=True)
+    today = datetime.date.today()
+    to_update: List[DataBaseUserWorkProfile] = []
+    changes: List[Dict[str, Any]] = []
+    created_count = 0
+
+    def _fmt_d(val: Any) -> str:
+        if not val:
+            return "—"
+        if isinstance(val, (datetime.date, datetime.datetime)):
+            return val.strftime("%d.%m.%Y")
+        return str(val)
+
+    for user in users_qs:
+        if not user.ref_key:
+            continue
+        recs = history_by_emp.get(user.ref_key, [])
+        if not recs:
+            continue
+
+        job_code, division_code = "", ""
+        date_of_employment = datetime.date(1900, 1, 1)
+        period = datetime.date(1900, 1, 1)
+        moving = False
+
+        for rec in recs:
+            end_d = _parse_1c_date(rec.get("ДействуетДо"))
+            if end_d and end_d < today:
+                continue
+            if rec.get("Active") and rec.get("ВидСобытия") == "Перемещение":
+                rec_period = _parse_1c_date(rec.get("Period")) or period
+                if period < rec_period:
+                    period = rec_period
+                    division_code = rec.get("Подразделение_Key") or ""
+                    job_code = rec.get("Должность_Key") or ""
+                    moving = True
+            if rec.get("Active") and rec.get("ВидСобытия") == "Прием":
+                adm_d = _parse_1c_date(rec.get("Period"))
+                if adm_d:
+                    date_of_employment = adm_d
+                if not moving:
+                    division_code = rec.get("Подразделение_Key") or ""
+                    job_code = rec.get("Должность_Key") or ""
+
+        new_job = jobs_map.get(job_code) if job_code not in ("", empty_guid) else None
+        new_div = divisions_map.get(division_code) if division_code not in ("", empty_guid) else None
+        full_name = user.get_title()
+
+        wp = existing_profiles.get(user.ref_key)
+        if wp:
+            diffs = []
+            if wp.date_of_employment != date_of_employment:
+                diffs.append({"label": "Дата приёма", "old": _fmt_d(wp.date_of_employment), "new": _fmt_d(date_of_employment)})
+                wp.date_of_employment = date_of_employment
+            if wp.job_id != (new_job.pk if new_job else None):
+                diffs.append({"label": "Должность", "old": str(wp.job or "—"), "new": str(new_job or "—")})
+                wp.job = new_job
+            if wp.divisions_id != (new_div.pk if new_div else None):
+                diffs.append({"label": "Подразделение", "old": str(wp.divisions or "—"), "new": str(new_div or "—")})
+                wp.divisions = new_div
+            if diffs:
+                to_update.append(wp)
+                changes.append({"full_name": full_name, "fields": diffs})
+        else:
+            wp, _ = DataBaseUserWorkProfile.objects.update_or_create(
+                ref_key=user.ref_key,
+                defaults={
+                    "date_of_employment": date_of_employment,
+                    "job": new_job,
+                    "divisions": new_div,
+                },
+            )
+            if user.user_work_profile_id != wp.pk:
+                DataBaseUser.objects.filter(pk=user.pk).update(user_work_profile=wp)
+            created_count += 1
+            changes.append({
+                "full_name": full_name,
+                "fields": [
+                    {"label": "Рабочий профиль", "old": "—", "new": f"{new_job or '—'} / {new_div or '—'} (приём {_fmt_d(date_of_employment)})"}
+                ],
+            })
+
+    if to_update:
+        with transaction.atomic():
+            DataBaseUserWorkProfile.objects.bulk_update(
+                to_update, fields=["date_of_employment", "job", "divisions"], batch_size=500
+            )
+
+    return {"status": "success", "updated": len(to_update), "created": created_count, "changes": changes}
+
+
+def sync_identity_documents_with_diff() -> Dict[str, Any]:
+    """Пакетно обновляет паспортные данные активных сотрудников и возвращает список изменений."""
+    rows = _odata_fetch_all("InformationRegister_ДокументыФизическихЛиц", {})
+    if rows is None:
+        return {"status": "error", "updated": 0, "changes": []}
+
+    docs_by_person: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for item in rows:
+        pk_key = item.get("Физлицо_Key")
+        if pk_key:
+            docs_by_person[pk_key].append(item)
+
+    citizenship = Citizenships.objects.filter(city="Российская Федерация").first()
+    existing_docs = {d.ref_key: d for d in IdentityDocuments.objects.all() if d.ref_key}
+    existing_profiles = {p.ref_key: p for p in DataBaseUserProfile.objects.all() if p.ref_key}
+    users_qs = DataBaseUser.objects.filter(is_active=True).exclude(is_superuser=True, is_ppa=True).exclude(is_ppa=True)
+
+    changes: List[Dict[str, Any]] = []
+    updated_count = 0
+
+    for user in users_qs:
+        if not user.person_ref_key or not user.ref_key:
+            continue
+        series, number, issued_by_whom, division_code = "", "", "", ""
+        date_of_issue = datetime.date(1900, 1, 1)
+        period = datetime.date(1900, 1, 1)
+        view_description = ""
+
+        for item in docs_by_person.get(user.person_ref_key, []):
+            if item.get("ВидДокумента_Key") == "ebbd9c1f-cfaf-11e6-bad8-902b345cadc2":
+                issue_d = _parse_1c_date(item.get("ДатаВыдачи"))
+                if issue_d and period < issue_d:
+                    period = issue_d
+                    view_description = item.get("Представление") or ""
+                    series = item.get("Серия") or ""
+                    number = item.get("Номер") or ""
+                    issued_by_whom = item.get("КемВыдан") or ""
+                    date_of_issue = issue_d
+                    division_code = item.get("КодПодразделения") or ""
+
+        defaults = {
+            "series": series,
+            "number": number,
+            "issued_by_whom": issued_by_whom,
+            "date_of_issue": date_of_issue,
+            "division_code": division_code,
+        }
+        cur_doc = existing_docs.get(user.ref_key)
+        doc_diffs = []
+        if cur_doc:
+            field_map = [("series", "Серия"), ("number", "Номер"), ("division_code", "Код подразделения")]
+            for fname, flabel in field_map:
+                old_v = getattr(cur_doc, fname) or ""
+                new_v = defaults[fname] or ""
+                if old_v != new_v:
+                    doc_diffs.append({"label": flabel, "old": old_v or "—", "new": new_v or "—"})
+        elif series or number:
+            doc_diffs.append({"label": "Паспорт", "old": "—", "new": f"{series} {number}".strip()})
+
+        doc_obj, _ = IdentityDocuments.objects.update_or_create(ref_key=user.ref_key, defaults=defaults)
+        prof = existing_profiles.get(user.ref_key)
+        if prof:
+            upd_fields = []
+            if prof.passport_id != doc_obj.pk:
+                prof.passport = doc_obj
+                upd_fields.append("passport")
+            if view_description.startswith("Паспорт гражданина РФ") and citizenship and prof.citizenship_id != citizenship.pk:
+                prof.citizenship = citizenship
+                upd_fields.append("citizenship")
+            if upd_fields:
+                prof.save(update_fields=upd_fields)
+
+        if doc_diffs:
+            updated_count += 1
+            changes.append({"full_name": user.get_title(), "fields": doc_diffs})
+
+    return {"status": "success", "updated": updated_count, "changes": changes}
+
+
+def run_full_staff_sync(report_id: str) -> Dict[str, Any]:
+    """Выполняет полную 3-этапную синхронизацию сотрудников из 1С и сохраняет diff-отчёт в кэш."""
+    started_at = datetime.datetime.now().strftime("%d.%m.%Y %H:%M:%S")
+
+    def _save_state(payload: Dict[str, Any]) -> None:
+        cache.set(f"staff_sync_report:{report_id}", payload, timeout=86400)
+        cache.set("staff_sync_report:latest", payload, timeout=86400)
+
+    _save_state({
+        "ok": True,
+        "report_id": report_id,
+        "status": "running",
+        "stage": 1,
+        "total_stages": 3,
+        "stage_label": "Этап 1/3: Пользователи, договоры и увольнения...",
+        "started_at": started_at,
+    })
+
+    try:
+        res_users = process_sync_database_users()
+
+        _save_state({
+            "ok": True,
+            "report_id": report_id,
+            "status": "running",
+            "stage": 2,
+            "total_stages": 3,
+            "stage_label": "Этап 2/3: Рабочие профили (должность, подразделение, дата приёма)...",
+            "started_at": started_at,
+        })
+        res_wp = sync_work_profiles_with_diff()
+
+        _save_state({
+            "ok": True,
+            "report_id": report_id,
+            "status": "running",
+            "stage": 3,
+            "total_stages": 3,
+            "stage_label": "Этап 3/3: Паспортные данные...",
+            "started_at": started_at,
+        })
+        res_docs = sync_identity_documents_with_diff()
+
+        finished_at = datetime.datetime.now().strftime("%d.%m.%Y %H:%M:%S")
+        final_state = {
+            "ok": True,
+            "report_id": report_id,
+            "status": "finished",
+            "stage": 3,
+            "total_stages": 3,
+            "stage_label": "Синхронизация завершена",
+            "started_at": started_at,
+            "finished_at": finished_at,
+            "summary": {
+                "created": res_users.get("created_users", 0),
+                "reactivated": res_users.get("reactivated", 0),
+                "deactivated": res_users.get("deactivated", 0),
+                "updated_users": len(res_users.get("updated_list", [])),
+                "updated_work_profiles": len(res_wp.get("changes", [])),
+                "updated_identity_docs": len(res_docs.get("changes", [])),
+            },
+            "created_list": res_users.get("created_list", []),
+            "reactivated_list": res_users.get("reactivated_list", []),
+            "deactivated_list": res_users.get("deactivated_list", []),
+            "updated_list": res_users.get("updated_list", []),
+            "work_profiles_list": res_wp.get("changes", []),
+            "identity_docs_list": res_docs.get("changes", []),
+        }
+        _save_state(final_state)
+        return final_state
+    except Exception as exc:
+        logger.error(f"Ошибка полной синхронизации сотрудников: {exc}", exc_info=True)
+        err_state = {
+            "ok": False,
+            "report_id": report_id,
+            "status": "error",
+            "stage_label": f"Ошибка синхронизации: {exc}",
+            "started_at": started_at,
+            "finished_at": datetime.datetime.now().strftime("%d.%m.%Y %H:%M:%S"),
+            "error": str(exc),
+        }
+        _save_state(err_state)
+        return err_state
+
+
+def build_staff_sync_excel(state: Dict[str, Any]) -> bytes:
+    """Формирует Excel-файл (.xlsx) с отчётом по результатам синхронизации сотрудников."""
+    import io
+    import openpyxl
+    from openpyxl.styles import Font
+
+    wb = openpyxl.Workbook()
+    ws_sum = wb.active
+    ws_sum.title = "Сводка"
+    bold = Font(bold=True)
+
+    summary = state.get("summary") or {}
+    ws_sum.append(["Отчёт о синхронизации сотрудников с 1С ЗУП"])
+    ws_sum["A1"].font = bold
+    ws_sum.append(["Начало", state.get("started_at", "—")])
+    ws_sum.append(["Окончание", state.get("finished_at", "—")])
+    ws_sum.append([])
+    ws_sum.append(["Показатель", "Количество"])
+    ws_sum["A5"].font = bold
+    ws_sum["B5"].font = bold
+    ws_sum.append(["Создано новых сотрудников", summary.get("created", 0)])
+    ws_sum.append(["Восстановлено (отмена увольнения)", summary.get("reactivated", 0)])
+    ws_sum.append(["Уволено (деактивировано)", summary.get("deactivated", 0)])
+    ws_sum.append(["Изменены анкетные/договорные данные", summary.get("updated_users", 0)])
+    ws_sum.append(["Изменены рабочие профили", summary.get("updated_work_profiles", 0)])
+    ws_sum.append(["Изменены паспортные данные", summary.get("updated_identity_docs", 0)])
+    ws_sum.column_dimensions["A"].width = 40
+    ws_sum.column_dimensions["B"].width = 25
+
+    ws_det = wb.create_sheet("Изменения")
+    headers = ["Категория", "Сотрудник", "Поле / Детали", "Было", "Стало"]
+    ws_det.append(headers)
+    for col_idx in range(1, len(headers) + 1):
+        ws_det.cell(row=1, column=col_idx).font = bold
+
+    for item in state.get("created_list", []):
+        ws_det.append([
+            "Создан",
+            item.get("full_name", ""),
+            f"Логин: {item.get('username', '')}, таб. № {item.get('service_number', '')}, договор: {item.get('contract', '—')}",
+            "—",
+            "Активен",
+        ])
+    for item in state.get("reactivated_list", []):
+        ws_det.append(["Восстановлен", item.get("full_name", ""), "Статус активности", "Уволен", "Активен"])
+    for item in state.get("deactivated_list", []):
+        ws_det.append([
+            "Уволен",
+            item.get("full_name", ""),
+            "Дата увольнения",
+            "Активен",
+            item.get("date", "—"),
+        ])
+
+    for cat_name, key in (
+        ("Анкета / Договор", "updated_list"),
+        ("Рабочий профиль", "work_profiles_list"),
+        ("Паспортные данные", "identity_docs_list"),
+    ):
+        for entry in state.get(key, []):
+            fname = entry.get("full_name", "")
+            for f in entry.get("fields", []):
+                ws_det.append([cat_name, fname, f.get("label", ""), f.get("old", "—"), f.get("new", "—")])
+
+    for col, width in (("A", 20), ("B", 34), ("C", 28), ("D", 28), ("E", 28)):
+        ws_det.column_dimensions[col].width = width
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
 
 
 def process_get_year_report(report_year: Optional[int] = None, html_mode: bool = True) -> Union[str, pd.DataFrame, Dict[str, Any]]:

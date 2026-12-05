@@ -172,28 +172,16 @@
                             <div class="row align-items-center mb-3 g-2">
                                 {% if user.is_staff %}
                                     <div class="col-12 col-lg-auto">
-                                        <a href="{% url 'customers_app:staff_list' %}?update=0"
-                                           class="btn btn-outline-info btn-px-4 py-3 d-flex align-items-center justify-content-center font-weight-semibold line-height-1 w-100 w-lg-auto">
+                                        <button type="button" id="btn-start-staff-sync"
+                                                class="btn btn-outline-info btn-px-4 py-3 d-flex align-items-center justify-content-center font-weight-semibold line-height-1 w-100 w-lg-auto">
                                             <i class='bx bx-sync text-4 me-2'></i> Синхронизация с 1С
-                                        </a>
+                                        </button>
                                     </div>
                                     <div class="col-12 col-lg-auto">
-                                        <a href="{% url 'customers_app:staff_list' %}?update=1"
-                                           class="btn btn-outline-success btn-px-4 py-3 d-flex align-items-center justify-content-center font-weight-semibold line-height-1 w-100 w-lg-auto">
-                                            <i class='bx bx-cloud-upload text-4 me-2'></i> Обновить рабочие данные
-                                        </a>
-                                    </div>
-                                    <div class="col-12 col-lg-auto">
-                                        <a href="{% url 'customers_app:staff_list' %}?update=2"
-                                           class="btn btn-outline-success btn-px-4 py-3 d-flex align-items-center justify-content-center font-weight-semibold line-height-1 w-100 w-lg-auto">
-                                            <i class='bx bx-cloud-upload text-4 me-2'></i> Обновить персональные данные
-                                        </a>
-                                    </div>
-                                    <div class="col-12 col-lg-auto">
-                                        <a href="{% url 'customers_app:staff_list' %}?update=3"
-                                           class="btn btn-outline-danger btn-px-4 py-3 d-flex align-items-center justify-content-center font-weight-semibold line-height-1 w-100 w-lg-auto">
-                                            <i class='bx bx-hide text-4 me-2'></i> Скрыть уволенных
-                                        </a>
+                                        <button type="button" id="btn-last-staff-sync"
+                                                class="btn btn-outline-secondary btn-px-4 py-3 d-flex align-items-center justify-content-center font-weight-semibold line-height-1 w-100 w-lg-auto">
+                                            <i class='bx bx-history text-4 me-2'></i> Последний отчёт
+                                        </button>
                                     </div>
                                     <div class="col-12 col-lg-auto">
                                         <a href="{% url 'customers_app:biometric_consent_list' %}"
@@ -269,9 +257,261 @@
         </div>
     </div>
 </div>
+
+{% if user.is_staff %}
+<div class="modal fade" id="staffSyncModal" tabindex="-1" aria-labelledby="staffSyncModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="staffSyncModalLabel">
+                    <i class="bx bx-sync text-primary me-2"></i>Синхронизация сотрудников с 1С
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <div id="sync-progress-block" class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span id="sync-stage-label" class="fw-semibold text-dark">Подготовка...</span>
+                        <span id="sync-stage-pct" class="text-muted small">0%</span>
+                    </div>
+                    <div class="progress" style="height: 10px;">
+                        <div id="sync-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 15%"></div>
+                    </div>
+                </div>
+                <div id="sync-error-block" class="alert alert-danger d-none"></div>
+                <div id="sync-report-block" class="d-none">
+                    <div class="small text-muted mb-2" id="sync-timestamps"></div>
+                    <div class="d-flex flex-wrap gap-2 mb-3" id="sync-summary-badges"></div>
+                    <div id="sync-report-sections"></div>
+                </div>
+            </div>
+            <div class="modal-footer justify-content-between">
+                <div>
+                    <a href="#" id="btn-export-sync-report" class="btn btn-success d-none">
+                        <i class="bx bxs-spreadsheet me-1"></i> Сохранить результат (.xlsx)
+                    </a>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="button" id="btn-reload-staff-table" class="btn btn-outline-primary d-none" onclick="location.reload()">
+                        <i class="bx bx-refresh me-1"></i> Обновить список
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block custom_script %}
+{% if user.is_staff %}
+<script>
+    (function () {
+        const startUrl = "{% url 'customers_app:staff_sync_start' %}";
+        const statusUrl = "{% url 'customers_app:staff_sync_status' %}";
+        const exportUrl = "{% url 'customers_app:staff_sync_export' %}";
+
+        function getCsrfToken() {
+            const m = document.cookie.match(/csrftoken=([^;]+)/);
+            return m ? decodeURIComponent(m[1]) : "";
+        }
+
+        function esc(s) {
+            return String(s == null ? "" : s)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        let pollTimer = null;
+        let syncModal = null;
+
+        function ensureModal() {
+            if (!syncModal) {
+                syncModal = new bootstrap.Modal(document.getElementById("staffSyncModal"));
+            }
+            return syncModal;
+        }
+
+        function resetModalForRun() {
+            document.getElementById("sync-progress-block").classList.remove("d-none");
+            document.getElementById("sync-error-block").classList.add("d-none");
+            document.getElementById("sync-report-block").classList.add("d-none");
+            document.getElementById("btn-export-sync-report").classList.add("d-none");
+            document.getElementById("btn-reload-staff-table").classList.add("d-none");
+            document.getElementById("sync-stage-label").textContent = "Запуск синхронизации с 1С...";
+            document.getElementById("sync-stage-pct").textContent = "10%";
+            document.getElementById("sync-progress-bar").style.width = "10%";
+        }
+
+        function renderDiffTable(title, badgeClass, items, mode) {
+            if (!items || !items.length) return "";
+            let rowsHtml = "";
+            if (mode === "created") {
+                items.forEach(it => {
+                    rowsHtml += `<tr><td>${esc(it.full_name)}</td><td>${esc(it.username)}</td><td>${esc(it.service_number)}</td><td>${esc(it.contract)}</td></tr>`;
+                });
+                return `
+                    <div class="mb-3">
+                        <h6 class="fw-bold"><span class="badge ${badgeClass} me-2">${items.length}</span>${title}</h6>
+                        <div class="table-responsive"><table class="table table-sm table-bordered mb-0">
+                            <thead class="table-light"><tr><th>ФИО</th><th>Логин</th><th>Таб. №</th><th>Договор</th></tr></thead>
+                            <tbody>${rowsHtml}</tbody>
+                        </table></div>
+                    </div>`;
+            }
+            if (mode === "deactivated") {
+                items.forEach(it => {
+                    rowsHtml += `<tr><td>${esc(it.full_name)}</td><td>${esc(it.date)}</td></tr>`;
+                });
+                return `
+                    <div class="mb-3">
+                        <h6 class="fw-bold"><span class="badge ${badgeClass} me-2">${items.length}</span>${title}</h6>
+                        <div class="table-responsive"><table class="table table-sm table-bordered mb-0">
+                            <thead class="table-light"><tr><th>ФИО</th><th>Дата увольнения</th></tr></thead>
+                            <tbody>${rowsHtml}</tbody>
+                        </table></div>
+                    </div>`;
+            }
+            if (mode === "reactivated") {
+                items.forEach(it => {
+                    rowsHtml += `<tr><td>${esc(it.full_name)}</td><td>Активирован (отмена увольнения)</td></tr>`;
+                });
+                return `
+                    <div class="mb-3">
+                        <h6 class="fw-bold"><span class="badge ${badgeClass} me-2">${items.length}</span>${title}</h6>
+                        <div class="table-responsive"><table class="table table-sm table-bordered mb-0">
+                            <thead class="table-light"><tr><th>ФИО</th><th>Статус</th></tr></thead>
+                            <tbody>${rowsHtml}</tbody>
+                        </table></div>
+                    </div>`;
+            }
+            items.forEach(entry => {
+                (entry.fields || []).forEach(f => {
+                    rowsHtml += `<tr><td>${esc(entry.full_name)}</td><td>${esc(f.label)}</td><td class="text-muted">${esc(f.old)}</td><td class="fw-semibold text-success">${esc(f.new)}</td></tr>`;
+                });
+            });
+            return `
+                <div class="mb-3">
+                    <h6 class="fw-bold"><span class="badge ${badgeClass} me-2">${items.length}</span>${title}</h6>
+                    <div class="table-responsive"><table class="table table-sm table-bordered mb-0">
+                        <thead class="table-light"><tr><th>ФИО</th><th>Поле</th><th>Было</th><th>Стало</th></tr></thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table></div>
+                </div>`;
+        }
+
+        function renderReport(data) {
+            document.getElementById("sync-progress-block").classList.add("d-none");
+            document.getElementById("sync-report-block").classList.remove("d-none");
+
+            const s = data.summary || {};
+            document.getElementById("sync-timestamps").textContent =
+                `Начало: ${data.started_at || "—"} | Окончание: ${data.finished_at || "—"}`;
+
+            document.getElementById("sync-summary-badges").innerHTML = `
+                <span class="badge bg-success">Создано: ${s.created || 0}</span>
+                <span class="badge bg-info text-dark">Восстановлено: ${s.reactivated || 0}</span>
+                <span class="badge bg-danger">Уволено: ${s.deactivated || 0}</span>
+                <span class="badge bg-primary">Анкета/договор: ${s.updated_users || 0}</span>
+                <span class="badge bg-warning text-dark">Рабочие профили: ${s.updated_work_profiles || 0}</span>
+                <span class="badge bg-secondary">Паспорта: ${s.updated_identity_docs || 0}</span>
+            `;
+
+            const sectionsHtml = [
+                renderDiffTable("Приняты (созданы новые)", "bg-success", data.created_list, "created"),
+                renderDiffTable("Восстановлены (отмена/удаление увольнения)", "bg-info text-dark", data.reactivated_list, "reactivated"),
+                renderDiffTable("Уволены (деактивированы)", "bg-danger", data.deactivated_list, "deactivated"),
+                renderDiffTable("Изменены анкетные данные и трудовой договор", "bg-primary", data.updated_list, "fields"),
+                renderDiffTable("Изменены рабочие профили (должность, подразделение, дата приёма)", "bg-warning text-dark", data.work_profiles_list, "fields"),
+                renderDiffTable("Изменены паспортные данные", "bg-secondary", data.identity_docs_list, "fields"),
+            ].join("");
+
+            document.getElementById("sync-report-sections").innerHTML = sectionsHtml ||
+                `<div class="alert alert-info mb-0"><i class="bx bx-check-circle me-1"></i>Расхождений с 1С не обнаружено — все данные актуальны.</div>`;
+
+            const exportBtn = document.getElementById("btn-export-sync-report");
+            exportBtn.href = `${exportUrl}?report_id=${encodeURIComponent(data.report_id || "latest")}`;
+            exportBtn.classList.remove("d-none");
+            document.getElementById("btn-reload-staff-table").classList.remove("d-none");
+        }
+
+        function pollStatus(reportId) {
+            if (pollTimer) clearTimeout(pollTimer);
+            fetch(`${statusUrl}?report_id=${encodeURIComponent(reportId)}`)
+                .then(r => r.json().then(d => ({ ok: r.ok, d })))
+                .then(({ ok, d }) => {
+                    if (!ok && d.status !== "error") {
+                        document.getElementById("sync-progress-block").classList.add("d-none");
+                        const errEl = document.getElementById("sync-error-block");
+                        errEl.textContent = d.error || "Не удалось получить статус синхронизации.";
+                        errEl.classList.remove("d-none");
+                        return;
+                    }
+                    if (d.status === "running") {
+                        const pct = Math.min(95, Math.round(((d.stage || 1) / (d.total_stages || 3)) * 85));
+                        document.getElementById("sync-stage-label").textContent = d.stage_label || "Выполняется...";
+                        document.getElementById("sync-stage-pct").textContent = `${pct}%`;
+                        document.getElementById("sync-progress-bar").style.width = `${pct}%`;
+                        pollTimer = setTimeout(() => pollStatus(reportId), 1200);
+                    } else if (d.status === "finished") {
+                        renderReport(d);
+                    } else {
+                        document.getElementById("sync-progress-block").classList.add("d-none");
+                        const errEl = document.getElementById("sync-error-block");
+                        errEl.textContent = d.error || d.stage_label || "Ошибка синхронизации.";
+                        errEl.classList.remove("d-none");
+                    }
+                })
+                .catch(err => {
+                    document.getElementById("sync-progress-block").classList.add("d-none");
+                    const errEl = document.getElementById("sync-error-block");
+                    errEl.textContent = "Ошибка сети при проверке статуса: " + err;
+                    errEl.classList.remove("d-none");
+                });
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            const btnStart = document.getElementById("btn-start-staff-sync");
+            const btnLast = document.getElementById("btn-last-staff-sync");
+            if (btnStart) {
+                btnStart.addEventListener("click", function () {
+                    resetModalForRun();
+                    ensureModal().show();
+                    fetch(startUrl, {
+                        method: "POST",
+                        headers: { "X-CSRFToken": getCsrfToken() },
+                    })
+                        .then(r => r.json())
+                        .then(res => {
+                            if (res.ok && res.report_id) {
+                                pollStatus(res.report_id);
+                            } else {
+                                throw new Error(res.error || "Не удалось запустить синхронизацию");
+                            }
+                        })
+                        .catch(err => {
+                            document.getElementById("sync-progress-block").classList.add("d-none");
+                            const errEl = document.getElementById("sync-error-block");
+                            errEl.textContent = err.message || String(err);
+                            errEl.classList.remove("d-none");
+                        });
+                });
+            }
+            if (btnLast) {
+                btnLast.addEventListener("click", function () {
+                    resetModalForRun();
+                    document.getElementById("sync-stage-label").textContent = "Загрузка последнего отчёта...";
+                    ensureModal().show();
+                    pollStatus("latest");
+                });
+            }
+        });
+    })();
+</script>
+{% endif %}
 <script>
     $(document).ready(function () {
         // ============================================

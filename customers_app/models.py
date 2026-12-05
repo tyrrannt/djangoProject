@@ -504,6 +504,9 @@ class DataBaseUserWorkProfile(models.Model):
     date_of_employment = models.DateField(
         verbose_name="Дата приема на работу", blank=True, null=True
     )
+    date_of_dismissal = models.DateField(
+        verbose_name="Дата увольнения", blank=True, null=True
+    )
     seniority_start_date = models.DateField(
         verbose_name="Дата начала стажа (для приказов)",
         blank=True,

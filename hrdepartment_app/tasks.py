@@ -44,7 +44,7 @@ from celery import shared_task
 from hrdepartment_app.services.celery_services import (
     process_sick_leave, process_report_card_daily, process_vacation_check,
     process_save_report, process_vacation_schedule, process_get_vacation,
-    process_sync_database_users, get_type_of_employment, process_get_year_report
+    process_sync_database_users, get_type_of_employment, process_get_year_report, run_full_staff_sync
 )
 
 
@@ -1204,6 +1204,13 @@ def get_database_user(self):
     except Exception as exc:
         logger.error(f"Error in get_database_user task: {exc}", exc_info=True)
         raise self.retry(exc=exc, countdown=60)
+
+
+@shared_task(bind=True, max_retries=1)
+def sync_all_staff_from_1c_task(self, report_id: str):
+    """Полная 3-этапная синхронизация сотрудников из 1С с сохранением отчёта изменений в кэш."""
+    logger.info(f"Celery task sync_all_staff_from_1c_task started: report_id={report_id}")
+    return run_full_staff_sync(report_id)
 
 
 @shared_task(

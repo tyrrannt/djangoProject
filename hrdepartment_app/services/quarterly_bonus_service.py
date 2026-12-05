@@ -167,9 +167,13 @@ def build_quarterly_bonus_preview(year: int, quarter: int) -> Dict[str, Any]:
     salaries_map, warning_1c = fetch_planned_salaries_from_1c(quarter_end)
 
     active_1c_emp_keys = [k for k in salaries_map["by_emp"].keys() if k]
-    emp_filter = Q(is_active=True)
+    emp_filter = Q(is_active=True) | Q(is_active=False, user_work_profile__date_of_dismissal__gte=quarter_end)
     if active_1c_emp_keys:
-        emp_filter = emp_filter | Q(is_active=False, ref_key__in=active_1c_emp_keys)
+        emp_filter = emp_filter | Q(
+            is_active=False,
+            user_work_profile__date_of_dismissal__isnull=True,
+            ref_key__in=active_1c_emp_keys,
+        )
 
     employees = (
         DataBaseUser.objects.filter(emp_filter, user_work_profile__isnull=False, is_ppa=False)

@@ -20,7 +20,7 @@ from django.utils.crypto import get_random_string
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
-from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
+from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin, UserPassesTestMixin
 from django.db.models import Q, F, ForeignKey, Count
 from django.http import JsonResponse, QueryDict, HttpResponse, FileResponse
 from django.shortcuts import render, HttpResponseRedirect, redirect, get_object_or_404
@@ -1554,38 +1554,19 @@ class StaffListView(LoginRequiredMixin, PermissionRequiredMixin, ListView):
         return qs
 
     def get(self, request, *args, **kwargs):
-
-        if self.request.GET.get('update') == '3':
-            users_set = DataBaseUser.objects.all().exclude(is_ppa=True)
-            for user in users_set:
-                if user.employment_contract == "":
-                    data = get_jsons_data_filter("Document", "ПриемНаРаботу", "Сотрудник_Key", user.ref_key, 0, 0, True,
-                                                 True)
-
-                    try:
-                        user.employment_contract = data['value'][0].get('ТрудовойДоговорНомер', '')
-                        user.employment_contract_date = datetime.datetime.strptime(
-                            data['value'][0].get('ТрудовойДоговорДата', '')[:10], "%Y-%m-%d"
-                        )
-
-                        user.save()
-                    except Exception as e:
-                        logger.error(f"Exception {e}")
-                if not get_active_user(user.ref_key):
-                    user.is_active = False
-                    user.save()
-
-        if self.request.GET.get('update') == '2':
-            get_identity_documents()
-
-        if self.request.GET.get('update') == '1':
-            get_database_user_work_profile()
-
-        if self.request.GET.get('update') == '0':
-            # Загрузка сотрудников из базы 1С
-            get_database_user()
-            url_match = reverse_lazy('customers_app:staff_list')
-            return redirect(url_match)
+        update_mode = self.request.GET.get('update')
+        if update_mode in ('0', '1', '2', '3'):
+            if update_mode == '3':
+                from hrdepartment_app.services.celery_services import sync_dismissals_from_1c
+                sync_dismissals_from_1c()
+            elif update_mode == '2':
+                get_identity_documents()
+            elif update_mode == '1':
+                get_database_user_work_profile()
+            elif update_mode == '0':
+                # Загрузка сотрудников, договоров и увольнений из базы 1С
+                get_database_user()
+            return redirect(reverse_lazy('customers_app:staff_list'))
 
         # Определяем, пришел ли запрос как JSON? Если да, то возвращаем JSON ответ
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
@@ -1604,6 +1585,88 @@ class StaffListView(LoginRequiredMixin, PermissionRequiredMixin, ListView):
             return JsonResponse(response)
 
         return super(StaffListView, self).get(request, *args, **kwargs)
+
+
+class StaffSyncStaffOnlyMixin(LoginRequiredMixin, UserPassesTestMixin):
+    """Доступ к синхронизации сотрудников из 1С только для персонала (is_staff)."""
+
+    def test_func(self):
+        return bool(self.request.user.is_authenticated and self.request.user.is_staff)
+
+
+class StaffSyncStartView(StaffSyncStaffOnlyMixin, View):
+    """Запускает полную фоновую синхронизацию сотрудников из 1С (Celery или фоновый поток)."""
+
+    def post(self, request, *args, **kwargs):
+        import threading
+        import uuid
+        from django.core.cache import cache
+        from hrdepartment_app.services.celery_services import run_full_staff_sync
+        from hrdepartment_app.tasks import sync_all_staff_from_1c_task
+
+        report_id = uuid.uuid4().hex
+        initial_state = {
+            "ok": True,
+            "report_id": report_id,
+            "status": "running",
+            "stage": 1,
+            "total_stages": 3,
+            "stage_label": "Запуск синхронизации с 1С...",
+        }
+        cache.set(f"staff_sync_report:{report_id}", initial_state, timeout=86400)
+
+        used_celery = False
+        try:
+            from djangoProject.celery import app as celery_app
+            if celery_app.control.inspect(timeout=0.4).ping():
+                sync_all_staff_from_1c_task.delay(report_id)
+                used_celery = True
+        except Exception as exc:
+            logger.debug(f"Celery inspect unavailable, fallback to thread: {exc}")
+
+        if not used_celery:
+            t = threading.Thread(target=run_full_staff_sync, args=(report_id,), daemon=True)
+            t.start()
+
+        return JsonResponse({"ok": True, "report_id": report_id, "mode": "celery" if used_celery else "thread"})
+
+
+class StaffSyncStatusView(StaffSyncStaffOnlyMixin, View):
+    """Возвращает текущий прогресс и детальный diff-отчёт синхронизации сотрудников."""
+
+    def get(self, request, *args, **kwargs):
+        from django.core.cache import cache
+
+        report_id = (request.GET.get("report_id") or "latest").strip() or "latest"
+        state = cache.get(f"staff_sync_report:{report_id}")
+        if not state:
+            return JsonResponse(
+                {"ok": False, "error": "Отчёт синхронизации не найден. Запустите синхронизацию."},
+                status=404,
+            )
+        return JsonResponse(state)
+
+
+class StaffSyncExportView(StaffSyncStaffOnlyMixin, View):
+    """Выгружает результат синхронизации сотрудников в Excel (.xlsx)."""
+
+    def get(self, request, *args, **kwargs):
+        from django.core.cache import cache
+        from hrdepartment_app.services.celery_services import build_staff_sync_excel
+
+        report_id = (request.GET.get("report_id") or "latest").strip() or "latest"
+        state = cache.get(f"staff_sync_report:{report_id}")
+        if not state or state.get("status") != "finished":
+            return HttpResponse("Отчёт синхронизации ещё не готов или не найден.", status=404)
+
+        xlsx_bytes = build_staff_sync_excel(state)
+        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M")
+        response = HttpResponse(
+            xlsx_bytes,
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        response["Content-Disposition"] = f'attachment; filename="staff_sync_report_{stamp}.xlsx"'
+        return response
 
 
 class StaffDetail(LoginRequiredMixin, PermissionRequiredMixin, DetailView):
