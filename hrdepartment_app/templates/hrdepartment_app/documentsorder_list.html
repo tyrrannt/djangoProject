@@ -6,51 +6,116 @@
     {{ title }}
 {% endblock %}
 
+{% block custom_css %}
+<style>
+    .order-hero-banner {
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(125deg, #001f36 0%, #003459 52%, #0d5c91 100%);
+        color: #ffffff;
+        border-radius: 16px;
+        box-shadow: 0 12px 32px rgba(0, 43, 73, 0.18);
+    }
+    .order-hero-banner::before {
+        content: "";
+        position: absolute;
+        top: -80px;
+        right: -60px;
+        width: 300px;
+        height: 300px;
+        background: radial-gradient(circle, rgba(56, 189, 248, 0.2) 0%, rgba(56, 189, 248, 0) 70%);
+        pointer-events: none;
+    }
+    .order-hero-inner {
+        position: relative;
+        z-index: 2;
+    }
+    .order-panel {
+        background: #ffffff;
+        border: 1px solid #e6ecf2;
+        border-radius: 14px;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+    .dataTables_wrapper thead input {
+        width: 100%;
+        padding: 6px 10px;
+        box-sizing: border-box;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        font-size: 0.82rem;
+        transition: all 0.2s ease;
+    }
+    .dataTables_wrapper thead input:focus {
+        border-color: #0d5c91;
+        outline: none;
+        box-shadow: 0 0 0 2px rgba(13, 92, 145, 0.12);
+    }
+    .table-ecommerce-simple tbody tr {
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+    .table-ecommerce-simple tbody tr:hover {
+        background-color: #f0f7ff !important;
+    }
+    .dataTables_length select {
+        border-radius: 8px;
+        padding: 0.25rem 1.5rem 0.25rem 0.5rem;
+        border-color: #cbd5e1;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col">
-
-            <div class="card card-modern">
-                <div class="card-body">
-                    <div class="datatables-header-footer-wrapper">
-                        <div class="datatable-header">
-                            <div class="row align-items-center mb-3">
-                                <div class="col-6 col-lg-auto mb-3 mb-lg-0 d-flex flex-wrap gap-2">
-                                    <a href="{% url 'hrdepartment_app:order_add' %}"
-                                       class="btn btn-outline-primary btn-px-4 py-3 d-flex
-                                                align-items-center font-weight-semibold line-height-1">
-                                        <i class='bx bx-list-plus text-4 me-2'></i> Добавить Приказ </a>
-                                    {% if perms.hrdepartment_app.add_quarterlybonusorder %}
-                                        <a href="{% url 'hrdepartment_app:quarterly_bonus_create' %}"
-                                           class="btn btn-outline-success btn-px-4 py-3 d-flex
-                                                    align-items-center font-weight-semibold line-height-1">
-                                            <i class='bx bx-award text-4 me-2'></i> Приказ о квартальной премии </a>
-                                    {% endif %}
-                                </div>
-                            </div>
-
-                        </div>
-                        <table class="table table-ecommerce-simple table-striped mb-0" id="datatable-ecommerce-list"
-                               style="min-width: 750px;">
-                            <thead>
-                            <tr>
-                                <th width="10%">Номер</th>
-                                <th width="10%">Дата</th>
-                                <th width="20%">Наименование</th>
-                                <th width="20%">Сотрудник</th>
-                                <th width="20%">Состояние</th>
-                            </tr>
-                            </thead>
-                        </table>
-                        <hr class="solid mt-5 opacity-4">
+<div class="container-fluid px-0">
+    <!-- Корпоративная шапка списка приказов -->
+    <div class="order-hero-banner mb-4">
+        <div class="order-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-file me-2"></i>{{ title|default:"Приказы" }}
+                    </h3>
+                    <div class="text-white-50">
+                        Реестр приказов по основной деятельности и личному составу
                     </div>
                 </div>
-
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'hrdepartment_app:order_add' %}"
+                       class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-list-plus me-1"></i> Добавить Приказ
+                    </a>
+                    {% if perms.hrdepartment_app.add_quarterlybonusorder %}
+                        <a href="{% url 'hrdepartment_app:quarterly_bonus_create' %}"
+                           class="btn btn-warning text-dark btn-sm fw-semibold px-3 py-2">
+                            <i class="bx bx-award me-1"></i> Приказ о квартальной премии
+                        </a>
+                    {% endif %}
+                </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+
+    <!-- Таблица приказов -->
+    <div class="order-panel p-4 mb-4">
+        <div class="datatables-header-footer-wrapper">
+            <div class="table-responsive">
+                <table class="table table-ecommerce-simple table-striped align-middle mb-0" id="datatable-ecommerce-list"
+                       style="min-width: 750px;">
+                    <thead>
+                    <tr>
+                        <th width="10%">Номер</th>
+                        <th width="10%">Дата</th>
+                        <th width="20%">Наименование</th>
+                        <th width="20%">Сотрудник</th>
+                        <th width="20%">Состояние</th>
+                    </tr>
+                    </thead>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block custom_script %}
@@ -62,7 +127,6 @@
             });
             var table = $('#datatable-ecommerce-list').DataTable({
                 "initComplete": function () {
-                    // Apply the search
                     this.api()
                         .columns()
                         .every(function () {
