@@ -38,9 +38,7 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
+<div class="container-fluid px-0">
             <!-- Messages -->
             {% if messages %}
                 {% for message in messages %}
@@ -51,18 +49,24 @@
                 {% endfor %}
             {% endif %}
 
-            <!-- Header -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                <div>
-                    <h3 class="font-weight-bold text-dark mb-1">
-                        <i class="bx bx-folder text-primary me-2"></i>Группы и категории паролей
-                    </h3>
-                    <p class="text-muted small mb-0">Организация и структурирование сохраненных паролей по папкам</p>
-                </div>
-                <div class="d-flex gap-2">
-                    <a href="{% url 'password_manager:group_create' %}" class="btn btn-primary btn-touch">
-                        <i class="bx bx-plus me-1"></i> Создать группу
-                    </a>
+            <!-- Corporate Hero Banner -->
+            <div class="portal-hero-banner mb-4">
+                <div class="portal-hero-inner p-4">
+                    <div class="row align-items-center g-3">
+                        <div class="col">
+                            <h3 class="fw-bold text-white mb-1">
+                                <i class="bx bx-folder me-2"></i>Группы и категории паролей
+                            </h3>
+                            <div class="text-white-50">
+                                Организация и структурирование сохраненных паролей по папкам
+                            </div>
+                        </div>
+                        <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                            <a href="{% url 'password_manager:group_create' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                                <i class="bx bx-plus me-1"></i> Создать группу
+                            </a>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -80,8 +84,7 @@
             </div>
 
             <!-- Table Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <div class="card-body p-3">
+            <div class="portal-panel p-4 mb-4">
                     <div class="table-responsive">
                         <table id="groupsTable" class="table table-hover align-middle mb-0" style="width: 100%;">
                             <thead class="table-light">
@@ -129,11 +132,8 @@
                             </tbody>
                         </table>
                     </div>
-                </div>
             </div>
-        </div>
-    </div>
-    <!-- end: page -->
+</div>
 {% endblock %}
 
 {% block custom_script %}

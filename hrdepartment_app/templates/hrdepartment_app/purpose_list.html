@@ -9,25 +9,30 @@
 {% block content %}
 
     <!-- start: page -->
-    <div class="row">
-        <div class="col">
+    <div class="container-fluid px-0">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-target-lock me-2"></i>{{ title|default:"Цели командировок" }}
+                    </h3>
+                    <div class="text-white-50">
+                        Цели командировок
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'hrdepartment_app:purpose_add' %}"
+                                       class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                                        <i class='bx bx-list-plus me-2'></i> Добавить новую цель </a>
+                </div>
+            </div>
+        </div>
+    </div>
 
-            <div class="card card-modern">
-                <div class="card-body">
-                    <div class="datatables-header-footer-wrapper">
-                        <div class="datatable-header">
-                            <div class="row align-items-center mb-3">
-
-                                <div class="col-12 col-lg-auto mb-3 mb-lg-0">
-                                    <a href="{% url 'hrdepartment_app:purpose_add' %}"
-                                       class="btn btn-outline-primary btn-px-4 py-3 d-flex
-                                                align-items-center font-weight-semibold line-height-1">
-                                        <i class='bx bx-list-plus text-4 me-2'></i> Добавить новую цель </a>
-                                </div>
-
-                            </div>
-                        </div>
-                        <table class="table table-ecommerce-simple table-striped mb-0" id="datatable-ecommerce-list"
+    <div class="portal-panel p-4 mb-4">
+        <div class="datatables-header-footer-wrapper">
+            <table class="table table-ecommerce-simple table-striped mb-0" id="datatable-ecommerce-list"
                                style="min-width: 750px;">
                             <thead>
                             <tr>
@@ -37,16 +42,9 @@
                             </thead>
 
                         </table>
-
-                        <hr class="solid mt-5 opacity-4">
-
-                    </div>
-                </div>
-
-            </div>
         </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}
 
 {% block custom_script %}

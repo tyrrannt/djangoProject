@@ -29,19 +29,23 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <section class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3 px-4 d-flex justify-content-between align-items-center">
-                    <div>
-                        <h4 class="card-title font-weight-bold text-dark mb-1">
-                            <i class="bx bx-file-blank text-primary me-2"></i>{{ title }}
-                        </h4>
-                        <p class="card-subtitle text-muted mb-0">Отчет по служебным запискам на служебные поездки</p>
+<div class="container-fluid px-0">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-file-blank me-2"></i>{{ title|default:"Отчет по служебным запискам" }}
+                    </h3>
+                    <div class="text-white-50">
+                        Отчет по служебным запискам на служебные поездки
                     </div>
-                </header>
-                <div class="card-body p-4">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="portal-panel p-4 mb-4">
                     <form action="{% url 'hrdepartment_app:bpmemo_month_report' %}" method="get" class="mb-4">
                         <div class="row g-2 align-items-center">
                             <div class="col-12 col-md-4 col-lg-3">
@@ -83,12 +87,8 @@
                                 </thead>
                             </table>
                         </div>
-                    </div>
-                </div>
-            </section>
-        </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}
 
 {% block custom_script %}

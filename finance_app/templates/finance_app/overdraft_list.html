@@ -36,21 +36,27 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
+<div class="container-fluid px-0">
             {% include "finance_app/includes/finance_nav.html" %}
 
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                <div>
-                    <h4 class="font-weight-bold text-dark mb-0">
-                        <i class="fas fa-hand-holding-usd text-primary me-2"></i>Кредитные договоры (Овердрафты)
-                    </h4>
-                    <p class="text-muted small mb-0 d-none d-md-block">Учет лимитов, траншей, процентных ставок и графиков погашения</p>
+            <div class="portal-hero-banner mb-4">
+                <div class="portal-hero-inner p-4">
+                    <div class="row align-items-center g-3">
+                        <div class="col">
+                            <h3 class="fw-bold text-white mb-1">
+                                <i class="bx bx-wallet me-2"></i>Кредитные договоры (Овердрафты)
+                            </h3>
+                            <div class="text-white-50">
+                                Учет лимитов, траншей, процентных ставок и графиков погашения
+                            </div>
+                        </div>
+                        <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                            <a href="{% url 'finance:overdraft_create' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                                <i class="bx bx-plus me-1"></i> Добавить договор
+                            </a>
+                        </div>
+                    </div>
                 </div>
-                <a href="{% url 'finance:overdraft_create' %}" class="btn btn-primary btn-touch">
-                    <i class="bx bx-plus me-1"></i> Добавить договор
-                </a>
             </div>
 
             <!-- KPI Сводка -->
@@ -70,8 +76,7 @@
             </div>
 
             <!-- Реестр договоров -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <div class="card-body p-0">
+            <div class="portal-panel overflow-hidden mb-4">
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
                             <thead class="table-light">
@@ -131,9 +136,6 @@
                             </tbody>
                         </table>
                     </div>
-                </div>
             </div>
-        </div>
-    </div>
-    <!-- end: page -->
+</div>
 {% endblock %}

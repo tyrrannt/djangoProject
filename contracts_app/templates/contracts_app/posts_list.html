@@ -42,30 +42,34 @@
 {% endblock %}
 
 {% block content %}
-    <div class="row">
-        <div class="col-12">
-            <!-- Верхняя панель действий -->
-            <div class="action-bar-responsive">
-                <div>
-                    <h4 class="font-weight-bold mb-0 text-dark">
-                        <i class="fas fa-sticky-note text-warning me-2"></i>Заметки к договору
-                    </h4>
-                    <p class="text-muted small mb-0 d-none d-md-block">Хронологический список служебных пометок и комментариев</p>
+<div class="container-fluid px-0">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-note me-2"></i>Заметки к договору
+                    </h3>
+                    <div class="text-white-50">
+                        Хронологический список служебных пометок и комментариев
+                    </div>
                 </div>
-                <div class="d-flex gap-2">
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
                     {% if request.GET.cn %}
-                        <a href="{% url 'contracts_app:detail' request.GET.cn %}" class="btn btn-outline-dark btn-touch" aria-label="Вернуться к договору" title="К договору">
-                            <i class="bx bx-arrow-back text-4"></i>
-                            <span class="d-none d-md-inline ms-1">К договору</span>
+                        <a href="{% url 'contracts_app:detail' request.GET.cn %}" class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="Вернуться к договору" title="К договору">
+                            <i class="bx bx-arrow-back me-1"></i>К договору
                         </a>
                     {% else %}
-                        <a href="{% url 'contracts_app:index' %}" class="btn btn-outline-dark btn-touch" aria-label="В реестр" title="В реестр">
-                            <i class="bx bx-arrow-back text-4"></i>
-                            <span class="d-none d-md-inline ms-1">К реестру договоров</span>
+                        <a href="{% url 'contracts_app:index' %}" class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="В реестр" title="В реестр">
+                            <i class="bx bx-arrow-back me-1"></i>К реестру договоров
                         </a>
                     {% endif %}
                 </div>
             </div>
+        </div>
+    </div>
+
+    <div class="portal-panel p-4 mb-4">
 
             {% for item in object_list %}
                 <div class="note-card p-3 p-md-4">
@@ -103,6 +107,6 @@
                     </div>
                 </div>
             {% endfor %}
-        </div>
     </div>
+</div>
 {% endblock %}

@@ -33,33 +33,36 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <div class="action-bar-responsive">
-                <div>
-                    <h4 class="font-weight-bold mb-0 text-dark">
-                        <i class="fas fa-building text-primary me-2"></i>Справочник: Контрагенты
-                    </h4>
-                    <p class="text-muted small mb-0 d-none d-md-block">Реестр юридических и физических лиц, партнеров и заказчиков</p>
+<div class="container-fluid px-0">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-buildings me-2"></i>Справочник: Контрагенты
+                    </h3>
+                    <div class="text-white-50">
+                        Реестр юридических и физических лиц, партнеров и заказчиков
+                    </div>
                 </div>
                 {% if user.is_staff %}
-                    <div class="d-flex flex-wrap gap-2">
-                        <a href="{% url 'customers_app:counteragent_add' %}" class="btn btn-primary btn-touch">
+                    <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                        <a href="{% url 'customers_app:counteragent_add' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
                             <i class="bx bx-plus me-1"></i> Добавить контрагента
                         </a>
-                        <a href="{% url 'customers_app:counteragent_list' %}?update=0" class="btn btn-outline-primary btn-touch">
+                        <a href="{% url 'customers_app:counteragent_list' %}?update=0" class="btn portal-btn-glass btn-sm px-3 py-2">
                             <i class="bx bx-sync me-1"></i> Синхронизация с 1С
                         </a>
-                        <a href="{% url 'customers_app:duplicates_report' %}" class="btn btn-outline-info btn-touch">
-                            <i class="fas fa-clone me-1"></i> Проверка дубликатов
+                        <a href="{% url 'customers_app:duplicates_report' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                            <i class="bx bx-copy me-1"></i> Проверка дубликатов
                         </a>
                     </div>
                 {% endif %}
             </div>
+        </div>
+    </div>
 
-            <div class="card card-modern shadow-sm border-0">
-                <div class="card-body p-4">
+    <div class="portal-panel p-4 mb-4">
                     <table class="table table-hover align-middle mb-0" id="datatable-ecommerce-list" style="width: 100%;">
                         <thead class="table-light">
                             <tr>
@@ -70,11 +73,8 @@
                             </tr>
                         </thead>
                     </table>
-                </div>
-            </div>
-        </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}
 
 {% block custom_script %}

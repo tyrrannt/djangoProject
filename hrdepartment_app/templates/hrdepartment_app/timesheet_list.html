@@ -7,27 +7,29 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <!-- Header -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                <div>
-                    <h3 class="font-weight-bold text-dark mb-1">
-                        <i class="bx bx-calendar-check text-primary me-2"></i>Табели учета рабочего времени на МПД
+<div class="container-fluid px-0">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-calendar-check me-2"></i>Табели учета рабочего времени на МПД
                     </h3>
-                    <p class="text-muted small mb-0">Журнал табелей, выходов на смену, явок и летных часов сотрудников бригад</p>
+                    <div class="text-white-50">
+                        Журнал табелей, выходов на смену, явок и летных часов сотрудников бригад
+                    </div>
                 </div>
-                <div class="d-flex gap-2">
-                    <a href="{% url 'hrdepartment_app:timesheet_add' %}" class="btn btn-primary btn-px-4 py-2 d-flex align-items-center font-weight-semibold shadow-sm">
-                        <i class="bx bx-list-plus text-4 me-2"></i> Создать табель
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'hrdepartment_app:timesheet_add' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-list-plus me-1"></i> Создать табель
                     </a>
                 </div>
             </div>
+        </div>
+    </div>
 
-            <div class="card card-modern shadow-sm border-0">
-                <div class="card-body p-4">
-                    <div class="datatables-header-footer-wrapper">
+    <div class="portal-panel p-4 mb-4">
+        <div class="datatables-header-footer-wrapper">
                         <div class="table-responsive">
                             <table class="table table-ecommerce-simple mb-0 table-hover align-middle" id="datatable-ecommerce-list" style="min-width: 800px;">
                                 <thead>
@@ -56,11 +58,8 @@
                             </div>
                         </div>
                     </div>
-                </div>
-            </div>
-        </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}
 
 {% block custom_script %}

@@ -60,28 +60,29 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <!-- Header -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                <div>
-                    <h3 class="font-weight-bold text-dark mb-1">
-                        <i class="bx bx-certification text-primary me-2"></i>Реестр доверенностей
+<div class="container-fluid px-0">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-certification me-2"></i>Реестр доверенностей
                     </h3>
-                    <p class="text-muted small mb-0">Учет выданных, действующих и отозванных доверенностей сотрудникам</p>
+                    <div class="text-white-50">
+                        Учет выданных, действующих и отозванных доверенностей сотрудникам
+                    </div>
                 </div>
-                <div class="d-flex gap-2">
-                    <a href="{% url 'hrdepartment_app:poa_add' %}" class="btn btn-primary btn-touch font-weight-bold">
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'hrdepartment_app:poa_add' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
                         <i class="bx bx-plus me-1"></i> Добавить доверенность
                     </a>
                 </div>
             </div>
+        </div>
+    </div>
 
-            <!-- Table Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <div class="card-body p-4">
-                    <div class="table-responsive">
+    <div class="portal-panel p-4 mb-4">
+        <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0" id="datatable-ecommerce-list" style="width: 100%;">
                             <thead class="table-light">
                                 <tr>
@@ -105,12 +106,9 @@
                                 <!-- AJAX DataTables -->
                             </tbody>
                         </table>
-                    </div>
-                </div>
-            </div>
         </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}
 
 {% block custom_script %}

@@ -20,33 +20,35 @@
         </div>
     {% endif %}
 
-    <div class="row">
-        <div class="col-12">
-            <div class="card card-modern shadow-sm border-0">
-                <header class="card-header bg-light py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <div>
-                        <h4 class="card-title font-weight-bold text-dark mb-1">
-                            <i class="bx bx-book-bookmark text-primary me-2"></i>Журнал свидетельств о выполнении ТО ВС (CRS)
-                        </h4>
-                        <p class="card-subtitle text-muted mb-0">
+    <div class="container-fluid px-0">
+        <div class="portal-hero-banner mb-4">
+            <div class="portal-hero-inner p-4">
+                <div class="row align-items-center g-3">
+                    <div class="col">
+                        <h3 class="fw-bold text-white mb-1">
+                            <i class="bx bx-book-bookmark me-2"></i>Журнал свидетельств о выполнении ТО ВС (CRS)
+                        </h3>
+                        <div class="text-white-50">
                             Реестр свидетельств о техническом обслуживании воздушных судов по ФАП-145 (Приказ Минтранса РФ № 367)
-                        </p>
+                        </div>
                     </div>
-                    <div class="d-flex align-items-center gap-2">
+                    <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
                         <a href="{% url 'hrdepartment_app:crs_certificate_create' %}"
-                           class="btn btn-success btn-touch font-weight-semibold"
+                           class="btn btn-light btn-sm fw-semibold px-3 py-2"
                            title="Оформить и зарегистрировать новое Свидетельство о ТО ВС">
                             <i class="bx bx-plus-circle me-1"></i>Выписать свидетельство CRS
                         </a>
                         <a href="{% url 'hrdepartment_app:outfit_card_list' %}"
-                           class="btn btn-outline-primary btn-touch font-weight-semibold">
+                           class="btn portal-btn-glass btn-sm px-3 py-2">
                             <i class="bx bx-task me-1"></i>Карты-наряды
                         </a>
                     </div>
-                </header>
+                </div>
+            </div>
+        </div>
 
-                <div class="card-body p-4">
-                    <div class="datatables-header-footer-wrapper">
+        <div class="portal-panel p-4 mb-4">
+            <div class="datatables-header-footer-wrapper">
                         <div class="table-responsive">
                             <table class="table table-ecommerce-simple mb-0 table-hover align-middle"
                                    id="datatable-crs-certificates"
@@ -85,8 +87,6 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
-                </div>
             </div>
         </div>
     </div>

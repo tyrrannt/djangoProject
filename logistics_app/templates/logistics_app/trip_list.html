@@ -76,28 +76,30 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid p-0">
-    <!-- Header -->
-    <header class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-        <div>
-            <h2 class="h4 font-weight-bold text-dark mb-1">
-                <i class="bx bx-car text-primary me-2"></i>{{ title }}
-            </h2>
-            <p class="text-muted small mb-0 d-none d-md-block">Планирование поездок автомобилей, заезды на МПД и учет сборных партий посылок</p>
+<div class="container-fluid px-0">
+    <!-- Corporate Hero Banner -->
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-car me-2"></i>{{ title|default:"Рейсы на МПД" }}
+                    </h3>
+                    <div class="text-white-50">
+                        Планирование поездок автомобилей, заезды на МПД и учет сборных партий посылок
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'logistics_app:trip_add' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2" aria-label="Запланировать рейс" title="Запланировать рейс">
+                        <i class="bx bx-plus me-1"></i>Запланировать рейс
+                    </a>
+                    <a href="{% url 'logistics_app:package_add' %}" class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="Оформить посылку" title="Оформить посылку">
+                        <i class="bx bx-package me-1"></i>Оформить посылку
+                    </a>
+                </div>
+            </div>
         </div>
-        <div class="d-flex gap-2">
-            <a href="{% url 'logistics_app:trip_add' %}" class="btn btn-primary btn-touch shadow-sm" aria-label="Запланировать рейс" title="Запланировать рейс">
-                <i class="bx bx-plus me-1"></i>
-                <span class="d-none d-sm-inline">Запланировать рейс</span>
-                <span class="d-inline d-sm-none">Создать</span>
-            </a>
-            <a href="{% url 'logistics_app:package_add' %}" class="btn btn-outline-primary btn-touch" aria-label="Оформить посылку" title="Оформить посылку">
-                <i class="bx bx-package me-1"></i>
-                <span class="d-none d-sm-inline">Оформить посылку</span>
-                <span class="d-inline d-sm-none">Посылка</span>
-            </a>
-        </div>
-    </header>
+    </div>
 
     <!-- Sub Navigation -->
     <nav class="logistics-nav-pills d-flex flex-wrap mb-4" aria-label="Навигация раздела логистики">
@@ -131,7 +133,7 @@
                         <div class="text-muted small text-uppercase font-weight-bold">Активные рейсы</div>
                         <div class="h3 font-weight-bold mb-0 text-primary">{{ count_active }}</div>
                     </div>
-                    <div class="bg-primary bg-opacity-10 text-primary p-3 rounded-circle">
+                    <div class="text-primary p-3 rounded-circle" style="background: rgba(13, 110, 253, 0.12);">
                         <i class="bx bx-car font-size-24"></i>
                     </div>
                 </div>
@@ -144,7 +146,7 @@
                         <div class="text-muted small text-uppercase font-weight-bold">Планируются</div>
                         <div class="h3 font-weight-bold mb-0 text-warning">{{ count_planning }}</div>
                     </div>
-                    <div class="bg-warning bg-opacity-10 text-warning p-3 rounded-circle">
+                    <div class="text-warning p-3 rounded-circle" style="background: rgba(255, 193, 7, 0.14);">
                         <i class="bx bx-time font-size-24"></i>
                     </div>
                 </div>
@@ -157,7 +159,7 @@
                         <div class="text-muted small text-uppercase font-weight-bold">В пути на МПД</div>
                         <div class="h3 font-weight-bold mb-0 text-info">{{ count_in_transit }}</div>
                     </div>
-                    <div class="bg-info bg-opacity-10 text-info p-3 rounded-circle">
+                    <div class="text-info p-3 rounded-circle" style="background: rgba(13, 202, 240, 0.14);">
                         <i class="bx bx-navigation font-size-24"></i>
                     </div>
                 </div>
@@ -170,7 +172,7 @@
                         <div class="text-muted small text-uppercase font-weight-bold">Посылки в очереди</div>
                         <div class="h3 font-weight-bold mb-0 text-danger">{{ pending_packages_count }}</div>
                     </div>
-                    <div class="bg-danger bg-opacity-10 text-danger p-3 rounded-circle">
+                    <div class="text-danger p-3 rounded-circle" style="background: rgba(220, 53, 69, 0.12);">
                         <i class="bx bx-package font-size-24"></i>
                     </div>
                 </div>
@@ -231,8 +233,7 @@
     </div>
 
     <!-- Trips Table -->
-    <div class="card card-modern shadow-sm border-0 mb-4">
-        <div class="card-body p-0">
+    <div class="portal-panel overflow-hidden mb-4">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0" style="width: 100%;">
                     <thead class="table-light">
@@ -373,7 +374,6 @@
                     </ul>
                 </div>
             {% endif %}
-        </div>
     </div>
 </div>
 {% endblock %}

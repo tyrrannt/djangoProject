@@ -33,20 +33,23 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <div class="action-bar-responsive">
-                <div>
-                    <h4 class="font-weight-bold mb-0 text-dark">
-                        <i class="fas fa-sitemap text-primary me-2"></i>Справочник: Принадлежность
-                    </h4>
-                    <p class="text-muted small mb-0 d-none d-md-block">Классификатор принадлежности подразделений и штатных единиц</p>
+<div class="container-fluid px-0">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-sitemap me-2"></i>Справочник: Принадлежность
+                    </h3>
+                    <div class="text-white-50">
+                        Классификатор принадлежности подразделений и штатных единиц
+                    </div>
                 </div>
             </div>
+        </div>
+    </div>
 
-            <div class="card card-modern shadow-sm border-0">
-                <div class="card-body p-4">
+    <div class="portal-panel p-4 mb-4">
                     {% if object_list %}
                         <div class="table-responsive">
                             <table class="table table-hover align-middle mb-0">
@@ -84,9 +87,6 @@
                             <p class="small mb-0">В классификаторе пока нет добавленных записей о принадлежности.</p>
                         </div>
                     {% endif %}
-                </div>
-            </div>
-        </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}

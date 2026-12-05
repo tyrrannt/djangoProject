@@ -98,6 +98,81 @@
     <link rel="stylesheet" href="{% static 'vendor/driverjs/driver.css' %}"/>
     <link rel="stylesheet" href="{% static_version 'customers_app/css/onboarding_tour.css' %}"/>
 
+    <!-- Единые корпоративные стили списков и панелей портала -->
+    <style>
+        .portal-hero-banner {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(125deg, #001f36 0%, #003459 52%, #0d5c91 100%);
+            color: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 12px 32px rgba(0, 43, 73, 0.18);
+        }
+        .portal-hero-banner::before {
+            content: "";
+            position: absolute;
+            top: -80px;
+            right: -60px;
+            width: 300px;
+            height: 300px;
+            background: radial-gradient(circle, rgba(56, 189, 248, 0.2) 0%, rgba(56, 189, 248, 0) 70%);
+            pointer-events: none;
+        }
+        .portal-hero-inner {
+            position: relative;
+            z-index: 2;
+        }
+        .portal-btn-glass {
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            color: #ffffff !important;
+        }
+        .portal-btn-glass:hover {
+            background: rgba(255, 255, 255, 0.26);
+            color: #ffffff !important;
+        }
+        .portal-switch-pill {
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            border-radius: 8px;
+            padding: 0.38rem 0.85rem;
+            color: #ffffff;
+        }
+        .portal-panel {
+            background: #ffffff;
+            border: 1px solid #e6ecf2;
+            border-radius: 14px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        }
+        .portal-panel .dataTables_wrapper thead input {
+            width: 100%;
+            padding: 6px 10px;
+            box-sizing: border-box;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            font-size: 0.82rem;
+            transition: all 0.2s ease;
+        }
+        .portal-panel .dataTables_wrapper thead input:focus {
+            border-color: #0d5c91;
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(13, 92, 145, 0.12);
+        }
+        .portal-panel .table-ecommerce-simple tbody tr {
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+        .portal-panel .table-ecommerce-simple tbody tr:hover {
+            background-color: #f0f7ff !important;
+        }
+        .portal-panel .dataTables_length select {
+            border-radius: 8px;
+            padding: 0.25rem 1.5rem 0.25rem 0.5rem;
+            border-color: #cbd5e1;
+        }
+    </style>
+
     {% block custom_css %}
     {% endblock %}
 

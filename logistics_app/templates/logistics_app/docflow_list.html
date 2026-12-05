@@ -72,36 +72,36 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid p-0">
-    <!-- Header Section -->
-    <header class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-        <div>
-            <h2 class="h4 font-weight-bold text-dark mb-1">
-                <i class="bx bx-file-blank text-primary me-2"></i>{{ title|default:"Электронный документооборот (СЭД)" }}
-            </h2>
-            <p class="text-muted small mb-0 d-none d-md-block">
-                Реестр входящих, исходящих и внутренних документов, маршруты согласования и аудит
-            </p>
+<div class="container-fluid px-0">
+    <!-- Corporate Hero Banner -->
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-file-blank me-2"></i>{{ title|default:"Электронный документооборот (СЭД)" }}
+                    </h3>
+                    <div class="text-white-50">
+                        Реестр входящих, исходящих и внутренних документов, маршруты согласования и аудит
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'logistics_app:docflow_create' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2" title="Создать документ">
+                        <i class="bx bx-plus me-1"></i>Создать документ
+                    </a>
+                    <a href="{% url 'logistics_app:docflow_type_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2" title="Виды документов">
+                        <i class="bx bx-category me-1"></i>Виды документов
+                    </a>
+                    <a href="{% url 'logistics_app:docflow_template_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2" title="Шаблоны маршрутов">
+                        <i class="bx bx-git-repo-forked me-1"></i>Шаблоны маршрутов
+                    </a>
+                    <a href="{% url 'customers_app:org_structure_builder' %}" class="btn portal-btn-glass btn-sm px-3 py-2" title="Организационная структура компании">
+                        <i class="bx bx-sitemap me-1"></i>Оргструктура
+                    </a>
+                </div>
+            </div>
         </div>
-        <div class="d-flex gap-2 flex-wrap">
-            <a href="{% url 'customers_app:org_structure_builder' %}" class="btn btn-outline-primary btn-touch" title="Организационная структура компании">
-                <i class="bx bx-sitemap me-1"></i>
-                <span class="d-none d-sm-inline">Оргструктура</span>
-            </a>
-            <a href="{% url 'logistics_app:docflow_type_list' %}" class="btn btn-outline-secondary btn-touch" title="Виды документов">
-                <i class="bx bx-category me-1"></i>
-                <span class="d-none d-sm-inline">Виды документов</span>
-            </a>
-            <a href="{% url 'logistics_app:docflow_template_list' %}" class="btn btn-outline-secondary btn-touch" title="Шаблоны маршрутов">
-                <i class="bx bx-git-repo-forked me-1"></i>
-                <span class="d-none d-sm-inline">Шаблоны маршрутов</span>
-            </a>
-            <a href="{% url 'logistics_app:docflow_create' %}" class="btn btn-primary btn-touch" title="Создать документ">
-                <i class="bx bx-plus me-1"></i>
-                <span>Создать документ</span>
-            </a>
-        </div>
-    </header>
+    </div>
 
     <!-- Navigation Pills / Tabs -->
     <nav class="sed-nav-pills d-flex flex-wrap mb-3" aria-label="Вкладки СЭД">
@@ -205,8 +205,8 @@
     </div>
 
     <!-- Main Table Container -->
-    <div class="card card-modern shadow-sm border-0 mb-4">
-        <div class="card-body p-0 p-md-3" id="docflowTableContainer">
+    <div class="portal-panel p-3 p-md-4 mb-4">
+        <div id="docflowTableContainer">
             {% include 'logistics_app/partials/docflow_table_partial.html' %}
         </div>
     </div>

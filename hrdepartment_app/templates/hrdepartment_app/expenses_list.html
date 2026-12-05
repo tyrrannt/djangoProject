@@ -8,15 +8,25 @@
 
 {% block content %}
     <!-- start: page -->
-    <div class="row">
-        <div class="col">
-            <div class="card card-modern">
-                <div class="card-body">
-                    <div class="datatables-header-footer-wrapper">
-                        <div class="datatable-header">
+    <div class="container-fluid px-0">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-receipt me-2"></i>{{ title|default:"Расходы" }}
+                    </h3>
+                    <div class="text-white-50">
+                        Расходы
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
-                        </div>
-                        <table class="table table-ecommerce-simple mb-0" id="datatable-ecommerce-list"
+    <div class="portal-panel p-4 mb-4">
+        <div class="datatables-header-footer-wrapper">
+            <table class="table table-ecommerce-simple mb-0" id="datatable-ecommerce-list"
                                style="min-width: 750px;">
                             <thead>
                             <tr>
@@ -47,12 +57,9 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
-                </div>
-            </div>
         </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}
 
 {% block custom_script %}

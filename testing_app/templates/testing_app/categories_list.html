@@ -7,29 +7,30 @@
 {% block content %}
 {% render_testing_nav active_tab='categories' %}
 
-<div class="row mb-3">
-    <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div>
-            <h2 class="font-weight-bold text-dark mb-1">
-                <i class="bx bx-folder text-primary me-1"></i> Справочник категорий вопросов
-            </h2>
-            <p class="text-muted mb-0">Классификация банка вопросов по тематическим направлениям и дисциплинам</p>
-        </div>
-        <div class="d-flex gap-2">
-            <a href="{% url 'testing_app:questions_bank' %}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 shadow-sm">
-                <i class="bx bx-arrow-back fs-5"></i> В банк вопросов
-            </a>
-            <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-1 shadow-sm" data-bs-toggle="modal" data-bs-target="#createCategoryModal">
-                <i class="bx bx-plus fs-5"></i> Новая категория
-            </button>
+<div class="portal-hero-banner mb-4">
+    <div class="portal-hero-inner p-4">
+        <div class="row align-items-center g-3">
+            <div class="col">
+                <h3 class="fw-bold text-white mb-1">
+                    <i class="bx bx-folder me-2"></i>Справочник категорий вопросов
+                </h3>
+                <div class="text-white-50">
+                    Классификация банка вопросов по тематическим направлениям и дисциплинам
+                </div>
+            </div>
+            <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                <button type="button" class="btn btn-light btn-sm fw-semibold px-3 py-2" data-bs-toggle="modal" data-bs-target="#createCategoryModal">
+                    <i class="bx bx-plus me-1"></i> Новая категория
+                </button>
+                <a href="{% url 'testing_app:questions_bank' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                    <i class="bx bx-arrow-back me-1"></i> В банк вопросов
+                </a>
+            </div>
         </div>
     </div>
 </div>
 
-<div class="row">
-    <div class="col-12">
-        <div class="card card-modern shadow-sm">
-            <div class="card-body p-0">
+<div class="portal-panel overflow-hidden mb-4">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
@@ -115,9 +116,6 @@
                         </tbody>
                     </table>
                 </div>
-            </div>
-        </div>
-    </div>
 </div>
 
 <!-- Модальное окно создания новой категории -->

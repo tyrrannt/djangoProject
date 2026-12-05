@@ -46,30 +46,34 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col">
-            <div class="card card-modern">
-                <div class="card-body">
-                    <div class="datatables-header-footer-wrapper">
-                        <div class="datatable-header">
-                            <div class="row align-items-center mb-3">
-                                <div class="col-12 col-md-6">
-                                    <h2 class="mb-0">
-                                        Согласия на обработку биометрии
-                                        <small class="text-muted">({{ employee.get_title }})</small>
-                                    </h2>
-                                </div>
-                                <div class="col-12 col-md-6 text-end">
-                                    <a href="{% url 'customers_app:staff' employee.pk %}" class="btn btn-secondary">
-                                        <i class="fas fa-arrow-left"></i> Назад к профилю
-                                    </a>
-                                    <a href="{% url 'customers_app:biometric_consent_create' %}?employee_id={{ employee.pk }}"
-                                       class="btn btn-primary">
-                                        <i class="fas fa-plus"></i> Добавить согласие
-                                    </a>
-                                </div>
-                            </div>
+<div class="container-fluid px-0">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-fingerprint me-2"></i>Согласия на обработку биометрии
+                    </h3>
+                    <div class="text-white-50">
+                        {{ employee.get_title }} — {{ employee.user_work_profile.job|default:"должность не указана" }}
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'customers_app:biometric_consent_create' %}?employee_id={{ employee.pk }}"
+                       class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-plus me-1"></i> Добавить согласие
+                    </a>
+                    <a href="{% url 'customers_app:staff' employee.pk %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i> Назад к профилю
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="portal-panel p-4 mb-4">
+        <div class="datatables-header-footer-wrapper">
+            <div class="datatable-header">
                             
                             <!-- Информация о сотруднике -->
                             <div class="row mb-4">
@@ -274,12 +278,9 @@
                             </div>
                         </div>
                         {% endif %}
-                    </div>
-                </div>
-            </div>
         </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}
 
 {% block custom_script %}

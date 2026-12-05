@@ -65,28 +65,30 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid p-0">
-    <!-- Header -->
-    <header class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-        <div>
-            <h2 class="h4 font-weight-bold text-dark mb-1">
-                <i class="bx bx-package text-primary me-2"></i>{{ title }}
-            </h2>
-            <p class="text-muted small mb-0 d-none d-md-block">Учет сборных грузов, внутренних посылок на МПД, описи вложения и приемочного контроля</p>
+<div class="container-fluid px-0">
+    <!-- Corporate Hero Banner -->
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-package me-2"></i>{{ title|default:"Посылки и отправки" }}
+                    </h3>
+                    <div class="text-white-50">
+                        Учет сборных грузов, внутренних посылок на МПД, описи вложения и приемочного контроля
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'logistics_app:package_add' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2" aria-label="Оформить отправку" title="Оформить отправку">
+                        <i class="bx bx-plus me-1"></i>Оформить посылку
+                    </a>
+                    <a href="{% url 'logistics_app:trip_add' %}" class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="Запланировать рейс" title="Запланировать рейс">
+                        <i class="bx bx-car me-1"></i>Запланировать рейс
+                    </a>
+                </div>
+            </div>
         </div>
-        <div class="d-flex gap-2">
-            <a href="{% url 'logistics_app:package_add' %}" class="btn btn-primary btn-touch shadow-sm" aria-label="Оформить отправку" title="Оформить отправку">
-                <i class="bx bx-plus me-1"></i>
-                <span class="d-none d-sm-inline">Оформить посылку</span>
-                <span class="d-inline d-sm-none">Создать</span>
-            </a>
-            <a href="{% url 'logistics_app:trip_add' %}" class="btn btn-outline-primary btn-touch" aria-label="Запланировать рейс" title="Запланировать рейс">
-                <i class="bx bx-car me-1"></i>
-                <span class="d-none d-sm-inline">Запланировать рейс</span>
-                <span class="d-inline d-sm-none">Рейс</span>
-            </a>
-        </div>
-    </header>
+    </div>
 
     <!-- Sub Navigation -->
     <nav class="logistics-nav-pills d-flex flex-wrap mb-4" aria-label="Навигация раздела логистики">
@@ -168,8 +170,7 @@
     {% endif %}
 
     <!-- Table Card -->
-    <div class="card card-modern shadow-sm border-0 mb-4">
-        <div class="card-body p-3">
+    <div class="portal-panel p-4 mb-4">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0" id="datatable-ecommerce-list" style="width: 100%;">
                     <thead class="table-light">
@@ -184,7 +185,6 @@
                     <tbody></tbody>
                 </table>
             </div>
-        </div>
     </div>
 </div>
 {% endblock %}

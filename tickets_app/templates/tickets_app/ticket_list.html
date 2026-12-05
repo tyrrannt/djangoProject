@@ -62,9 +62,7 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
+<div class="container-fluid px-0">
             <!-- Alert Messages -->
             {% if messages %}
                 {% for message in messages %}
@@ -76,39 +74,43 @@
                 {% endfor %}
             {% endif %}
 
-            <!-- Header -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 mb-md-4 gap-2">
-                <div>
-                    <h3 class="font-weight-bold text-dark mb-1">
-                        <i class="bx bx-message-square-error text-primary me-2"></i>Добровольные сообщения
-                    </h3>
-                    <p class="text-muted small mb-0">Система добровольных сообщений по безопасности полетов и охране труда (СДС)</p>
-                </div>
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    {% if can_assign_curator %}
-                        <button type="button" class="btn btn-outline-primary btn-touch font-weight-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#curatorModal" title="Назначить сотрудника, ответственного за первичный разбор всех сообщений">
-                            <i class="bx bx-user-pin me-1 fs-5"></i>
-                            <span>Куратор СДС:</span>
-                            {% if curator %}
-                                <strong class="ms-1 text-dark">{{ curator|FIO_format|default:curator.username }}</strong>
-                            {% else %}
-                                <span class="badge bg-warning text-dark ms-1">Не назначен</span>
-                            {% endif %}
-                        </button>
-                    {% elif curator %}
-                        <div class="d-inline-flex align-items-center px-3 py-2 bg-light border rounded text-dark small">
-                            <i class="bx bx-user-pin text-primary me-1 fs-5"></i>
-                            <span>Куратор СДС: <strong>{{ curator|FIO_format|default:curator.username }}</strong></span>
+            <!-- Corporate Hero Banner -->
+            <div class="portal-hero-banner mb-4">
+                <div class="portal-hero-inner p-4">
+                    <div class="row align-items-center g-3">
+                        <div class="col">
+                            <h3 class="fw-bold text-white mb-1">
+                                <i class="bx bx-message-square-error me-2"></i>Добровольные сообщения
+                            </h3>
+                            <div class="text-white-50">
+                                Система добровольных сообщений по безопасности полетов и охране труда (СДС)
+                            </div>
                         </div>
-                    {% endif %}
-
-                    <a href="{% url 'library_app:help_list' %}" class="btn btn-outline-secondary btn-touch font-weight-bold shadow-sm" title="Справка и руководство пользователя по разделу СДС">
-                        <i class="bx bx-help-circle me-1 fs-5"></i> Справка
-                    </a>
-
-                    <a href="{% url 'tickets_app:create' %}" class="btn btn-primary btn-touch font-weight-bold shadow-sm">
-                        <i class="bx bx-plus me-1"></i> Подать сообщение
-                    </a>
+                        <div class="col-12 col-xl-auto d-flex flex-wrap align-items-center gap-2 justify-content-xl-end">
+                            <a href="{% url 'tickets_app:create' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                                <i class="bx bx-plus me-1"></i> Подать сообщение
+                            </a>
+                            {% if can_assign_curator %}
+                                <button type="button" class="btn portal-btn-glass btn-sm px-3 py-2" data-bs-toggle="modal" data-bs-target="#curatorModal" title="Назначить сотрудника, ответственного за первичный разбор всех сообщений">
+                                    <i class="bx bx-user-pin me-1"></i>
+                                    <span>Куратор СДС:</span>
+                                    {% if curator %}
+                                        <strong class="ms-1 text-white">{{ curator|FIO_format|default:curator.username }}</strong>
+                                    {% else %}
+                                        <span class="badge bg-warning text-dark ms-1">Не назначен</span>
+                                    {% endif %}
+                                </button>
+                            {% elif curator %}
+                                <span class="btn portal-btn-glass btn-sm px-3 py-2" style="cursor: default;">
+                                    <i class="bx bx-user-pin me-1"></i>
+                                    <span>Куратор СДС: <strong>{{ curator|FIO_format|default:curator.username }}</strong></span>
+                                </span>
+                            {% endif %}
+                            <a href="{% url 'library_app:help_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2" title="Справка и руководство пользователя по разделу СДС">
+                                <i class="bx bx-help-circle me-1"></i> Справка
+                            </a>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -121,7 +123,7 @@
                                 <div class="text-muted small text-uppercase font-weight-bold kpi-title mb-1">Всего сообщений</div>
                                 <div class="kpi-value text-primary">{{ total_count|default:"0" }}</div>
                             </div>
-                            <div class="p-2 p-md-3 bg-primary bg-opacity-10 rounded-circle text-primary kpi-icon">
+                            <div class="p-2 p-md-3 rounded-circle text-primary kpi-icon" style="background: rgba(13, 110, 253, 0.12);">
                                 <i class="bx bx-envelope fs-3"></i>
                             </div>
                         </div>
@@ -130,13 +132,13 @@
 
                 <div class="col-6 col-md-3">
                     <a href="{% url 'tickets_app:list' %}?unassigned=1" class="text-decoration-none">
-                        <div class="card kpi-card-compact h-100 {% if request.GET.unassigned == '1' %}border-warning bg-warning bg-opacity-10{% endif %}">
+                        <div class="card kpi-card-compact h-100 {% if request.GET.unassigned == '1' %}border-warning{% endif %}" {% if request.GET.unassigned == '1' %}style="background: rgba(255, 193, 7, 0.1);"{% endif %}>
                             <div class="card-body p-2 p-md-3 d-flex align-items-center justify-content-between">
                                 <div>
                                     <div class="text-muted small text-uppercase font-weight-bold kpi-title mb-1">Без ответственного</div>
                                     <div class="kpi-value text-warning">{{ unassigned_count|default:"0" }}</div>
                                 </div>
-                                <div class="p-2 p-md-3 bg-warning bg-opacity-10 rounded-circle text-warning kpi-icon">
+                                <div class="p-2 p-md-3 rounded-circle text-warning kpi-icon" style="background: rgba(255, 193, 7, 0.14);">
                                     <i class="bx bx-user-x fs-3"></i>
                                 </div>
                             </div>
@@ -146,13 +148,13 @@
 
                 <div class="col-6 col-md-3">
                     <a href="{% url 'tickets_app:list' %}?status=in_progress" class="text-decoration-none">
-                        <div class="card kpi-card-compact h-100 {% if request.GET.status == 'in_progress' %}border-info bg-info bg-opacity-10{% endif %}">
+                        <div class="card kpi-card-compact h-100 {% if request.GET.status == 'in_progress' %}border-info{% endif %}" {% if request.GET.status == 'in_progress' %}style="background: rgba(13, 202, 240, 0.1);"{% endif %}>
                             <div class="card-body p-2 p-md-3 d-flex align-items-center justify-content-between">
                                 <div>
                                     <div class="text-muted small text-uppercase font-weight-bold kpi-title mb-1">В обработке</div>
                                     <div class="kpi-value text-info">{{ in_progress_count|default:"0" }}</div>
                                 </div>
-                                <div class="p-2 p-md-3 bg-info bg-opacity-10 rounded-circle text-info kpi-icon">
+                                <div class="p-2 p-md-3 rounded-circle text-info kpi-icon" style="background: rgba(13, 202, 240, 0.14);">
                                     <i class="bx bx-time fs-3"></i>
                                 </div>
                             </div>
@@ -162,13 +164,13 @@
 
                 <div class="col-6 col-md-3">
                     <a href="{% url 'tickets_app:list' %}?status=resolved" class="text-decoration-none">
-                        <div class="card kpi-card-compact h-100 {% if request.GET.status == 'resolved' %}border-success bg-success bg-opacity-10{% endif %}">
+                        <div class="card kpi-card-compact h-100 {% if request.GET.status == 'resolved' %}border-success{% endif %}" {% if request.GET.status == 'resolved' %}style="background: rgba(25, 135, 84, 0.1);"{% endif %}>
                             <div class="card-body p-2 p-md-3 d-flex align-items-center justify-content-between">
                                 <div>
                                     <div class="text-muted small text-uppercase font-weight-bold kpi-title mb-1">Решено / Закрыто</div>
                                     <div class="kpi-value text-success">{{ resolved_count|default:"0" }}</div>
                                 </div>
-                                <div class="p-2 p-md-3 bg-success bg-opacity-10 rounded-circle text-success kpi-icon">
+                                <div class="p-2 p-md-3 rounded-circle text-success kpi-icon" style="background: rgba(25, 135, 84, 0.12);">
                                     <i class="bx bx-check-double fs-3"></i>
                                 </div>
                             </div>
@@ -178,9 +180,9 @@
             </div>
 
             <!-- Table Card -->
-            <div class="card tickets-table-card mb-4">
-                <header class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
+            <div class="portal-panel overflow-hidden mb-4">
+                <div class="px-4 py-3 border-bottom bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h5 class="text-dark mb-0 font-weight-bold">
                         <i class="bx bx-list-ul text-primary me-2"></i>
                         {% if request.GET.unassigned == '1' %}
                             Новые сообщения без ответственного
@@ -197,8 +199,8 @@
                             <i class="bx bx-x me-1"></i>Сбросить фильтры
                         </a>
                     {% endif %}
-                </header>
-                <div class="card-body p-2 p-md-3">
+                </div>
+                <div class="p-3 p-md-4">
                     <div class="table-responsive">
                         <table id="ticketsTable" class="table table-hover align-middle mb-0" style="width: 100%;">
                             <thead class="table-light">
@@ -310,8 +312,6 @@
                     </div>
                 </div>
             </div>
-        </div>
-    </div>
 
     {% if can_assign_curator %}
         <!-- Модальное окно назначения куратора / диспетчера СДС -->
@@ -366,7 +366,7 @@
             </div>
         </div>
     {% endif %}
-    <!-- end: page -->
+</div>
 {% endblock %}
 
 {% block custom_script %}

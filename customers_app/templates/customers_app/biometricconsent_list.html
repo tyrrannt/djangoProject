@@ -7,61 +7,55 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col">
-            <div class="card card-modern">
-                <div class="card-body">
-                    <div class="datatables-header-footer-wrapper">
-                        <div class="datatable-header">
-                            <div class="row align-items-center mb-3">
-                                <div class="col-12 col-md-6">
-                                    <h2 class="mb-0">Согласия и документы при приёме</h2>
-                                </div>
+<div class="container-fluid px-0">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-fingerprint me-2"></i>Согласия и документы при приёме
+                    </h3>
+                    <div class="text-white-50">
+                        Реестр согласий на обработку персональных и биометрических данных
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'customers_app:biometric_consent_create' %}{% if request.GET.employee_id %}?employee_id={{ request.GET.employee_id }}{% endif %}"
+                       class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-plus me-1"></i> Добавить документ
+                    </a>
+                    <a href="{% url 'customers_app:hire_package_generate' %}{% if request.GET.employee_id %}?employee_id={{ request.GET.employee_id }}{% endif %}"
+                       class="btn btn-success btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bxs-file-archive me-1"></i> Пакет при приёме (ZIP)
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
 
-                            </div>
-
-                            <!-- Форма фильтрации -->
-                            <div class="row align-items-center mb-3">
-                                <div class="col-12">
-                                    <form method="get" class="row g-2 align-items-center">
-                                        <div class="col-auto">
-                                            <a href="{% url 'customers_app:biometric_consent_create' %}{% if request.GET.employee_id %}?employee_id={{ request.GET.employee_id }}{% endif %}"
-                                               class="btn btn-primary">
-                                                <i class="fas fa-plus me-1"></i> Добавить документ
-                                            </a>
-                                        </div>
-                                        <div class="col-auto">
-                                            <a href="{% url 'customers_app:hire_package_generate' %}{% if request.GET.employee_id %}?employee_id={{ request.GET.employee_id }}{% endif %}"
-                                               class="btn btn-success">
-                                                <i class="bx bxs-file-archive me-1"></i> Пакет при приёме (ZIP)
-                                            </a>
-                                        </div>
-                                        
-                                        <div class="col-md-2">
-                                            {{ filter_form.is_active }}
-                                        </div>
-                                        {% if request.GET.employee_id %}
-                                            <div class="col-md-3">
-                                                <input type="hidden" name="employee_id"
-                                                       value="{{ request.GET.employee_id }}">
-                                            </div>
-                                        {% endif %}
-                                        <div class="col-md-2">
-                                            <button type="submit" class="btn btn-secondary w-100">
-                                                <i class="fas fa-filter"></i> Фильтр
-                                            </button>
-                                        </div>
-                                        <div class="col-md-2">
-                                            <a href="{% url 'customers_app:biometric_consent_list' %}"
-                                               class="btn btn-light w-100">
-                                                <i class="fas fa-undo"></i> Сброс
-                                            </a>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
+    <div class="portal-panel p-4 mb-4">
+        <div class="datatables-header-footer-wrapper">
+            <div class="datatable-header mb-3">
+                <!-- Форма фильтрации -->
+                <form method="get" class="row g-2 align-items-center">
+                    <div class="col-md-3">
+                        {{ filter_form.is_active }}
+                    </div>
+                    {% if request.GET.employee_id %}
+                        <input type="hidden" name="employee_id" value="{{ request.GET.employee_id }}">
+                    {% endif %}
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-outline-primary">
+                            <i class="bx bx-filter-alt me-1"></i> Фильтр
+                        </button>
+                    </div>
+                    <div class="col-auto">
+                        <a href="{% url 'customers_app:biometric_consent_list' %}" class="btn btn-outline-secondary">
+                            <i class="bx bx-undo me-1"></i> Сброс
+                        </a>
+                    </div>
+                </form>
+            </div>
 
                         <style>
                             .status-badge {
@@ -207,12 +201,9 @@
                                 </div>
                             </div>
                         {% endif %}
-                    </div>
-                </div>
-            </div>
         </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}
 
 {% block custom_css %}
