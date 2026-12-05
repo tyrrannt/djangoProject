@@ -83,7 +83,19 @@
                             </h4>
                             <p class="card-subtitle text-muted mb-0">Внесите необходимые изменения в параметры приказа и сохраните форму</p>
                         </div>
-                        <div class="d-flex gap-2">
+                        <div class="d-flex flex-wrap gap-2">
+                            {% if object.quarterly_bonus %}
+                                {% if perms.hrdepartment_app.change_quarterlybonusorder %}
+                                    <a href="{% url 'hrdepartment_app:quarterly_bonus_edit' object.quarterly_bonus.pk %}" class="btn btn-primary btn-touch">
+                                        <i class="bx bx-award me-1"></i> Редактировать расчёт премии
+                                    </a>
+                                {% endif %}
+                                {% if perms.hrdepartment_app.view_quarterlybonusorder and object.quarterly_bonus.calculation_file %}
+                                    <a href="{{ object.quarterly_bonus.calculation_file.url }}" download class="btn btn-success btn-touch">
+                                        <i class="bx bxs-spreadsheet me-1"></i> Скачать расчёт (.xlsx)
+                                    </a>
+                                {% endif %}
+                            {% endif %}
                             <a href="{% url 'hrdepartment_app:order' object.pk %}" class="btn btn-outline-secondary btn-touch">
                                 <i class="bx bx-arrow-back me-1"></i> К карточке приказа
                             </a>

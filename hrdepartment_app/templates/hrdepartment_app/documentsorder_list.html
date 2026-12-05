@@ -16,11 +16,17 @@
                     <div class="datatables-header-footer-wrapper">
                         <div class="datatable-header">
                             <div class="row align-items-center mb-3">
-                                <div class="col-6 col-lg-auto mb-3 mb-lg-0">
+                                <div class="col-6 col-lg-auto mb-3 mb-lg-0 d-flex flex-wrap gap-2">
                                     <a href="{% url 'hrdepartment_app:order_add' %}"
                                        class="btn btn-outline-primary btn-px-4 py-3 d-flex
                                                 align-items-center font-weight-semibold line-height-1">
                                         <i class='bx bx-list-plus text-4 me-2'></i> Добавить Приказ </a>
+                                    {% if perms.hrdepartment_app.add_quarterlybonusorder %}
+                                        <a href="{% url 'hrdepartment_app:quarterly_bonus_create' %}"
+                                           class="btn btn-outline-success btn-px-4 py-3 d-flex
+                                                    align-items-center font-weight-semibold line-height-1">
+                                            <i class='bx bx-award text-4 me-2'></i> Приказ о квартальной премии </a>
+                                    {% endif %}
                                 </div>
                             </div>
 

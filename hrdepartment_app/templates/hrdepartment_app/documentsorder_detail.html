@@ -94,7 +94,24 @@
                             {% endif %}
                         </div>
                     </div>
-                    <div>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% if object.quarterly_bonus %}
+                            {% if perms.hrdepartment_app.change_quarterlybonusorder %}
+                                <a href="{% url 'hrdepartment_app:quarterly_bonus_edit' object.quarterly_bonus.pk %}" class="btn btn-primary btn-touch">
+                                    <i class="bx bx-award me-1"></i> Редактировать расчёт премии
+                                </a>
+                            {% endif %}
+                            {% if perms.hrdepartment_app.view_quarterlybonusorder %}
+                                {% if object.quarterly_bonus.calculation_file %}
+                                    <a href="{{ object.quarterly_bonus.calculation_file.url }}" download class="btn btn-success btn-touch">
+                                        <i class="bx bxs-spreadsheet me-1"></i> Скачать расчёт (.xlsx)
+                                    </a>
+                                {% endif %}
+                                <a href="{% url 'hrdepartment_app:quarterly_bonus_detail' object.quarterly_bonus.pk %}" class="btn btn-outline-info btn-touch">
+                                    <i class="bx bx-table me-1"></i> Сводка премии
+                                </a>
+                            {% endif %}
+                        {% endif %}
                         <a href="{% url 'hrdepartment_app:order_list' %}" class="btn btn-outline-secondary btn-touch">
                             <i class="bx bx-arrow-back me-1"></i> К списку приказов
                         </a>

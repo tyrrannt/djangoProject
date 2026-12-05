@@ -1,0 +1,448 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+                <h3 class="fw-bold text-dark mb-1">
+                    <i class="bx bx-award text-primary me-2"></i>{{ title }}
+                </h3>
+                <p class="text-muted small mb-0">
+                    Автоматический расчёт стажа, получение оклада (СовокупнаяТарифнаяСтавка) из 1С и генерация .docx + .xlsx
+                </p>
+            </div>
+            <a href="{% url 'hrdepartment_app:order_list' %}" class="btn btn-outline-secondary">
+                <i class="bx bx-arrow-back me-1"></i> К списку приказов
+            </a>
+        </div>
+
+        <form method="post" id="quarterlyBonusForm">
+            {% csrf_token %}
+            <input type="hidden" name="items_json" id="itemsJsonInput" value="[]">
+
+            <!-- Параметры приказа -->
+            <div class="card card-modern shadow-sm border-0 mb-4">
+                <div class="card-header bg-light py-3 px-4">
+                    <h5 class="card-title mb-0 fw-bold text-dark">1. Реквизиты приказа и периода расчёта</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-2">
+                            <label class="form-label fw-semibold">Год</label>
+                            <select name="year" id="id_year" class="form-select">
+                                {% for y in years %}
+                                    <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label fw-semibold">Квартал</label>
+                            <select name="quarter" id="id_quarter" class="form-select">
+                                <option value="1" {% if selected_quarter == 1 %}selected{% endif %}>I квартал</option>
+                                <option value="2" {% if selected_quarter == 2 %}selected{% endif %}>II квартал</option>
+                                <option value="3" {% if selected_quarter == 3 %}selected{% endif %}>III квартал</option>
+                                <option value="4" {% if selected_quarter == 4 %}selected{% endif %}>IV квартал</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label fw-semibold">Номер приказа</label>
+                            <input type="text" name="document_number" class="form-control"
+                                   placeholder="1271-лс"
+                                   value="{{ form_values.document_number|default:'' }}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Дата приказа</label>
+                            <input type="date" name="document_date" class="form-control"
+                                   value="{{ form_values.document_date|default:default_order_date }}">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold">Выплата за (месяц)</label>
+                            <input type="text" name="payment_period_text" class="form-control"
+                                   value="{{ form_values.payment_period_text|default:default_payment_period }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Подписант</label>
+                            <select name="signer" class="form-select">
+                                {% for s in signers %}
+                                    <option value="{{ s.pk }}" {% if form_values.signer_id|stringformat:"s" == s.pk|stringformat:"s" or not form_values and s.pk == default_signer_id %}selected{% endif %}>
+                                        {{ s.short_name }} ({% if s.acts_by_charter %}Устав{% else %}по доверенности{% endif %})
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Главному бухгалтеру (Д.П.)</label>
+                            <input type="text" name="chief_accountant" class="form-control"
+                                   value="{{ form_values.chief_accountant|default:default_chief_accountant }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Контроль возложить на (В.П.)</label>
+                            <input type="text" name="control_person" class="form-control"
+                                   value="{{ form_values.control_person|default:default_control_person }}">
+                        </div>
+                    </div>
+
+                    <div class="mt-4 d-flex gap-2 flex-wrap">
+                        <button type="submit" name="action" value="preview" class="btn btn-primary">
+                            <i class="bx bx-calculator me-1"></i> {% if is_edit %}Обновить оклады из 1С (пересчитать){% else %}Рассчитать из 1С (предпросмотр){% endif %}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {% if preview %}
+                <!-- Таблица предпросмотра и корректировки -->
+                <div class="card card-modern shadow-sm border-0 mb-4">
+                    <div class="card-header bg-light py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div>
+                            <h5 class="card-title mb-0 fw-bold text-dark">
+                                2. Предпросмотр расчёта на {{ preview.quarter_end_date|date:"d.m.Y" }}
+                            </h5>
+                            <div class="small text-muted">
+                                Ручное изменение «Даты начала стажа» автоматически сохраняется в профиль сотрудника и не перезаписывается 1С.
+                            </div>
+                        </div>
+                        <div class="text-end">
+                            <div class="small text-muted">Итого к выплате:</div>
+                            <div class="fs-4 fw-bold text-success" id="liveTotalSum">{{ preview.total_amount|floatformat:2 }} ₽</div>
+                        </div>
+                    </div>
+                    <div class="card-body p-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <div class="btn-group btn-group-sm">
+                                <button type="button" class="btn btn-outline-primary active filter-row-btn" data-mode="all">Все ({{ preview.rows|length }})</button>
+                                <button type="button" class="btn btn-outline-success filter-row-btn" data-mode="bonus">Только с премией (≥ 10 лет)</button>
+                                <button type="button" class="btn btn-outline-secondary filter-row-btn" data-mode="zero">Без премии (0%)</button>
+                            </div>
+                            <input type="text" id="previewSearchInput" class="form-control form-control-sm" style="max-width: 280px;" placeholder="Поиск по ФИО или должности...">
+                        </div>
+
+                        <div class="table-responsive" style="max-height: 560px; overflow-y: auto;">
+                            <table class="table table-sm table-hover align-middle mb-0" id="bonusPreviewTable">
+                                <thead class="table-light sticky-top">
+                                    <tr>
+                                        <th class="text-center" style="width: 45px;">Вкл.</th>
+                                        <th>ФИО / Должность</th>
+                                        <th>Категория</th>
+                                        <th style="width: 195px;">Дата приёма (для стажа)</th>
+                                        <th class="text-end">Стаж (лет)</th>
+                                        <th style="width: 145px;">Оклад (1С), ₽</th>
+                                        <th class="text-center">%</th>
+                                        <th class="text-end">Премия, ₽</th>
+                                        <th>Комментарий</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in preview.rows %}
+                                        <tr class="bonus-item-row"
+                                            data-emp-id="{{ row.employee_id }}"
+                                            data-full-name="{{ row.full_name|escape }}"
+                                            data-position="{{ row.position|escape }}"
+                                            data-category="{{ row.staff_category_name|escape }}"
+                                            data-percent="{{ row.bonus_percent }}">
+                                            <td class="text-center">
+                                                <input type="checkbox" class="form-check-input row-included" {% if row.is_included %}checked{% endif %}>
+                                            </td>
+                                            <td>
+                                                <div class="fw-semibold text-dark">{{ row.full_name }}</div>
+                                                <div class="small text-muted">{{ row.position|default:"—" }}</div>
+                                            </td>
+                                            <td><span class="badge bg-light text-dark border">{{ row.staff_category_name }}</span></td>
+                                            <td>
+                                                <div class="input-group input-group-sm">
+                                                    <input type="date" class="form-control row-hire-date" value="{{ row.hire_date }}">
+                                                    <button type="button"
+                                                            class="btn btn-outline-primary row-edit-date-btn"
+                                                            title="Указать дату приёма вручную">
+                                                        <i class="bx bx-edit-alt"></i>
+                                                    </button>
+                                                </div>
+                                                <span class="badge bg-info text-dark mt-1 row-custom-date-badge {% if not row.has_custom_date %}d-none{% endif %}" style="font-size: 10px;">Ручная дата</span>
+                                            </td>
+                                            <td class="text-end font-monospace row-seniority">{{ row.seniority_years }}</td>
+                                            <td>
+                                                <input type="number" step="0.01" min="0" class="form-control form-control-sm text-end row-salary" value="{{ row.salary }}">
+                                            </td>
+                                            <td class="text-center fw-bold row-percent">
+                                                {% if row.bonus_percent > 0 %}
+                                                    <span class="badge bg-success">{{ row.bonus_percent }}%</span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary">0%</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="text-end fw-semibold font-monospace row-amount">{{ row.bonus_amount }}</td>
+                                            <td>
+                                                <input type="text" class="form-control form-control-sm row-comment" value="{{ row.comment }}" placeholder="Примечание...">
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="mt-4 d-flex justify-content-end gap-2">
+                            <button type="submit" name="action" value="create" class="btn btn-success btn-lg px-4" id="btnSubmitOrder">
+                                <i class="bx bxs-file-doc me-1"></i> {% if is_edit %}Сохранить изменения и переформировать (.docx / .xlsx){% else %}Сформировать приказ (.docx) и расчёт (.xlsx){% endif %}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<!-- Модальное окно ручного ввода даты приёма -->
+<div class="modal fade" id="editHireDateModal" tabindex="-1" aria-labelledby="editHireDateModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="editHireDateModalLabel">
+                    <i class="bx bx-calendar-edit text-primary me-1"></i> Ручной ввод даты приёма
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <div class="small text-muted">Сотрудник:</div>
+                    <div class="fw-bold text-dark" id="modalEmpName"></div>
+                </div>
+                <div class="mb-3">
+                    <label for="modalHireDateInput" class="form-label fw-semibold">Дата приёма (для расчёта стажа)</label>
+                    <input type="date" id="modalHireDateInput" class="form-control">
+                    <div class="form-text">
+                        Указанная дата сохранится в профиле сотрудника, не будет перезаписываться из 1С и сразу пересчитает премию.
+                    </div>
+                </div>
+                <div class="p-2 rounded bg-light border small d-flex justify-content-between align-items-center">
+                    <span>Расчётный стаж / премия:</span>
+                    <span class="fw-bold" id="modalPreviewResult">—</span>
+                </div>
+                <div class="alert alert-danger py-2 px-3 small mt-3 mb-0 d-none" id="modalSaveError"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-primary" id="btnApplyModalHireDate">
+                    <i class="bx bx-check me-1"></i> Применить и пересчитать
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block custom_script %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const endDateStr = "{% if preview %}{{ preview.quarter_end_date|date:'Y-m-d' }}{% else %}{{ quarter_end_date|date:'Y-m-d' }}{% endif %}";
+
+    function calcSeniority(hireStr, endStr) {
+        if (!hireStr || !endStr) return { years: 0, percent: 0 };
+        const h = new Date(hireStr + 'T00:00:00');
+        const e = new Date(endStr + 'T00:00:00');
+        if (isNaN(h.getTime()) || isNaN(e.getTime()) || h > e) return { years: 0, percent: 0 };
+
+        let fullYears = e.getFullYear() - h.getFullYear();
+        const mDiff = e.getMonth() - h.getMonth();
+        if (mDiff < 0 || (mDiff === 0 && e.getDate() < h.getDate())) {
+            fullYears--;
+        }
+        fullYears = Math.max(0, fullYears);
+
+        const anniv = new Date(h.getFullYear() + fullYears, h.getMonth(), h.getDate());
+        const extraDays = Math.max(0, Math.round((e - anniv) / (1000 * 60 * 60 * 24)));
+        const decYears = (fullYears + extraDays / 365).toFixed(2);
+
+        let pct = 0;
+        if (fullYears >= 20) pct = 20;
+        else if (fullYears >= 15) pct = 15;
+        else if (fullYears >= 10) pct = 10;
+
+        return { years: decYears, percent: pct };
+    }
+
+    function recalcAll() {
+        let total = 0;
+        document.querySelectorAll('.bonus-item-row').forEach(function (tr) {
+            const hireVal = tr.querySelector('.row-hire-date').value;
+            const salaryVal = parseFloat(tr.querySelector('.row-salary').value || '0') || 0;
+            const cb = tr.querySelector('.row-included');
+
+            const res = calcSeniority(hireVal, endDateStr);
+            tr.dataset.percent = res.percent;
+            tr.querySelector('.row-seniority').textContent = res.years;
+
+            const pctCell = tr.querySelector('.row-percent');
+            if (res.percent > 0) {
+                pctCell.innerHTML = '<span class="badge bg-success">' + res.percent + '%</span>';
+            } else {
+                pctCell.innerHTML = '<span class="badge bg-secondary">0%</span>';
+            }
+
+            const included = cb.checked && res.percent > 0;
+            const amt = included ? (salaryVal * res.percent / 100) : 0;
+            tr.querySelector('.row-amount').textContent = amt.toFixed(2);
+            total += amt;
+        });
+
+        const totalEl = document.getElementById('liveTotalSum');
+        if (totalEl) {
+            totalEl.textContent = total.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₽';
+        }
+    }
+
+    document.querySelectorAll('.row-hire-date').forEach(function (inp) {
+        inp.addEventListener('change', function () {
+            const tr = this.closest('tr');
+            const res = calcSeniority(this.value, endDateStr);
+            tr.querySelector('.row-included').checked = res.percent > 0;
+            recalcAll();
+        });
+    });
+
+    document.querySelectorAll('.row-salary, .row-included').forEach(function (inp) {
+        inp.addEventListener('input', recalcAll);
+        inp.addEventListener('change', recalcAll);
+    });
+
+    // Фильтры строк
+    let currentMode = 'all';
+    function applyFilters() {
+        const q = (document.getElementById('previewSearchInput')?.value || '').trim().toLowerCase();
+        document.querySelectorAll('.bonus-item-row').forEach(function (tr) {
+            const pct = parseInt(tr.dataset.percent || '0', 10);
+            const text = (tr.dataset.fullName + ' ' + tr.dataset.position).toLowerCase();
+            let modeOk = true;
+            if (currentMode === 'bonus') modeOk = pct > 0;
+            else if (currentMode === 'zero') modeOk = pct === 0;
+            const searchOk = !q || text.includes(q);
+            tr.classList.toggle('d-none', !(modeOk && searchOk));
+        });
+    }
+
+    document.querySelectorAll('.filter-row-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.querySelectorAll('.filter-row-btn').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            currentMode = this.dataset.mode;
+            applyFilters();
+        });
+    });
+
+    document.getElementById('previewSearchInput')?.addEventListener('input', applyFilters);
+
+    // Модальное окно ручного ввода даты приёма
+    let activeEditRow = null;
+    const editModalEl = document.getElementById('editHireDateModal');
+    const modalHireInput = document.getElementById('modalHireDateInput');
+    const modalEmpName = document.getElementById('modalEmpName');
+    const modalPreviewResult = document.getElementById('modalPreviewResult');
+
+    function updateModalPreview() {
+        if (!activeEditRow || !modalHireInput) return;
+        const res = calcSeniority(modalHireInput.value, endDateStr);
+        const salaryVal = parseFloat(activeEditRow.querySelector('.row-salary').value || '0') || 0;
+        const amt = res.percent > 0 ? (salaryVal * res.percent / 100) : 0;
+        modalPreviewResult.textContent = res.years + ' лет — ' + res.percent + '% (' + amt.toFixed(2) + ' ₽)';
+    }
+
+    modalHireInput?.addEventListener('change', updateModalPreview);
+    modalHireInput?.addEventListener('input', updateModalPreview);
+
+    document.querySelectorAll('.row-edit-date-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            activeEditRow = this.closest('tr');
+            if (!activeEditRow || !editModalEl) return;
+            modalEmpName.textContent = activeEditRow.dataset.fullName || '';
+            modalHireInput.value = activeEditRow.querySelector('.row-hire-date').value || '';
+            updateModalPreview();
+            if (window.bootstrap && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(editModalEl).show();
+            }
+        });
+    });
+
+    document.getElementById('btnApplyModalHireDate')?.addEventListener('click', function () {
+        if (!activeEditRow || !modalHireInput) return;
+        const btn = this;
+        const errBox = document.getElementById('modalSaveError');
+        if (errBox) {
+            errBox.classList.add('d-none');
+            errBox.textContent = '';
+        }
+
+        const empId = activeEditRow.dataset.empId;
+        const newDate = modalHireInput.value;
+        const csrfInput = document.querySelector('#quarterlyBonusForm input[name="csrfmiddlewaretoken"]');
+        const csrfToken = csrfInput ? csrfInput.value : '';
+
+        btn.disabled = true;
+        fetch("{% url 'hrdepartment_app:quarterly_bonus_save_seniority_date' %}", {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ employee_id: empId, hire_date: newDate })
+        })
+        .then(function (resp) { return resp.json().then(function (data) { return { ok: resp.ok, data: data }; }); })
+        .then(function (resObj) {
+            if (!resObj.ok || !resObj.data.ok) {
+                throw new Error((resObj.data && resObj.data.error) || 'Не удалось сохранить дату.');
+            }
+            const savedDate = resObj.data.hire_date || newDate;
+            const dateInput = activeEditRow.querySelector('.row-hire-date');
+            dateInput.value = savedDate;
+
+            const res = calcSeniority(savedDate, endDateStr);
+            activeEditRow.querySelector('.row-included').checked = res.percent > 0;
+
+            const badge = activeEditRow.querySelector('.row-custom-date-badge');
+            if (badge) {
+                badge.classList.toggle('d-none', !resObj.data.has_custom_date);
+            }
+
+            recalcAll();
+            applyFilters();
+
+            if (window.bootstrap && bootstrap.Modal && editModalEl) {
+                bootstrap.Modal.getOrCreateInstance(editModalEl).hide();
+            }
+        })
+        .catch(function (err) {
+            if (errBox) {
+                errBox.textContent = err.message || 'Ошибка сохранения даты.';
+                errBox.classList.remove('d-none');
+            }
+        })
+        .finally(function () {
+            btn.disabled = false;
+        });
+    });
+
+    // Сериализация таблицы при отправке формы на создание приказа
+    document.getElementById('btnSubmitOrder')?.addEventListener('click', function () {
+        const payload = [];
+        document.querySelectorAll('.bonus-item-row').forEach(function (tr) {
+            payload.push({
+                employee_id: tr.dataset.empId,
+                full_name: tr.dataset.fullName,
+                position: tr.dataset.position,
+                staff_category_name: tr.dataset.category,
+                hire_date: tr.querySelector('.row-hire-date').value,
+                salary: tr.querySelector('.row-salary').value,
+                is_included: tr.querySelector('.row-included').checked,
+                comment: tr.querySelector('.row-comment').value
+            });
+        });
+        document.getElementById('itemsJsonInput').value = JSON.stringify(payload);
+    });
+});
+</script>
+{% endblock %}

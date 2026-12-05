@@ -1,4 +1,10 @@
 from django.urls import path
+from hrdepartment_app.views_quarterly_bonus import (
+    QuarterlyBonusCreateView,
+    QuarterlyBonusDetailView,
+    QuarterlyBonusSaveSeniorityDateApiView,
+    QuarterlyBonusUpdateView,
+)
 from . import views
 from .views import MedicalExamination, MedicalExaminationAdd, MedicalExaminationUpdate, OfficialMemoList, \
     OfficialMemoAdd, OfficialMemoUpdate, ApprovalOficialMemoProcessList, ApprovalOficialMemoProcessAdd, \
@@ -88,6 +94,10 @@ urlpatterns = [
     path('jobdescription/<int:pk>/update/', DocumentsJobDescriptionUpdate.as_view(), name='jobdescription_update'),
     path('order/', DocumentsOrderList.as_view(), name='order_list'),
     path('order/add/', DocumentsOrderAdd.as_view(), name='order_add'),
+    path('order/quarterly-bonus/', QuarterlyBonusCreateView.as_view(), name='quarterly_bonus_create'),
+    path('order/quarterly-bonus/save-seniority-date/', QuarterlyBonusSaveSeniorityDateApiView.as_view(), name='quarterly_bonus_save_seniority_date'),
+    path('order/quarterly-bonus/<int:pk>/', QuarterlyBonusDetailView.as_view(), name='quarterly_bonus_detail'),
+    path('order/quarterly-bonus/<int:pk>/edit/', QuarterlyBonusUpdateView.as_view(), name='quarterly_bonus_edit'),
     path('order/<int:pk>/', DocumentsOrderDetail.as_view(), name='order'),
     path('order/<int:pk>/', DocumentsOrderDetail.as_view(), name='order_detail'),
     path('order/<int:pk>/detail/', DocumentsOrderDetail.as_view()),

@@ -1,0 +1,27 @@
+{% extends 'customers_app/main.html' %}
+
+{% block title %}Удаление шаблона{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-md-7">
+        <div class="card card-modern shadow-sm border-0">
+            <div class="card-body p-4">
+                <h4 class="fw-bold text-danger mb-3">
+                    <i class="bx bx-trash me-2"></i>Удалить шаблон «{{ object.name }}»?
+                </h4>
+                <p class="text-muted">
+                    Код: <code>{{ object.unique_code }}</code> (версия v{{ object.version }}). Действие необратимо.
+                </p>
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        <a href="{% url 'administration_app:template_list' %}" class="btn btn-outline-secondary">Отмена</a>
+                        <button type="submit" class="btn btn-danger">Удалить</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

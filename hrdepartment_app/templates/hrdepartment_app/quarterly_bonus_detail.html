@@ -1,0 +1,107 @@
+{% extends 'customers_app/main.html' %}
+
+{% block title %}Приказ о квартальной премии № {{ bonus_order.order.document_number|default:bonus_order.pk }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+                <h3 class="fw-bold text-dark mb-1">
+                    <i class="bx bx-award text-success me-2"></i>
+                    Приказ № {{ bonus_order.order.document_number|default:"б/н" }} от {{ bonus_order.order.document_date|date:"d.m.Y" }} г.
+                </h3>
+                <p class="text-muted small mb-0">
+                    Ежеквартальная премия за выслугу лет и безупречный труд за {{ bonus_order.get_quarter_display }} {{ bonus_order.year }} года
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                {% if perms.hrdepartment_app.change_quarterlybonusorder %}
+                    <a href="{% url 'hrdepartment_app:quarterly_bonus_edit' bonus_order.pk %}" class="btn btn-primary">
+                        <i class="bx bx-edit me-1"></i> Редактировать приказ и расчёт
+                    </a>
+                {% endif %}
+                <a href="{% url 'hrdepartment_app:order_list' %}" class="btn btn-outline-secondary">
+                    <i class="bx bx-arrow-back me-1"></i> К списку приказов
+                </a>
+            </div>
+        </div>
+
+        <div class="card card-modern shadow-sm border-0 mb-4">
+            <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <div class="small text-muted">Итого к выплате по приказу ({{ included_count }} сотр.):</div>
+                    <div class="fs-3 fw-bold text-success">{{ bonus_order.total_amount }} ₽</div>
+                    <div class="small text-muted">Выплата в день зарплаты за: <strong>{{ bonus_order.payment_period_text }}</strong></div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    {% if bonus_order.order.doc_file %}
+                        <a href="{{ bonus_order.order.doc_file.url }}" download class="btn btn-primary">
+                            <i class="bx bxs-file-doc me-1"></i> Скачать приказ (.docx)
+                        </a>
+                    {% endif %}
+                    {% if bonus_order.calculation_file %}
+                        <a href="{{ bonus_order.calculation_file.url }}" download class="btn btn-success">
+                            <i class="bx bxs-spreadsheet me-1"></i> Скачать файл расчёта (.xlsx)
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="card card-modern shadow-sm border-0">
+            <div class="card-header bg-light py-3 px-4">
+                <h5 class="card-title mb-0 fw-bold text-dark">Список сотрудников в расчёте ({{ items|length }})</h5>
+            </div>
+            <div class="card-body p-3">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>№</th>
+                                <th>ФИО</th>
+                                <th>Должность</th>
+                                <th>Категория</th>
+                                <th>Дата приёма</th>
+                                <th class="text-end">Стаж</th>
+                                <th class="text-end">Оклад</th>
+                                <th class="text-center">%</th>
+                                <th class="text-end">Сумма премии</th>
+                                <th class="text-center">В приказе</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in items %}
+                                <tr>
+                                    <td>{{ forloop.counter }}</td>
+                                    <td class="fw-semibold">{{ item.employee_full_name }}</td>
+                                    <td class="small text-muted">{{ item.employee_position }}</td>
+                                    <td><span class="badge bg-light text-dark border">{{ item.staff_category_name }}</span></td>
+                                    <td>{{ item.hire_date|date:"d.m.Y"|default:"—" }}</td>
+                                    <td class="text-end font-monospace">{{ item.seniority_years }}</td>
+                                    <td class="text-end font-monospace">{{ item.salary }}</td>
+                                    <td class="text-center">
+                                        {% if item.bonus_percent > 0 %}
+                                            <span class="badge bg-success">{{ item.bonus_percent }}%</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">0%</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end fw-semibold font-monospace">{{ item.bonus_amount }}</td>
+                                    <td class="text-center">
+                                        {% if item.is_included and item.bonus_percent > 0 %}
+                                            <span class="badge bg-success">Да</span>
+                                        {% else %}
+                                            <span class="badge bg-light text-muted border">Нет</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -6927,3 +6927,102 @@ def notify_grantee_on_poa_issued(sender, instance: PowerOfAttorney, created: boo
 
     transaction.on_commit(lambda poa_pk=instance.pk: dispatch_poa_issued_notification_by_pk(poa_pk))
 
+
+class QuarterlyBonusOrder(models.Model):
+    """Приказ о выплате ежеквартальной премии за выслугу лет и безупречный труд."""
+
+    QUARTER_CHOICES = [
+        (1, "I квартал"),
+        (2, "II квартал"),
+        (3, "III квартал"),
+        (4, "IV квартал"),
+    ]
+
+    class Meta:
+        verbose_name = "Приказ о квартальной премии"
+        verbose_name_plural = "Приказы о квартальной премии"
+        ordering = ["-year", "-quarter", "-created_at"]
+
+    order = models.OneToOneField(
+        DocumentsOrder,
+        verbose_name="Приказ",
+        on_delete=models.CASCADE,
+        related_name="quarterly_bonus",
+    )
+    year = models.PositiveIntegerField(verbose_name="Год")
+    quarter = models.PositiveSmallIntegerField(verbose_name="Квартал", choices=QUARTER_CHOICES)
+    quarter_end_date = models.DateField(verbose_name="Дата расчёта стажа (конец квартала)")
+    payment_period_text = models.CharField(
+        verbose_name="Период выплаты заработной платы",
+        max_length=100,
+        help_text="Например: сентябрь 2026 г.",
+    )
+    signer = models.ForeignKey(
+        "customers_app.DocumentSigner",
+        verbose_name="Подписант",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+    )
+    chief_accountant = models.CharField(
+        verbose_name="Главный бухгалтер (Д.П.)",
+        max_length=150,
+        default="Щеголевой А.В.",
+    )
+    control_person = models.CharField(
+        verbose_name="Контроль возложить на (В.П.)",
+        max_length=250,
+        default="Заместителя генерального директора Бархотову Н.В.",
+    )
+    total_amount = models.DecimalField(
+        verbose_name="Общая сумма премии",
+        max_digits=14,
+        decimal_places=2,
+        default=0,
+    )
+    calculation_file = models.FileField(
+        verbose_name="Файл расчёта (.xlsx)",
+        upload_to="hr/orders/bonus_calculations/%Y/%m/",
+        blank=True,
+    )
+    created_at = models.DateTimeField(verbose_name="Дата создания", auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"Квартальная премия за {self.get_quarter_display()} {self.year} ({self.order})"
+
+
+class QuarterlyBonusOrderItem(models.Model):
+    """Строка расчёта премии по сотруднику в рамках приказа о квартальной премии."""
+
+    class Meta:
+        verbose_name = "Строка расчёта квартальной премии"
+        verbose_name_plural = "Строки расчёта квартальной премии"
+        ordering = ["employee_full_name"]
+
+    bonus_order = models.ForeignKey(
+        QuarterlyBonusOrder,
+        verbose_name="Приказ о премии",
+        on_delete=models.CASCADE,
+        related_name="items",
+    )
+    employee = models.ForeignKey(
+        "customers_app.DataBaseUser",
+        verbose_name="Сотрудник",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+    )
+    employee_full_name = models.CharField(verbose_name="ФИО", max_length=200)
+    employee_position = models.CharField(verbose_name="Должность", max_length=250, blank=True)
+    staff_category_name = models.CharField(verbose_name="Категория персонала", max_length=100, blank=True)
+    hire_date = models.DateField(verbose_name="Дата приёма (для стажа)", null=True, blank=True)
+    seniority_years = models.DecimalField(verbose_name="Стаж (лет)", max_digits=6, decimal_places=2, default=0)
+    salary = models.DecimalField(verbose_name="Оклад (Совокупная тарифная ставка)", max_digits=12, decimal_places=2, default=0)
+    bonus_percent = models.PositiveSmallIntegerField(verbose_name="Премия %", default=0)
+    bonus_amount = models.DecimalField(verbose_name="Сумма премии", max_digits=12, decimal_places=2, default=0)
+    is_included = models.BooleanField(verbose_name="Включён в приказ", default=True)
+    comment = models.CharField(verbose_name="Комментарий", max_length=255, blank=True)
+
+    def __str__(self) -> str:
+        return f"{self.employee_full_name} — {self.bonus_percent}% ({self.bonus_amount})"
+

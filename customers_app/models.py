@@ -504,6 +504,12 @@ class DataBaseUserWorkProfile(models.Model):
     date_of_employment = models.DateField(
         verbose_name="Дата приема на работу", blank=True, null=True
     )
+    seniority_start_date = models.DateField(
+        verbose_name="Дата начала стажа (для приказов)",
+        blank=True,
+        null=True,
+        help_text="Если указана вручную, используется при расчете стажа в приказах и не перезаписывается из 1С.",
+    )
     internal_phone = models.CharField(
         verbose_name="Внутренний номер телефона",
         max_length=3,

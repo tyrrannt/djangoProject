@@ -1,6 +1,12 @@
 from django.urls import path
 from . import views
 from .views import PortalPropertyList, test_1c_odata_request, get_1c_metadata
+from .views_templates import (
+    TemplateDocumentCreateView,
+    TemplateDocumentDeleteView,
+    TemplateDocumentListView,
+    TemplateDocumentUpdateView,
+)
 
 app_name = 'administration_app'
 
@@ -35,4 +41,8 @@ urlpatterns = [
     path('celery/api/detail/<str:task_id>/', views.celery_task_detail_api, name='celery_api_detail'),
     path('celery/api/purge/', views.celery_queue_purge_api, name='celery_api_purge'),
     path('celery/api/ping/', views.celery_workers_ping_api, name='celery_api_ping'),
+    path('templates/', TemplateDocumentListView.as_view(), name='template_list'),
+    path('templates/add/', TemplateDocumentCreateView.as_view(), name='template_add'),
+    path('templates/<int:pk>/edit/', TemplateDocumentUpdateView.as_view(), name='template_edit'),
+    path('templates/<int:pk>/delete/', TemplateDocumentDeleteView.as_view(), name='template_delete'),
 ]

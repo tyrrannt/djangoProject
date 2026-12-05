@@ -9,17 +9,25 @@
 
 import asyncio
 import codecs
-import fcntl
 import json
 import os
-import pty
 import shutil
 import signal
 import struct
 import subprocess
-import termios
 import urllib.parse
 from typing import Optional, Tuple, Dict, Any
+
+try:
+    import fcntl
+    import pty
+    import termios
+    _POSIX_PTY_AVAILABLE = True
+except ImportError:  # Windows не поддерживает POSIX PTY/fcntl/termios
+    fcntl = None  # type: ignore[assignment]
+    pty = None  # type: ignore[assignment]
+    termios = None  # type: ignore[assignment]
+    _POSIX_PTY_AVAILABLE = False
 
 from django.conf import settings
 from channels.db import database_sync_to_async
@@ -181,6 +189,13 @@ class WebTerminalConsumer(AsyncWebsocketConsumer):
 
         await self.accept()
         self.loop = asyncio.get_running_loop()
+
+        if not _POSIX_PTY_AVAILABLE:
+            await self.send(
+                text_data="\r\n\x1b[33;1m[WebTerminal] Интерактивный Linux PTY терминал недоступен на Windows.\x1b[0m\r\n"
+            )
+            await self.close(code=4000)
+            return
 
         try:
             # Создаем пару псевдотерминалов (master/slave)
