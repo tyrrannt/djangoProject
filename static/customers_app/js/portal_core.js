@@ -38,10 +38,12 @@
             var headerEl = document.querySelector('header.header');
             var sidebarHeaderEl = document.querySelector('.sidebar-header');
             var sidebarSearchEl = document.querySelector('#sidebar-left .portal-sidebar-search');
+            var bottomBarEl = (window.innerWidth <= 768) ? document.querySelector('.mobile-bottom-bar') : null;
             var headerHeight = headerEl ? headerEl.offsetHeight : 60;
             var sidebarHeaderHeight = sidebarHeaderEl ? sidebarHeaderEl.offsetHeight : 40;
             var sidebarSearchHeight = sidebarSearchEl ? sidebarSearchEl.offsetHeight : 0;
-            var nanoHeight = windowHeight - headerHeight - sidebarHeaderHeight - sidebarSearchHeight;
+            var bottomBarHeight = bottomBarEl ? bottomBarEl.offsetHeight : 0;
+            var nanoHeight = windowHeight - headerHeight - sidebarHeaderHeight - sidebarSearchHeight - bottomBarHeight;
             nanoContainer.style.height = Math.max(nanoHeight, 200) + 'px';
         }
     }

@@ -1,18 +1,6 @@
 {% load static %}
 {% load custom %}
 
-<style>
-@media print {
-    .mobile-bottom-bar,
-    .mobile-fab,
-    .modal.mobile-bottom-sheet,
-    .modal-backdrop {
-        display: none !important;
-        visibility: hidden !important;
-    }
-}
-</style>
-
 <!-- ============================================
      НИЖНЯЯ НАВИГАЦИОННАЯ ПАНЕЛЬ (MOBILE BOTTOM APP BAR)
      Отображается только на мобильных экранах (<=768px)
@@ -60,7 +48,7 @@
 
     <!-- 5. Главное меню (Открывает боковую шторку разделов) -->
     <button type="button" class="mobile-nav-item" id="mobileMenuToggleBtn"
-            onclick="toggleBarkolMobileSidebar(event);"
+            data-mobile-menu-toggle aria-expanded="false"
             aria-label="Открыть главное меню">
         <i class="bx bx-grid-alt"></i>
         <span>Меню</span>
@@ -92,20 +80,19 @@
             </div>
 
             <!-- Включение системных Push-уведомлений и Установка PWA -->
-            <div class="p-3 bg-light rounded border mb-3">
+            <div class="p-3 mobile-sheet-subcard rounded border mb-3">
                 <div class="d-flex justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom">
                     <div>
-                        <div class="fw-bold text-dark small">🔔 Push-уведомления на телефон</div>
+                        <div class="fw-bold small">🔔 Push-уведомления на телефон</div>
                         <div class="text-muted" style="font-size: 11px;">Оповещения о новой почте, СЗ и приказах</div>
                     </div>
-                    <button type="button" class="btn btn-sm btn-primary" id="enablePushBtn"
-                            onclick="if(window.BarkolMailNotifications) window.BarkolMailNotifications.requestPermission(); if(window.BarkolPush){ window.BarkolPush.subscribe().then(function(res){ if(res) alert('Push-уведомления успешно включены!'); else alert('Разрешите показ уведомлений в настройках браузера.'); }); }">
+                    <button type="button" class="btn btn-sm btn-primary" id="enablePushBtn">
                         Включить
                     </button>
                 </div>
                 <div class="d-flex justify-content-between align-items-center gap-2">
                     <div>
-                        <div class="fw-bold text-dark small">📱 Приложение на рабочий стол</div>
+                        <div class="fw-bold small">📱 Приложение на рабочий стол</div>
                         <div class="text-muted" style="font-size: 11px;">Полноэкранный вход без адресной строки браузера</div>
                     </div>
                     <button type="button" class="btn btn-sm btn-outline-primary"
@@ -339,6 +326,31 @@
                     </div>
                 </a>
 
+                <!-- Быстрый поиск (Command Palette) -->
+                <button type="button" class="quick-action-btn mb-2 text-start" data-portal-cmd-trigger>
+                    <div class="quick-action-icon bg-info text-white">
+                        <i class="bx bx-search"></i>
+                    </div>
+                    <div>
+                        <div>Быстрый поиск</div>
+                        <small class="text-muted font-weight-normal">Меню, сотрудники и приказы</small>
+                    </div>
+                </button>
+
+                <!-- Переключатель темы оформления -->
+                <button type="button" class="quick-action-btn mb-2 text-start" data-portal-theme-toggle>
+                    <div class="quick-action-icon bg-dark text-white">
+                        <i class="bx bx-sun"></i>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center w-100 pe-2">
+                        <div>
+                            <div>Тема оформления</div>
+                            <small class="text-muted font-weight-normal">Светлая / Тёмная / Авто</small>
+                        </div>
+                        <span class="badge bg-secondary" data-theme-label>Светлая</span>
+                    </div>
+                </button>
+
                 <!-- Ознакомительная экскурсия по порталу -->
                 <a href="#" class="quick-action-btn mb-2"
                    onclick="if(window.startBarkolOnboardingTour) window.startBarkolOnboardingTour(event); return false;">
@@ -391,27 +403,10 @@
                 </a>
 
                 <!-- Информация о сессии -->
-                <div class="p-2 bg-light rounded text-center text-muted small mt-2">
+                <div class="p-2 mobile-sheet-subcard rounded text-center text-muted small mt-2">
                     <i class="fas fa-clock me-1"></i> Последний вход: {{ user.last_login|date:"d.m.Y H:i"|default:"сегодня" }}
                 </div>
             </div>
         </div>
     </div>
 </div>
-
-<!-- Скрипт надежного открытия мобильного меню без конфликта событий -->
-<script>
-    function toggleBarkolMobileSidebar(e) {
-        if (e) {
-            e.preventDefault();
-            e.stopPropagation();
-        }
-        var btn = document.querySelector('.toggle-sidebar-left');
-        if (btn) {
-            btn.click();
-        } else {
-            var $html = document.documentElement;
-            $html.classList.toggle('sidebar-left-opened');
-        }
-    }
-</script>

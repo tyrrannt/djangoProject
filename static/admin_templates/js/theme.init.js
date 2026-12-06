@@ -701,7 +701,9 @@
 
 	theme = theme || {};
 
-	theme.Skeleton.initialize();
+	if (theme.Skeleton && typeof theme.Skeleton.initialize === 'function') {
+		theme.Skeleton.initialize();
+	}
 
 }).apply(this, [window.theme, jQuery]);
 

@@ -4372,22 +4372,24 @@ window.theme.fn = {
 	});
 
 	$('.nav-main').on('touchend', function(e){
+		if (window.innerWidth <= 768 || $('html').hasClass('sidebar-left-opened')) {
+			return;
+		}
 		var $target = $( e.target );
 
 		if( $target.closest('li').hasClass( 'nav-parent' ) ) {
 			setTimeout(function(){
 				$('html').removeClass('sidebar-left-collapsed');
-				$('.content-body').trigger('click');
-			}, 100); 
-		} else {
-			if( $target.closest('a').attr('href') ) {
-		        window.location.href = $target.closest('a').attr('href');
-		    }
+			}, 100);
 		}
 	});
 
-	// Chrome Fix
-	$.browser.chrome = /chrom(e|ium)/.test(navigator.userAgent.toLowerCase());
+	// Chrome Fix (гарантированная инициализация $.browser без jquery.browser.mobile.js)
+	$.browser = $.browser || {};
+	if (typeof $.browser.mobile === 'undefined') {
+		$.browser.mobile = /android|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile/i.test(navigator.userAgent || '');
+	}
+	$.browser.chrome = /chrom(e|ium)/.test((navigator.userAgent || '').toLowerCase());
 	if( $.browser.chrome && !$.browser.mobile ) {
 		var flag = true;
 		$('.sidebar-left .nav-main li a').on('click', function(){
@@ -4569,7 +4571,10 @@ window.theme.fn = {
 		fixIpad: function() {
 			var _self = this;
 
-			$('.header, .page-header, .content-body').on('click', function(){
+			$('.header, .page-header, .content-body').on('click', function(e){
+				if ($(e.target).closest('.toggle-sidebar-left, #mobileMenuToggleBtn, .mobile-header-actions').length) {
+					return;
+				}
 				$html.removeClass('sidebar-left-opened');
 			});
 		},
