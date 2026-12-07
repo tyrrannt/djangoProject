@@ -99,7 +99,6 @@ def protected_media_view(request, path: str):
         accel_prefix = getattr(settings, 'PROTECTED_MEDIA_PREFIX', '/protected_media/').rstrip('/')
         response = HttpResponse(content_type=content_type)
         response['X-Accel-Redirect'] = f'{accel_prefix}/{quote(rel_path, safe="/")}'
-        response['Content-Length'] = str(os.path.getsize(full_path))
     else:
         response = FileResponse(open(full_path, 'rb'), content_type=content_type)
 
