@@ -1,395 +1,536 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
-{% load widget_tweaks %}
 
 {% block title %}
     {{ title }}
 {% endblock %}
 
 {% block custom_css %}
-    <link rel="stylesheet" href="{% static 'admin_templates/pdf/css/viewer.css' %}"/>
-    <link rel="resource" type="application/l10n" href="{% static 'admin_templates/pdf/pdfjs/web/locale/locale.properties' %}">
-    <style>
-        :root {
-            --touch-target-size: 44px;
-        }
-
-        .action-bar-responsive {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            align-items: center;
-            margin-top: 20px;
-            margin-bottom: 20px;
-        }
-
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 16px;
-            font-weight: 600;
-        }
-
-        /* Гарантированная фиксация высоты и позиционирования для PDF.js viewer */
-        #outerContainer {
-            width: 100% !important;
-            height: 85vh !important;
-            min-height: 700px !important;
-            max-height: 1200px !important;
-            position: relative !important;
-            border-radius: 8px;
-            overflow: hidden;
-            border: 1px solid #cbd5e1;
-        }
-
-        @media (max-width: 768px) {
-            #outerContainer {
-                height: 65vh !important;
-                min-height: 500px !important;
-            }
-        }
-
-        .toggle.active > .toggle-content {
-            display: block;
-        }
-
-        .table-responsive-custom {
-            width: 100%;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        .contract-info-label {
-            font-size: 0.82rem;
-            font-weight: 600;
-            color: #475569;
-            margin-bottom: 4px;
-        }
-
-        .ecommerce-timeline-item {
-            background: #f8fafc;
-            border-radius: 8px;
-            padding: 12px 16px;
-            border-left: 4px solid #0284c7;
-            margin-bottom: 12px;
-        }
-    </style>
+    {% if object.doc_file %}
+        <link rel="stylesheet" href="{% static 'admin_templates/pdf/css/viewer.css' %}"/>
+        <link rel="resource" type="application/l10n" href="{% static 'admin_templates/pdf/pdfjs/web/locale/locale.properties' %}">
+    {% endif %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/contracts.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <div class="row">
-        <div class="col-12">
-            <div class="toggle toggle-primary toggle-lg" data-plugin-toggle>
-                {% if object.doc_file %}
-                    <input id="id_contract_number" value="{{ object.doc_file.url }}?v={{ object.updated_at.timestamp }}" type="hidden">
-                {% else %}
-                    <input id="id_contract_number" value="" type="hidden">
-                {% endif %}
+<div class="container-fluid px-0 contracts-page">
+    {% if object.doc_file %}
+        <input id="id_contract_number" value="{{ object.doc_file.url }}?v={{ object.updated_at.timestamp }}" type="hidden">
+        <iframe id="pdfFrame" src="{{ object.doc_file.url }}" style="display:none;" title="Печать PDF"></iframe>
+    {% else %}
+        <input id="id_contract_number" value="" type="hidden">
+    {% endif %}
 
-                <!-- Вкладка: PDF Файл документа -->
-                {% if object.doc_file %}
-                    <section class="toggle active">
-                        <label><i class="fas fa-file-pdf text-danger me-2"></i>Электронный образ документа</label>
-                        <div class="toggle-content">
-                            {% include 'contracts_app/pdf-js.html' %}
-                        </div>
-                    </section>
-                {% endif %}
-
-                <!-- Вкладка: Дополнительные документы / Дочерние соглашения -->
-                {% if slaves %}
-                    <section class="toggle">
-                        <label><i class="fas fa-layer-group text-primary me-2"></i>Дополнительные документы и приложения ({{ slaves|length }})</label>
-                        <div class="toggle-content">
-                            <div class="table-responsive-custom">
-                                <table class="table table-hover align-middle mb-0">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Тип документа</th>
-                                            <th>Комментарий</th>
-                                            <th class="text-center">Документ</th>
-                                            <th class="text-center">Дата документа</th>
-                                            <th class="text-center d-none d-md-table-cell">Исполнитель</th>
-                                            <th class="text-center d-none d-lg-table-cell">Дата ввода в базу</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for item in slaves %}
-                                            <tr>
-                                                <td>
-                                                    <a href="{% url 'contracts_app:detail' item.pk %}" class="fw-semibold text-primary">
-                                                        {{ item.type_of_document }}
-                                                    </a>
-                                                </td>
-                                                <td>{{ item.comment|default:"—" }}</td>
-                                                <td class="text-center">
-                                                    {% if item.doc_file %}
-                                                        <a href="{{ item.doc_file.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-outline-danger" title="Открыть PDF">
-                                                            <i class="fas fa-file-pdf me-1"></i>{{ item.doc_file|filename }}
-                                                        </a>
-                                                    {% else %}
-                                                        <span class="text-muted small">Нет файла</span>
-                                                    {% endif %}
-                                                </td>
-                                                <td class="text-center">{{ item.date_conclusion|date:"d.m.Y"|default:"—" }}</td>
-                                                <td class="text-center d-none d-md-table-cell">{{ item.executor|FIO_format }}</td>
-                                                <td class="text-center d-none d-lg-table-cell">{{ item.date_entry|date:"d.m.Y"|default:"—" }}</td>
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </section>
-                {% endif %}
-
-                <!-- Вкладка: Документы контрагента -->
-                {% if counteragent_docs %}
-                    <section class="toggle">
-                        <label><i class="fas fa-building text-info me-2"></i>Документы контрагента</label>
-                        <div class="toggle-content">
-                            <div class="table-responsive-custom">
-                                <table class="table table-striped table-hover align-middle mb-0">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Дата добавления</th>
-                                            <th>Описание</th>
-                                            <th>Размер</th>
-                                            <th>Файл</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for item in counteragent_docs %}
-                                            <tr>
-                                                <td>{{ item.date_of_creation|date:"d.m.Y" }}</td>
-                                                <td>{{ item.description|default:"—" }}</td>
-                                                <td>{{ item.document.size|format_bytes }}</td>
-                                                <td>
-                                                    <a href="{{ item.document.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
-                                                        <i class="fas fa-download me-1"></i>{{ item.document|filename }}
-                                                    </a>
-                                                </td>
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </section>
-                {% endif %}
-
-                <!-- Вкладка: Заметки к договору -->
-                <section class="toggle">
-                    <label><i class="fas fa-sticky-note text-warning me-2"></i>Заметки к договору ({{ posts|length }})</label>
-                    <div class="toggle-content">
-                        {% for item in posts %}
-                            <div class="ecommerce-timeline mb-3">
-                                <div class="ecommerce-timeline-item">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <span class="badge bg-light text-dark border">
-                                            <i class="fas fa-user me-1"></i>{{ item.responsible_person }}
-                                        </span>
-                                        <small class="text-muted">{{ item.creation_date|date:"d.m.Y" }}</small>
-                                    </div>
-                                    <p class="mb-0 text-dark">
-                                        {% autoescape off %}
-                                            {{ item.post_description }}
-                                        {% endautoescape %}
-                                    </p>
-                                </div>
-                            </div>
-                        {% empty %}
-                            <p class="text-muted fst-italic">К данному договору пока нет заметок.</p>
-                        {% endfor %}
-
-                        <hr class="my-4">
-                        <form action="{% url 'contracts_app:post_add' object.pk %}" method="post" class="mt-3">
-                            {% csrf_token %}
-                            <input name="contract_number" value="{{ object.pk }}" type="hidden">
-                            <input name="responsible_person" value="{{ user.pk }}" type="hidden">
-                            <div class="mb-3">
-                                <label for="post_description" class="form-label font-weight-semibold">Новая заметка:</label>
-                                <textarea class="form-control" name="post_description" id="post_description" rows="3" placeholder="Введите текст заметки..." required></textarea>
-                            </div>
-                            <button type="submit" class="btn btn-success btn-touch" aria-label="Добавить заметку" title="Добавить заметку">
-                                <i class="fas fa-plus me-1"></i>
-                                <span>Добавить заметку</span>
-                            </button>
-                        </form>
+    <!-- Hero-шапка договора -->
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-file-blank me-2"></i>{{ object.type_of_document|default:"Договор" }} № {{ object.contract_number|default:"(без номера)" }}
+                    </h3>
+                    <div class="text-white-50">
+                        {{ object.contract_counteragent|default:"Контрагент не указан" }}{% if object.date_conclusion %} · от {{ object.date_conclusion|date:"d.m.Y" }}{% endif %}
                     </div>
-                </section>
-
-                <!-- Вкладка: Основные реквизиты -->
-                <section class="toggle active">
-                    <label><i class="fas fa-info-circle text-primary me-2"></i>Основные реквизиты</label>
-                    <div class="toggle-content">
-                        <div class="row g-3">
-                            <!-- Контрагент -->
-                            <div class="col-12">
-                                <label for="contract_counteragent" class="contract-info-label">Контрагент:</label>
-                                <div class="input-group">
-                                    <input type="text" class="form-control bg-light" id="contract_counteragent" value="{{ object.contract_counteragent }}" readonly>
-                                    <button class="btn btn-outline-secondary" type="button" data-bs-toggle="popover" data-bs-trigger="focus" data-bs-html="true"
-                                            title="{{ object.contract_counteragent }}"
-                                            data-bs-content="<strong>ИНН:</strong> {{ object.contract_counteragent.inn|default:'—' }}<br><strong>КПП:</strong> {{ object.contract_counteragent.kpp|default:'—' }}<br><strong>ОГРН:</strong> {{ object.contract_counteragent.ogrn|default:'—' }}<hr class='my-1'><strong>Адрес:</strong> {{ object.contract_counteragent.physical_address|default:'—' }}">
-                                        <i class="fas fa-info-circle"></i> Реквизиты
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Дата заключения, Номер, Стоимость, Пролонгация, Дата закрытия -->
-                            <div class="col-6 col-md-4 col-lg-2">
-                                <label class="contract-info-label">Дата заключения:</label>
-                                <input type="text" class="form-control bg-light" value="{{ object.date_conclusion|date:'d.m.Y'|default:'—' }}" readonly>
-                            </div>
-                            <div class="col-6 col-md-4 col-lg-3">
-                                <label class="contract-info-label">Номер договора:</label>
-                                <input type="text" class="form-control bg-light fw-bold" value="{{ object.contract_number|default:'(без номера)' }}" readonly>
-                            </div>
-                            <div class="col-6 col-md-4 col-lg-2">
-                                <label class="contract-info-label">Стоимость:</label>
-                                <input type="text" class="form-control bg-light" value="{{ object.cost|default:'—' }}" readonly>
-                            </div>
-                            <div class="col-6 col-md-4 col-lg-2">
-                                <label class="contract-info-label">Пролонгация:</label>
-                                <input type="text" class="form-control bg-light" value="{{ object.get_prolongation_display|default:'—' }}" readonly>
-                            </div>
-                            <div class="col-6 col-md-4 col-lg-3">
-                                <label class="contract-info-label">Дата закрытия:</label>
-                                <input type="text" class="form-control bg-light" value="{{ object.closing_date|date:'d.m.Y'|default:'—' }}" readonly>
-                            </div>
-
-                            <!-- Тип документа, Тип договора, Типы имущества, Дата ввода -->
-                            <div class="col-12 col-md-6 col-lg-3">
-                                <label class="contract-info-label">Тип документа:</label>
-                                <input type="text" class="form-control bg-light" value="{{ object.type_of_document|default:'—' }}" readonly>
-                            </div>
-                            <div class="col-12 col-md-6 col-lg-3">
-                                <label class="contract-info-label">Тип договора:</label>
-                                <input type="text" class="form-control bg-light" value="{{ object.type_of_contract|default:'—' }}" readonly>
-                            </div>
-                            <div class="col-12 col-md-6 col-lg-4">
-                                <label class="contract-info-label">Тип имущества:</label>
-                                <div class="form-control bg-light" style="height: auto; min-height: 38px;">
-                                    {% for item in object.type_property.all %}
-                                        <span class="badge bg-secondary me-1">{{ item.type_property }}</span>
-                                    {% empty %}
-                                        <span class="text-muted">Не указано</span>
-                                    {% endfor %}
-                                </div>
-                            </div>
-                            <div class="col-12 col-md-6 col-lg-2">
-                                <label class="contract-info-label">Дата ввода в базу:</label>
-                                <input type="text" class="form-control bg-light" value="{{ object.date_entry|date:'d.m.Y'|default:'—' }}" readonly>
-                            </div>
-
-                            <!-- Предмет договора -->
-                            <div class="col-12">
-                                <label class="contract-info-label">Предмет договора:</label>
-                                <textarea class="form-control bg-light" rows="3" readonly>{{ object.subject_contract|default:'—' }}</textarea>
-                            </div>
-
-                            <!-- Примечание -->
-                            <div class="col-12">
-                                <label class="contract-info-label">Примечание:</label>
-                                <textarea class="form-control bg-light" rows="2" readonly>{{ object.comment|default:'—' }}</textarea>
-                            </div>
-
-                            <!-- Подразделения -->
-                            <div class="col-12 col-md-6">
-                                <label class="contract-info-label">Подразделения:</label>
-                                <div class="form-control bg-light" style="height: auto; min-height: 38px;">
-                                    {% for item in object.divisions.all %}
-                                        <span class="badge bg-primary me-1 mb-1">{{ item.name }}</span>
-                                    {% empty %}
-                                        <span class="text-muted">Не указано</span>
-                                    {% endfor %}
-                                </div>
-                            </div>
-
-                            <!-- Ответственные лица -->
-                            <div class="col-12 col-md-6">
-                                <label class="contract-info-label">Ответственные лица:</label>
-                                <div class="form-control bg-light" style="height: auto; min-height: 38px;">
-                                    {% for item in object.employee.all %}
-                                        <span class="badge bg-dark me-1 mb-1" title="{{ item.user_work_profile.job }}">
-                                            {{ item|FIO_format }}
-                                        </span>
-                                    {% empty %}
-                                        <span class="text-muted">Не назначены</span>
-                                    {% endfor %}
-                                </div>
-                            </div>
-
-                            <!-- Служебная информация (для суперпользователя) -->
-                            {% if request.user.is_superuser %}
-                                <div class="col-12 col-md-6">
-                                    <label class="contract-info-label">Служебная информация (файл):</label>
-                                    <input type="text" class="form-control bg-light" value="{{ object.official_information|default:'—' }}" readonly>
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <label class="contract-info-label">Исполнитель:</label>
-                                    <input type="text" class="form-control bg-light" value="{{ object.executor|default:'—' }}" readonly>
-                                </div>
-                            {% endif %}
-                        </div>
+                    <div class="contracts-hero-badges">
+                        {% if object.actuality %}
+                            <span class="contracts-hero-pill is-active">
+                                <i class="bx bx-check-circle"></i>Актуален
+                            </span>
+                        {% else %}
+                            <span class="contracts-hero-pill is-expired">
+                                <i class="bx bx-x-circle"></i>Срок истёк
+                            </span>
+                        {% endif %}
+                        {% if object.type_of_contract %}
+                            <span class="contracts-hero-pill">
+                                <i class="bx bx-category"></i>{{ object.type_of_contract }}
+                            </span>
+                        {% endif %}
+                        {% if object.access %}
+                            <span class="contracts-hero-pill">
+                                <i class="bx bx-lock-alt"></i>{{ object.access.name }}
+                            </span>
+                        {% endif %}
+                        {% if object.parent_category %}
+                            <a href="{% url 'contracts_app:detail' object.parent_category.pk %}" class="contracts-hero-pill is-warning" title="Перейти к главному договору">
+                                <i class="bx bx-git-branch"></i>Главный договор № {{ object.parent_category.contract_number|default:object.parent_category.pk }}
+                            </a>
+                        {% endif %}
                     </div>
-                </section>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    {% if contract_perms.can_edit %}
+                        <a href="{% url 'contracts_app:update' object.pk %}" class="btn btn-light btn-sm fw-semibold px-3 py-2" aria-label="Изменить документ" title="Изменить документ">
+                            <i class="bx bx-edit me-1"></i>Изменить
+                        </a>
+                    {% endif %}
+                    {% if not_parent and contract_perms.can_add %}
+                        <a href="{% url 'contracts_app:create' %}?parent={{ object.pk }}" class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="Добавить документ" title="Добавить документ">
+                            <i class="bx bx-file-blank me-1"></i>Добавить документ
+                        </a>
+                    {% endif %}
+                    {% if object.doc_file %}
+                        <button type="button" onclick="printPDF()" class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="Распечатать PDF" title="Распечатать PDF">
+                            <i class="bx bx-printer me-1"></i>Печать
+                        </button>
+                    {% endif %}
+                    <a href="{% url 'contracts_app:index' %}" class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="В реестр" title="В реестр">
+                        <i class="bx bx-list-ul me-1"></i>В реестр
+                    </a>
+                    {% if user.is_superuser %}
+                        <a href="{% url 'contracts_app:index-admin' %}" class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="Реестр администратора" title="Реестр администратора">
+                            <i class="bx bx-shield me-1"></i>Админ-реестр
+                        </a>
+                    {% endif %}
+                    {% if contract_perms.can_delete %}
+                        <a href="{% url 'contracts_app:delete' object.pk %}" class="btn contracts-btn-glass-danger btn-sm px-3 py-2" aria-label="Удалить договор" title="Удалить">
+                            <i class="bx bx-trash me-1"></i>Удалить
+                        </a>
+                    {% endif %}
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- Нижняя панель действий -->
-    <div class="action-bar-responsive">
-        {% if not_parent and contract_perms.can_add %}
-            <a href="{% url 'contracts_app:create' %}?parent={{ object.pk }}" class="btn btn-outline-info btn-touch" aria-label="Добавить документ" title="Добавить документ">
-                <i class="bx bx-file-blank"></i>
-                <span class="d-none d-md-inline ms-1">Добавить документ</span>
-            </a>
-        {% endif %}
+    <!-- KPI-полоса ключевых реквизитов -->
+    <div class="contracts-kpi-grid">
+        <div class="contracts-kpi-card">
+            <div class="contracts-kpi-label"><i class="bx bx-buildings"></i>Контрагент</div>
+            <div class="contracts-kpi-value">{{ object.contract_counteragent|default:"—" }}</div>
+            <div class="contracts-kpi-sub">
+                {% if object.contract_counteragent %}
+                    <button class="btn btn-sm btn-outline-secondary py-0 px-2" type="button"
+                            data-bs-toggle="popover" data-bs-trigger="focus" data-bs-html="true"
+                            title="{{ object.contract_counteragent }}"
+                            data-bs-content="<strong>ИНН:</strong> {{ object.contract_counteragent.inn|default:'—' }}<br><strong>КПП:</strong> {{ object.contract_counteragent.kpp|default:'—' }}<br><strong>ОГРН:</strong> {{ object.contract_counteragent.ogrn|default:'—' }}<hr class='my-1'><strong>Адрес:</strong> {{ object.contract_counteragent.physical_address|default:'—' }}">
+                        <i class="bx bx-info-circle me-1"></i>ИНН / реквизиты
+                    </button>
+                {% else %}
+                    <span>Нет привязки</span>
+                {% endif %}
+            </div>
+        </div>
 
-        {% if contract_perms.can_edit %}
-            <a href="{% url 'contracts_app:update' object.pk %}" class="btn btn-outline-success btn-touch" aria-label="Изменить документ" title="Изменить документ">
-                <i class="bx bx-edit"></i>
-                <span class="d-none d-md-inline ms-1">Изменить</span>
-            </a>
-        {% endif %}
+        <div class="contracts-kpi-card">
+            <div class="contracts-kpi-label"><i class="bx bx-calendar"></i>Даты и срок</div>
+            <div class="contracts-kpi-value">{{ object.date_conclusion|date:"d.m.Y"|default:"—" }}</div>
+            <div class="contracts-kpi-sub">
+                <span>До {{ object.closing_date|date:"d.m.Y"|default:"бессрочно" }}</span>
+                {% if object.prolongation %}
+                    <span>· {{ object.get_prolongation_display }}</span>
+                {% endif %}
+            </div>
+        </div>
 
-        {% if object.doc_file %}
-            <button type="button" onclick="printPDF()" class="btn btn-outline-secondary btn-touch" aria-label="Распечатать PDF" title="Распечатать">
-                <i class="bx bx-printer"></i>
-                <span class="d-none d-md-inline ms-1">Распечатать</span>
-            </button>
-            <iframe id="pdfFrame" src="{{ object.doc_file.url }}" style="display:none;" title="Печать PDF"></iframe>
-        {% endif %}
+        <div class="contracts-kpi-card">
+            <div class="contracts-kpi-label"><i class="bx bx-wallet"></i>Стоимость</div>
+            <div class="contracts-kpi-value">{{ object.cost|default:"—" }}</div>
+            <div class="contracts-kpi-sub">
+                <span>{{ object.type_of_document|default:"Тип не указан" }}</span>
+            </div>
+        </div>
 
-        <a href="{% url 'contracts_app:index' %}" class="btn btn-outline-dark btn-touch" aria-label="Закрыть документ" title="Закрыть">
-            <i class="bx bx-log-out-circle"></i>
-            <span class="d-none d-md-inline ms-1">В реестр</span>
-        </a>
-
-        {% if user.is_superuser %}
-            <a href="{% url 'contracts_app:index-admin' %}" class="btn btn-outline-secondary btn-touch" aria-label="Реестр администратора" title="Реестр администратора">
-                <i class="bx bx-shield"></i>
-                <span class="d-none d-md-inline ms-1">Реестр админа</span>
-            </a>
-        {% endif %}
-
-        {% if contract_perms.can_delete %}
-            <a href="{% url 'contracts_app:delete' object.pk %}" class="btn btn-outline-danger btn-touch ms-auto" aria-label="Удалить договор" title="Удалить">
-                <i class="bx bx-trash"></i>
-                <span class="d-none d-md-inline ms-1">Удалить</span>
-            </a>
-        {% endif %}
+        <div class="contracts-kpi-card">
+            <div class="contracts-kpi-label"><i class="bx bx-shield-quarter"></i>Классификация</div>
+            <div class="contracts-kpi-value">{{ object.type_of_contract|default:"—" }}</div>
+            <div class="contracts-kpi-sub">
+                {% if object.access %}<span>{{ object.access.name }} ·</span>{% endif %}
+                <span>Введён: {{ object.date_entry|date:"d.m.Y"|default:"—" }}</span>
+            </div>
+        </div>
     </div>
+
+    <!-- Вкладки документа -->
+    <div class="portal-panel contracts-tabs-panel mb-4">
+        <div class="contracts-tabs-header">
+            <ul class="nav nav-tabs contracts-nav-tabs" id="contractDetailTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="tab-pdf-btn" data-bs-toggle="tab" data-bs-target="#tab-pdf" type="button" role="tab" aria-controls="tab-pdf" aria-selected="true">
+                        <i class="bx bxs-file-pdf text-danger"></i>
+                        <span>Документ PDF</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tab-details-btn" data-bs-toggle="tab" data-bs-target="#tab-details" type="button" role="tab" aria-controls="tab-details" aria-selected="false">
+                        <i class="bx bx-info-circle"></i>
+                        <span>Реквизиты</span>
+                    </button>
+                </li>
+                {% if slaves or not_parent %}
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-slaves-btn" data-bs-toggle="tab" data-bs-target="#tab-slaves" type="button" role="tab" aria-controls="tab-slaves" aria-selected="false">
+                            <i class="bx bx-layer"></i>
+                            <span>Доп. документы</span>
+                            <span class="contracts-tab-count">{{ slaves|length }}</span>
+                        </button>
+                    </li>
+                {% endif %}
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tab-notes-btn" data-bs-toggle="tab" data-bs-target="#tab-notes" type="button" role="tab" aria-controls="tab-notes" aria-selected="false">
+                        <i class="bx bx-note"></i>
+                        <span>Заметки</span>
+                        <span class="contracts-tab-count">{{ posts|length }}</span>
+                    </button>
+                </li>
+                {% if counteragent_docs %}
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-counteragent-btn" data-bs-toggle="tab" data-bs-target="#tab-counteragent" type="button" role="tab" aria-controls="tab-counteragent" aria-selected="false">
+                            <i class="bx bx-buildings"></i>
+                            <span>Документы контрагента</span>
+                            <span class="contracts-tab-count">{{ counteragent_docs|length }}</span>
+                        </button>
+                    </li>
+                {% endif %}
+            </ul>
+        </div>
+
+        <div class="tab-content contracts-tab-body" id="contractDetailTabsContent">
+            <!-- Вкладка 1: Документ PDF (по умолчанию) -->
+            <div class="tab-pane fade show active" id="tab-pdf" role="tabpanel" aria-labelledby="tab-pdf-btn">
+                {% if object.doc_file %}
+                    <div class="contracts-pdf-toolbar">
+                        <div class="contracts-pdf-filename">
+                            <i class="bx bxs-file-pdf text-danger fs-5"></i>
+                            <span>{{ object.doc_file|filename }}</span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a href="{{ object.doc_file.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
+                                <i class="bx bx-link-external me-1"></i>Открыть
+                            </a>
+                            <a href="{{ object.doc_file.url }}" download class="btn btn-sm btn-outline-secondary">
+                                <i class="bx bx-download me-1"></i>Скачать
+                            </a>
+                            <button type="button" onclick="printPDF()" class="btn btn-sm btn-outline-secondary">
+                                <i class="bx bx-printer me-1"></i>Печать
+                            </button>
+                        </div>
+                    </div>
+                    {% include 'contracts_app/pdf-js.html' %}
+                {% else %}
+                    <div class="contracts-empty-state">
+                        <i class="bx bx-file"></i>
+                        <h5 class="mb-2">Электронный образ документа не загружен</h5>
+                        <p class="mb-3">Приложите PDF-файл в редактировании карточки или перейдите к реквизитам договора.</p>
+                        <div class="d-flex flex-wrap justify-content-center gap-2">
+                            {% if contract_perms.can_edit %}
+                                <a href="{% url 'contracts_app:update' object.pk %}" class="btn btn-primary btn-sm">
+                                    <i class="bx bx-upload me-1"></i>Загрузить файл
+                                </a>
+                            {% endif %}
+                            <button type="button" id="openDetailsTabBtn" class="btn btn-outline-secondary btn-sm">
+                                <i class="bx bx-info-circle me-1"></i>Открыть реквизиты
+                            </button>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Вкладка 2: Основные реквизиты -->
+            <div class="tab-pane fade" id="tab-details" role="tabpanel" aria-labelledby="tab-details-btn">
+                <div class="contracts-kv-section">
+                    <div class="contracts-kv-title">
+                        <i class="bx bx-id-card text-primary"></i>Основные сведения
+                    </div>
+                    <div class="contracts-kv-grid">
+                        <div class="contracts-kv-item contracts-kv-item--wide">
+                            <div class="contracts-kv-label">Контрагент</div>
+                            <div class="contracts-kv-value d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <span>{{ object.contract_counteragent|default:"—" }}</span>
+                                {% if object.contract_counteragent %}
+                                    <button class="btn btn-sm btn-outline-secondary py-0 px-2" type="button"
+                                            data-bs-toggle="popover" data-bs-trigger="focus" data-bs-html="true"
+                                            title="{{ object.contract_counteragent }}"
+                                            data-bs-content="<strong>ИНН:</strong> {{ object.contract_counteragent.inn|default:'—' }}<br><strong>КПП:</strong> {{ object.contract_counteragent.kpp|default:'—' }}<br><strong>ОГРН:</strong> {{ object.contract_counteragent.ogrn|default:'—' }}<hr class='my-1'><strong>Адрес:</strong> {{ object.contract_counteragent.physical_address|default:'—' }}">
+                                        <i class="bx bx-info-circle me-1"></i>Реквизиты
+                                    </button>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="contracts-kv-item">
+                            <div class="contracts-kv-label">Номер договора</div>
+                            <div class="contracts-kv-value fw-bold">{{ object.contract_number|default:"(без номера)" }}</div>
+                        </div>
+
+                        <div class="contracts-kv-item">
+                            <div class="contracts-kv-label">Дата заключения</div>
+                            <div class="contracts-kv-value">{{ object.date_conclusion|date:"d.m.Y"|default:"—" }}</div>
+                        </div>
+
+                        <div class="contracts-kv-item">
+                            <div class="contracts-kv-label">Дата закрытия</div>
+                            <div class="contracts-kv-value">{{ object.closing_date|date:"d.m.Y"|default:"—" }}</div>
+                        </div>
+
+                        <div class="contracts-kv-item">
+                            <div class="contracts-kv-label">Пролонгация</div>
+                            <div class="contracts-kv-value">{{ object.get_prolongation_display|default:"—" }}</div>
+                        </div>
+
+                        <div class="contracts-kv-item">
+                            <div class="contracts-kv-label">Стоимость</div>
+                            <div class="contracts-kv-value">{{ object.cost|default:"—" }}</div>
+                        </div>
+
+                        <div class="contracts-kv-item">
+                            <div class="contracts-kv-label">Тип документа</div>
+                            <div class="contracts-kv-value">{{ object.type_of_document|default:"—" }}</div>
+                        </div>
+
+                        <div class="contracts-kv-item">
+                            <div class="contracts-kv-label">Тип договора</div>
+                            <div class="contracts-kv-value">{{ object.type_of_contract|default:"—" }}</div>
+                        </div>
+
+                        <div class="contracts-kv-item">
+                            <div class="contracts-kv-label">Уровень доступа</div>
+                            <div class="contracts-kv-value">{{ object.access.name|default:"—" }}</div>
+                        </div>
+
+                        <div class="contracts-kv-item">
+                            <div class="contracts-kv-label">Дата ввода в базу</div>
+                            <div class="contracts-kv-value">{{ object.date_entry|date:"d.m.Y"|default:"—" }}</div>
+                        </div>
+
+                        {% if object.parent_category %}
+                            <div class="contracts-kv-item">
+                                <div class="contracts-kv-label">Главный договор</div>
+                                <div class="contracts-kv-value">
+                                    <a href="{% url 'contracts_app:detail' object.parent_category.pk %}" class="contracts-cell-link contracts-cell-link--primary">
+                                        Договор № {{ object.parent_category.contract_number|default:object.parent_category.pk }}
+                                    </a>
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="contracts-kv-section">
+                    <div class="contracts-kv-title">
+                        <i class="bx bx-align-left text-primary"></i>Предмет и примечание
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <div class="contracts-kv-label">Предмет договора</div>
+                            <div class="contracts-text-box">{{ object.subject_contract|default:"—" }}</div>
+                        </div>
+                        <div class="col-12">
+                            <div class="contracts-kv-label">Примечание</div>
+                            <div class="contracts-text-box">{{ object.comment|default:"—" }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="contracts-kv-section">
+                    <div class="contracts-kv-title">
+                        <i class="bx bx-group text-primary"></i>Имущество, подразделения и ответственные
+                    </div>
+                    <div class="contracts-kv-grid">
+                        <div class="contracts-kv-item">
+                            <div class="contracts-kv-label">Тип имущества</div>
+                            <div class="contracts-chip-list mt-1">
+                                {% for item in object.type_property.all %}
+                                    <span class="contracts-chip">{{ item.type_property }}</span>
+                                {% empty %}
+                                    <span class="text-muted small">Не указано</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="contracts-kv-item">
+                            <div class="contracts-kv-label">Подразделения</div>
+                            <div class="contracts-chip-list mt-1">
+                                {% for item in object.divisions.all %}
+                                    <span class="contracts-chip contracts-chip--primary">{{ item.name }}</span>
+                                {% empty %}
+                                    <span class="text-muted small">Не указано</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="contracts-kv-item">
+                            <div class="contracts-kv-label">Ответственные лица</div>
+                            <div class="contracts-chip-list mt-1">
+                                {% for item in object.employee.all %}
+                                    <span class="contracts-chip" title="{{ item.user_work_profile.job }}">
+                                        <i class="bx bx-user"></i>{{ item|FIO_format }}
+                                    </span>
+                                {% empty %}
+                                    <span class="text-muted small">Не назначены</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {% if request.user.is_superuser %}
+                    <div class="contracts-kv-section">
+                        <div class="contracts-kv-title">
+                            <i class="bx bx-shield text-warning"></i>Служебная информация
+                        </div>
+                        <div class="contracts-kv-grid">
+                            <div class="contracts-kv-item">
+                                <div class="contracts-kv-label">Служебная информация (файл)</div>
+                                <div class="contracts-kv-value">{{ object.official_information|default:"—" }}</div>
+                            </div>
+                            <div class="contracts-kv-item">
+                                <div class="contracts-kv-label">Исполнитель</div>
+                                <div class="contracts-kv-value">{{ object.executor|default:"—" }}</div>
+                            </div>
+                            <div class="contracts-kv-item">
+                                <div class="contracts-kv-label">Разрешение на публикацию</div>
+                                <div class="contracts-kv-value">
+                                    {% if object.allowed_placed %}Опубликован{% else %}Не опубликован{% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Вкладка 3: Дополнительные документы -->
+            {% if slaves or not_parent %}
+                <div class="tab-pane fade" id="tab-slaves" role="tabpanel" aria-labelledby="tab-slaves-btn">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div class="contracts-section-title mb-0">
+                            <i class="bx bx-layer text-primary"></i>Дополнительные документы и приложения ({{ slaves|length }})
+                        </div>
+                        {% if not_parent and contract_perms.can_add %}
+                            <a href="{% url 'contracts_app:create' %}?parent={{ object.pk }}" class="btn btn-sm btn-primary">
+                                <i class="bx bx-plus me-1"></i>Добавить документ
+                            </a>
+                        {% endif %}
+                    </div>
+
+                    {% if slaves %}
+                        <div class="contracts-table-wrap">
+                            <table class="table table-hover align-middle contracts-table mb-0">
+                                <thead class="contracts-thead">
+                                    <tr>
+                                        <th>Тип документа</th>
+                                        <th>Комментарий</th>
+                                        <th class="text-center">Документ</th>
+                                        <th class="text-center">Дата документа</th>
+                                        <th class="text-center d-none d-md-table-cell">Исполнитель</th>
+                                        <th class="text-center d-none d-lg-table-cell">Дата ввода в базу</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in slaves %}
+                                        <tr>
+                                            <td>
+                                                <a href="{% url 'contracts_app:detail' item.pk %}" class="contracts-cell-link contracts-cell-link--primary">
+                                                    {{ item.type_of_document }}
+                                                </a>
+                                            </td>
+                                            <td>{{ item.comment|default:"—" }}</td>
+                                            <td class="text-center">
+                                                {% if item.doc_file %}
+                                                    <a href="{{ item.doc_file.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger" title="Открыть PDF">
+                                                        <i class="bx bxs-file-pdf me-1"></i>{{ item.doc_file|filename }}
+                                                    </a>
+                                                {% else %}
+                                                    <span class="text-muted small">Нет файла</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="text-center">{{ item.date_conclusion|date:"d.m.Y"|default:"—" }}</td>
+                                            <td class="text-center d-none d-md-table-cell">{{ item.executor|FIO_format }}</td>
+                                            <td class="text-center d-none d-lg-table-cell">{{ item.date_entry|date:"d.m.Y"|default:"—" }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="contracts-empty-state">
+                            <i class="bx bx-folder-open"></i>
+                            <p class="mb-0">Дополнительных документов и приложений к этому договору пока нет.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            <!-- Вкладка 4: Заметки -->
+            <div class="tab-pane fade" id="tab-notes" role="tabpanel" aria-labelledby="tab-notes-btn">
+                <div class="contracts-note-list">
+                    {% for item in posts %}
+                        <div class="contracts-note-item">
+                            <div class="contracts-note-meta">
+                                <span class="contracts-note-author">
+                                    <i class="bx bx-user"></i>{{ item.responsible_person }}
+                                </span>
+                                <span>{{ item.creation_date|date:"d.m.Y" }}</span>
+                            </div>
+                            <div class="contracts-note-body">{% autoescape off %}{{ item.post_description }}{% endautoescape %}</div>
+                        </div>
+                    {% empty %}
+                        <div class="contracts-empty-state">
+                            <i class="bx bx-note"></i>
+                            <p class="mb-0">К данному договору пока нет заметок.</p>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <hr class="my-4">
+                <form action="{% url 'contracts_app:post_add' object.pk %}" method="post">
+                    {% csrf_token %}
+                    <input name="contract_number" value="{{ object.pk }}" type="hidden">
+                    <input name="responsible_person" value="{{ user.pk }}" type="hidden">
+                    <div class="mb-3">
+                        <label for="post_description" class="form-label fw-semibold">Новая заметка:</label>
+                        <textarea class="form-control" name="post_description" id="post_description" rows="3" placeholder="Введите текст заметки..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-success" aria-label="Добавить заметку" title="Добавить заметку">
+                        <i class="bx bx-plus me-1"></i>Добавить заметку
+                    </button>
+                </form>
+            </div>
+
+            <!-- Вкладка 5: Документы контрагента -->
+            {% if counteragent_docs %}
+                <div class="tab-pane fade" id="tab-counteragent" role="tabpanel" aria-labelledby="tab-counteragent-btn">
+                    <div class="contracts-table-wrap">
+                        <table class="table table-hover align-middle contracts-table mb-0">
+                            <thead class="contracts-thead">
+                                <tr>
+                                    <th>Дата добавления</th>
+                                    <th>Описание</th>
+                                    <th>Размер</th>
+                                    <th>Файл</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in counteragent_docs %}
+                                    <tr>
+                                        <td>{{ item.date_of_creation|date:"d.m.Y" }}</td>
+                                        <td>{{ item.description|default:"—" }}</td>
+                                        <td>{{ item.document.size|format_bytes }}</td>
+                                        <td>
+                                            <a href="{{ item.document.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
+                                                <i class="bx bx-download me-1"></i>{{ item.document|filename }}
+                                            </a>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block custom_script %}
-    <script src="{% static 'admin_templates/pdf/js/pdf.js' %}"></script>
-    <script src="{% static 'admin_templates/pdf/js/viewer.js' %}"></script>
+    {% if object.doc_file %}
+        <script src="{% static 'admin_templates/pdf/js/pdf.js' %}"></script>
+        <script src="{% static 'admin_templates/pdf/js/viewer.js' %}"></script>
+    {% endif %}
     <script>
         'use strict';
 
@@ -438,13 +579,31 @@
                 return new bootstrap.Popover(popoverTriggerEl);
             });
 
+            // Кнопка быстрого перехода на вкладку «Реквизиты» (если PDF отсутствует)
+            const openDetailsBtn = document.getElementById('openDetailsTabBtn');
+            const detailsTabTrigger = document.getElementById('tab-details-btn');
+            if (openDetailsBtn && detailsTabTrigger) {
+                openDetailsBtn.addEventListener('click', function () {
+                    bootstrap.Tab.getOrCreateInstance(detailsTabTrigger).show();
+                });
+            }
+
+            // Пересчёт PDF при возврате на вкладку «Документ PDF»
+            const pdfTabTrigger = document.getElementById('tab-pdf-btn');
+            if (pdfTabTrigger) {
+                pdfTabTrigger.addEventListener('shown.bs.tab', function () {
+                    setTimeout(refreshPdfViewer, 50);
+                    setTimeout(refreshPdfViewer, 250);
+                });
+            }
+
             // Автоматическое обновление при первичной загрузке страницы
             setTimeout(refreshPdfViewer, 100);
             setTimeout(refreshPdfViewer, 300);
             setTimeout(refreshPdfViewer, 600);
             setTimeout(refreshPdfViewer, 1000);
 
-            // Реакция на изменение размеров контейнера (сворачивание/разворачивание сайдбара и аккордеонов)
+            // Реакция на изменение размеров контейнера
             const outerEl = document.getElementById('outerContainer');
             const viewerEl = document.getElementById('viewerContainer');
             if (window.ResizeObserver && outerEl) {
@@ -457,13 +616,13 @@
                 }
             }
 
-            // Интеграция с событиями меню и шторки Porto Admin
+            // Интеграция с событиями сворачивания меню
             if (window.jQuery) {
                 $(window).on('sidebar-left-toggle', function () {
                     setTimeout(refreshPdfViewer, 50);
                     setTimeout(refreshPdfViewer, 350);
                 });
-                $(document).on('click', '.sidebar-toggle, .sidebar-left-toggle, .toggle > label', function () {
+                $(document).on('click', '.sidebar-toggle, .sidebar-left-toggle', function () {
                     setTimeout(refreshPdfViewer, 50);
                     setTimeout(refreshPdfViewer, 350);
                 });

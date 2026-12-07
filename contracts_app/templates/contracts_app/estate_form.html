@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,134 +8,130 @@
 {% endblock %}
 
 {% block custom_css %}
-    <style>
-        :root {
-            --touch-target-size: 44px;
-        }
-
-        .action-bar-responsive {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            align-items: center;
-            margin-top: 24px;
-            margin-bottom: 24px;
-        }
-
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 20px;
-            font-weight: 600;
-        }
-
-        .field-label {
-            font-size: 0.84rem;
-            font-weight: 600;
-            color: #475569;
-            margin-bottom: 4px;
-        }
-    </style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/contracts.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <form method="post">
-        {% csrf_token %}
-
-        <div class="row">
-            <div class="col-12 col-xl-10">
-                <div class="card card-modern shadow-sm border-0">
-                    <div class="card-header bg-light py-3">
-                        <h5 class="card-title text-dark mb-0">
-                            <i class="fas fa-warehouse text-primary me-2"></i>Параметры объекта имущества / воздушного судна
-                        </h5>
-                    </div>
-                    <div class="card-body p-3 p-md-4">
-                        {% if form.errors %}
-                            <div class="alert alert-danger mb-4">
-                                <h5 class="alert-heading font-weight-bold mb-2">Пожалуйста, исправьте ошибки в форме:</h5>
-                                <ul class="mb-0 ps-3">
-                                    {% for field in form %}
-                                        {% for error in field.errors %}
-                                            <li><strong>{{ field.label }}:</strong> {{ error }}</li>
-                                        {% endfor %}
-                                    {% endfor %}
-                                    {% for error in form.non_field_errors %}
-                                        <li>{{ error }}</li>
-                                    {% endfor %}
-                                </ul>
-                            </div>
+<div class="container-fluid px-0 contracts-page">
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-buildings me-2"></i>
+                        {% if object and object.pk %}
+                            Редактирование объекта имущества
+                        {% else %}
+                            Новый объект имущества
                         {% endif %}
-
-                        <div class="row g-3">
-                            <!-- 1. Основные идентификаторы -->
-                            <div class="col-12 col-md-6">
-                                <label for="id_type_property" class="field-label">Тип имущества <span class="text-danger">*</span></label>
-                                {{ form.type_property }}
-                            </div>
-                            <div class="col-12 col-md-6">
-                                <label for="id_registration_number" class="field-label">Регистрационный номер / Бортовой номер <span class="text-danger">*</span></label>
-                                {{ form.registration_number }}
-                            </div>
-
-                            <!-- 2. Заводской номер и даты производства -->
-                            <div class="col-12 col-md-4">
-                                <label for="id_factory_number" class="field-label">Заводской номер</label>
-                                {{ form.factory_number }}
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label for="id_release_date" class="field-label">Дата выпуска <span class="text-danger">*</span></label>
-                                {{ form.release_date }}
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label for="id_year_of_manufacture" class="field-label">Год выпуска (авто / техники)</label>
-                                {{ form.year_of_manufacture }}
-                            </div>
-
-                            <!-- 3. Эксплуатация и владение -->
-                            <div class="col-12 col-md-6">
-                                <label for="id_ownership_right" class="field-label">Право владения</label>
-                                {{ form.ownership_right }}
-                            </div>
-                            <div class="col-12 col-md-6">
-                                <label for="id_exploits" class="field-label">Эксплуатант (Баркол эксплуатирует)</label>
-                                {{ form.exploits }}
-                            </div>
-
-                            <!-- 4. Документы (Паспорт, ГТД) -->
-                            <div class="col-12 col-md-6">
-                                <label for="id_passport" class="field-label">Паспорт / Формуляр</label>
-                                {{ form.passport }}
-                            </div>
-                            <div class="col-12 col-md-6">
-                                <label for="id_gtd" class="field-label">ГТД (Таможенная декларация)</label>
-                                {{ form.gtd }}
-                            </div>
-
-                            <!-- 5. Вывод из эксплуатации -->
-                            <div class="col-12 col-md-6">
-                                <label for="id_decommission_date" class="field-label">Дата вывода из эксплуатации</label>
-                                {{ form.decommission_date }}
-                                <small class="form-text text-muted">Если дата заполнена, имущество считается выведенным из эксплуатации.</small>
-                            </div>
-                        </div>
+                    </h3>
+                    <div class="text-white-50">
+                        {% if object and object.pk %}
+                            {{ object.registration_number|default:"Объект" }} · Запись #{{ object.pk }}
+                        {% else %}
+                            Параметры воздушного судна, техники или объекта имущества
+                        {% endif %}
                     </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <button type="submit" form="estateForm" class="btn btn-light btn-sm fw-semibold px-3 py-2" aria-label="Сохранить" title="Сохранить">
+                        <i class="bx bx-save me-1"></i>Сохранить
+                    </button>
+                    <a href="{% if object and object.pk %}{% url 'contracts_app:estate' object.pk %}{% else %}{% url 'contracts_app:estate_list' %}{% endif %}"
+                       class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="Отмена" title="Отмена">
+                        <i class="bx bx-arrow-back me-1"></i>Отмена
+                    </a>
                 </div>
             </div>
         </div>
+    </div>
 
-        <!-- Нижняя панель действий -->
-        <div class="action-bar-responsive">
-            <button type="submit" class="btn btn-success btn-touch" aria-label="Сохранить" title="Сохранить">
-                <i class="bx bx-save text-4 me-2"></i>
-                <span>Сохранить</span>
-            </button>
-            <a href="{% url 'contracts_app:estate_list' %}" class="btn btn-outline-dark btn-touch" aria-label="Отмена и возврат" title="Закрыть">
-                <i class="bx bx-log-out-circle text-4 me-2"></i>
-                <span>Отмена</span>
-            </a>
+    <form id="estateForm" method="post">
+        {% csrf_token %}
+        <div class="portal-panel p-3 p-md-4 mb-4">
+            {% if form.errors %}
+                <div class="alert alert-danger mb-4">
+                    <h6 class="fw-bold mb-2">Пожалуйста, исправьте ошибки в форме:</h6>
+                    <ul class="mb-0 ps-3 small">
+                        {% for field in form %}
+                            {% for error in field.errors %}
+                                <li><strong>{{ field.label }}:</strong> {{ error }}</li>
+                            {% endfor %}
+                        {% endfor %}
+                        {% for error in form.non_field_errors %}
+                            <li>{{ error }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+
+            <div class="contracts-form-section">
+                <div class="contracts-form-section-title">
+                    <i class="bx bx-id-card text-primary"></i>Основные идентификаторы и производство
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label for="id_type_property" class="contracts-field-label">Тип имущества <span class="text-danger">*</span></label>
+                        {{ form.type_property }}
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="id_registration_number" class="contracts-field-label">Регистрационный / Бортовой номер <span class="text-danger">*</span></label>
+                        {{ form.registration_number }}
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label for="id_factory_number" class="contracts-field-label">Заводской номер</label>
+                        {{ form.factory_number }}
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label for="id_release_date" class="contracts-field-label">Дата выпуска <span class="text-danger">*</span></label>
+                        {{ form.release_date }}
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label for="id_year_of_manufacture" class="contracts-field-label">Год выпуска (авто / техники)</label>
+                        {{ form.year_of_manufacture }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="contracts-form-section">
+                <div class="contracts-form-section-title">
+                    <i class="bx bx-briefcase text-primary"></i>Эксплуатация, документы и вывод из эксплуатации
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label for="id_ownership_right" class="contracts-field-label">Право владения</label>
+                        {{ form.ownership_right }}
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="id_exploits" class="contracts-field-label">Эксплуатант (Баркол эксплуатирует)</label>
+                        {{ form.exploits }}
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="id_passport" class="contracts-field-label">Паспорт / Формуляр</label>
+                        {{ form.passport }}
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="id_gtd" class="contracts-field-label">ГТД (Таможенная декларация)</label>
+                        {{ form.gtd }}
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="id_decommission_date" class="contracts-field-label">Дата вывода из эксплуатации</label>
+                        {{ form.decommission_date }}
+                        <div class="contracts-form-hint">Если дата заполнена, имущество считается выведенным из эксплуатации.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="contracts-form-actions">
+                <button type="submit" class="btn btn-success px-4" aria-label="Сохранить" title="Сохранить">
+                    <i class="bx bx-save me-1"></i>Сохранить
+                </button>
+                <a href="{% if object and object.pk %}{% url 'contracts_app:estate' object.pk %}{% else %}{% url 'contracts_app:estate_list' %}{% endif %}"
+                   class="btn btn-outline-secondary px-4" aria-label="Отмена" title="Отмена">
+                    <i class="bx bx-x me-1"></i>Отмена
+                </a>
+            </div>
         </div>
     </form>
+</div>
 {% endblock %}

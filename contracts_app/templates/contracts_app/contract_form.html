@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,408 +8,229 @@
 {% endblock %}
 
 {% block custom_css %}
-    <style>
-        :root {
-            --touch-target-size: 44px;
-        }
-
-        .action-bar-responsive {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            align-items: center;
-            margin-top: 24px;
-            margin-bottom: 24px;
-        }
-
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 20px;
-            font-weight: 600;
-        }
-
-        .form-section-title {
-            font-size: 0.95rem;
-            font-weight: 700;
-            color: #1e293b;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            border-bottom: 2px solid #e2e8f0;
-            padding-bottom: 6px;
-            margin-bottom: 16px;
-            margin-top: 10px;
-        }
-
-        .field-label {
-            font-size: 0.84rem;
-            font-weight: 600;
-            color: #475569;
-            margin-bottom: 4px;
-        }
-    </style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/contracts.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <form action="{% url 'contracts_app:create' %}" method="post" enctype="multipart/form-data">
+<div class="container-fluid px-0 contracts-page">
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-file-plus me-2"></i>
+                        {% if parent_contract %}
+                            Добавить документ к договору № {{ parent_contract.contract_number|default:"(без номера)" }}
+                        {% elif parent %}
+                            Добавить документ к договору #{{ parent }}
+                        {% else %}
+                            Новый договор
+                        {% endif %}
+                    </h3>
+                    <div class="text-white-50">
+                        {% if parent_contract and parent_contract.contract_counteragent %}
+                            {{ parent_contract.contract_counteragent }} · При загрузке файла тип документа определяется автоматически
+                        {% else %}
+                            При загрузке файла тип документа определяется автоматически, а уровень доступа подставляется по типу договора
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <button type="submit" form="contractCreateForm" class="btn btn-light btn-sm fw-semibold px-3 py-2" aria-label="Сохранить договор" title="Сохранить">
+                        <i class="bx bx-save me-1"></i>Сохранить
+                    </button>
+                    <a href="{% if parent %}{% url 'contracts_app:detail' parent %}{% else %}{% url 'contracts_app:index' %}{% endif %}"
+                       class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="Отмена" title="Отмена">
+                        <i class="bx bx-arrow-back me-1"></i>Отмена
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form id="contractCreateForm" action="{% url 'contracts_app:create' %}" method="post" enctype="multipart/form-data">
         {% csrf_token %}
         <input id="id_parent_category" name="parent_category" type="hidden" value="{{ parent|default:'' }}">
 
-        <div class="row">
-            <div class="col-12">
-                <div class="card card-modern">
-                    <div class="card-body p-3 p-md-4">
-                        {% if form.errors %}
-                            <div class="alert alert-danger mb-4">
-                                <h5 class="alert-heading font-weight-bold mb-2">Пожалуйста, исправьте ошибки в форме:</h5>
-                                <ul class="mb-0 ps-3">
-                                    {% for field in form %}
-                                        {% for error in field.errors %}
-                                            <li><strong>{{ field.label }}:</strong> {{ error }}</li>
-                                        {% endfor %}
-                                    {% endfor %}
-                                    {% for error in form.non_field_errors %}
-                                        <li>{{ error }}</li>
-                                    {% endfor %}
-                                </ul>
-                            </div>
-                        {% endif %}
+        <div class="portal-panel p-3 p-md-4 mb-4">
+            {% if form.errors %}
+                <div class="alert alert-danger mb-4">
+                    <h6 class="fw-bold mb-2">Пожалуйста, исправьте ошибки в форме:</h6>
+                    <ul class="mb-0 ps-3 small">
+                        {% for field in form %}
+                            {% for error in field.errors %}
+                                <li><strong>{{ field.label }}:</strong> {{ error }}</li>
+                            {% endfor %}
+                        {% endfor %}
+                        {% for error in form.non_field_errors %}
+                            <li>{{ error }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
 
-                        <div class="form-section-title">
-                            <i class="fas fa-file-contract text-primary me-2"></i>Сведения о договоре и контрагенте
-                        </div>
+            <div class="contracts-form-section">
+                <div class="contracts-form-section-title">
+                    <i class="bx bx-file text-primary"></i>Файл и основные реквизиты
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label for="id_doc_file" class="contracts-field-label">Файл документа (PDF/скан)</label>
+                        {{ form.doc_file }}
+                        <div class="contracts-form-hint">Выберите файл, чтобы автоматически определить «Тип документа».</div>
+                    </div>
 
-                        <div class="row g-3 mb-4">
-                            <!-- Контрагент -->
-                            <div class="col-12 col-md-6">
-                                <label for="id_contract_counteragent" class="field-label">Контрагент <span class="text-danger">*</span></label>
-                                {{ form.contract_counteragent }}
-                            </div>
+                    <div class="col-12 col-md-6">
+                        <label for="id_type_of_document" class="contracts-field-label">Тип документа <span class="text-danger">*</span></label>
+                        {{ form.type_of_document }}
+                        <div id="docTypeAutoHint" class="contracts-autodetect-hint d-none mt-1"></div>
+                    </div>
 
-                            <!-- Ответственные лица -->
-                            <div class="col-12 col-md-6">
-                                <label for="id_employee" class="field-label">Ответственные лица</label>
-                                {{ form.employee }}
-                            </div>
+                    <div class="col-12 col-md-6">
+                        <label for="id_contract_counteragent" class="contracts-field-label">Контрагент <span class="text-danger">*</span></label>
+                        {{ form.contract_counteragent }}
+                    </div>
 
-                            <!-- Тип документа -->
-                            <div class="col-12 col-md-6">
-                                <label for="id_type_of_document" class="field-label">Тип документа <span class="text-danger">*</span></label>
-                                {{ form.type_of_document }}
-                            </div>
+                    <div class="col-12 col-md-6">
+                        <label for="id_type_of_contract" class="contracts-field-label">Тип договора <span class="text-danger">*</span></label>
+                        {{ form.type_of_contract }}
+                    </div>
 
-                            <!-- Тип договора -->
-                            <div class="col-12 col-md-6">
-                                <label for="id_type_of_contract" class="field-label">Тип договора <span class="text-danger">*</span></label>
-                                {{ form.type_of_contract }}
-                            </div>
+                    <div class="col-12 col-md-6">
+                        <label for="id_employee" class="contracts-field-label">Ответственные лица</label>
+                        {{ form.employee }}
+                    </div>
 
-                            <!-- Номер договора -->
-                            <div class="col-12 col-md-4">
-                                <label for="id_contract_number" class="field-label">Номер договора</label>
-                                {{ form.contract_number }}
-                            </div>
+                    <div class="col-12 col-md-6">
+                        <label for="id_contract_number" class="contracts-field-label">Номер договора</label>
+                        {{ form.contract_number }}
+                    </div>
 
-                            <!-- Дата заключения -->
-                            <div class="col-6 col-md-4">
-                                <label for="id_date_conclusion" class="field-label">Дата заключения</label>
-                                {{ form.date_conclusion }}
-                            </div>
+                    <div class="col-6 col-md-6">
+                        <label for="id_date_conclusion" class="contracts-field-label">Дата заключения</label>
+                        {{ form.date_conclusion }}
+                    </div>
 
-                            <!-- Дата закрытия -->
-                            <div class="col-6 col-md-4">
-                                <label for="id_closing_date" class="field-label">Дата закрытия договора</label>
-                                {{ form.closing_date }}
-                            </div>
-                        </div>
+                    <div class="col-6 col-md-6">
+                        <label for="id_closing_date" class="contracts-field-label">Дата закрытия договора</label>
+                        {{ form.closing_date }}
+                    </div>
+                </div>
+            </div>
 
-                        <div class="form-section-title">
-                            <i class="fas fa-sitemap text-info me-2"></i>Классификация и подразделения
-                        </div>
+            <div class="contracts-form-section">
+                <div class="contracts-form-section-title">
+                    <i class="bx bx-sitemap text-primary"></i>Классификация и подразделения
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label for="id_divisions" class="contracts-field-label">Подразделение</label>
+                        {{ form.divisions }}
+                    </div>
 
-                        <div class="row g-3 mb-4">
-                            <!-- Подразделение -->
-                            <div class="col-12 col-md-6">
-                                <label for="id_divisions" class="field-label">Подразделение</label>
-                                {{ form.divisions }}
-                            </div>
+                    <div class="col-12 col-md-6">
+                        <label for="id_type_property" class="contracts-field-label">Тип имущества</label>
+                        {{ form.type_property }}
+                    </div>
 
-                            <!-- Тип имущества -->
-                            <div class="col-12 col-md-6">
-                                <label for="id_type_property" class="field-label">Тип имущества</label>
-                                {{ form.type_property }}
-                            </div>
+                    <div class="col-12 col-md-6">
+                        <label for="id_subject_contract" class="contracts-field-label">Предмет договора <span class="text-danger">*</span></label>
+                        {{ form.subject_contract }}
+                    </div>
 
-                            <!-- Предмет договора -->
-                            <div class="col-12 col-md-6">
-                                <label for="id_subject_contract" class="field-label">Предмет договора <span class="text-danger">*</span></label>
-                                {{ form.subject_contract }}
-                            </div>
+                    <div class="col-12 col-md-6">
+                        <label for="id_comment" class="contracts-field-label">Примечание</label>
+                        {{ form.comment }}
+                    </div>
+                </div>
+            </div>
 
-                            <!-- Примечание -->
-                            <div class="col-12 col-md-6">
-                                <label for="id_comment" class="field-label">Примечание</label>
-                                {{ form.comment }}
-                            </div>
-                        </div>
+            <div class="contracts-form-section">
+                <div class="contracts-form-section-title">
+                    <i class="bx bx-shield-quarter text-primary"></i>Финансовые параметры, публикация и доступ
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-4">
+                        <label for="id_cost" class="contracts-field-label">Стоимость</label>
+                        {{ form.cost }}
+                    </div>
 
-                        <div class="form-section-title">
-                            <i class="fas fa-file-upload text-success me-2"></i>Файл, доступ и финансовые параметры
-                        </div>
+                    <div class="col-12 col-md-4">
+                        <label for="id_prolongation" class="contracts-field-label">Пролонгация</label>
+                        {{ form.prolongation }}
+                    </div>
 
-                        <div class="row g-3">
-                            <!-- Файл документа -->
-                            <div class="col-12 col-md-5">
-                                <label for="id_doc_file" class="field-label">Файл документа (PDF/скан)</label>
-                                {{ form.doc_file }}
-                            </div>
+                    <div class="col-12 col-md-4">
+                        <label for="id_access" class="contracts-field-label">Уровень доступа к документу</label>
+                        {{ form.access }}
+                    </div>
 
-                            <!-- Исполнитель -->
-                            <div class="col-12 col-md-5">
-                                <label for="id_executor" class="field-label">Исполнитель</label>
-                                {{ form.executor }}
-                            </div>
+                    <div class="col-12 col-md-6">
+                        <label for="id_executor" class="contracts-field-label">Исполнитель</label>
+                        {{ form.executor }}
+                    </div>
 
-                            <!-- Разрешение на публикацию -->
-                            <div class="col-12 col-md-2 d-flex flex-column justify-content-center">
-                                <label for="id_allowed_placed" class="field-label">Публикация</label>
-                                <div class="form-check form-switch mt-1">
-                                    {{ form.allowed_placed }}
-                                    <label class="form-check-label small" for="id_allowed_placed">Разрешено</label>
-                                </div>
-                            </div>
-
-                            <!-- Стоимость -->
-                            <div class="col-12 col-md-4">
-                                <label for="id_cost" class="field-label">Стоимость</label>
-                                {{ form.cost }}
-                            </div>
-
-                            <!-- Пролонгация -->
-                            <div class="col-12 col-md-4">
-                                <label for="id_prolongation" class="field-label">Пролонгация</label>
-                                {{ form.prolongation }}
-                            </div>
-
-                            <!-- Уровень доступа -->
-                            <div class="col-12 col-md-4">
-                                <label for="id_access" class="field-label">Уровень доступа к документу</label>
-                                {{ form.access }}
-                            </div>
+                    <div class="col-12 col-md-6 d-flex flex-column justify-content-center">
+                        <label for="id_allowed_placed" class="contracts-field-label">Публикация</label>
+                        <div class="form-check form-switch mt-1">
+                            {{ form.allowed_placed }}
+                            <label class="form-check-label small" for="id_allowed_placed">Разрешено к публикации</label>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <!-- Нижняя панель действий -->
-        <div class="action-bar-responsive">
-            <button type="submit" class="btn btn-success btn-touch" aria-label="Сохранить договор" title="Сохранить договор">
-                <i class="bx bx-save text-4 me-2"></i>
-                <span>Сохранить</span>
-            </button>
-            <a href="{% if parent %}{% url 'contracts_app:detail' parent %}{% else %}{% url 'contracts_app:index' %}{% endif %}"
-               class="btn btn-outline-dark btn-touch" aria-label="Отмена и возврат" title="Закрыть">
-                <i class="bx bx-log-out-circle text-4 me-2"></i>
-                <span>Отмена</span>
-            </a>
+            <div class="contracts-form-actions">
+                <button type="submit" class="btn btn-success px-4" aria-label="Сохранить договор" title="Сохранить договор">
+                    <i class="bx bx-save me-1"></i>Сохранить
+                </button>
+                <a href="{% if parent %}{% url 'contracts_app:detail' parent %}{% else %}{% url 'contracts_app:index' %}{% endif %}"
+                   class="btn btn-outline-secondary px-4" aria-label="Отмена и возврат" title="Отмена">
+                    <i class="bx bx-x me-1"></i>Отмена
+                </a>
+            </div>
         </div>
     </form>
+</div>
 {% endblock %}
 
 {% block custom_script %}
+{{ doc_types_catalog|json_script:"docTypesCatalogData" }}
+{{ type_access_map|json_script:"typeAccessMapData" }}
+<script src="{% static_version 'customers_app/js/contract_doc_autodetect.js' %}"></script>
 <script>
 'use strict';
 
 document.addEventListener("DOMContentLoaded", function () {
-    const fileInput = document.getElementById("id_doc_file");
-    const typeSelect = document.getElementById("id_type_of_document");
-    const parentCategorySelect = document.getElementById("id_parent_category");
-
-    if (!fileInput || !typeSelect) return;
-
-    /* ------------------------------- *
-     *  1. УПРОЩЁННЫЙ РУССКИЙ СТЕММЕР  *
-     * ------------------------------- */
-    function stem(word) {
-        word = word.toLowerCase();
-        const endings = [
-            "иями","ями","ами","ия","ья","иям","ием",
-            "ий","ей","ой","ый","ого","его",
-            "ому","ему","ым","им","ах","ях",
-            "ами","ями","ию","ью","иям",
-            "ов","ев","ёв","ей","ам","ям","ах","ях",
-            "ом","ем","ою","ею","ей"
-        ];
-
-        for (const e of endings) {
-            if (word.endsWith(e) && word.length > e.length + 2) {
-                return word.slice(0, -e.length);
-            }
-        }
-
-        const suffixes = ["ство", "ность", "тель", "изм", "ист", "чик", "щик"];
-        for (const s of suffixes) {
-            if (word.endsWith(s) && word.length > s.length + 2) {
-                return word.slice(0, -s.length);
-            }
-        }
-
-        return word;
-    }
-
-    /* ----------------------------------------- *
-     *  2. ЛЕВЕНШТЕЙН + СХОДСТВО (0..1)          *
-     * ----------------------------------------- */
-    function levenshtein(a, b) {
-        const m = [];
-        for (let i = 0; i <= b.length; i++) {
-            m[i] = [i];
-        }
-        for (let j = 0; j <= a.length; j++) {
-            m[0][j] = j;
-        }
-        for (let i = 1; i <= b.length; i++) {
-            for (let j = 1; j <= a.length; j++) {
-                m[i][j] = b.charAt(i - 1) === a.charAt(j - 1)
-                    ? m[i - 1][j - 1]
-                    : Math.min(
-                        m[i - 1][j - 1] + 1,
-                        m[i][j - 1] + 1,
-                        m[i - 1][j] + 1
-                    );
-            }
-        }
-        return m[b.length][a.length];
-    }
-
-    function similarity(a, b) {
-        if (!a.length && !b.length) return 1;
-        const dist = levenshtein(a, b);
-        return 1 - dist / Math.max(a.length, b.length);
-    }
-
-    /* --------------------------- *
-     *  3. МЭППИНГ КЛЮЧЕВЫХ СЛОВ   *
-     * --------------------------- */
-    const mappings = [
-        { keywords: ['акт'], value: '9' },
-        { keywords: ['бг', 'банкгар', 'банковская гарантия'], value: '30' },
-        { keywords: ['уведомление', 'увед'], value: '19' },
-        { keywords: ['ведомость', 'вед'], value: '8' },
-        { keywords: ['визы', 'виза'], value: '42' },
-        { keywords: ['выписка', 'вып'], value: '38' },
-        { keywords: ['гартал', 'гарантийный талон'], value: '39' },
-        { keywords: ['график'], value: '26' },
-        { keywords: ['доверенность', 'довер'], value: '15' },
-        { keywords: ['догзал', 'договор залога'], value: '6' },
-        { keywords: ['ипотека', 'догипот', 'договор ипотеки'], value: '52' },
-        { keywords: ['дкп', 'купляпродажа', 'договор купли продажи', 'договор купли-продажи'], value: '11' },
-        { keywords: ['поруч', 'догпор', 'договор поручительства'], value: '7' },
-        { keywords: ['дополнение'], value: '46' },
-        { keywords: ['дс', 'допс', 'допсогл', 'дополнительное соглашение', 'доп соглашение'], value: '2' },
-        { keywords: ['задание на полёт', 'знп'], value: '45' },
-        { keywords: ['заявка'], value: '24' },
-        { keywords: ['заявление'], value: '29' },
-        { keywords: ['изменение', 'изм'], value: '51' },
-        { keywords: ['карта клиента'], value: '43' },
-        { keywords: ['кп', 'компредл', 'коммерческое предложение'], value: '31' },
-        { keywords: ['комплект', 'комплдок'], value: '13' },
-        { keywords: ['лицензия', 'лиц'], value: '3' },
-        { keywords: ['меморандум', 'мем'], value: '28' },
-        { keywords: ['отчет', 'отч'], value: '22' },
-        { keywords: ['письмо'], value: '25' },
-        { keywords: ['пп', 'платеж', 'платежное поручение'], value: '4' },
-        { keywords: ['полис'], value: '36' },
-        { keywords: ['поручение принципиала'], value: '23' },
-        { keywords: ['постановление', 'пост'], value: '33' },
-        { keywords: ['прейскурант', 'расценки', 'цены'], value: '21' },
-        { keywords: ['приложение', 'прил'], value: '10' },
-        { keywords: ['программа', 'прог'], value: '5' },
-        { keywords: ['проект'], value: '34' },
-        { keywords: ['скан', 'копия'], value: '41' },
-        { keywords: ['протокол', 'прот'], value: '20' },
-        { keywords: ['расписка'], value: '50' },
-        { keywords: ['расчет', 'расч'], value: '35' },
-        { keywords: ['регламент'], value: '47' },
-        { keywords: ['реестр'], value: '32' },
-        { keywords: ['сэз', 'санэпид'], value: '44' },
-        { keywords: ['свидетельство', 'свид'], value: '14' },
-        { keywords: ['сертификат', 'серт'], value: '37' },
-        { keywords: ['соглашение', 'сог', 'согл'], value: '12' },
-        { keywords: ['соглашение о намерениях'], value: '49' },
-        { keywords: ['спецификация', 'спец'], value: '17' },
-        { keywords: ['справка', 'спр'], value: '27' },
-        { keywords: ['счет'], value: '40' },
-        { keywords: ['тариф'], value: '48' },
-        { keywords: ['форма'], value: '18' },
-        { keywords: ['эдо', 'электронный документооборот'], value: '16' },
-        { keywords: ['договор', 'дог'], value: '1' }
-    ];
-
-    const stemMap = [];
-    for (const map of mappings) {
-        for (const kw of map.keywords) {
-            stemMap.push({
-                stem: stem(kw),
-                value: map.value
+    // AJAX Select2 для контрагентов (поддерживает тысячи записей со скроллом и поиском по названию/ИНН)
+    if (window.jQuery && jQuery.fn.select2) {
+        const caSelect = jQuery("#id_contract_counteragent");
+        if (caSelect.length) {
+            caSelect.select2({
+                theme: "bootstrap-5",
+                width: "100%",
+                allowClear: true,
+                placeholder: "Введите название или ИНН контрагента...",
+                minimumInputLength: 0,
+                ajax: {
+                    url: "{% url 'contracts_app:counteragents_api' %}",
+                    dataType: "json",
+                    delay: 200,
+                    data: function (params) {
+                        return {
+                            q: params.term || "",
+                            page: params.page || 1
+                        };
+                    },
+                    processResults: function (data) {
+                        return data;
+                    },
+                    cache: true
+                }
             });
         }
     }
 
-    /* --------------------------- *
-     *  4. ОБРАБОТКА ВЫБОРА ФАЙЛА  *
-     * --------------------------- */
-    fileInput.addEventListener("change", function () {
-        const file = this.files[0];
-        if (!file) {
-            typeSelect.value = "";
-            return;
-        }
-
-        let fileName = file.name;
-        if (fileName.includes(".")) {
-            fileName = fileName.substring(0, fileName.lastIndexOf("."));
-        }
-
-        const cleaned = fileName.toLowerCase().replace(/[^a-zа-я0-9]+/gi, " ");
-        const tokens = cleaned.split(/\s+/).filter(Boolean);
-        const stemTokens = tokens.map(t => stem(t));
-
-        let bestScore = 0;
-        let bestValue = null;
-        const threshold = 0.45;
-
-        for (const tokenStem of stemTokens) {
-            for (const entry of stemMap) {
-                const score = similarity(tokenStem, entry.stem);
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestValue = entry.value;
-                }
-            }
-        }
-
-        if (bestScore >= threshold && bestValue) {
-            typeSelect.value = bestValue;
-        } else {
-            const parentValue = parentCategorySelect ? parentCategorySelect.value : "";
-            typeSelect.value = (!parentValue || parentValue === "") ? "1" : "";
-        }
-
-        if (window.jQuery && jQuery.fn.select2) {
-            $(typeSelect).trigger("change");
-        }
-    });
-});
-</script>
-{{ type_access_map|json_script:"typeAccessMapData" }}
-<script>
-'use strict';
-
-document.addEventListener("DOMContentLoaded", function () {
     const mapEl = document.getElementById("typeAccessMapData");
     const typeContractEl = document.getElementById("id_type_of_contract");
     const accessEl = document.getElementById("id_access");

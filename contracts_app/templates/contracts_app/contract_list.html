@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,60 +8,12 @@
 {% endblock %}
 
 {% block custom_css %}
-    <style>
-        :root {
-            --touch-target-size: 44px;
-        }
-
-        .action-bar-responsive {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 20px;
-        }
-
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 16px;
-            font-weight: 600;
-        }
-
-        .table-responsive-custom {
-            width: 100%;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        #datatable-ecommerce-list thead input {
-            width: 100%;
-            padding: 4px 8px;
-            box-sizing: border-box;
-            border-radius: 6px;
-            border: 1px solid #cbd5e1;
-            font-size: 0.82rem;
-            color: #0f172a;
-        }
-
-        #datatable-ecommerce-list thead input:focus {
-            border-color: #0284c7;
-            outline: none;
-            box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2);
-        }
-
-        #datatable-ecommerce-list tbody tr {
-            cursor: pointer;
-        }
-    </style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/contracts.css' %}"/>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
-    <div class="portal-hero-banner mb-4">
+<div class="container-fluid px-0 contracts-page">
+    <div class="portal-hero-banner">
         <div class="portal-hero-inner p-4">
             <div class="row align-items-center g-3">
                 <div class="col">
@@ -95,25 +48,40 @@
         </div>
     </div>
 
-    <div class="portal-panel p-4 mb-4">
-                    <div class="table-responsive-custom">
-                        <table class="table table-hover align-middle mb-0" id="datatable-ecommerce-list">
-                            <thead class="table-light">
-                                <tr>
-                                    <th style="width: 40px;" class="text-center">Статус</th>
-                                    <th>Номер договора</th>
-                                    <th>Дата договора</th>
-                                    <th>Тип документа</th>
-                                    <th>Тип договора</th>
-                                    <th>Предмет договора</th>
-                                    <th>Контрагент</th>
-                                    <th style="width: 50px;" class="text-center">Действия</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                            </tbody>
-                        </table>
-                    </div>
+    <div class="portal-panel contracts-panel p-3 p-md-4 mb-4">
+        <div class="contracts-legend">
+            <span class="contracts-legend-item">
+                <span class="contracts-status-pill is-active"><i class="bx bx-check-double"></i></span>
+                <span>Действующий</span>
+            </span>
+            <span class="contracts-legend-item">
+                <span class="contracts-status-pill is-expired"><i class="bx bx-x"></i></span>
+                <span>Срок истёк</span>
+            </span>
+            <span class="contracts-legend-item">
+                <span class="contracts-status-pill is-nofile"><i class="bx bx-error-circle"></i></span>
+                <span>Нет файла</span>
+            </span>
+        </div>
+
+        <div class="contracts-table-wrap">
+            <table class="table table-hover align-middle contracts-table contracts-table-clickable mb-0" id="datatable-ecommerce-list">
+                <thead class="contracts-thead">
+                    <tr>
+                        <th style="width: 48px;" class="text-center">Статус</th>
+                        <th>Номер договора</th>
+                        <th>Дата договора</th>
+                        <th>Тип документа</th>
+                        <th>Тип договора</th>
+                        <th>Предмет договора</th>
+                        <th>Контрагент</th>
+                        <th style="width: 56px;" class="text-center">Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endblock %}
@@ -123,15 +91,34 @@
         'use strict';
 
         $(document).ready(function () {
-            // Добавляем поля поиска в шапку таблицы
+            const canEditContracts = {% if contract_perms.can_edit %}true{% else %}false{% endif %};
+
+            function escapeHtml(val) {
+                if (val === null || val === undefined) return '';
+                return String(val)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            // Поля фильтрации по столбцам в шапке таблицы
             $('#datatable-ecommerce-list thead th').each(function (index) {
                 var title = $(this).text().trim();
                 if (index > 0 && index < 7) {
-                    $(this).html('<input type="text" placeholder="' + title + '" class="form-control form-control-sm" />');
+                    $(this).html(
+                        '<input type="text" placeholder="' + escapeHtml(title) + '" class="form-control form-control-sm contracts-dt-input" />'
+                    );
                 }
             });
 
-            var table = $('#datatable-ecommerce-list').DataTable({
+            // Клик/нажатие внутри поля фильтра не должен запускать сортировку столбца
+            $('#datatable-ecommerce-list thead').on('click mousedown', 'input', function (e) {
+                e.stopPropagation();
+            });
+
+            $('#datatable-ecommerce-list').DataTable({
                 "initComplete": function () {
                     this.api()
                         .columns()
@@ -159,14 +146,10 @@
                     "url": "{% static 'admin_templates/vendor/datatables/media/Russian.json' %}"
                 },
                 "fnRowCallback": function (nRow, aData) {
-                    if (aData['is_file']) {
-                        if (aData['actuality']) {
-                            $(nRow).addClass('table-row-active');
-                        } else {
-                            $(nRow).addClass('text-muted');
-                        }
-                    } else {
-                        $(nRow).addClass('text-danger');
+                    if (!aData['is_file']) {
+                        $(nRow).addClass('contracts-row-nofile');
+                    } else if (!aData['actuality']) {
+                        $(nRow).addClass('contracts-row-expired');
                     }
                 },
                 "columns": [
@@ -175,48 +158,50 @@
                         "className": "text-center",
                         "orderable": false,
                         "mRender": function (data, type, row) {
-                            if (row.actuality) {
-                                return '<span class="text-success" title="Действующий договор"><i class="bx bx-check-double fs-5"></i></span>';
-                            } else {
-                                return '<span class="text-danger" title="Срок действия договора истёк"><i class="bx bx-x fs-5"></i></span>';
+                            if (!row.is_file) {
+                                return '<span class="contracts-status-pill is-nofile" title="Нет электронного файла"><i class="bx bx-error-circle"></i></span>';
                             }
+                            if (row.actuality) {
+                                return '<span class="contracts-status-pill is-active" title="Действующий договор"><i class="bx bx-check-double"></i></span>';
+                            }
+                            return '<span class="contracts-status-pill is-expired" title="Срок действия договора истёк"><i class="bx bx-x"></i></span>';
                         }
                     },
                     {
                         "data": "contract_number",
                         "mRender": function (data, type, row) {
-                            var num = data ? data : '(без номера)';
-                            return '<a href="/contracts/' + row.pk + '/" class="fw-semibold text-primary">' + num + '</a>';
+                            var num = data ? escapeHtml(data) : '(без номера)';
+                            return '<a href="/contracts/' + row.pk + '/" class="contracts-cell-link contracts-cell-link--primary">' + num + '</a>';
                         }
                     },
                     {
                         "data": "date_conclusion",
                         "mRender": function (data, type, row) {
-                            return '<a href="/contracts/' + row.pk + '/" class="text-dark">' + (data ? data : '—') + '</a>';
+                            return '<a href="/contracts/' + row.pk + '/" class="contracts-cell-link">' + (data ? escapeHtml(data) : '—') + '</a>';
                         }
                     },
                     {
                         "data": "type_of_document",
                         "mRender": function (data, type, row) {
-                            return '<a href="/contracts/' + row.pk + '/" class="text-dark">' + (data ? data : '—') + '</a>';
+                            return '<a href="/contracts/' + row.pk + '/" class="contracts-cell-link">' + (data ? escapeHtml(data) : '—') + '</a>';
                         }
                     },
                     {
                         "data": "type_of_contract",
                         "mRender": function (data, type, row) {
-                            return '<a href="/contracts/' + row.pk + '/" class="text-dark">' + (data ? data : '—') + '</a>';
+                            return '<a href="/contracts/' + row.pk + '/" class="contracts-cell-link">' + (data ? escapeHtml(data) : '—') + '</a>';
                         }
                     },
                     {
                         "data": "subject_contract",
                         "mRender": function (data, type, row) {
-                            return '<a href="/contracts/' + row.pk + '/" class="text-dark">' + (data ? data : '—') + '</a>';
+                            return '<a href="/contracts/' + row.pk + '/" class="contracts-cell-link">' + (data ? escapeHtml(data) : '—') + '</a>';
                         }
                     },
                     {
                         "data": "contract_counteragent",
                         "mRender": function (data, type, row) {
-                            return '<a href="/contracts/' + row.pk + '/" class="text-dark fw-semibold">' + (data ? data : '—') + '</a>';
+                            return '<a href="/contracts/' + row.pk + '/" class="contracts-cell-link fw-semibold">' + (data ? escapeHtml(data) : '—') + '</a>';
                         }
                     },
                     {
@@ -224,10 +209,22 @@
                         "className": "text-center",
                         "orderable": false,
                         "mRender": function (data, type, row) {
-                            return '<a href="/contracts/' + row.pk + '/update/" class="btn btn-sm btn-outline-secondary" title="Редактировать"><i class="bx bxs-edit"></i></a>';
+                            if (canEditContracts) {
+                                return '<a href="/contracts/' + row.pk + '/update/" class="btn btn-sm btn-outline-secondary" title="Редактировать" aria-label="Редактировать"><i class="bx bxs-edit"></i></a>';
+                            }
+                            return '<a href="/contracts/' + row.pk + '/" class="btn btn-sm btn-outline-secondary" title="Открыть" aria-label="Открыть"><i class="bx bx-show"></i></a>';
                         }
                     }
                 ]
+            });
+
+            // Клик по строке переводит в карточку договора
+            $('#datatable-ecommerce-list tbody').on('click', 'tr', function (e) {
+                if ($(e.target).closest('a, button, input').length) return;
+                var link = $(this).find('a.contracts-cell-link--primary').attr('href');
+                if (link) {
+                    window.location.href = link;
+                }
             });
         });
     </script>

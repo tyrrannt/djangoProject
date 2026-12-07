@@ -5,6 +5,14 @@ from .models import Contract, ContractUserAccess, Estate, Posts, TypeContract, T
 from django import forms
 
 
+def _apply_bs5_select2(form):
+    """Переключает поля Select2 на тему Bootstrap 5 для корректных границ и скролла."""
+    for field in form.fields.values():
+        attrs = field.widget.attrs
+        if attrs.get('data-plugin-selectTwo'):
+            attrs['data-plugin-options'] = '{"theme": "bootstrap-5", "width": "100%"}'
+
+
 class ContractsAddForm(forms.ModelForm):
     divisions = forms.ModelMultipleChoiceField(queryset=Division.objects.filter(active=True).order_by('code'))
     official_information = forms.CharField(required=False)
@@ -55,6 +63,19 @@ class ContractsAddForm(forms.ModelForm):
 
         for field in self.fields.values():
             make_custom_field(field)
+        _apply_bs5_select2(self)
+
+        ca_field = self.fields['contract_counteragent']
+        ca_field.widget.attrs.pop('data-plugin-selectTwo', None)
+        ca_field.widget.attrs.pop('data-plugin-options', None)
+        ca_field.widget.attrs['data-contracts-ca-ajax'] = 'true'
+        if not self.is_bound:
+            ca_initial = self.initial.get('contract_counteragent') or initial.get('contract_counteragent')
+            ca_pk = ca_initial.pk if hasattr(ca_initial, 'pk') else ca_initial
+            if ca_pk:
+                ca_field.queryset = Counteragent.objects.filter(pk=ca_pk)
+            else:
+                ca_field.queryset = Counteragent.objects.none()
 
     def clean(self):
         cleaned = super().clean()
@@ -88,6 +109,17 @@ class ContractsUpdateForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             make_custom_field(field)
+        _apply_bs5_select2(self)
+
+        ca_field = self.fields['contract_counteragent']
+        ca_field.widget.attrs.pop('data-plugin-selectTwo', None)
+        ca_field.widget.attrs.pop('data-plugin-options', None)
+        ca_field.widget.attrs['data-contracts-ca-ajax'] = 'true'
+        if not self.is_bound:
+            if self.instance and self.instance.contract_counteragent_id:
+                ca_field.queryset = Counteragent.objects.filter(pk=self.instance.contract_counteragent_id)
+            else:
+                ca_field.queryset = Counteragent.objects.none()
 
 
 class ContractsPostAddForm(forms.ModelForm):
@@ -133,6 +165,7 @@ class TypeContractsAddForm(forms.ModelForm):
         self.fields['authorized_person'].required = False
         for field in self.fields.values():
             make_custom_field(field)
+        _apply_bs5_select2(self)
 
 
 class TypeContractsUpdateForm(forms.ModelForm):
@@ -145,6 +178,7 @@ class TypeContractsUpdateForm(forms.ModelForm):
         self.fields['authorized_person'].required = False
         for field in self.fields.values():
             make_custom_field(field)
+        _apply_bs5_select2(self)
 
 
 class TypePropertysAddForm(forms.ModelForm):
@@ -205,6 +239,7 @@ class EstateAddForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             make_custom_field(field)
+        _apply_bs5_select2(self)
 
 
 class ContractUserAccessForm(forms.ModelForm):
@@ -315,6 +350,7 @@ class EstateUpdateForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             make_custom_field(field)
+        _apply_bs5_select2(self)
 
 
 class ContractUserAccessForm(forms.ModelForm):

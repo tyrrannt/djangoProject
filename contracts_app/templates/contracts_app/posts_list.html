@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,43 +8,12 @@
 {% endblock %}
 
 {% block custom_css %}
-    <style>
-        :root {
-            --touch-target-size: 44px;
-        }
-
-        .action-bar-responsive {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 20px;
-        }
-
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 16px;
-            font-weight: 600;
-        }
-
-        .note-card {
-            background: #ffffff;
-            border-radius: 8px;
-            border: 1px solid #e2e8f0;
-            border-left: 4px solid #0284c7;
-            margin-bottom: 16px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-        }
-    </style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/contracts.css' %}"/>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
-    <div class="portal-hero-banner mb-4">
+<div class="container-fluid px-0 contracts-page">
+    <div class="portal-hero-banner">
         <div class="portal-hero-inner p-4">
             <div class="row align-items-center g-3">
                 <div class="col">
@@ -69,44 +39,40 @@
         </div>
     </div>
 
-    <div class="portal-panel p-4 mb-4">
-
+    <div class="portal-panel p-3 p-md-4 mb-4">
+        <div class="contracts-note-list">
             {% for item in object_list %}
-                <div class="note-card p-3 p-md-4">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 pb-2 border-bottom">
-                        <div>
-                            <span class="badge bg-light text-dark border me-2">
-                                <i class="fas fa-user me-1"></i>{{ item.responsible_person|default:"Не указан" }}
+                <div class="contracts-note-item">
+                    <div class="contracts-note-meta">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="contracts-note-author">
+                                <i class="bx bx-user"></i>{{ item.responsible_person|default:"Не указан" }}
                             </span>
-                            <span class="text-muted small">
-                                <i class="far fa-calendar-alt me-1"></i>{{ item.creation_date|date:"d.m.Y" }}
+                            <span>
+                                <i class="bx bx-calendar me-1"></i>{{ item.creation_date|date:"d.m.Y" }}
                             </span>
                         </div>
-                        <div>
-                            <a href="{% url 'contracts_app:post_del' item.pk %}"
-                               class="btn btn-sm btn-outline-danger" title="Удалить заметку" aria-label="Удалить заметку">
-                                <i class="fas fa-trash-alt"></i>
-                            </a>
-                        </div>
+                        <a href="{% url 'contracts_app:post_del' item.pk %}"
+                           class="btn btn-sm btn-outline-danger py-0 px-2" title="Удалить заметку" aria-label="Удалить заметку">
+                            <i class="bx bx-trash"></i>
+                        </a>
                     </div>
-                    <div class="note-content text-dark">
-                        {% autoescape off %}
-                            {{ item.post_description }}
-                        {% endautoescape %}
-                    </div>
-                    <div class="mt-2 text-muted small">
-                        Договор: <a href="{% url 'contracts_app:detail' item.contract_number.pk %}" class="text-primary font-weight-semibold">#{{ item.contract_number.contract_number|default:item.contract_number.pk }}</a>
+                    <div class="contracts-note-body">{% autoescape off %}{{ item.post_description }}{% endautoescape %}</div>
+                    <div class="mt-2 small text-muted">
+                        Договор:
+                        <a href="{% url 'contracts_app:detail' item.contract_number.pk %}" class="contracts-cell-link contracts-cell-link--primary d-inline">
+                            #{{ item.contract_number.contract_number|default:item.contract_number.pk }}
+                        </a>
                     </div>
                 </div>
             {% empty %}
-                <div class="card card-modern border-0 shadow-sm">
-                    <div class="card-body p-5 text-center text-muted">
-                        <i class="fas fa-sticky-note fa-3x mb-3 text-secondary opacity-50 d-block"></i>
-                        <h5>Заметок не найдено</h5>
-                        <p class="small mb-0">К выбранному договору пока нет добавленных заметок.</p>
-                    </div>
+                <div class="contracts-empty-state">
+                    <i class="bx bx-note"></i>
+                    <h5 class="mb-1">Заметок не найдено</h5>
+                    <p class="small mb-0">К выбранному договору пока нет добавленных заметок.</p>
                 </div>
             {% endfor %}
+        </div>
     </div>
 </div>
 {% endblock %}

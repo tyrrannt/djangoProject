@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,60 +8,12 @@
 {% endblock %}
 
 {% block custom_css %}
-    <style>
-        :root {
-            --touch-target-size: 44px;
-        }
-
-        .action-bar-responsive {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 20px;
-        }
-
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 16px;
-            font-weight: 600;
-        }
-
-        .table-responsive-custom {
-            width: 100%;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        #datatable-ecommerce-list thead input {
-            width: 100%;
-            padding: 4px 8px;
-            box-sizing: border-box;
-            border-radius: 6px;
-            border: 1px solid #cbd5e1;
-            font-size: 0.82rem;
-            color: #0f172a;
-        }
-
-        #datatable-ecommerce-list thead input:focus {
-            border-color: #0284c7;
-            outline: none;
-            box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2);
-        }
-
-        #datatable-ecommerce-list tbody tr {
-            cursor: pointer;
-        }
-    </style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/contracts.css' %}"/>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
-    <div class="portal-hero-banner mb-4">
+<div class="container-fluid px-0 contracts-page">
+    <div class="portal-hero-banner">
         <div class="portal-hero-inner p-4">
             <div class="row align-items-center g-3">
                 <div class="col">
@@ -72,6 +25,9 @@
                     </div>
                 </div>
                 <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'contracts_app:index' %}" class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="К реестру договоров" title="К реестру договоров">
+                        <i class="bx bx-arrow-back me-1"></i>К реестру
+                    </a>
                     <a href="{% url 'contracts_app:estate_add' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2" aria-label="Добавить имущество" title="Добавить">
                         <i class="bx bx-plus me-1"></i>Добавить имущество
                     </a>
@@ -80,25 +36,25 @@
         </div>
     </div>
 
-    <div class="portal-panel p-4 mb-4">
-                    <div class="table-responsive-custom">
-                        <table class="table table-hover align-middle mb-0" id="datatable-ecommerce-list">
-                            <thead class="table-light">
-                                <tr>
-                                    <th style="width: 80px;">Код</th>
-                                    <th>Тип имущества</th>
-                                    <th>Бортовой / Рег. номер</th>
-                                    <th class="d-none d-md-table-cell">Заводской номер</th>
-                                    <th class="d-none d-lg-table-cell">Дата выпуска</th>
-                                    <th class="d-none d-xl-table-cell">Эксплуатант / Владение</th>
-                                    <th style="width: 130px;" class="text-center">Статус</th>
-                                    <th style="width: 80px;" class="text-center">Действия</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                            </tbody>
-                        </table>
-                    </div>
+    <div class="portal-panel contracts-panel p-3 p-md-4 mb-4">
+        <div class="contracts-table-wrap">
+            <table class="table table-hover align-middle contracts-table contracts-table-clickable mb-0" id="datatable-ecommerce-list">
+                <thead class="contracts-thead">
+                    <tr>
+                        <th style="width: 80px;">Код</th>
+                        <th>Тип имущества</th>
+                        <th>Бортовой / Рег. номер</th>
+                        <th class="d-none d-md-table-cell">Заводской номер</th>
+                        <th class="d-none d-lg-table-cell">Дата выпуска</th>
+                        <th class="d-none d-xl-table-cell">Эксплуатант / Владение</th>
+                        <th style="width: 145px;" class="text-center">Статус</th>
+                        <th style="width: 96px;" class="text-center">Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endblock %}
@@ -108,14 +64,28 @@
         'use strict';
 
         $(document).ready(function () {
+            function escapeHtml(val) {
+                if (val === null || val === undefined) return '';
+                return String(val)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
             $('#datatable-ecommerce-list thead th').each(function (index) {
                 var title = $(this).text().trim();
                 if (index < 6) {
-                    $(this).html('<input type="text" placeholder="' + title + '" class="form-control form-control-sm" />');
+                    $(this).html('<input type="text" placeholder="' + escapeHtml(title) + '" class="form-control form-control-sm contracts-dt-input" />');
                 }
             });
 
-            var table = $('#datatable-ecommerce-list').DataTable({
+            $('#datatable-ecommerce-list thead').on('click mousedown', 'input', function (e) {
+                e.stopPropagation();
+            });
+
+            $('#datatable-ecommerce-list').DataTable({
                 "initComplete": function () {
                     this.api()
                         .columns()
@@ -131,9 +101,7 @@
                 "order": [[0, 'asc']],
                 "pageLength": 25,
                 "sDom": 'BT<"clear">lrtip',
-                "buttons": [
-                    'copy', 'csv', 'excel', 'pdf', 'print'
-                ],
+                "buttons": ['copy', 'csv', 'excel', 'pdf', 'print'],
                 "ajax": "{% url 'contracts_app:estate_list' %}",
                 "processing": true,
                 "language": {
@@ -143,33 +111,33 @@
                     {
                         "data": "pk",
                         "mRender": function (data) {
-                            return '<a href="/contracts/estate/' + data + '/" class="fw-bold text-primary">#' + data + '</a>';
+                            return '<a href="/contracts/estate/' + data + '/" class="contracts-cell-link contracts-cell-link--primary">#' + data + '</a>';
                         }
                     },
                     {
                         "data": "type_property",
                         "mRender": function (data, type, row) {
-                            return '<a href="/contracts/estate/' + row.pk + '/" class="text-dark fw-semibold">' + (data ? data : '—') + '</a>';
+                            return '<a href="/contracts/estate/' + row.pk + '/" class="contracts-cell-link fw-semibold">' + (data ? escapeHtml(data) : '—') + '</a>';
                         }
                     },
                     {
                         "data": "registration_number",
                         "mRender": function (data, type, row) {
-                            return '<a href="/contracts/estate/' + row.pk + '/" class="text-dark fw-bold">' + (data ? data : '—') + '</a>';
+                            return '<a href="/contracts/estate/' + row.pk + '/" class="contracts-cell-link fw-bold">' + (data ? escapeHtml(data) : '—') + '</a>';
                         }
                     },
                     {
                         "data": "factory_number",
                         "className": "d-none d-md-table-cell",
                         "mRender": function (data) {
-                            return data ? data : '—';
+                            return data ? escapeHtml(data) : '—';
                         }
                     },
                     {
                         "data": "release_date",
                         "className": "d-none d-lg-table-cell",
                         "mRender": function (data) {
-                            return data ? data : '—';
+                            return data ? escapeHtml(data) : '—';
                         }
                     },
                     {
@@ -177,7 +145,7 @@
                         "className": "d-none d-xl-table-cell",
                         "mRender": function (data, type, row) {
                             var text = data || row.ownership_right || '—';
-                            return '<span class="small text-muted">' + text + '</span>';
+                            return '<span class="small text-muted">' + escapeHtml(text) + '</span>';
                         }
                     },
                     {
@@ -185,9 +153,9 @@
                         "className": "text-center",
                         "mRender": function (data, type, row) {
                             if (data) {
-                                return '<span class="badge bg-danger" title="Выведено ' + (row.decommission_date || '') + '">Выведено</span>';
+                                return '<span class="contracts-status-badge is-danger" title="Выведено ' + escapeHtml(row.decommission_date || '') + '"><i class="bx bx-block"></i>Выведено</span>';
                             }
-                            return '<span class="badge bg-success">В эксплуатации</span>';
+                            return '<span class="contracts-status-badge is-active"><i class="bx bx-check"></i>В эксплуатации</span>';
                         }
                     },
                     {
@@ -195,13 +163,21 @@
                         "className": "text-center",
                         "orderable": false,
                         "mRender": function (data, type, row) {
-                            return '<div class="btn-group">' +
-                                '<a href="/contracts/estate/' + row.pk + '/" class="btn btn-xs btn-outline-primary" title="Просмотр"><i class="bx bx-show"></i></a>' +
-                                '<a href="/contracts/estate/' + row.pk + '/update/" class="btn btn-xs btn-outline-secondary ms-1" title="Редактировать"><i class="bx bxs-edit"></i></a>' +
+                            return '<div class="d-inline-flex gap-1">' +
+                                '<a href="/contracts/estate/' + row.pk + '/" class="btn btn-sm btn-outline-primary" title="Просмотр" aria-label="Просмотр"><i class="bx bx-show"></i></a>' +
+                                '<a href="/contracts/estate/' + row.pk + '/update/" class="btn btn-sm btn-outline-secondary" title="Редактировать" aria-label="Редактировать"><i class="bx bxs-edit"></i></a>' +
                                 '</div>';
                         }
                     }
                 ]
+            });
+
+            $('#datatable-ecommerce-list tbody').on('click', 'tr', function (e) {
+                if ($(e.target).closest('a, button, input').length) return;
+                var link = $(this).find('a.contracts-cell-link--primary').attr('href');
+                if (link) {
+                    window.location.href = link;
+                }
             });
         });
     </script>

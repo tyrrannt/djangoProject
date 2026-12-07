@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,278 +8,207 @@
 {% endblock %}
 
 {% block custom_css %}
-    <style>
-        :root {
-            --touch-target-size: 44px;
-        }
-
-        .action-bar-responsive {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 20px;
-        }
-
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 16px;
-            font-weight: 600;
-        }
-
-        .search-card {
-            background: #ffffff;
-            border-radius: 8px;
-            border: 1px solid #e2e8f0;
-            padding: 20px;
-            margin-bottom: 24px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-        }
-
-        .counteragent-result-card {
-            background: #ffffff;
-            border-radius: 8px;
-            border: 1px solid #e2e8f0;
-            margin-bottom: 20px;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
-            overflow: hidden;
-        }
-
-        .counteragent-header {
-            background: #f8fafc;
-            border-bottom: 1px solid #e2e8f0;
-            padding: 16px 20px;
-        }
-
-        .field-label {
-            font-size: 0.82rem;
-            font-weight: 600;
-            color: #64748b;
-            margin-bottom: 2px;
-            text-transform: uppercase;
-        }
-
-        .field-value {
-            font-size: 0.95rem;
-            font-weight: 500;
-            color: #0f172a;
-        }
-    </style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/contracts.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <div class="row">
-        <div class="col-12">
-            <!-- Сообщения системы (Messages) -->
-            {% if messages %}
-                <div class="mb-4">
-                    {% for message in messages %}
-                        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
-                            <i class="fas fa-info-circle me-2"></i>{{ message }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    {% endfor %}
+<div class="container-fluid px-0 contracts-page">
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-search-alt-2 me-2"></i>Проверка контрагента (ФНС / DaData)
+                    </h3>
+                    <div class="text-white-50">
+                        Оперативная проверка реквизитов и добавление новых организаций в базу данных
+                    </div>
                 </div>
-            {% endif %}
-
-            <!-- Верхняя панель действий -->
-            <div class="action-bar-responsive">
-                <div>
-                    <h4 class="font-weight-bold mb-0 text-dark">
-                        <i class="fas fa-search-dollar text-primary me-2"></i>Проверка контрагента через ФНС / DaData
-                    </h4>
-                    <p class="text-muted small mb-0 d-none d-md-block">Оперативная проверка реквизитов и добавление новых организаций в базу данных</p>
-                </div>
-                <div class="d-flex gap-2">
-                    <a href="{% url 'customers_app:counteragent_list' %}" class="btn btn-outline-secondary btn-touch" aria-label="Справочник контрагентов" title="Справочник контрагентов">
-                        <i class="bx bx-buildings text-4"></i>
-                        <span class="d-none d-md-inline ms-1">Все контрагенты</span>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'customers_app:counteragent_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="Справочник контрагентов" title="Справочник контрагентов">
+                        <i class="bx bx-buildings me-1"></i>Все контрагенты
                     </a>
-                    <a href="{% url 'contracts_app:index' %}" class="btn btn-outline-dark btn-touch" aria-label="В реестр договоров" title="К реестру">
-                        <i class="bx bx-arrow-back text-4"></i>
-                        <span class="d-none d-md-inline ms-1">К реестру договоров</span>
+                    <a href="{% url 'contracts_app:index' %}" class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="В реестр договоров" title="К реестру">
+                        <i class="bx bx-arrow-back me-1"></i>К реестру договоров
                     </a>
                 </div>
             </div>
-
-            <!-- Форма поиска -->
-            <div class="search-card">
-                <form action="{% url 'contracts_app:counteragent_check' %}" method="post">
-                    {% csrf_token %}
-                    <div class="row g-3">
-                        <div class="col-12 col-md-4">
-                            <label for="id_counteragent" class="form-label font-weight-semibold">ИНН контрагента:</label>
-                            <input type="text" name="counteragent" class="form-control" id="id_counteragent"
-                                   value="{{ search_inn|default:'' }}" placeholder="Введите ИНН...">
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <label for="id_counteragent_kpp" class="form-label font-weight-semibold">КПП (необязательно):</label>
-                            <input type="text" name="counteragent_kpp" class="form-control" id="id_counteragent_kpp"
-                                   value="{{ search_kpp|default:'' }}" placeholder="Введите КПП...">
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <label for="id_counteragent_name" class="form-label font-weight-semibold">Или наименование компании:</label>
-                            <input type="text" name="counteragent_name" class="form-control" id="id_counteragent_name"
-                                   value="{{ search_name|default:'' }}" placeholder="Например, Баркол...">
-                        </div>
-                    </div>
-                    <div class="mt-3 pt-2 d-flex gap-2">
-                        <button type="submit" class="btn btn-primary btn-touch">
-                            <i class="bx bx-search-alt text-4 me-1"></i> Найти и проверить
-                        </button>
-                        <a href="{% url 'contracts_app:counteragent_check' %}" class="btn btn-outline-secondary btn-touch">
-                            <i class="bx bx-reset text-4 me-1"></i> Сбросить
-                        </a>
-                    </div>
-                </form>
-            </div>
-
-            <!-- Результаты проверки -->
-            {% if query %}
-                <h5 class="font-weight-bold text-dark mb-3">
-                    <i class="fas fa-check-circle text-success me-2"></i>Найдено совпадений: {{ query|length }}
-                </h5>
-                {% for item in query %}
-                    <div class="counteragent-result-card">
-                        <div class="counteragent-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                            <div>
-                                <h5 class="font-weight-bold text-primary mb-1">
-                                    {{ item.value|default:item.data.name.full_with_opf }}
-                                </h5>
-                                <span class="text-muted small">
-                                    {{ item.data.opf.full|default:item.data.opf.short }}
-                                </span>
-                            </div>
-                            <div class="d-flex flex-wrap gap-2 align-items-center">
-                                <!-- Статус регистрации в локальной БД -->
-                                {% if item.existing_counteragent %}
-                                    <span class="badge bg-info p-2" title="Контрагент уже есть в реестре">
-                                        <i class="fas fa-database me-1"></i>В базе данных (#{{ item.existing_counteragent.pk }})
-                                    </span>
-                                {% else %}
-                                    <span class="badge bg-secondary p-2" title="Контрагент отсутствует в локальной базе">
-                                        <i class="fas fa-plus-circle me-1"></i>Новая организация
-                                    </span>
-                                {% endif %}
-
-                                <!-- Статус ФНС -->
-                                {% if item.data.state.status == "ACTIVE" %}
-                                    <span class="badge bg-success p-2"><i class="fas fa-check me-1"></i>Действующая</span>
-                                {% elif item.data.state.status == "LIQUIDATING" %}
-                                    <span class="badge bg-warning text-dark p-2"><i class="fas fa-exclamation-triangle me-1"></i>Ликвидируется</span>
-                                {% elif item.data.state.status == "LIQUIDATED" %}
-                                    <span class="badge bg-danger p-2"><i class="fas fa-times me-1"></i>Ликвидирована</span>
-                                {% else %}
-                                    <span class="badge bg-secondary p-2">{{ item.data.state.status|default:"Статус неизвестен" }}</span>
-                                {% endif %}
-                            </div>
-                        </div>
-                        <div class="card-body p-3 p-md-4">
-                            <div class="row g-3">
-                                <div class="col-6 col-md-3">
-                                    <div class="field-label">ИНН</div>
-                                    <div class="field-value fw-bold text-dark">{{ item.data.inn|default:"—" }}</div>
-                                </div>
-                                <div class="col-6 col-md-3">
-                                    <div class="field-label">КПП</div>
-                                    <div class="field-value">{{ item.data.kpp|default:"—" }}</div>
-                                </div>
-                                <div class="col-6 col-md-3">
-                                    <div class="field-label">ОГРН</div>
-                                    <div class="field-value">{{ item.data.ogrn|default:"—" }}</div>
-                                </div>
-                                <div class="col-6 col-md-3">
-                                    <div class="field-label">Дата регистрации</div>
-                                    <div class="field-value">
-                                        {% if item.data.state.registration_date %}
-                                            {{ item.data.state.registration_date|date_from_timestamp }}
-                                        {% else %}
-                                            {{ item.data.ogrn_date|date_from_timestamp|default:"—" }}
-                                        {% endif %}
-                                    </div>
-                                </div>
-
-                                <div class="col-12 col-md-6">
-                                    <div class="field-label">Руководитель</div>
-                                    <div class="field-value">
-                                        {% if item.data.management %}
-                                            <strong>{{ item.data.management.name|default:"—" }}</strong>
-                                            <span class="text-muted small">({{ item.data.management.post|default:"Руководитель" }})</span>
-                                        {% else %}
-                                            <span class="text-muted">—</span>
-                                        {% endif %}
-                                    </div>
-                                </div>
-
-                                <div class="col-12 col-md-6">
-                                    <div class="field-label">Основной ОКВЭД</div>
-                                    <div class="field-value">
-                                        {{ item.data.okved|default:"—" }}
-                                        {% if item.data.okved_name %}<span class="text-muted small">({{ item.data.okved_name }})</span>{% endif %}
-                                    </div>
-                                </div>
-
-                                <div class="col-12">
-                                    <div class="field-label">Юридический адрес</div>
-                                    <div class="field-value">
-                                        <i class="fas fa-map-marker-alt text-danger me-1"></i>
-                                        {{ item.data.address.value|default:item.data.address.unrestricted_value|default:"—" }}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Нижняя панель действий карточки -->
-                        <div class="card-footer bg-light p-3 d-flex flex-wrap align-items-center justify-content-between gap-2 border-top">
-                            <div>
-                                {% if item.existing_counteragent %}
-                                    <span class="text-success small fw-semibold">
-                                        <i class="fas fa-check-circle me-1"></i>Контрагент уже сохранён в системе
-                                    </span>
-                                {% else %}
-                                    <span class="text-muted small">
-                                        <i class="fas fa-info-circle me-1"></i>Нажмите кнопку для автоматического добавления в базу
-                                    </span>
-                                {% endif %}
-                            </div>
-                            <div class="d-flex flex-wrap gap-2">
-                                {% if item.existing_counteragent %}
-                                    <a href="{% url 'customers_app:counteragent' item.existing_counteragent.pk %}" class="btn btn-outline-primary btn-touch">
-                                        <i class="fas fa-eye me-1"></i> Карточка контрагента
-                                    </a>
-                                    <a href="{% url 'contracts_app:search' %}?ca={{ item.existing_counteragent.pk }}" class="btn btn-outline-secondary btn-touch">
-                                        <i class="fas fa-file-contract me-1"></i> Договоры
-                                    </a>
-                                {% else %}
-                                    <form method="post" action="{% url 'contracts_app:counteragent_add_from_dadata' %}" class="d-inline">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="inn" value="{{ item.data.inn|default:'' }}">
-                                        <input type="hidden" name="kpp" value="{{ item.data.kpp|default:'' }}">
-                                        <input type="hidden" name="ogrn" value="{{ item.data.ogrn|default:'' }}">
-                                        <input type="hidden" name="short_name" value="{{ item.data.name.short_with_opf|default:item.value }}">
-                                        <input type="hidden" name="full_name" value="{{ item.data.name.full_with_opf|default:item.unrestricted_value|default:item.value }}">
-                                        <input type="hidden" name="address" value="{{ item.data.address.value|default:item.data.address.unrestricted_value|default:'' }}">
-                                        <input type="hidden" name="type_counteragent" value="{% if item.data.type == 'INDIVIDUAL' %}physical_person{% else %}juridical_person{% endif %}">
-                                        <input type="hidden" name="natural_person" value="{% if item.data.type == 'INDIVIDUAL' %}{{ item.data.name.full|default:item.value }}{% endif %}">
-                                        <button type="submit" class="btn btn-success btn-touch" aria-label="Добавить контрагента в базу" title="Добавить в базу">
-                                            <i class="fas fa-plus-circle me-1"></i>
-                                            <span>Добавить в базу</span>
-                                        </button>
-                                    </form>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                {% endfor %}
-            {% elif request.method == "POST" %}
-                <div class="alert alert-warning shadow-sm">
-                    <i class="fas fa-exclamation-circle me-2"></i>По вашему запросу контрагенты не найдены. Проверьте правильность введённого ИНН или наименования.
-                </div>
-            {% endif %}
         </div>
     </div>
+
+    <!-- Форма поиска -->
+    <div class="portal-panel p-3 p-md-4">
+        <form action="{% url 'contracts_app:counteragent_check' %}" method="post">
+            {% csrf_token %}
+            <div class="contracts-section-title">
+                <i class="bx bx-id-card text-primary"></i>Поиск в ЕГРЮЛ / ЕГРИП
+            </div>
+            <div class="row g-3">
+                <div class="col-12 col-md-4">
+                    <label for="id_counteragent" class="contracts-field-label">ИНН контрагента</label>
+                    <input type="text" name="counteragent" class="form-control" id="id_counteragent"
+                           value="{{ search_inn|default:'' }}" placeholder="Введите ИНН...">
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="id_counteragent_kpp" class="contracts-field-label">КПП (необязательно)</label>
+                    <input type="text" name="counteragent_kpp" class="form-control" id="id_counteragent_kpp"
+                           value="{{ search_kpp|default:'' }}" placeholder="Введите КПП...">
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="id_counteragent_name" class="contracts-field-label">Или наименование компании</label>
+                    <input type="text" name="counteragent_name" class="form-control" id="id_counteragent_name"
+                           value="{{ search_name|default:'' }}" placeholder="Например, Баркол...">
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-3 pt-2">
+                <button type="submit" class="btn btn-primary px-4">
+                    <i class="bx bx-search-alt me-1"></i>Найти и проверить
+                </button>
+                <a href="{% url 'contracts_app:counteragent_check' %}" class="btn btn-outline-secondary px-3">
+                    <i class="bx bx-reset me-1"></i>Сбросить
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Результаты проверки -->
+    {% if query %}
+        <div>
+            <div class="contracts-section-title mb-3">
+                <i class="bx bx-check-circle text-success"></i>Найдено совпадений: {{ query|length }}
+            </div>
+
+            {% for item in query %}
+                <div class="portal-panel contracts-ca-card">
+                    <div class="contracts-ca-header">
+                        <div>
+                            <h5 class="fw-bold text-primary mb-1">
+                                {{ item.value|default:item.data.name.full_with_opf }}
+                            </h5>
+                            <span class="text-muted small">
+                                {{ item.data.opf.full|default:item.data.opf.short }}
+                            </span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            {% if item.existing_counteragent %}
+                                <span class="contracts-status-badge is-info" title="Контрагент уже есть в реестре">
+                                    <i class="bx bx-data"></i>В базе (#{{ item.existing_counteragent.pk }})
+                                </span>
+                            {% else %}
+                                <span class="contracts-status-badge is-neutral" title="Контрагент отсутствует в локальной базе">
+                                    <i class="bx bx-plus-circle"></i>Новая организация
+                                </span>
+                            {% endif %}
+
+                            {% if item.data.state.status == "ACTIVE" %}
+                                <span class="contracts-status-badge is-active"><i class="bx bx-check"></i>Действующая</span>
+                            {% elif item.data.state.status == "LIQUIDATING" %}
+                                <span class="contracts-status-badge is-warning"><i class="bx bx-error"></i>Ликвидируется</span>
+                            {% elif item.data.state.status == "LIQUIDATED" %}
+                                <span class="contracts-status-badge is-danger"><i class="bx bx-x"></i>Ликвидирована</span>
+                            {% else %}
+                                <span class="contracts-status-badge is-neutral">{{ item.data.state.status|default:"Статус неизвестен" }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="p-3 p-md-4">
+                        <div class="contracts-kv-grid">
+                            <div class="contracts-kv-item">
+                                <div class="contracts-kv-label">ИНН</div>
+                                <div class="contracts-kv-value fw-bold">{{ item.data.inn|default:"—" }}</div>
+                            </div>
+                            <div class="contracts-kv-item">
+                                <div class="contracts-kv-label">КПП</div>
+                                <div class="contracts-kv-value">{{ item.data.kpp|default:"—" }}</div>
+                            </div>
+                            <div class="contracts-kv-item">
+                                <div class="contracts-kv-label">ОГРН</div>
+                                <div class="contracts-kv-value">{{ item.data.ogrn|default:"—" }}</div>
+                            </div>
+                            <div class="contracts-kv-item">
+                                <div class="contracts-kv-label">Дата регистрации</div>
+                                <div class="contracts-kv-value">
+                                    {% if item.data.state.registration_date %}
+                                        {{ item.data.state.registration_date|date_from_timestamp }}
+                                    {% else %}
+                                        {{ item.data.ogrn_date|date_from_timestamp|default:"—" }}
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="contracts-kv-item">
+                                <div class="contracts-kv-label">Руководитель</div>
+                                <div class="contracts-kv-value">
+                                    {% if item.data.management %}
+                                        <strong>{{ item.data.management.name|default:"—" }}</strong>
+                                        <span class="text-muted small">({{ item.data.management.post|default:"Руководитель" }})</span>
+                                    {% else %}
+                                        <span class="text-muted">—</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="contracts-kv-item">
+                                <div class="contracts-kv-label">Основной ОКВЭД</div>
+                                <div class="contracts-kv-value">
+                                    {{ item.data.okved|default:"—" }}
+                                    {% if item.data.okved_name %}<span class="text-muted small">({{ item.data.okved_name }})</span>{% endif %}
+                                </div>
+                            </div>
+                            <div class="contracts-kv-item contracts-kv-item--full">
+                                <div class="contracts-kv-label">Юридический адрес</div>
+                                <div class="contracts-kv-value">
+                                    <i class="bx bx-map text-danger me-1"></i>
+                                    {{ item.data.address.value|default:item.data.address.unrestricted_value|default:"—" }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="contracts-ca-footer">
+                        <div>
+                            {% if item.existing_counteragent %}
+                                <span class="text-success small fw-semibold">
+                                    <i class="bx bx-check-circle me-1"></i>Контрагент уже сохранён в системе
+                                </span>
+                            {% else %}
+                                <span class="text-muted small">
+                                    <i class="bx bx-info-circle me-1"></i>Нажмите кнопку для автоматического добавления в базу
+                                </span>
+                            {% endif %}
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            {% if item.existing_counteragent %}
+                                <a href="{% url 'customers_app:counteragent' item.existing_counteragent.pk %}" class="btn btn-sm btn-outline-primary">
+                                    <i class="bx bx-show me-1"></i>Карточка контрагента
+                                </a>
+                                <a href="{% url 'contracts_app:search' %}?ca={{ item.existing_counteragent.pk }}" class="btn btn-sm btn-outline-secondary">
+                                    <i class="bx bx-file me-1"></i>Договоры
+                                </a>
+                            {% else %}
+                                <form method="post" action="{% url 'contracts_app:counteragent_add_from_dadata' %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="inn" value="{{ item.data.inn|default:'' }}">
+                                    <input type="hidden" name="kpp" value="{{ item.data.kpp|default:'' }}">
+                                    <input type="hidden" name="ogrn" value="{{ item.data.ogrn|default:'' }}">
+                                    <input type="hidden" name="short_name" value="{{ item.data.name.short_with_opf|default:item.value }}">
+                                    <input type="hidden" name="full_name" value="{{ item.data.name.full_with_opf|default:item.unrestricted_value|default:item.value }}">
+                                    <input type="hidden" name="address" value="{{ item.data.address.value|default:item.data.address.unrestricted_value|default:'' }}">
+                                    <input type="hidden" name="type_counteragent" value="{% if item.data.type == 'INDIVIDUAL' %}physical_person{% else %}juridical_person{% endif %}">
+                                    <input type="hidden" name="natural_person" value="{% if item.data.type == 'INDIVIDUAL' %}{{ item.data.name.full|default:item.value }}{% endif %}">
+                                    <button type="submit" class="btn btn-sm btn-success" aria-label="Добавить контрагента в базу" title="Добавить в базу">
+                                        <i class="bx bx-plus-circle me-1"></i>Добавить в базу
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% elif request.method == "POST" %}
+        <div class="alert alert-warning mb-4">
+            <i class="bx bx-error-circle me-2"></i>По вашему запросу контрагенты не найдены. Проверьте правильность введённого ИНН или наименования.
+        </div>
+    {% endif %}
+</div>
 {% endblock %}

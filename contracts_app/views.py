@@ -7,9 +7,11 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.core.exceptions import PermissionDenied, FieldDoesNotExist
+from django.db import connection
 from django.db.models import Q
 from django.http import QueryDict, JsonResponse, HttpResponse
 from django.shortcuts import HttpResponseRedirect, redirect, render
+from django.views import View
 from django.views.generic import DetailView, UpdateView, ListView, CreateView, DeleteView
 from dadata import Dadata
 from administration_app.models import PortalProperty
@@ -154,7 +156,13 @@ class ContractSearch(ContractAccessMixin, ListView):
         else:
             context['s'] = get_request_string
 
-        context['title'] = f'Поиск по базе договоров'
+        context['title'] = 'Поиск по базе договоров'
+        context['contract_perms'] = ContractAccessService.get_permissions_context(self.request.user)
+        ca_raw = self.request.GET.get('ca')
+        selected_ca = None
+        if ca_raw and str(ca_raw).isdigit() and str(ca_raw) != '0':
+            selected_ca = Counteragent.objects.filter(pk=int(ca_raw)).first()
+        context['selected_counteragent'] = selected_ca
         return context
 
 
@@ -204,14 +212,32 @@ class ContractAdd(ContractAccessMixin, CreateView):
 
     def get_context_data(self, **kwargs):
         context = super(ContractAdd, self).get_context_data(**kwargs)
-        if self.request.GET.get('parent'):
-            context['parent'] = self.request.GET.get('parent')
+        parent_pk = self.request.GET.get('parent')
+        if parent_pk:
+            context['parent'] = parent_pk
+            try:
+                context['parent_contract'] = (
+                    Contract.objects.filter(pk=int(parent_pk))
+                    .select_related('contract_counteragent')
+                    .first()
+                )
+            except (TypeError, ValueError):
+                context['parent_contract'] = None
         context['title'] = 'Добавить новый договор'
         context['type_access_map'] = {
             str(tc.pk): tc.default_access_id
             for tc in TypeContract.objects.all()
             if tc.default_access_id
         }
+        context['doc_types_catalog'] = [
+            {
+                'id': str(td.pk),
+                'name': td.type_document or '',
+                'short_name': td.short_name or '',
+                'prefix': td.file_name_prefix or '',
+            }
+            for td in TypeDocuments.objects.all()
+        ]
         return context
 
     def get_form_kwargs(self):
@@ -406,17 +432,12 @@ class ContractUpdate(ContractAccessMixin, UpdateView):
         return super(ContractUpdate, self).get(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
-
         context = super(ContractUpdate, self).get_context_data(**kwargs)
-        # Формируем заголовок страницы и передаем в контекст
-        if self.object.contract_number:
-            cn = self.object.contract_number
-        else:
-            cn = '(без номера)'
-        context[
-            'title'] = title = f'{PortalProperty.objects.all().last().portal_name} // Изменить договор №' + cn + ' от ' + str(
-            self.object.date_conclusion)
-
+        cn = self.object.contract_number or '(без номера)'
+        portal_prop = PortalProperty.objects.all().last()
+        portal_name = portal_prop.portal_name if portal_prop else 'КОРПОРАТИВНЫЙ ПОРТАЛ'
+        context['title'] = f'{portal_name} // Изменить договор №{cn} от {self.object.date_conclusion}'
+        context['contract_perms'] = ContractAccessService.get_permissions_context(self.request.user, self.object)
         return context
 
     def get_success_url(self):
@@ -1521,3 +1542,51 @@ def export_contracts_excel(request):
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     wb.save(response)
     return response
+
+
+class ContractCounteragentSearchView(ContractAccessMixin, View):
+    """JSON-поиск контрагентов с пагинацией для Select2 AJAX в формах и поиске договоров."""
+
+    contract_action = 'view'
+
+    def get(self, request):
+        q = (request.GET.get('q') or '').strip()
+        try:
+            page = max(1, int(request.GET.get('page', 1)))
+        except (TypeError, ValueError):
+            page = 1
+        page_size = 30
+        qs = Counteragent.objects.all().order_by('short_name', 'pk')
+        offset = (page - 1) * page_size
+        if q and connection.vendor == 'sqlite':
+            needle = q.casefold()
+            matched = []
+            for pk, short_name, full_name, inn, kpp in qs.values_list('pk', 'short_name', 'full_name', 'inn', 'kpp'):
+                hay = f'{short_name or ""}\n{full_name or ""}\n{inn or ""}\n{kpp or ""}'.casefold()
+                if needle in hay:
+                    matched.append((pk, short_name, full_name, inn))
+            has_more = len(matched) > offset + page_size
+            batch_rows = matched[offset:offset + page_size]
+            results = []
+            for pk, short_name, full_name, inn in batch_rows:
+                label = short_name or full_name or f'Контрагент #{pk}'
+                if inn:
+                    label = f'{label} (ИНН {inn})'
+                results.append({'id': pk, 'text': label})
+            return JsonResponse({'results': results, 'pagination': {'more': has_more}})
+        if q:
+            qs = qs.filter(
+                Q(short_name__icontains=q)
+                | Q(full_name__icontains=q)
+                | Q(inn__icontains=q)
+                | Q(kpp__icontains=q)
+            )
+        batch = list(qs[offset:offset + page_size + 1])
+        has_more = len(batch) > page_size
+        results = []
+        for item in batch[:page_size]:
+            label = item.short_name or item.full_name or f'Контрагент #{item.pk}'
+            if item.inn:
+                label = f'{label} (ИНН {item.inn})'
+            results.append({'id': item.pk, 'text': label})
+        return JsonResponse({'results': results, 'pagination': {'more': has_more}})
