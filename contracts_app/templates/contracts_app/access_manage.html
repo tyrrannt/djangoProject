@@ -1,91 +1,12 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}{{ title }}{% endblock %}
 
 {% block custom_css %}
-<style>
-    .access-kpi-card {
-        background: var(--portal-surface);
-        border: 1px solid var(--portal-border);
-        border-radius: var(--portal-radius-md, 14px);
-        box-shadow: var(--portal-shadow-panel);
-        padding: 14px 16px;
-        height: 100%;
-    }
-    .access-kpi-value {
-        font-size: 1.45rem;
-        font-weight: 700;
-        color: var(--portal-text);
-        line-height: 1.1;
-    }
-    .access-kpi-label {
-        font-size: 0.78rem;
-        color: var(--portal-text-muted);
-        margin-top: 4px;
-    }
-    .access-sticky-wrap {
-        max-height: calc(100vh - 340px);
-        min-height: 260px;
-        overflow: auto;
-    }
-    .access-sticky-wrap thead th {
-        position: sticky;
-        top: 0;
-        z-index: 2;
-        background: var(--portal-surface-subtle) !important;
-        color: var(--portal-text);
-        border-bottom: 1px solid var(--portal-border);
-        white-space: nowrap;
-        font-size: 0.78rem;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
-    }
-    .access-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 2px 8px;
-        border-radius: 6px;
-        font-size: 0.74rem;
-        font-weight: 500;
-        border: 1px solid var(--portal-border);
-        background: var(--portal-surface-subtle);
-        color: var(--portal-text);
-    }
-    .access-chip-allow {
-        background: rgba(25, 135, 84, 0.12);
-        border-color: rgba(25, 135, 84, 0.35);
-        color: #198754;
-    }
-    [data-bs-theme="dark"] .access-chip-allow {
-        color: #4ade80;
-    }
-    .access-chip-deny {
-        background: rgba(220, 53, 69, 0.12);
-        border-color: rgba(220, 53, 69, 0.35);
-        color: #dc3545;
-    }
-    [data-bs-theme="dark"] .access-chip-deny {
-        color: #f87171;
-    }
-    .access-perm-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 3px;
-        padding: 2px 7px;
-        border-radius: 999px;
-        font-size: 0.72rem;
-        font-weight: 600;
-    }
-    .access-mobile-card {
-        background: var(--portal-surface);
-        border: 1px solid var(--portal-border);
-        border-radius: 12px;
-        padding: 14px;
-    }
-</style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/contracts.css' %}"/>
 {% endblock %}
 
 {% block content %}

@@ -1,40 +1,16 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}{{ title }}{% endblock %}
 
 {% block custom_css %}
-<style>
-    .access-form-card {
-        background: var(--portal-surface);
-        border: 1px solid var(--portal-border);
-        border-radius: var(--portal-radius-md, 14px);
-        box-shadow: var(--portal-shadow-panel);
-        padding: 20px;
-    }
-    .access-section-title {
-        font-size: 0.85rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: var(--portal-text-muted);
-        border-bottom: 1px solid var(--portal-border);
-        padding-bottom: 8px;
-        margin-bottom: 14px;
-    }
-    .access-perm-tile {
-        background: var(--portal-surface-subtle);
-        border: 1px solid var(--portal-border);
-        border-radius: 10px;
-        padding: 10px 12px;
-        height: 100%;
-    }
-</style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/contracts.css' %}"/>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
+<div class="container-fluid px-0 contracts-page">
     <!-- Hero-баннер -->
     <div class="portal-hero-banner mb-3">
         <div class="portal-hero-inner p-3 p-md-4">

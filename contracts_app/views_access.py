@@ -189,7 +189,9 @@ class TypeContractSyncExistingView(ContractAccessMixin, View):
         if not tc.default_access_id:
             messages.warning(request, f'Для типа «{tc.type_contract}» не задан уровень доступа по умолчанию.')
             return redirect(f"{reverse('contracts_app:access_list')}?tab=types")
-        updated = Contract.objects.filter(type_of_contract_id=tc.pk).update(access_id=tc.default_access_id)
+        updated = Contract.objects.filter(
+            Q(type_of_contract_id=tc.pk) | Q(parent_category__type_of_contract_id=tc.pk)
+        ).update(access_id=tc.default_access_id)
         logger.info(
             f'{request.user} применил уровень «{tc.default_access}» к {updated} договорам типа «{tc.type_contract}»'
         )
