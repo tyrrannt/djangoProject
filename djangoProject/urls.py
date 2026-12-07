@@ -15,6 +15,7 @@ from django.views.generic import RedirectView, TemplateView
 import library_app.views as library_views
 import administration_app.views as administration_views
 from customers_app import views_org_structure
+from djangoProject.protected_media import protected_media_view
 
 handler400 = library_views.show_400
 handler403 = library_views.show_403
@@ -67,6 +68,7 @@ urlpatterns = [
     path('mail/', include('mailbox_app.urls')),
     path('testing/', include('testing_app.urls')),
     path('ckeditor5/', include('django_ckeditor_5.urls'), name="ck_editor_5_upload_file"),
+    path('media/<path:path>', protected_media_view, name='protected_media'),
 ]
 
 # Нативное мобильное REST API и Swagger UI подключаются только при ENABLE_MOBILE_API=True
@@ -86,4 +88,3 @@ if settings.DEBUG:
     urlpatterns += [
         path('__debug__/', include('debug_toolbar.urls')),
     ]
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

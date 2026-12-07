@@ -1,6 +1,8 @@
 import datetime
+import os
+import tempfile
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from administration_app.models import PortalProperty
@@ -306,3 +308,108 @@ class ContractAccessSystemTests(TestCase):
         child.refresh_from_db()
         self.assertEqual(self.c_public.access_id, self.lvl_full.pk)
         self.assertEqual(child.access_id, self.lvl_full.pk)
+
+
+class ProtectedMediaTests(TestCase):
+    """Тесты защиты /media/ (аутентификация + права на файлы договоров + X-Accel-Redirect)."""
+
+    def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp_dir.cleanup)
+
+        self.lvl_full = AccessLevel.objects.create(level=1, name='Полный доступ')
+        self.lvl_public = AccessLevel.objects.create(level=5, name='Общий доступ')
+        self.type_common = TypeContract.objects.create(type_contract='Прочее', default_access=self.lvl_public)
+        self.doc_type = TypeDocuments.objects.create(type_document='Договор', short_name='ДОГ', file_name_prefix='DOG')
+        self.ca = Counteragent.objects.create(short_name='ООО Тест', full_name='ООО Тест', inn='7700000001')
+
+        self.user_no_access = DataBaseUser.objects.create_user(
+            username='media_noacc',
+            password='pw',
+            first_name='Без',
+            last_name='Доступа',
+            user_access=self.lvl_public,
+        )
+        self.user_allowed = DataBaseUser.objects.create_user(
+            username='media_allowed',
+            password='pw',
+            first_name='С',
+            last_name='Доступом',
+            user_access=self.lvl_full,
+        )
+        ContractUserAccess.objects.create(
+            user=self.user_allowed,
+            is_active=True,
+            access_scope=ContractUserAccess.SCOPE_BY_LEVEL,
+            max_access_level=self.lvl_full,
+            can_view=True,
+        )
+
+        # Создаём тестовый файл договора и обычный файл в MEDIA_ROOT
+        contracts_dir = os.path.join(self.tmp_dir.name, 'contracts', '7700000001')
+        os.makedirs(contracts_dir, exist_ok=True)
+        self.contract_rel = 'contracts/7700000001/secret_договор.pdf'
+        with open(os.path.join(self.tmp_dir.name, 'contracts', '7700000001', 'secret_договор.pdf'), 'wb') as f:
+            f.write(b'%PDF-1.4 test')
+
+        other_dir = os.path.join(self.tmp_dir.name, 'hr')
+        os.makedirs(other_dir, exist_ok=True)
+        self.other_rel = 'hr/doc.txt'
+        with open(os.path.join(other_dir, 'doc.txt'), 'wb') as f:
+            f.write(b'hello')
+
+        self.contract = Contract.objects.create(
+            contract_counteragent=self.ca,
+            contract_number='SEC-1',
+            date_conclusion=datetime.date(2026, 3, 1),
+            subject_contract='Секретный договор',
+            type_of_contract=self.type_common,
+            type_of_document=self.doc_type,
+            access=self.lvl_full,
+            allowed_placed=True,
+            doc_file=self.contract_rel,
+        )
+
+    def test_anonymous_blocked_for_all_media(self):
+        with override_settings(MEDIA_ROOT=self.tmp_dir.name):
+            r_pdf = self.client.get(f'/media/{self.contract_rel}')
+            self.assertEqual(r_pdf.status_code, 403)
+
+            r_nav = self.client.get(f'/media/{self.contract_rel}', HTTP_ACCEPT='text/html')
+            self.assertEqual(r_nav.status_code, 302)
+
+            r_other = self.client.get(f'/media/{self.other_rel}')
+            self.assertEqual(r_other.status_code, 403)
+
+    def test_authenticated_user_without_contract_access_gets_403(self):
+        with override_settings(MEDIA_ROOT=self.tmp_dir.name):
+            self.client.force_login(self.user_no_access)
+            r_pdf = self.client.get(f'/media/{self.contract_rel}')
+            self.assertEqual(r_pdf.status_code, 403)
+
+            # Обычные файлы в /media/ доступны авторизованному пользователю
+            r_other = self.client.get(f'/media/{self.other_rel}')
+            self.assertEqual(r_other.status_code, 200)
+            r_other.close()
+
+    def test_allowed_user_gets_file_or_x_accel_redirect(self):
+        with override_settings(MEDIA_ROOT=self.tmp_dir.name, USE_X_ACCEL_REDIRECT=True):
+            self.client.force_login(self.user_allowed)
+            resp = self.client.get(f'/media/{self.contract_rel}')
+            self.assertEqual(resp.status_code, 200)
+            self.assertIn('X-Accel-Redirect', resp.headers)
+            self.assertTrue(resp.headers['X-Accel-Redirect'].startswith('/protected_media/contracts/7700000001/'))
+            self.assertEqual(resp.headers.get('Cache-Control'), 'private, no-store')
+            self.assertEqual(resp.headers.get('X-Content-Type-Options'), 'nosniff')
+
+        with override_settings(MEDIA_ROOT=self.tmp_dir.name, USE_X_ACCEL_REDIRECT=False):
+            self.client.force_login(self.user_allowed)
+            resp_local = self.client.get(f'/media/{self.contract_rel}')
+            self.assertEqual(resp_local.status_code, 200)
+            resp_local.close()
+
+    def test_path_traversal_blocked(self):
+        with override_settings(MEDIA_ROOT=self.tmp_dir.name):
+            self.client.force_login(self.user_allowed)
+            resp = self.client.get('/media/contracts/../../settings.py')
+            self.assertIn(resp.status_code, (403, 404))

@@ -227,6 +227,8 @@ STATICFILES_DIRS = [
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = pathlib.Path.joinpath(BASE_DIR, "media")
+USE_X_ACCEL_REDIRECT = config("USE_X_ACCEL_REDIRECT", default=not DEBUG, cast=bool)
+PROTECTED_MEDIA_PREFIX = "/protected_media/"
 
 # Флаг включения нативного мобильного REST API (Android/iOS, Swagger, JWT).
 # По умолчанию отключён, так как портал переведён на PWA.

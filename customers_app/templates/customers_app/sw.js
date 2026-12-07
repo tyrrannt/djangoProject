@@ -57,8 +57,12 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 3. WebSocket (/ws/, /wss/) и SSE не перехватываем
-    if (url.pathname.startsWith('/ws/') || url.pathname.startsWith('/wss/')) {
+    // 3. WebSocket (/ws/, /wss/), SSE и защищённые медиа-файлы (/media/) не перехватываем
+    if (
+        url.pathname.startsWith('/ws/') ||
+        url.pathname.startsWith('/wss/') ||
+        url.pathname.startsWith('/media/')
+    ) {
         return;
     }
 
