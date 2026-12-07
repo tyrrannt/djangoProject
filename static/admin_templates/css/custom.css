@@ -984,13 +984,13 @@ ul.nav-main > li > ul.nav-children > li > ul.nav-children > li > ul.nav-children
 }
 
 /* Поля фильтрации колонок в шапке таблиц DataTable (Column Search Inputs) */
-#datatable-ecommerce-list thead input,
-.dataTables_wrapper thead input,
-.dataTables_wrapper thead th input,
-table.dataTable thead input,
-table.dataTable thead th input,
-.table thead input,
-thead input {
+#datatable-ecommerce-list thead input:not([type="checkbox"]):not([type="radio"]),
+.dataTables_wrapper thead input:not([type="checkbox"]):not([type="radio"]),
+.dataTables_wrapper thead th input:not([type="checkbox"]):not([type="radio"]),
+table.dataTable thead input:not([type="checkbox"]):not([type="radio"]),
+table.dataTable thead th input:not([type="checkbox"]):not([type="radio"]),
+.table thead input:not([type="checkbox"]):not([type="radio"]),
+thead input:not([type="checkbox"]):not([type="radio"]) {
     width: 100% !important;
     min-width: 60px !important;
     height: 32px !important;
@@ -1007,13 +1007,13 @@ thead input {
     transition: var(--transition-fast) !important;
 }
 
-#datatable-ecommerce-list thead input:focus,
-.dataTables_wrapper thead input:focus,
-.dataTables_wrapper thead th input:focus,
-table.dataTable thead input:focus,
-table.dataTable thead th input:focus,
-.table thead input:focus,
-thead input:focus {
+#datatable-ecommerce-list thead input:not([type="checkbox"]):not([type="radio"]):focus,
+.dataTables_wrapper thead input:not([type="checkbox"]):not([type="radio"]):focus,
+.dataTables_wrapper thead th input:not([type="checkbox"]):not([type="radio"]):focus,
+table.dataTable thead input:not([type="checkbox"]):not([type="radio"]):focus,
+table.dataTable thead th input:not([type="checkbox"]):not([type="radio"]):focus,
+.table thead input:not([type="checkbox"]):not([type="radio"]):focus,
+thead input:not([type="checkbox"]):not([type="radio"]):focus {
     border-color: var(--barkol-accent) !important;
     box-shadow: 0 0 0 2px var(--barkol-accent-glow) !important;
     outline: none !important;

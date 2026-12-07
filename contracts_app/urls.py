@@ -1,6 +1,16 @@
 from django.urls import path
 from . import views
 from .views import contract_report_view, export_contracts_excel
+from .views_access import (
+    ContractAccessCreateView,
+    ContractAccessDeleteView,
+    ContractAccessListView,
+    ContractAccessToggleView,
+    ContractAccessUpdateView,
+    CounteragentAutocompleteView,
+    TypeContractAccessBulkSaveView,
+    TypeContractSyncExistingView,
+)
 
 app_name = 'contracts_app'
 
@@ -36,5 +46,15 @@ urlpatterns = [
     path('check/add-counteragent/', views.counteragent_add_from_dadata, name='counteragent_add_from_dadata'),
     path("report/", contract_report_view, name="contract_report"),
     path("report/export/", export_contracts_excel, name="export_contracts_excel"),
+
+    # Настройка персонального доступа к договорам (раздел Настройки)
+    path("access/", ContractAccessListView.as_view(), name="access_list"),
+    path("access/add/", ContractAccessCreateView.as_view(), name="access_add"),
+    path("access/<int:pk>/edit/", ContractAccessUpdateView.as_view(), name="access_edit"),
+    path("access/<int:pk>/toggle/", ContractAccessToggleView.as_view(), name="access_toggle"),
+    path("access/<int:pk>/delete/", ContractAccessDeleteView.as_view(), name="access_delete"),
+    path("access/types/save/", TypeContractAccessBulkSaveView.as_view(), name="access_types_save"),
+    path("access/types/<int:pk>/sync/", TypeContractSyncExistingView.as_view(), name="access_type_sync"),
+    path("access/api/counteragents/", CounteragentAutocompleteView.as_view(), name="access_counteragents_api"),
 
 ]

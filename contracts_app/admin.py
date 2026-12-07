@@ -9,6 +9,7 @@ from contracts_app.models import (
     TypeContract,
     Estate,
     Contract,
+    ContractUserAccess,
     Posts,
     TypeDocuments,
     CompanyProperty,
@@ -18,8 +19,30 @@ from contracts_app.models import (
 @admin.register(TypeContract)
 class TypeContractAdmin(ModelAdmin):
     """Администрирование типов договоров."""
-    list_display = ("pk", "type_contract")
+    list_display = ("pk", "type_contract", "default_access")
+    list_select_related = ("default_access",)
     search_fields = ("type_contract",)
+    compressed_fields = True
+    warn_unsaved_form = True
+
+
+@admin.register(ContractUserAccess)
+class ContractUserAccessAdmin(ModelAdmin):
+    """Администрирование персонального доступа сотрудников к договорам."""
+    list_display = (
+        "user",
+        "is_active",
+        "access_scope",
+        "max_access_level",
+        "can_view",
+        "can_add",
+        "can_edit",
+        "can_delete",
+        "can_report",
+    )
+    list_filter = ("is_active", "access_scope", "max_access_level", "can_edit", "can_delete")
+    search_fields = ("user__last_name", "user__first_name", "user__username", "comment")
+    filter_horizontal = ("allowed_types", "denied_types", "allowed_counteragents", "denied_counteragents")
     compressed_fields = True
     warn_unsaved_form = True
 

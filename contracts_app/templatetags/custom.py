@@ -636,6 +636,36 @@ def can_edit_target_status(user, target_employee) -> bool:
         return False
 
 
+@register.filter(name="can_view_contracts")
+def can_view_contracts_filter(user) -> bool:
+    """Проверяет, имеет ли пользователь доступ к просмотру договоров."""
+    try:
+        from contracts_app.services.access import ContractAccessService
+        return ContractAccessService.can_view_contracts(user)
+    except Exception:
+        return bool(user and getattr(user, 'is_superuser', False))
+
+
+@register.filter(name="can_add_contracts")
+def can_add_contracts_filter(user) -> bool:
+    """Проверяет, имеет ли пользователь право создавать договоры."""
+    try:
+        from contracts_app.services.access import ContractAccessService
+        return ContractAccessService.can_add_contract(user)
+    except Exception:
+        return bool(user and getattr(user, 'is_superuser', False))
+
+
+@register.filter(name="can_report_contracts")
+def can_report_contracts_filter(user) -> bool:
+    """Проверяет, имеет ли пользователь доступ к отчётам по договорам."""
+    try:
+        from contracts_app.services.access import ContractAccessService
+        return ContractAccessService.can_view_reports(user)
+    except Exception:
+        return bool(user and getattr(user, 'is_superuser', False))
+
+
 register.filter("has_group", has_group)
 register.filter("multiply", multiply)
 register.filter("empty_item", empty_item)

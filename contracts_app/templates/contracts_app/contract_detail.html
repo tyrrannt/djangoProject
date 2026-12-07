@@ -344,17 +344,19 @@
 
     <!-- Нижняя панель действий -->
     <div class="action-bar-responsive">
-        {% if not_parent %}
+        {% if not_parent and contract_perms.can_add %}
             <a href="{% url 'contracts_app:create' %}?parent={{ object.pk }}" class="btn btn-outline-info btn-touch" aria-label="Добавить документ" title="Добавить документ">
                 <i class="bx bx-file-blank"></i>
                 <span class="d-none d-md-inline ms-1">Добавить документ</span>
             </a>
         {% endif %}
 
-        <a href="{% url 'contracts_app:update' object.pk %}" class="btn btn-outline-success btn-touch" aria-label="Изменить документ" title="Изменить документ">
-            <i class="bx bx-edit"></i>
-            <span class="d-none d-md-inline ms-1">Изменить</span>
-        </a>
+        {% if contract_perms.can_edit %}
+            <a href="{% url 'contracts_app:update' object.pk %}" class="btn btn-outline-success btn-touch" aria-label="Изменить документ" title="Изменить документ">
+                <i class="bx bx-edit"></i>
+                <span class="d-none d-md-inline ms-1">Изменить</span>
+            </a>
+        {% endif %}
 
         {% if object.doc_file %}
             <button type="button" onclick="printPDF()" class="btn btn-outline-secondary btn-touch" aria-label="Распечатать PDF" title="Распечатать">
@@ -374,6 +376,9 @@
                 <i class="bx bx-shield"></i>
                 <span class="d-none d-md-inline ms-1">Реестр админа</span>
             </a>
+        {% endif %}
+
+        {% if contract_perms.can_delete %}
             <a href="{% url 'contracts_app:delete' object.pk %}" class="btn btn-outline-danger btn-touch ms-auto" aria-label="Удалить договор" title="Удалить">
                 <i class="bx bx-trash"></i>
                 <span class="d-none d-md-inline ms-1">Удалить</span>

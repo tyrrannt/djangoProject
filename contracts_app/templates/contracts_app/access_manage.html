@@ -1,0 +1,459 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+{% load custom %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block custom_css %}
+<style>
+    .access-kpi-card {
+        background: var(--portal-surface);
+        border: 1px solid var(--portal-border);
+        border-radius: var(--portal-radius-md, 14px);
+        box-shadow: var(--portal-shadow-panel);
+        padding: 14px 16px;
+        height: 100%;
+    }
+    .access-kpi-value {
+        font-size: 1.45rem;
+        font-weight: 700;
+        color: var(--portal-text);
+        line-height: 1.1;
+    }
+    .access-kpi-label {
+        font-size: 0.78rem;
+        color: var(--portal-text-muted);
+        margin-top: 4px;
+    }
+    .access-sticky-wrap {
+        max-height: calc(100vh - 340px);
+        min-height: 260px;
+        overflow: auto;
+    }
+    .access-sticky-wrap thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: var(--portal-surface-subtle) !important;
+        color: var(--portal-text);
+        border-bottom: 1px solid var(--portal-border);
+        white-space: nowrap;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+    .access-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-size: 0.74rem;
+        font-weight: 500;
+        border: 1px solid var(--portal-border);
+        background: var(--portal-surface-subtle);
+        color: var(--portal-text);
+    }
+    .access-chip-allow {
+        background: rgba(25, 135, 84, 0.12);
+        border-color: rgba(25, 135, 84, 0.35);
+        color: #198754;
+    }
+    [data-bs-theme="dark"] .access-chip-allow {
+        color: #4ade80;
+    }
+    .access-chip-deny {
+        background: rgba(220, 53, 69, 0.12);
+        border-color: rgba(220, 53, 69, 0.35);
+        color: #dc3545;
+    }
+    [data-bs-theme="dark"] .access-chip-deny {
+        color: #f87171;
+    }
+    .access-perm-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 600;
+    }
+    .access-mobile-card {
+        background: var(--portal-surface);
+        border: 1px solid var(--portal-border);
+        border-radius: 12px;
+        padding: 14px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Hero-баннер настроек доступа -->
+    <div class="portal-hero-banner mb-3">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-lock-alt me-2"></i>Настройка доступа к договорам
+                    </h3>
+                    <div class="text-white-50">
+                        Персональные права сотрудников и уровни доступа по умолчанию для типов договоров
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'contracts_app:access_add' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-user-plus me-1"></i>Добавить сотрудника
+                    </a>
+                    <a href="{% url 'contracts_app:index' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-list-ul me-1"></i>К реестру договоров
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI-метрики -->
+    <div class="row g-2 g-md-3 mb-3">
+        <div class="col-6 col-lg-3">
+            <div class="access-kpi-card">
+                <div class="access-kpi-value">{{ stats.total_profiles }}</div>
+                <div class="access-kpi-label">Всего профилей доступа</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="access-kpi-card">
+                <div class="access-kpi-value text-success">{{ stats.active_profiles }}</div>
+                <div class="access-kpi-label">Активных сотрудников</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="access-kpi-card">
+                <div class="access-kpi-value text-primary">{{ stats.edit_profiles }}</div>
+                <div class="access-kpi-label">С правом редактирования</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="access-kpi-card">
+                <div class="access-kpi-value text-danger">{{ stats.delete_profiles }}</div>
+                <div class="access-kpi-label">С правом удаления (+ суперадмины)</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Вкладки: Сотрудники / Уровни по типам договоров -->
+    <ul class="nav nav-tabs mb-3" id="contractAccessTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link {% if request.GET.tab != 'types' %}active fw-semibold{% endif %}"
+                    id="tab-users-btn" data-bs-toggle="tab" data-bs-target="#tab-users"
+                    type="button" role="tab" aria-controls="tab-users"
+                    aria-selected="{% if request.GET.tab != 'types' %}true{% else %}false{% endif %}">
+                <i class="bx bx-group me-1"></i>Сотрудники ({{ stats.total_profiles }})
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link {% if request.GET.tab == 'types' %}active fw-semibold{% endif %}"
+                    id="tab-types-btn" data-bs-toggle="tab" data-bs-target="#tab-types"
+                    type="button" role="tab" aria-controls="tab-types"
+                    aria-selected="{% if request.GET.tab == 'types' %}true{% else %}false{% endif %}">
+                <i class="bx bx-folder me-1"></i>Уровни по типам договоров ({{ type_contracts|length }})
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- Вкладка 1: Персональные права сотрудников -->
+        <div class="tab-pane fade {% if request.GET.tab != 'types' %}show active{% endif %}" id="tab-users" role="tabpanel" aria-labelledby="tab-users-btn">
+            <div class="portal-panel p-3 mb-3">
+                <form method="get" class="row g-2 align-items-center mb-3">
+                    <div class="col-12 col-md-6 col-lg-5">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text"><i class="bx bx-search"></i></span>
+                            <input type="text" name="q" value="{{ search_query }}" class="form-control"
+                                   placeholder="Поиск по ФИО, логину или примечанию...">
+                            {% if search_query %}
+                                <a href="{% url 'contracts_app:access_list' %}" class="btn btn-outline-secondary" title="Сбросить">
+                                    <i class="bx bx-x"></i>
+                                </a>
+                            {% endif %}
+                            <button type="submit" class="btn btn-primary px-3">Найти</button>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6 col-lg-7 text-md-end">
+                        <small class="text-muted">
+                            <i class="bx bx-info-circle me-1"></i>
+                            Суперпользователи всегда имеют полный доступ. Сотрудники без записи в таблице раздел договоров не видят.
+                        </small>
+                    </div>
+                </form>
+
+                <!-- Десктопная таблица -->
+                <div class="d-none d-lg-block access-sticky-wrap border rounded-3">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Сотрудник</th>
+                                <th>Режим видимости</th>
+                                <th>Типы и контрагенты</th>
+                                <th>Операции</th>
+                                <th class="text-center">Статус</th>
+                                <th class="text-end">Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for p in access_profiles %}
+                                <tr class="{% if not p.is_active %}opacity-75{% endif %}">
+                                    <td>
+                                        <div class="fw-semibold text-body">{{ p.user|FIO_format }}</div>
+                                        <div class="small text-muted">{{ p.user.user_work_profile.job.name|default:"Должность не указана" }}</div>
+                                        {% if p.comment %}
+                                            <div class="small text-primary mt-1">{{ p.comment }}</div>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if p.access_scope == 'all' %}
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle">Полный доступ (все)</span>
+                                        {% elif p.access_scope == 'only_selected' %}
+                                            <span class="badge bg-info-subtle text-info border border-info-subtle">Только выбранные</span>
+                                        {% else %}
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                                {% if p.max_access_level %}До уровня: {{ p.max_access_level.name }}{% else %}Общий доступ{% endif %}
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td style="max-width: 340px;">
+                                        <div class="d-flex flex-wrap gap-1">
+                                            {% for t in p.allowed_types.all %}
+                                                <span class="access-chip access-chip-allow"><i class="bx bx-check"></i>Тип: {{ t.type_contract }}</span>
+                                            {% endfor %}
+                                            {% for ca in p.allowed_counteragents.all %}
+                                                <span class="access-chip access-chip-allow"><i class="bx bx-check"></i>{{ ca.short_name|default:ca.full_name }}</span>
+                                            {% endfor %}
+                                            {% for t in p.denied_types.all %}
+                                                <span class="access-chip access-chip-deny"><i class="bx bx-block"></i>Тип: {{ t.type_contract }}</span>
+                                            {% endfor %}
+                                            {% for ca in p.denied_counteragents.all %}
+                                                <span class="access-chip access-chip-deny"><i class="bx bx-block"></i>{{ ca.short_name|default:ca.full_name }}</span>
+                                            {% endfor %}
+                                            {% if not p.allowed_types.all and not p.allowed_counteragents.all and not p.denied_types.all and not p.denied_counteragents.all %}
+                                                <span class="text-muted small">Без точечных исключений</span>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            {% if p.can_view %}<span class="access-perm-pill bg-secondary-subtle text-body border">Просмотр</span>{% endif %}
+                                            {% if p.can_add %}<span class="access-perm-pill bg-info-subtle text-info border border-info-subtle">Создание</span>{% endif %}
+                                            {% if p.can_edit %}<span class="access-perm-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle">Изменение</span>{% endif %}
+                                            {% if p.can_delete %}<span class="access-perm-pill bg-danger-subtle text-danger border border-danger-subtle">Удаление</span>{% endif %}
+                                            {% if p.can_report %}<span class="access-perm-pill bg-primary-subtle text-primary border border-primary-subtle">Отчёты</span>{% endif %}
+                                            {% if p.can_view_unpublished %}<span class="access-perm-pill bg-dark-subtle text-body border">Черновики</span>{% endif %}
+                                        </div>
+                                    </td>
+                                    <td class="text-center">
+                                        <form method="post" action="{% url 'contracts_app:access_toggle' p.pk %}" class="d-inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm {% if p.is_active %}btn-outline-success{% else %}btn-outline-secondary{% endif %}" title="Включить/приостановить доступ">
+                                                {% if p.is_active %}Активен{% else %}Выкл{% endif %}
+                                            </button>
+                                        </form>
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        <a href="{% url 'contracts_app:access_edit' p.pk %}" class="btn btn-sm btn-outline-primary" title="Настроить права">
+                                            <i class="bx bx-edit"></i>
+                                        </a>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-danger btn-delete-access-profile"
+                                                data-delete-url="{% url 'contracts_app:access_delete' p.pk %}"
+                                                data-user-label="{{ p.user|FIO_format }}"
+                                                title="Удалить доступ">
+                                            <i class="bx bx-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="6" class="text-center py-4 text-muted">
+                                        Список настроенных сотрудников пуст. Нажмите «Добавить сотрудника», чтобы выдать персональные права.
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Мобильные карточки (< lg) -->
+                <div class="d-lg-none d-flex flex-column gap-2">
+                    {% for p in access_profiles %}
+                        <div class="access-mobile-card">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <div>
+                                    <div class="fw-bold text-body">{{ p.user|FIO_format }}</div>
+                                    <div class="small text-muted">{{ p.user.user_work_profile.job.name|default:"Должность не указана" }}</div>
+                                </div>
+                                <span class="badge {% if p.is_active %}bg-success{% else %}bg-secondary{% endif %}">
+                                    {% if p.is_active %}Активен{% else %}Выкл{% endif %}
+                                </span>
+                            </div>
+                            <div class="mb-2">
+                                {% if p.access_scope == 'all' %}
+                                    <span class="badge bg-success-subtle text-success border">Полный доступ (все)</span>
+                                {% elif p.access_scope == 'only_selected' %}
+                                    <span class="badge bg-info-subtle text-info border">Только выбранные</span>
+                                {% else %}
+                                    <span class="badge bg-primary-subtle text-primary border">
+                                        {% if p.max_access_level %}До уровня: {{ p.max_access_level.name }}{% else %}Общий доступ{% endif %}
+                                    </span>
+                                {% endif %}
+                            </div>
+                            <div class="d-flex flex-wrap gap-1 mb-2">
+                                {% if p.can_view %}<span class="access-perm-pill bg-secondary-subtle text-body border">Просмотр</span>{% endif %}
+                                {% if p.can_add %}<span class="access-perm-pill bg-info-subtle text-info border">Создание</span>{% endif %}
+                                {% if p.can_edit %}<span class="access-perm-pill bg-warning-subtle text-warning-emphasis border">Изменение</span>{% endif %}
+                                {% if p.can_delete %}<span class="access-perm-pill bg-danger-subtle text-danger border">Удаление</span>{% endif %}
+                                {% if p.can_report %}<span class="access-perm-pill bg-primary-subtle text-primary border">Отчёты</span>{% endif %}
+                            </div>
+                            <div class="d-flex gap-2 pt-2 border-top">
+                                <a href="{% url 'contracts_app:access_edit' p.pk %}" class="btn btn-sm btn-outline-primary flex-grow-1">
+                                    <i class="bx bx-edit me-1"></i>Настроить
+                                </a>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger btn-delete-access-profile"
+                                        data-delete-url="{% url 'contracts_app:access_delete' p.pk %}"
+                                        data-user-label="{{ p.user|FIO_format }}">
+                                    <i class="bx bx-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    {% empty %}
+                        <div class="text-center py-4 text-muted">Список пуст</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Вкладка 2: Уровень доступа по умолчанию для типов договоров -->
+        <div class="tab-pane fade {% if request.GET.tab == 'types' %}show active{% endif %}" id="tab-types" role="tabpanel" aria-labelledby="tab-types-btn">
+            <div class="portal-panel p-3 mb-3">
+                <form method="post" action="{% url 'contracts_app:access_types_save' %}" id="bulkTypeAccessForm">
+                    {% csrf_token %}
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                        <div class="small text-muted">
+                            При создании нового договора выбор «Типа договора» автоматически подставит указанный здесь уровень доступа.
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm px-3">
+                            <i class="bx bx-save me-1"></i>Сохранить уровни по типам
+                        </button>
+                    </div>
+
+                    <div class="access-sticky-wrap border rounded-3">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Тип договора</th>
+                                    <th class="text-center">Договоров в базе</th>
+                                    <th style="min-width: 240px;">Уровень доступа по умолчанию</th>
+                                    <th class="text-end">Синхронизация</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for tc in type_contracts %}
+                                    <tr>
+                                        <td class="fw-semibold text-body">{{ tc.type_contract }}</td>
+                                        <td class="text-center">
+                                            <span class="badge bg-secondary-subtle text-body border">{{ tc.contracts_count }}</span>
+                                        </td>
+                                        <td>
+                                            <select name="type_access_{{ tc.pk }}" class="form-select form-select-sm">
+                                                <option value="">— Не выбран —</option>
+                                                {% for lvl in access_levels %}
+                                                    <option value="{{ lvl.pk }}" {% if tc.default_access_id == lvl.pk %}selected{% endif %}>
+                                                        {{ lvl.name }} (уровень {{ lvl.level }})
+                                                    </option>
+                                                {% endfor %}
+                                            </select>
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            {% if tc.default_access_id %}
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-secondary btn-sync-type-contracts"
+                                                        data-sync-url="{% url 'contracts_app:access_type_sync' tc.pk %}"
+                                                        data-type-name="{{ tc.type_contract }}"
+                                                        data-level-name="{{ tc.default_access.name }}"
+                                                        data-count="{{ tc.contracts_count }}">
+                                                    <i class="bx bx-sync me-1"></i>Применить ко всем ({{ tc.contracts_count }})
+                                                </button>
+                                            {% else %}
+                                                <span class="text-muted small">Сначала выберите и сохраните уровень</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно подтверждения удаления/массового применения -->
+<div class="modal fade" id="contractAccessConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="contractAccessModalTitle">Подтверждение</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body" id="contractAccessModalBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                <form method="post" id="contractAccessModalForm">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger btn-sm" id="contractAccessModalConfirmBtn">Подтвердить</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block custom_script %}
+<script>
+'use strict';
+
+document.addEventListener('DOMContentLoaded', function () {
+    const modalEl = document.getElementById('contractAccessConfirmModal');
+    if (!modalEl || typeof bootstrap === 'undefined') return;
+    const modal = new bootstrap.Modal(modalEl);
+    const titleEl = document.getElementById('contractAccessModalTitle');
+    const bodyEl = document.getElementById('contractAccessModalBody');
+    const formEl = document.getElementById('contractAccessModalForm');
+    const btnEl = document.getElementById('contractAccessModalConfirmBtn');
+
+    document.querySelectorAll('.btn-delete-access-profile').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            titleEl.textContent = 'Удалить доступ к договорам';
+            bodyEl.textContent = 'Удалить персональные настройки доступа для сотрудника ' + (btn.dataset.userLabel || '') + '? Сотрудник сразу потеряет доступ к разделу договоров.';
+            formEl.action = btn.dataset.deleteUrl;
+            btnEl.className = 'btn btn-danger btn-sm';
+            btnEl.textContent = 'Удалить';
+            modal.show();
+        });
+    });
+
+    document.querySelectorAll('.btn-sync-type-contracts').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            titleEl.textContent = 'Применить уровень ко всем договорам типа';
+            bodyEl.textContent = 'Перезаписать уровень доступа на «' + btn.dataset.levelName + '» для всех существующих договоров типа «' + btn.dataset.typeName + '» (' + btn.dataset.count + ' шт.)?';
+            formEl.action = btn.dataset.syncUrl;
+            btnEl.className = 'btn btn-primary btn-sm';
+            btnEl.textContent = 'Применить';
+            modal.show();
+        });
+    });
+});
+</script>
+{% endblock %}

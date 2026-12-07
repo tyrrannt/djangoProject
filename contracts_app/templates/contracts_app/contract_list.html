@@ -72,15 +72,24 @@
                     </div>
                 </div>
                 <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
-                    <a href="{% url 'contracts_app:create' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2" aria-label="Добавить договор" title="Добавить">
-                        <i class="bx bx-plus me-1"></i>Добавить договор
-                    </a>
-                    <a href="{% url 'contracts_app:contract_report' %}" class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="Отчёт по договорам" title="Отчёт">
-                        <i class="bx bx-bar-chart-alt-2 me-1"></i>Отчёт
-                    </a>
+                    {% if contract_perms.can_add %}
+                        <a href="{% url 'contracts_app:create' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2" aria-label="Добавить договор" title="Добавить">
+                            <i class="bx bx-plus me-1"></i>Добавить договор
+                        </a>
+                    {% endif %}
+                    {% if contract_perms.can_report %}
+                        <a href="{% url 'contracts_app:contract_report' %}" class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="Отчёт по договорам" title="Отчёт">
+                            <i class="bx bx-bar-chart-alt-2 me-1"></i>Отчёт
+                        </a>
+                    {% endif %}
                     <a href="{% url 'contracts_app:search' %}" class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="Расширенный поиск" title="Поиск">
                         <i class="bx bx-search-alt me-1"></i>Поиск
                     </a>
+                    {% if contract_perms.can_manage_access %}
+                        <a href="{% url 'contracts_app:access_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2" aria-label="Настройка доступа к договорам" title="Настройка доступа">
+                            <i class="bx bx-lock-alt me-1"></i>Доступ
+                        </a>
+                    {% endif %}
                 </div>
             </div>
         </div>

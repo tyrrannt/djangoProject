@@ -30,6 +30,7 @@ def breadcrumbs(request):
         'profile': _('Профиль'),
         'settings': _('Настройки'),
         'contracts': _('Договора'),
+        'access': _('Доступ к договорам'),
         'blank': _('Бланки'),
         'guidance_documents': _('Руководящие документы'),
         'medical': _('Медицинские направления'),

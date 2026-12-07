@@ -82,7 +82,15 @@ class TypeContract(models.Model):
         ordering = ['type_contract']
 
     type_contract = models.CharField(verbose_name='Тип договора', max_length=50)
-    authorized_person = models.ManyToManyField(DataBaseUser, verbose_name='Авторизованное лицо')
+    default_access = models.ForeignKey(
+        AccessLevel,
+        verbose_name='Уровень доступа по умолчанию',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        help_text='Автоматически подставляется при создании договора этого типа',
+    )
+    authorized_person = models.ManyToManyField(DataBaseUser, verbose_name='Авторизованное лицо', blank=True)
 
     def __str__(self):
         return f'{self.type_contract}'
@@ -91,6 +99,7 @@ class TypeContract(models.Model):
         return {
             'pk': self.pk,
             'type_contract': self.type_contract,
+            'default_access': self.default_access.name if self.default_access else '—',
             'authorized_person': [str(u) for u in self.authorized_person.all()],
         }
 
@@ -347,3 +356,86 @@ class Posts(models.Model):
     post_description = models.TextField(verbose_name='Текст заметки', blank=True)
     responsible_person = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name='Ответственное лицо',
                                            on_delete=models.SET_NULL, null=True)
+
+
+class ContractUserAccess(models.Model):
+    """Персональная матрица прав доступа сотрудника к разделу договоров."""
+
+    SCOPE_ALL = 'all'
+    SCOPE_BY_LEVEL = 'by_level'
+    SCOPE_ONLY_SELECTED = 'only_selected'
+
+    SCOPE_CHOICES = [
+        (SCOPE_ALL, 'Полный доступ (все договоры)'),
+        (SCOPE_BY_LEVEL, 'По уровню доступа (+ исключения и расширения)'),
+        (SCOPE_ONLY_SELECTED, 'Только выбранные типы и/или контрагенты'),
+    ]
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        verbose_name='Сотрудник',
+        on_delete=models.CASCADE,
+        related_name='contract_access',
+    )
+    is_active = models.BooleanField(verbose_name='Доступ активен', default=True)
+    access_scope = models.CharField(
+        verbose_name='Режим доступа',
+        max_length=20,
+        choices=SCOPE_CHOICES,
+        default=SCOPE_BY_LEVEL,
+    )
+    max_access_level = models.ForeignKey(
+        AccessLevel,
+        verbose_name='Максимальный уровень доступа',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+    )
+    allowed_types = models.ManyToManyField(
+        TypeContract,
+        verbose_name='Разрешённые типы договоров',
+        blank=True,
+        related_name='allowed_user_accesses',
+    )
+    allowed_counteragents = models.ManyToManyField(
+        Counteragent,
+        verbose_name='Разрешённые контрагенты',
+        blank=True,
+        related_name='allowed_contract_accesses',
+    )
+    denied_types = models.ManyToManyField(
+        TypeContract,
+        verbose_name='Запрещённые типы договоров',
+        blank=True,
+        related_name='denied_user_accesses',
+    )
+    denied_counteragents = models.ManyToManyField(
+        Counteragent,
+        verbose_name='Запрещённые контрагенты',
+        blank=True,
+        related_name='denied_contract_accesses',
+    )
+    can_view = models.BooleanField(verbose_name='Просмотр договоров', default=True)
+    can_add = models.BooleanField(verbose_name='Создание договоров', default=False)
+    can_edit = models.BooleanField(verbose_name='Редактирование договоров', default=False)
+    can_delete = models.BooleanField(verbose_name='Удаление договоров', default=False)
+    can_view_unpublished = models.BooleanField(verbose_name='Просмотр неопубликованных', default=False)
+    can_report = models.BooleanField(verbose_name='Отчёты и экспорт Excel', default=False)
+    comment = models.CharField(verbose_name='Примечание', max_length=255, blank=True, default='')
+    updated_at = models.DateTimeField(verbose_name='Обновлено', auto_now=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name='Кем обновлено',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='updated_contract_accesses',
+    )
+
+    class Meta:
+        verbose_name = 'Доступ к договорам'
+        verbose_name_plural = 'Доступ к договорам'
+        ordering = ['user__last_name', 'user__first_name']
+
+    def __str__(self):
+        return f'{self.user} ({self.get_access_scope_display()})'

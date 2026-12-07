@@ -404,4 +404,48 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 });
 </script>
+{{ type_access_map|json_script:"typeAccessMapData" }}
+<script>
+'use strict';
+
+document.addEventListener("DOMContentLoaded", function () {
+    const mapEl = document.getElementById("typeAccessMapData");
+    const typeContractEl = document.getElementById("id_type_of_contract");
+    const accessEl = document.getElementById("id_access");
+    if (!mapEl || !typeContractEl || !accessEl) return;
+
+    let typeAccessMap = {};
+    try {
+        typeAccessMap = JSON.parse(mapEl.textContent || "{}");
+    } catch (e) {
+        return;
+    }
+
+    let userManuallyChangedAccess = Boolean(accessEl.value && document.getElementById("id_parent_category")?.value);
+    accessEl.addEventListener("change", function (ev) {
+        if (ev.isTrusted) {
+            userManuallyChangedAccess = true;
+        }
+    });
+
+    function syncAccessFromType() {
+        if (userManuallyChangedAccess) return;
+        const typeId = String(typeContractEl.value || "");
+        const defaultAccessId = typeAccessMap[typeId];
+        if (!defaultAccessId) return;
+        accessEl.value = String(defaultAccessId);
+        if (window.jQuery && jQuery.fn.select2) {
+            jQuery(accessEl).trigger("change.select2");
+        }
+    }
+
+    typeContractEl.addEventListener("change", syncAccessFromType);
+    if (window.jQuery && jQuery.fn.select2) {
+        jQuery(typeContractEl).on("select2:select", syncAccessFromType);
+    }
+    if (!accessEl.value && typeContractEl.value) {
+        syncAccessFromType();
+    }
+});
+</script>
 {% endblock %}

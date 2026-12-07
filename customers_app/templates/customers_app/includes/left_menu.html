@@ -311,12 +311,16 @@
                             <span>Договора</span>
                         </a>
                         <ul class="nav nav-children">
-                            <li><a class="nav-link" href="{% url 'contracts_app:index' %}"><i class="bx bx-list-ul me-1" aria-hidden="true"></i><span>Общий список договоров</span></a></li>
+                            {% if request.user|can_view_contracts %}
+                                <li><a class="nav-link" href="{% url 'contracts_app:index' %}"><i class="bx bx-list-ul me-1" aria-hidden="true"></i><span>Общий список договоров</span></a></li>
+                            {% endif %}
                             {% if request.user.is_superuser %}
                                 <li><a class="nav-link" href="{% url 'contracts_app:index-admin' %}"><i class="bx bx-list-check me-1" aria-hidden="true"></i><span>Общий список договоров - admin</span></a></li>
                             {% endif %}
-                            <li><a class="nav-link" href="{% url 'contracts_app:counteragent_check' %}"><i class="bx bx-search-alt me-1" aria-hidden="true"></i><span>Поиск контрагента</span></a></li>
-                            {% if perms.contracts_app.view_contract or request.user.is_superuser %}
+                            {% if request.user|can_view_contracts %}
+                                <li><a class="nav-link" href="{% url 'contracts_app:counteragent_check' %}"><i class="bx bx-search-alt me-1" aria-hidden="true"></i><span>Поиск контрагента</span></a></li>
+                            {% endif %}
+                            {% if request.user|can_report_contracts %}
                                 <li class="nav-parent">
                                     <a class="nav-link" href="#">
                                         <i class="bx bx-bar-chart-alt-2 me-1" aria-hidden="true"></i>
@@ -571,6 +575,7 @@
                             </a>
                             <ul class="nav nav-children">
                                 <li><a class="nav-link" href="{% url 'administration_app:property_list' %}"><i class="bx bx-slider-alt me-1" aria-hidden="true"></i><span>Настройки портала</span></a></li>
+                                <li><a class="nav-link" href="{% url 'contracts_app:access_list' %}"><i class="bx bx-lock-alt me-1" aria-hidden="true"></i><span>Доступ к договорам</span></a></li>
                                 <li><a class="nav-link" href="{% url 'administration_app:template_list' %}"><i class="bx bx-file-blank me-1" aria-hidden="true"></i><span>Шаблоны документов</span></a></li>
                                 <li><a class="nav-link" href="{% url 'hrdepartment_app:business_process_routes_list' %}"><i class="bx bx-git-repo-forked me-1" aria-hidden="true"></i><span>Настройки бизнес-процессов</span></a></li>
                                 <li><a class="nav-link" href="{% url 'customers_app:group_list' %}"><i class="bx bx-group me-1" aria-hidden="true"></i><span>Группы</span></a></li>

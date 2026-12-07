@@ -87,6 +87,7 @@
                                 <tr>
                                     <th style="width: 100px;">Код в БД</th>
                                     <th>Тип договора</th>
+                                    <th>Уровень доступа по умолчанию</th>
                                     <th>Авторизованные лица</th>
                                     <th style="width: 60px;" class="text-center">Действия</th>
                                 </tr>
@@ -106,7 +107,7 @@
         $(document).ready(function () {
             $('#datatable-ecommerce-list thead th').each(function (index) {
                 var title = $(this).text().trim();
-                if (index < 3) {
+                if (index < 4) {
                     $(this).html('<input type="text" placeholder="' + title + '" class="form-control form-control-sm" />');
                 }
             });
@@ -146,6 +147,14 @@
                         "data": "type_contract",
                         "mRender": function (data, type, row) {
                             return '<a href="/contracts/typecontracts/' + row.pk + '/" class="text-dark fw-semibold">' + (data ? data : '—') + '</a>';
+                        }
+                    },
+                    {
+                        "data": "default_access",
+                        "mRender": function (data) {
+                            return data && data !== '—'
+                                ? '<span class="badge bg-info-subtle text-info border border-info-subtle">' + data + '</span>'
+                                : '<span class="text-muted small">Не задан</span>';
                         }
                     },
                     {

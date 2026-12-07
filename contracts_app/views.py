@@ -15,6 +15,7 @@ from dadata import Dadata
 from administration_app.models import PortalProperty
 from administration_app.utils import int_validate, ajax_search
 from contracts_app.models import Contract, Posts, TypeContract, TypeProperty, TypeDocuments, Estate
+from contracts_app.services.access import ContractAccessMixin, ContractAccessService
 from contracts_app.forms import ContractsAddForm, ContractsPostAddForm, ContractsUpdateForm, TypeDocumentsUpdateForm, \
     TypeDocumentsAddForm, TypeContractsAddForm, TypeContractsUpdateForm, TypePropertysUpdateForm, TypePropertysAddForm, \
     EstateAddForm, EstateUpdateForm
@@ -28,34 +29,24 @@ from core import logger
 
 
 
-class ContractList(PermissionRequiredMixin, LoginRequiredMixin, ListView):
+class ContractList(ContractAccessMixin, ListView):
     """
-    Отображение списка договоров
+    Отображение списка договоров с учётом персональной матрицы доступа.
     """
     model = Contract
-    permission_required = 'contracts_app.view_contract'
+    contract_action = 'view'
 
     def get_context_data(self, **kwargs):
         context = super(ContractList, self).get_context_data(**kwargs)
-        context['title'] = f'База договоров'
+        context['title'] = 'База договоров'
+        context['contract_perms'] = ContractAccessService.get_permissions_context(self.request.user)
         return context
 
     def get_queryset(self):
-        access = self.request.user.user_access
-        return Contract.objects.filter(Q(allowed_placed=True) & Q(access_id__gte=access))
+        return ContractAccessService.filter_queryset(Contract.objects.all(), self.request.user)
 
     def get(self, request, *args, **kwargs):
-        # Определяем, пришел ли запрос как JSON? Если да, то возвращаем JSON ответ
-        # if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-        #     contract_list = Contract.objects.filter(type_of_document__type_document='Договор').order_by('pk').reverse()
-        #     data = [contract_item.get_data() for contract_item in contract_list]
-        #     response = {'data': data}
-        #     # report_card_separator()
-        #     return JsonResponse(response)
-        # return super().get(request, *args, **kwargs)
-
-        access = self.request.user.user_access
-        query = (Q(parent_category__isnull=True)) & Q(access_id__gte=access)
+        query = Q(parent_category__isnull=True) & ContractAccessService.build_contract_q(request.user)
         if request.headers.get("x-requested-with") == "XMLHttpRequest":
             search_list = ['actuality', 'contract_number', 'date_conclusion', 'type_of_document__type_document',
                            'type_of_contract__type_contract', 'subject_contract',
@@ -69,39 +60,33 @@ class ContractList(PermissionRequiredMixin, LoginRequiredMixin, ListView):
         return super().get(request, *args, **kwargs)
 
 
-class ContractListAdmin(PermissionRequiredMixin, LoginRequiredMixin, ListView):
+class ContractListAdmin(ContractAccessMixin, ListView):
     """
-    Отображение списка договоров
+    Отображение списка договоров для администратора.
     """
     model = Contract
     template_name = 'contracts_app/contract_list_admin.html'
-    permission_required = 'contracts_app.view_contract'
+    contract_action = 'manage'
 
     def get_context_data(self, **kwargs):
         context = super(ContractListAdmin, self).get_context_data(**kwargs)
-        context['title'] = f'База договоров'
+        context['title'] = 'База договоров'
+        context['contract_perms'] = ContractAccessService.get_permissions_context(self.request.user)
         return context
 
     def get_queryset(self):
-        access = self.request.user.user_access
-        return Contract.objects.filter(
-            Q(allowed_placed=True) &
-            Q(access_id__gte=access) &
-            ~Q(doc_file__endswith='.pdf')
+        return ContractAccessService.filter_queryset(
+            Contract.objects.filter(~Q(doc_file__endswith='.pdf')),
+            self.request.user,
         )
 
     def get(self, request, *args, **kwargs):
-        # Определяем, пришел ли запрос как JSON? Если да, то возвращаем JSON ответ
-        # if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-        #     contract_list = Contract.objects.filter(type_of_document__type_document='Договор').order_by('pk').reverse()
-        #     data = [contract_item.get_data() for contract_item in contract_list]
-        #     response = {'data': data}
-        #     # report_card_separator()
-        #     return JsonResponse(response)
-        # return super().get(request, *args, **kwargs)
-        access = self.request.user.user_access
-        query = (Q(type_of_document__type_document='Договор') & Q(access_id__gte=access) &
-                 ~Q(doc_file__iendswith='.pdf') & ~Q(doc_file__iendswith='.docx'))
+        query = (
+            Q(type_of_document__type_document='Договор')
+            & ContractAccessService.build_contract_q(request.user)
+            & ~Q(doc_file__iendswith='.pdf')
+            & ~Q(doc_file__iendswith='.docx')
+        )
         if request.headers.get("x-requested-with") == "XMLHttpRequest":
             search_list = ['actuality', 'contract_number', 'date_conclusion',
                            'type_of_contract__type_contract', 'subject_contract',
@@ -111,28 +96,23 @@ class ContractListAdmin(PermissionRequiredMixin, LoginRequiredMixin, ListView):
         return super().get(request, *args, **kwargs)
 
 
-class ContractSearch(PermissionRequiredMixin, LoginRequiredMixin, ListView):
+class ContractSearch(ContractAccessMixin, ListView):
     """
-    Поиск договоров в базе
-    ToDo: Не работает пагинация при прямом открытии списка. Разобраться почему!!! После нажатия кнопки поиска, все норм.
+    Поиск договоров в базе с учётом прав доступа пользователя.
     """
     template_name_suffix = '_search'
     context_object_name = 'object'
     object_list = None
     paginate_by = 6
-    permission_required = 'contracts_app.view_contract'
+    contract_action = 'view'
 
-    def post(self, request):  # ***** this method required! ******
+    def post(self, request):
         self.object_list = self.get_queryset()
         return HttpResponseRedirect(reverse('contracts_app:search'))
 
     # Работает с GET запросом
     def get_queryset(self):
-        query = Q()
-        query &= Q(allowed_placed=True)
-        # query &= Q(access__pk__gte=DataBaseUser.objects.get(
-        #     pk=self.request.user.pk).access_level.contracts_access_view.level)
-        qs = Contract.objects.filter(query).order_by('pk')
+        query = ContractAccessService.build_contract_q(self.request.user)
         if self.request.GET:
             dv = self.request.GET.get('dv')
             ca = self.request.GET.get('ca')
@@ -140,23 +120,19 @@ class ContractSearch(PermissionRequiredMixin, LoginRequiredMixin, ListView):
             tp = self.request.GET.get('tp')
             cn = self.request.GET.get('cn')
             sn = self.request.GET.get('sn')
-            """Формируем запрос на лету, в зависимости от полученных параметров, создаем Q объект,
-               и добавляем к нему запросы, в зависимости от значений передаваемых параметров.
-            """
-            if dv != '0':
+            if dv and dv != '0':
                 query &= Q(divisions=int_validate(dv))
-            if ca != '0':
+            if ca and ca != '0':
                 query &= Q(contract_counteragent=int_validate(ca))
-            if tc != '0':
+            if tc and tc != '0':
                 query &= Q(type_of_contract=int_validate(tc))
-            if tp != '0':
+            if tp and tp != '0':
                 query &= Q(type_property=int_validate(tp))
             if cn:
                 query &= Q(contract_number__contains=cn)
             if sn:
                 query &= Q(subject_contract__contains=sn)
-            qs = Contract.objects.filter(query).order_by('pk')
-        return qs
+        return Contract.objects.filter(query).order_by('pk')
 
     ##ToDo: Доработать передачу поискового запроса через POST
     ## Работает с POST запросом
@@ -182,26 +158,18 @@ class ContractSearch(PermissionRequiredMixin, LoginRequiredMixin, ListView):
         return context
 
 
-class ContractAdd(PermissionRequiredMixin, LoginRequiredMixin, CreateView):
+class ContractAdd(ContractAccessMixin, CreateView):
     """
-    Создание нового договора
+    Создание нового договора с автоподстановкой уровня доступа по типу договора.
     """
     model = Contract
     form_class = ContractsAddForm
-    # success_url = reverse_lazy('contracts_app:index')
-    permission_required = 'contracts_app.add_contract'
+    contract_action = 'add'
 
     def form_valid(self, form):
-        # Сохраняем QueryDict в переменную content для возможности его редактирования
-        # content = QueryDict.copy(self.request.POST)
-        # Проверяем на корректность ввода головного документа, если головной документ не указан, то вырезаем его
-        # if content['parent_category']:
-        # print(content['parent_category'])
-        # content.setlist('parent_category', '')
-        # Проверяем подразделения, если пришел список с 0 значением, то удаляем его
         refreshed_form = form.save(commit=False)
-        # if refreshed_form.parent_category:
-        #     refreshed_form.parent_category = Contract.objects.get(pk=refreshed_form.parent_category)
+        if refreshed_form.access_id is None and refreshed_form.type_of_contract and refreshed_form.type_of_contract.default_access_id:
+            refreshed_form.access_id = refreshed_form.type_of_contract.default_access_id
         refreshed_form.official_information = refreshed_form.doc_file
         filename = str(refreshed_form.doc_file)
         if refreshed_form.parent_category:
@@ -211,12 +179,11 @@ class ContractAdd(PermissionRequiredMixin, LoginRequiredMixin, CreateView):
                 refreshed_form.comment = filename.split('/')[-1]
 
         refreshed_form.save()
-
-        return super().form_valid(form)
+        form.save_m2m()
+        self.object = refreshed_form
+        return HttpResponseRedirect(self.get_success_url())
 
     def form_invalid(self, form):
-        # print('Invalid form', form)
-        # print(form['parent_category'])
         return super().form_invalid(form)
 
     def get_success_url(self):
@@ -227,19 +194,11 @@ class ContractAdd(PermissionRequiredMixin, LoginRequiredMixin, CreateView):
             return reverse('contracts_app:index')
 
     def post(self, request, *args, **kwargs):
-        # Сохраняем QueryDict в переменную content для возможности его редактирования
         content = QueryDict.copy(self.request.POST)
-        # if content['parent_category'] == content['contract_counteragent']:
-        #     print(content['parent_category'], content['contract_counteragent'])
-        # Проверяем на корректность ввода головного документа, если головной документ не указан, то вырезаем его
-        # if content['parent_category'] == 'none':
-        #     content.setlist('parent_category', '')
-        # Проверяем подразделения, если пришел список с 0 значением, то удаляем его из списка, генерируя новый список
         division = list(k for k in content.getlist('divisions') if k != '0')
         type_propertyes = list(k for k in content.getlist('type_property') if k != '0')
         content.setlist('divisions', division)
         content.setlist('type_property', type_propertyes)
-        # Возвращаем измененный QueryDict обратно в запрос
         self.request.POST = content
         return super(ContractAdd, self).post(request, *args, **kwargs)
 
@@ -247,7 +206,12 @@ class ContractAdd(PermissionRequiredMixin, LoginRequiredMixin, CreateView):
         context = super(ContractAdd, self).get_context_data(**kwargs)
         if self.request.GET.get('parent'):
             context['parent'] = self.request.GET.get('parent')
-        context['title'] = f'Добавить новый договор'
+        context['title'] = 'Добавить новый договор'
+        context['type_access_map'] = {
+            str(tc.pk): tc.default_access_id
+            for tc in TypeContract.objects.all()
+            if tc.default_access_id
+        }
         return context
 
     def get_form_kwargs(self):
@@ -262,55 +226,43 @@ class ContractAdd(PermissionRequiredMixin, LoginRequiredMixin, CreateView):
         return kwargs
 
     def get(self, request, *args, **kwargs):
-
         return super(ContractAdd, self).get(request, *args, **kwargs)
 
 
-class ContractDetail(PermissionRequiredMixin, LoginRequiredMixin, DetailView):
+class ContractDetail(ContractAccessMixin, DetailView):
     """
-    Просмотр договора.
+    Просмотр договора с проверкой персональных прав доступа.
     """
     model = Contract
-    permission_required = 'contracts_app.view_contract'
+    contract_action = 'view'
 
     def dispatch(self, request, *args, **kwargs):
-        try:
-            if request.user.is_anonymous:
-                return redirect(reverse('customers_app:login'))
-            contract_object = self.get_object()
-            # if request.user.user_access.pk <= contract_object.access.pk or request.user.is_superuser:
-            #     return super(ContractDetail, self).dispatch(request, *args, **kwargs)
-            # Используем суффикс _id вместо .access.pk
-            if request.user.user_access_id <= contract_object.access_id or request.user.is_superuser:
-                return super().dispatch(request, *args, **kwargs)
-            else:
-                logger.warning(f'Пользователь {request.user} хотел получить доступ к договору {contract_object}')
-                raise PermissionDenied
-        except PermissionDenied:
-            return render(request, "library_app/403.html")
+        if not request.user.is_authenticated:
+            return redirect(reverse('customers_app:login'))
+        if not self._has_action_permission(request.user):
+            return self.handle_no_contract_access(request)
+        contract_object = self.get_object()
+        if not ContractAccessService.can_view_contract(request.user, contract_object):
+            logger.warning(f'Пользователь {request.user} хотел получить доступ к договору {contract_object}')
+            return self.handle_no_contract_access(request)
+        return DetailView.dispatch(self, request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        # if context.get('contract').access.level < int(self.request.user.access_level.contracts_access_view):
-        # print(context.get('contract').pk)
-        # Выбираем из таблицы Posts все записи относящиеся к текущему договору
-        # post = Posts.objects.filter(contract_number=self.object.pk)
-        # slaves = Contract.objects.filter(Q(parent_category=self.object.pk))
-        slaves = Contract.objects.filter(parent_category_id=self.object.pk)
-        # Формируем заголовок страницы и передаем в контекст
-        if self.object.contract_number:
-            cn = self.object.contract_number
-        else:
-            cn = '(без номера)'
-        context[
-            'title'] = title = f'{PortalProperty.objects.all().last().portal_name} // Просмотр договора №' + cn + ' от ' + str(
-            self.object.date_conclusion)
-        # Передаем найденные записи в контекст
+        slaves = ContractAccessService.filter_queryset(
+            Contract.objects.filter(parent_category_id=self.object.pk),
+            self.request.user,
+        )
+        cn = self.object.contract_number or '(без номера)'
+        portal_prop = PortalProperty.objects.all().last()
+        portal_name = portal_prop.portal_name if portal_prop else 'КОРПОРАТИВНЫЙ ПОРТАЛ'
+        context['title'] = f'{portal_name} // Просмотр договора №' + cn + ' от ' + str(self.object.date_conclusion)
         if not self.object.parent_category:
             context['not_parent'] = True
         context['posts'] = Posts.objects.filter(contract_number=self.object).select_related('responsible_person')
         context['slaves'] = slaves
         context['counteragent_docs'] = CounteragentDocuments.objects.filter(package=self.object.contract_counteragent)
+        context['contract_perms'] = ContractAccessService.get_permissions_context(self.request.user, self.object)
         return context
 
     def get_queryset(self):
@@ -333,24 +285,22 @@ class ContractDetail(PermissionRequiredMixin, LoginRequiredMixin, DetailView):
         return self._cached_object
 
 
-class ContractUpdate(PermissionRequiredMixin, LoginRequiredMixin, UpdateView):
+class ContractUpdate(ContractAccessMixin, UpdateView):
     model = Contract
     form_class = ContractsUpdateForm
     template_name = 'contracts_app/contract_form_update.html'
-    permission_required = 'contracts_app.change_contract'
+    contract_action = 'edit'
 
     def dispatch(self, request, *args, **kwargs):
-        try:
-            if request.user.is_anonymous:
-                return redirect(reverse('customers_app:login'))
-            contract_object = self.get_object()
-            if request.user.user_access_id <= contract_object.access_id:
-                return super(ContractUpdate, self).dispatch(request, *args, **kwargs)
-            else:
-                logger.warning(f'Пользователь {request.user} хотел получить доступ к договору {contract_object}')
-                raise PermissionDenied
-        except PermissionDenied:
-            return render(request, "library_app/403.html")
+        if not request.user.is_authenticated:
+            return redirect(reverse('customers_app:login'))
+        if not self._has_action_permission(request.user):
+            return self.handle_no_contract_access(request)
+        contract_object = self.get_object()
+        if not ContractAccessService.can_edit_contract(request.user, contract_object):
+            logger.warning(f'Пользователь {request.user} хотел отредактировать договор {contract_object}')
+            return self.handle_no_contract_access(request)
+        return UpdateView.dispatch(self, request, *args, **kwargs)
 
     def post(self, request, *args, **kwargs):
         return super().post(request, *args, **kwargs)
@@ -389,6 +339,7 @@ class ContractUpdate(PermissionRequiredMixin, LoginRequiredMixin, UpdateView):
 
             # Сохраняем в БД
             refreshed_form.save()
+            form.save_m2m()
 
             # в new_instance сохраняем новые значения записи
             new_instance = refreshed_form.__dict__
@@ -405,6 +356,18 @@ class ContractUpdate(PermissionRequiredMixin, LoginRequiredMixin, UpdateView):
                 except FieldDoesNotExist:
                     continue
                 message += f'{field.verbose_name}: <strike>{old_instance[k]}</strike> -> {new_instance[k]}\n'
+
+            # Каскадное обновление уровня доступа у всех дочерних доп. документов при смене у основного договора
+            if refreshed_form.parent_category_id is None and old_instance.get('access_id') != refreshed_form.access_id:
+                updated_children = Contract.objects.filter(parent_category_id=refreshed_form.pk).update(
+                    access_id=refreshed_form.access_id
+                )
+                if updated_children:
+                    message += f'\nУровень доступа автоматически обновлён у доп. документов: {updated_children} шт.'
+                    messages.info(
+                        self.request,
+                        f'Уровень доступа также автоматически обновлён у доп. документов ({updated_children} шт.).',
+                    )
 
             # post_record = Posts(contract_number=Contract.objects.get(pk=self.object.pk), post_description=message,
             #                     responsible_person=DataBaseUser.objects.get(pk=self.request.user.pk))
@@ -469,10 +432,21 @@ class ContractUpdate(PermissionRequiredMixin, LoginRequiredMixin, UpdateView):
         return self._cached_object
 
 
-class ContractDelete(PermissionRequiredMixin, LoginRequiredMixin, DeleteView):
+class ContractDelete(ContractAccessMixin, DeleteView):
     model = Contract
-    permission_required = "contracts_app.delete_contract"
+    contract_action = 'delete'
     success_url = reverse_lazy('contracts_app:index')
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect(reverse('customers_app:login'))
+        if not self._has_action_permission(request.user):
+            return self.handle_no_contract_access(request)
+        contract_object = self.get_object()
+        if not ContractAccessService.can_delete_contract(request.user, contract_object):
+            logger.warning(f'Пользователь {request.user} хотел удалить договор {contract_object}')
+            return self.handle_no_contract_access(request)
+        return DeleteView.dispatch(self, request, *args, **kwargs)
 
 
 class ContractPostAdd(PermissionRequiredMixin, LoginRequiredMixin, CreateView):
@@ -626,7 +600,7 @@ class TypeContractsList(PermissionRequiredMixin, LoginRequiredMixin, ListView):
     def get(self, request, *args, **kwargs):
         # Определяем, пришел ли запрос как JSON? Если да, то возвращаем JSON ответ
         if request.headers.get('x-requested-with') == 'XMLHttpRequest':
-            type_contracts_list = TypeContract.objects.prefetch_related('authorized_person').all()
+            type_contracts_list = TypeContract.objects.select_related('default_access').prefetch_related('authorized_person').all()
             data = [type_contracts_item.get_data() for type_contracts_item in type_contracts_list]
             response = {'data': data}
             return JsonResponse(response)
@@ -855,6 +829,7 @@ class EstateUpdate(PermissionRequiredMixin, LoginRequiredMixin, UpdateView):
         return context
 
 
+@login_required
 def counteragent_check(request):
     """Представление для онлайн-проверки контрагента через сервис DaData / ФНС.
 
@@ -867,6 +842,10 @@ def counteragent_check(request):
     Returns:
         HttpResponse: Отрендеренная страница с формой и списком найденных контрагентов.
     """
+    if not (ContractAccessService.can_view_contracts(request.user) or request.user.is_staff):
+        logger.warning(f'Пользователь {request.user} попытался открыть проверку контрагентов без прав.')
+        return render(request, "library_app/403.html", {"title": "Доступ ограничен"}, status=403)
+
     query_results = []
     inn = ""
     kpp = ""
@@ -1390,7 +1369,7 @@ def contract_report_view(request):
     if not request.user.is_authenticated:
         return redirect(reverse("customers_app:login"))
 
-    if not (request.user.has_perm("contracts_app.view_contract") or request.user.is_superuser):
+    if not ContractAccessService.can_view_reports(request.user):
         logger.warning(
             f"Пользователь {request.user} попытался получить несанкционированный доступ к отчёту по договорам."
         )
@@ -1417,20 +1396,8 @@ def contract_report_view(request):
     if start_date > end_date:
         start_date, end_date = end_date, start_date
 
-    # Учет прав доступа пользователя и публикации
-    query = Q(date_conclusion__range=(start_date, end_date))
-    if not request.user.is_superuser:
-        access_val = getattr(request.user, "user_access_id", None)
-        if access_val is None and hasattr(request.user, "user_access") and request.user.user_access:
-            access_val = (
-                request.user.user_access.pk
-                if hasattr(request.user.user_access, "pk")
-                else request.user.user_access
-            )
-        if access_val is None:
-            access_val = 5
-
-        query &= Q(allowed_placed=True) & Q(access_id__gte=access_val)
+    # Учет персональной матрицы прав доступа и публикации
+    query = Q(date_conclusion__range=(start_date, end_date)) & ContractAccessService.build_contract_q(request.user)
 
     contracts = (
         Contract.objects.filter(query)
@@ -1513,7 +1480,7 @@ def export_contracts_excel(request):
     if not request.user.is_authenticated:
         return redirect(reverse("customers_app:login"))
 
-    if not (request.user.has_perm("contracts_app.view_contract") or request.user.is_superuser):
+    if not ContractAccessService.can_view_reports(request.user):
         logger.warning(
             f"Пользователь {request.user} попытался несанкционированно выгрузить Excel-отчёт по договорам."
         )
@@ -1529,19 +1496,7 @@ def export_contracts_excel(request):
     if start_date > end_date:
         start_date, end_date = end_date, start_date
 
-    query = Q(date_conclusion__range=(start_date, end_date))
-    if not request.user.is_superuser:
-        access_val = getattr(request.user, "user_access_id", None)
-        if access_val is None and hasattr(request.user, "user_access") and request.user.user_access:
-            access_val = (
-                request.user.user_access.pk
-                if hasattr(request.user.user_access, "pk")
-                else request.user.user_access
-            )
-        if access_val is None:
-            access_val = 5
-
-        query &= Q(allowed_placed=True) & Q(access_id__gte=access_val)
+    query = Q(date_conclusion__range=(start_date, end_date)) & ContractAccessService.build_contract_q(request.user)
 
     contracts = (
         Contract.objects.filter(query)

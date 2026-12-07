@@ -1,0 +1,252 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+{% load custom %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block custom_css %}
+<style>
+    .access-form-card {
+        background: var(--portal-surface);
+        border: 1px solid var(--portal-border);
+        border-radius: var(--portal-radius-md, 14px);
+        box-shadow: var(--portal-shadow-panel);
+        padding: 20px;
+    }
+    .access-section-title {
+        font-size: 0.85rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--portal-text-muted);
+        border-bottom: 1px solid var(--portal-border);
+        padding-bottom: 8px;
+        margin-bottom: 14px;
+    }
+    .access-perm-tile {
+        background: var(--portal-surface-subtle);
+        border: 1px solid var(--portal-border);
+        border-radius: 10px;
+        padding: 10px 12px;
+        height: 100%;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Hero-баннер -->
+    <div class="portal-hero-banner mb-3">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-user-check me-2"></i>{{ title }}
+                    </h3>
+                    <div class="text-white-50">
+                        Гибкая настройка видимости и операций для сотрудника
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'contracts_app:access_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i>К списку доступа
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+
+        {% if form.errors %}
+            <div class="alert alert-danger mb-3">
+                <strong>Исправьте ошибки формы:</strong>
+                <ul class="mb-0 mt-1 ps-3">
+                    {% for field in form %}
+                        {% for err in field.errors %}
+                            <li><strong>{{ field.label }}:</strong> {{ err }}</li>
+                        {% endfor %}
+                    {% endfor %}
+                    {% for err in form.non_field_errors %}
+                        <li>{{ err }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        <div class="access-form-card mb-3">
+            <div class="access-section-title">1. Сотрудник и базовый режим</div>
+            <div class="row g-3">
+                <div class="col-12 col-md-5">
+                    <label for="{{ form.user.id_for_label }}" class="form-label fw-semibold small">{{ form.user.label }}</label>
+                    {{ form.user }}
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="{{ form.access_scope.id_for_label }}" class="form-label fw-semibold small">{{ form.access_scope.label }}</label>
+                    {{ form.access_scope }}
+                </div>
+                <div class="col-12 col-md-3" id="maxAccessLevelGroup">
+                    <label for="{{ form.max_access_level.id_for_label }}" class="form-label fw-semibold small">{{ form.max_access_level.label }}</label>
+                    {{ form.max_access_level }}
+                </div>
+                <div class="col-12 col-md-8">
+                    <label for="{{ form.comment.id_for_label }}" class="form-label fw-semibold small">{{ form.comment.label }}</label>
+                    {{ form.comment }}
+                </div>
+                <div class="col-12 col-md-4 d-flex align-items-end">
+                    <div class="form-check form-switch pb-2">
+                        {{ form.is_active }}
+                        <label class="form-check-label fw-semibold" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="access-form-card mb-3">
+            <div class="access-section-title">2. Точечные разрешения и исключения (типы договоров и контрагенты)</div>
+            <p class="small text-muted mb-3" id="scopeHintText">
+                В режиме «По уровню» разрешённые типы и контрагенты добавляются поверх уровня. В режиме «Только выбранные» сотрудник видит ТОЛЬКО выбранных контрагентов ИЛИ выбранные типы (логика «ИЛИ»), независимо от уровня доступа договора. Запреты имеют наивысший приоритет.
+            </p>
+            <div class="row g-3">
+                <div class="col-12 col-lg-6">
+                    <label for="{{ form.allowed_types.id_for_label }}" class="form-label fw-semibold small text-success">
+                        <i class="bx bx-check-circle me-1"></i>{{ form.allowed_types.label }}
+                    </label>
+                    {{ form.allowed_types }}
+                </div>
+                <div class="col-12 col-lg-6">
+                    <label for="{{ form.allowed_counteragents.id_for_label }}" class="form-label fw-semibold small text-success">
+                        <i class="bx bx-check-circle me-1"></i>{{ form.allowed_counteragents.label }}
+                    </label>
+                    {{ form.allowed_counteragents }}
+                </div>
+                <div class="col-12 col-lg-6">
+                    <label for="{{ form.denied_types.id_for_label }}" class="form-label fw-semibold small text-danger">
+                        <i class="bx bx-block me-1"></i>{{ form.denied_types.label }}
+                    </label>
+                    {{ form.denied_types }}
+                </div>
+                <div class="col-12 col-lg-6">
+                    <label for="{{ form.denied_counteragents.id_for_label }}" class="form-label fw-semibold small text-danger">
+                        <i class="bx bx-block me-1"></i>{{ form.denied_counteragents.label }}
+                    </label>
+                    {{ form.denied_counteragents }}
+                </div>
+            </div>
+        </div>
+
+        <div class="access-form-card mb-3">
+            <div class="access-section-title">3. Разрешённые действия в разделе</div>
+            <div class="row g-2 g-md-3">
+                <div class="col-12 col-sm-6 col-lg-4">
+                    <div class="access-perm-tile form-check">
+                        {{ form.can_view }}
+                        <label class="form-check-label fw-semibold ms-1" for="{{ form.can_view.id_for_label }}">{{ form.can_view.label }}</label>
+                        <div class="small text-muted mt-1">Доступ к общему списку, карточке и поиску.</div>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-4">
+                    <div class="access-perm-tile form-check">
+                        {{ form.can_add }}
+                        <label class="form-check-label fw-semibold ms-1" for="{{ form.can_add.id_for_label }}">{{ form.can_add.label }}</label>
+                        <div class="small text-muted mt-1">Создание новых договоров и доп. соглашений.</div>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-4">
+                    <div class="access-perm-tile form-check">
+                        {{ form.can_edit }}
+                        <label class="form-check-label fw-semibold ms-1" for="{{ form.can_edit.id_for_label }}">{{ form.can_edit.label }}</label>
+                        <div class="small text-muted mt-1">Изменение параметров доступных договоров.</div>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-4">
+                    <div class="access-perm-tile form-check">
+                        {{ form.can_delete }}
+                        <label class="form-check-label fw-semibold ms-1 text-danger" for="{{ form.can_delete.id_for_label }}">{{ form.can_delete.label }}</label>
+                        <div class="small text-muted mt-1">Удаление договоров (иначе доступно только суперпользователю).</div>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-4">
+                    <div class="access-perm-tile form-check">
+                        {{ form.can_report }}
+                        <label class="form-check-label fw-semibold ms-1" for="{{ form.can_report.id_for_label }}">{{ form.can_report.label }}</label>
+                        <div class="small text-muted mt-1">Просмотр отчёта и выгрузка в Excel.</div>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-4">
+                    <div class="access-perm-tile form-check">
+                        {{ form.can_view_unpublished }}
+                        <label class="form-check-label fw-semibold ms-1" for="{{ form.can_view_unpublished.id_for_label }}">{{ form.can_view_unpublished.label }}</label>
+                        <div class="small text-muted mt-1">Видимость договоров со снятым флагом публикации.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            <button type="submit" class="btn btn-primary px-4">
+                <i class="bx bx-save me-1"></i>Сохранить настройки доступа
+            </button>
+            <a href="{% url 'contracts_app:access_list' %}" class="btn btn-outline-secondary px-3">Отмена</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block custom_script %}
+<script>
+'use strict';
+
+document.addEventListener('DOMContentLoaded', function () {
+    const scopeEl = document.getElementById('{{ form.access_scope.id_for_label }}');
+    const levelGroup = document.getElementById('maxAccessLevelGroup');
+
+    function syncLevelVisibility() {
+        if (!scopeEl || !levelGroup) return;
+        levelGroup.classList.toggle('d-none', scopeEl.value !== 'by_level');
+    }
+    if (scopeEl) {
+        scopeEl.addEventListener('change', syncLevelVisibility);
+        syncLevelVisibility();
+    }
+
+    if (window.jQuery && jQuery.fn.select2) {
+        const $ = jQuery;
+        const counteragentUrl = '{% url "contracts_app:access_counteragents_api" %}';
+
+        $('#{{ form.user.id_for_label }}').select2({
+            theme: 'bootstrap-5',
+            width: '100%',
+            placeholder: 'Выберите сотрудника...'
+        });
+
+        $('#{{ form.allowed_types.id_for_label }}, #{{ form.denied_types.id_for_label }}').select2({
+            theme: 'bootstrap-5',
+            width: '100%',
+            closeOnSelect: false,
+            placeholder: 'Выберите типы договоров...'
+        });
+
+        $('#{{ form.allowed_counteragents.id_for_label }}, #{{ form.denied_counteragents.id_for_label }}').select2({
+            theme: 'bootstrap-5',
+            width: '100%',
+            closeOnSelect: false,
+            placeholder: 'Начните вводить название или ИНН контрагента...',
+            ajax: {
+                url: counteragentUrl,
+                dataType: 'json',
+                delay: 250,
+                data: function (params) {
+                    return { q: params.term || '' };
+                },
+                processResults: function (data) {
+                    return data;
+                }
+            },
+            minimumInputLength: 0
+        });
+    }
+});
+</script>
+{% endblock %}
