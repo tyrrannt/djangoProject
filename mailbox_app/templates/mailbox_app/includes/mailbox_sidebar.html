@@ -26,7 +26,7 @@
 
                 <!-- Заголовок секции папок -->
                 <div class="d-flex align-items-center justify-content-between px-2 mb-2">
-                    <span class="text-uppercase text-muted small font-weight-bold" style="font-size: 11px; letter-spacing: 0.5px;">Папки</span>
+                    <span class="text-uppercase text-muted small fw-bold" style="font-size: 11px; letter-spacing: 0.5px;">Папки</span>
                 </div>
 
                 <!-- Дерево папок почты с поддержкой иерархии -->
@@ -71,7 +71,7 @@
                            data-folder-name="scheduled">
                             <span class="text-truncate d-flex align-items-center">
                                 <i class="bx bx-time-five" style="color: #d97706; font-size: 16px;"></i>
-                                <span class="text-truncate ms-1">Запланированные</span>
+                                <span class="text-truncate">Запланированные</span>
                             </span>
                             {% if scheduled_count > 0 %}
                                 <span class="badge badge-scheduled badge-scheduled-pending px-2" style="font-size: 11px;">
@@ -91,12 +91,12 @@
                            class="mailbox-folder-link {% if current_folder == 'contacts' %}active{% endif %}"
                            title="Адресная книга и сохраненные контакты"
                            data-folder-name="contacts">
-                            <span class="d-flex align-items-center gap-2 text-truncate">
-                                <i class="bx bx-book-content font-size-18 text-primary"></i>
-                                <span class="text-truncate ms-1">Адресная книга</span>
+                            <span class="text-truncate d-flex align-items-center">
+                                <i class="bx bx-book-content text-primary"></i>
+                                <span class="text-truncate">Адресная книга</span>
                             </span>
                             {% if contacts_count > 0 %}
-                                <span class="badge bg-light text-muted border px-2" style="font-size: 11px;">
+                                <span class="badge bg-body-secondary text-body border px-2" style="font-size: 11px;">
                                     {{ contacts_count }}
                                 </span>
                             {% endif %}
@@ -104,27 +104,10 @@
                     </li>
                 </ul>
 
-                <hr class="separator my-3" style="border-top: 1px solid #e2e8f0;">
+                <hr class="separator my-3 border-top">
 
-                <!-- Настройки ящика и диагностика -->
+                <!-- Настройки ящика и администрирование -->
                 <div class="d-flex flex-column gap-1">
-                    {% if can_manage_mailboxes %}
-                        <div class="px-2 pt-1 pb-1">
-                            <span class="text-uppercase text-muted small font-weight-bold" style="font-size: 10px; letter-spacing: 0.5px;">Администрирование</span>
-                        </div>
-                        <a href="{% url 'mailbox_app:kerio_admin_users' %}" class="mailbox-settings-link text-primary fw-semibold" style="font-size: 13px;">
-                            <i class="bx bx-server font-size-18"></i> Сервер Kerio Connect
-                        </a>
-                        <a href="{% url 'mailbox_app:kerio_admin_pop3' %}" class="mailbox-settings-link text-primary" style="font-size: 13px;">
-                            <i class="bx bx-download font-size-18"></i> Загрузка POP3
-                        </a>
-                        <a href="{% url 'mailbox_app:mailbox_admin_list' %}" class="mailbox-settings-link text-primary" style="font-size: 13px;">
-                            <i class="bx bx-briefcase-alt-2 font-size-18"></i> Общие ящики портала
-                        </a>
-                        <a href="{% url 'mailbox_app:admin_print_settings' %}" class="mailbox-settings-link text-primary" style="font-size: 13px;">
-                            <i class="bx bx-printer font-size-18"></i> Бланк печати
-                        </a>
-                    {% endif %}
                     <a href="{% url 'mailbox_app:settings' %}"
                        hx-get="{% url 'mailbox_app:settings' %}"
                        hx-target="#mailboxMainContent"
@@ -134,9 +117,37 @@
                         <i class="bx bx-cog font-size-18"></i> Настройки и подпись
                     </a>
                     {% if can_manage_mailboxes %}
-                        <a href="{% url 'mailbox_app:diag' %}" class="mailbox-settings-link text-muted" style="font-size: 12px;">
-                            <i class="bx bx-tachometer font-size-18 text-primary"></i> Диагностика скорости
-                        </a>
+                        <button type="button"
+                                class="mailbox-collapse-toggle mt-1"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#desktopMailboxAdminCollapse"
+                                aria-expanded="false"
+                                aria-controls="desktopMailboxAdminCollapse">
+                            <span class="d-inline-flex align-items-center gap-1">
+                                <i class="bx bx-shield-quarter font-size-15 text-primary"></i>
+                                <span>Администрирование</span>
+                            </span>
+                            <i class="bx bx-chevron-down mailbox-collapse-chevron"></i>
+                        </button>
+                        <div class="collapse" id="desktopMailboxAdminCollapse">
+                            <div class="d-flex flex-column gap-1 pt-1">
+                                <a href="{% url 'mailbox_app:kerio_admin_users' %}" class="mailbox-settings-link text-primary fw-semibold" style="font-size: 13px;">
+                                    <i class="bx bx-server font-size-18"></i> Сервер Kerio Connect
+                                </a>
+                                <a href="{% url 'mailbox_app:kerio_admin_pop3' %}" class="mailbox-settings-link text-primary" style="font-size: 13px;">
+                                    <i class="bx bx-download font-size-18"></i> Загрузка POP3
+                                </a>
+                                <a href="{% url 'mailbox_app:mailbox_admin_list' %}" class="mailbox-settings-link text-primary" style="font-size: 13px;">
+                                    <i class="bx bx-briefcase-alt-2 font-size-18"></i> Общие ящики портала
+                                </a>
+                                <a href="{% url 'mailbox_app:admin_print_settings' %}" class="mailbox-settings-link text-primary" style="font-size: 13px;">
+                                    <i class="bx bx-printer font-size-18"></i> Бланк печати
+                                </a>
+                                <a href="{% url 'mailbox_app:diag' %}" class="mailbox-settings-link text-muted" style="font-size: 12px;">
+                                    <i class="bx bx-tachometer font-size-18 text-primary"></i> Диагностика скорости
+                                </a>
+                            </div>
+                        </div>
                     {% endif %}
                 </div>
             </div>
@@ -146,13 +157,13 @@
 
 <!-- Мобильная шторка папок (Thunderbird Mobile Slide-out Drawer) для экранов <=768px -->
 <div class="offcanvas offcanvas-start mailbox-mobile-drawer d-md-none" tabindex="-1" id="mailboxMobileDrawer" aria-labelledby="mailboxMobileDrawerLabel"{% if is_oob %} hx-swap-oob="true"{% endif %}>
-    <div class="offcanvas-header bg-light border-bottom py-3 px-3">
+    <div class="offcanvas-header bg-body-tertiary border-bottom py-3 px-3">
         <div class="d-flex align-items-center gap-2">
             <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center flex-shrink-0" style="width: 38px; height: 38px; font-size: 18px;">
                 <i class="bx bx-envelope"></i>
             </div>
             <div class="overflow-hidden">
-                <h6 class="offcanvas-title fw-bold text-dark m-0 text-truncate" id="mailboxMobileDrawerLabel">
+                <h6 class="offcanvas-title fw-bold text-body m-0 text-truncate" id="mailboxMobileDrawerLabel">
                     {% if account %}{{ account.display_name|default:account.email }}{% else %}{{ request.user.get_full_name|default:"Корпоративная почта" }}{% endif %}
                 </h6>
                 <small class="text-muted text-truncate d-block" style="font-size: 12px;">{% if account %}{{ account.email }}{% else %}{{ request.user.email|default:"" }}{% endif %}</small>
@@ -183,8 +194,8 @@
                    hx-swap="outerHTML"
                    hx-push-url="true"
                    data-bs-dismiss="offcanvas"
-                   class="list-group-item list-group-item-action d-flex align-items-center justify-content-between py-2 px-3 {% if current_folder == f.raw_name %}active fw-bold{% endif %}"
-                   style="{% if f.level > 0 %}padding-left: calc(0.75rem + {{ f.level }} * 18px) !important; font-size: 13px;{% if current_folder != f.raw_name %}background-color: #f8fafc;{% endif %}{% endif %}"
+                   class="list-group-item list-group-item-action d-flex align-items-center justify-content-between py-2 px-3 {% if f.level > 0 and current_folder != f.raw_name %}bg-body-tertiary {% endif %}{% if current_folder == f.raw_name %}active fw-bold{% endif %}"
+                   style="{% if f.level > 0 %}padding-left: calc(0.75rem + {{ f.level }} * 18px) !important; font-size: 13px;{% endif %}"
                    title="{{ f.full_path_display }}"
                    data-folder-root="{{ f.root_type|default:f.raw_name|lower }}"
                    data-folder-name="{{ f.raw_name }}">
@@ -239,7 +250,7 @@
                     <span class="text-truncate">Адресная книга</span>
                 </span>
                 {% if contacts_count > 0 %}
-                    <span class="badge {% if current_folder == 'contacts' %}bg-white text-dark{% else %}bg-light text-muted border{% endif %} rounded-pill">
+                    <span class="badge {% if current_folder == 'contacts' %}bg-white text-dark{% else %}bg-body-secondary text-body border{% endif %} rounded-pill">
                         {{ contacts_count }}
                     </span>
                 {% endif %}
@@ -247,21 +258,6 @@
         </div>
 
         <div class="border-top pt-3 d-flex flex-column gap-2">
-            {% if can_manage_mailboxes %}
-                <div class="text-uppercase text-muted fw-bold px-1" style="font-size: 11px; letter-spacing: 0.5px;">Администрирование</div>
-                <a href="{% url 'mailbox_app:kerio_admin_users' %}" class="btn btn-outline-primary w-100 d-flex align-items-center justify-content-center gap-2 py-2 fw-semibold" style="border-radius: 8px;">
-                    <i class="bx bx-server font-size-18"></i> Сервер Kerio Connect
-                </a>
-                <a href="{% url 'mailbox_app:kerio_admin_pop3' %}" class="btn btn-outline-primary w-100 d-flex align-items-center justify-content-center gap-2 py-2" style="border-radius: 8px; font-size: 13px;">
-                    <i class="bx bx-download font-size-18"></i> Загрузка POP3
-                </a>
-                <a href="{% url 'mailbox_app:mailbox_admin_list' %}" class="btn btn-outline-primary w-100 d-flex align-items-center justify-content-center gap-2 py-2" style="border-radius: 8px; font-size: 13px;">
-                    <i class="bx bx-briefcase-alt-2 font-size-18"></i> Общие ящики портала
-                </a>
-                <a href="{% url 'mailbox_app:admin_print_settings' %}" class="btn btn-outline-primary w-100 d-flex align-items-center justify-content-center gap-2 py-2" style="border-radius: 8px; font-size: 13px;">
-                    <i class="bx bx-printer font-size-18"></i> Бланк печати
-                </a>
-            {% endif %}
             <a href="{% url 'mailbox_app:settings' %}"
                hx-get="{% url 'mailbox_app:settings' %}"
                hx-target="#mailboxMainContent"
@@ -273,27 +269,38 @@
                 <i class="bx bx-cog font-size-18"></i> Настройки и подпись
             </a>
             {% if can_manage_mailboxes %}
-                <a href="{% url 'mailbox_app:diag' %}" class="btn btn-outline-primary btn-sm w-100 d-flex align-items-center justify-content-center gap-2 py-2" style="border-radius: 8px; font-size: 13px;">
-                    <i class="bx bx-tachometer font-size-18"></i> Диагностика скорости
-                </a>
+                <button type="button"
+                        class="mailbox-collapse-toggle border rounded-3 px-3 py-2"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#mobileMailboxAdminCollapse"
+                        aria-expanded="false"
+                        aria-controls="mobileMailboxAdminCollapse">
+                    <span class="d-inline-flex align-items-center gap-2">
+                        <i class="bx bx-shield-quarter font-size-16 text-primary"></i>
+                        <span>Администрирование</span>
+                    </span>
+                    <i class="bx bx-chevron-down mailbox-collapse-chevron"></i>
+                </button>
+                <div class="collapse" id="mobileMailboxAdminCollapse">
+                    <div class="d-flex flex-column gap-2 pt-1">
+                        <a href="{% url 'mailbox_app:kerio_admin_users' %}" class="btn btn-outline-primary w-100 d-flex align-items-center justify-content-center gap-2 py-2 fw-semibold" style="border-radius: 8px;">
+                            <i class="bx bx-server font-size-18"></i> Сервер Kerio Connect
+                        </a>
+                        <a href="{% url 'mailbox_app:kerio_admin_pop3' %}" class="btn btn-outline-primary w-100 d-flex align-items-center justify-content-center gap-2 py-2" style="border-radius: 8px; font-size: 13px;">
+                            <i class="bx bx-download font-size-18"></i> Загрузка POP3
+                        </a>
+                        <a href="{% url 'mailbox_app:mailbox_admin_list' %}" class="btn btn-outline-primary w-100 d-flex align-items-center justify-content-center gap-2 py-2" style="border-radius: 8px; font-size: 13px;">
+                            <i class="bx bx-briefcase-alt-2 font-size-18"></i> Общие ящики портала
+                        </a>
+                        <a href="{% url 'mailbox_app:admin_print_settings' %}" class="btn btn-outline-primary w-100 d-flex align-items-center justify-content-center gap-2 py-2" style="border-radius: 8px; font-size: 13px;">
+                            <i class="bx bx-printer font-size-18"></i> Бланк печати
+                        </a>
+                        <a href="{% url 'mailbox_app:diag' %}" class="btn btn-outline-primary btn-sm w-100 d-flex align-items-center justify-content-center gap-2 py-2" style="border-radius: 8px; font-size: 13px;">
+                            <i class="bx bx-tachometer font-size-18"></i> Диагностика скорости
+                        </a>
+                    </div>
+                </div>
             {% endif %}
         </div>
     </div>
 </div>
-
-<script>
-    // Гарантируем прикрепление мобильной шторки напрямую к <body> во избежание изоляции в stacking context
-    (function() {
-        function moveDrawerToBody() {
-            var drawer = document.getElementById("mailboxMobileDrawer");
-            if (drawer && drawer.parentElement && drawer.parentElement !== document.body) {
-                document.body.appendChild(drawer);
-            }
-        }
-        if (document.readyState === "loading") {
-            document.addEventListener("DOMContentLoaded", moveDrawerToBody);
-        } else {
-            moveDrawerToBody();
-        }
-    })();
-</script>

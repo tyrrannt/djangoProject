@@ -9,7 +9,7 @@
 
     <div class="mailbox-detail-container">
         <!-- Панель действий -->
-        <div class="mailbox-detail-toolbar d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3 bg-white border-bottom">
+        <div class="mailbox-detail-toolbar d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3 border-bottom">
             <div class="d-flex gap-2 align-items-center flex-wrap">
                 <!-- Кнопка вызова Drawer папок на мобильных -->
                 <button type="button" class="btn btn-outline-primary btn-sm mobile-folder-drawer-toggle d-md-none d-flex align-items-center gap-1 shadow-none"
@@ -32,7 +32,7 @@
                        hx-target="#mailboxMainContent"
                        hx-swap="outerHTML"
                        hx-push-url="true"
-                       class="btn btn-primary btn-sm d-flex align-items-center gap-1 shadow-sm font-weight-medium">
+                       class="btn btn-primary btn-sm d-flex align-items-center gap-1 shadow-sm fw-medium">
                         <i class="bx bx-edit font-size-16"></i> <span>Редактировать письмо</span>
                     </a>
                 {% endif %}
@@ -45,7 +45,7 @@
                 {% endif %}
 
                 {% if can_edit %}
-                    <button type="button" class="btn btn-outline-warning btn-sm d-flex align-items-center gap-1 text-dark shadow-none"
+                    <button type="button" class="btn btn-outline-warning btn-sm d-flex align-items-center gap-1 shadow-none"
                             onclick="openRescheduleModal({{ scheduled_email.id }}, '{{ scheduled_email.to_display|escapejs }}', '{{ scheduled_email.subject|default:"(Без темы)"|escapejs }}', '{{ scheduled_email.scheduled_at|date:'Y-m-d\TH:i' }}')">
                         <i class="bx bx-calendar-edit font-size-16 text-warning"></i> <span class="d-none d-sm-inline">Перенести время</span>
                     </button>
@@ -74,16 +74,16 @@
 
         <!-- Информационный статусный баннер -->
         {% if scheduled_email.status == 'pending' %}
-            <div class="alert alert-warning border d-flex align-items-center justify-content-between p-3 my-3 rounded-3 shadow-sm flex-wrap gap-2" style="background-color: #fffbeb; border-color: #fde68a !important;">
+            <div class="alert alert-warning border d-flex align-items-center justify-content-between p-3 my-3 rounded-3 shadow-sm flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; background-color: #fef3c7; color: #d97706;">
+                    <div class="rounded-circle bg-warning bg-opacity-25 text-warning d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px;">
                         <i class="bx bx-time-five font-size-22"></i>
                     </div>
                     <div>
-                        <div class="fw-bold text-dark font-size-14">
+                        <div class="fw-bold font-size-14">
                             Отправка запланирована на <span class="text-primary">{{ scheduled_email.scheduled_at|date:"d E Y в H:i" }} (МСК)</span>
                         </div>
-                        <div class="small text-muted">Письмо находится в очереди и будет отправлено автоматически фоновой службой. Вы можете изменить текст или адресатов до момента отправки.</div>
+                        <div class="small opacity-75">Письмо находится в очереди и будет отправлено автоматически фоновой службой. Вы можете изменить текст или адресатов до момента отправки.</div>
                     </div>
                 </div>
                 <div class="d-flex gap-2">
@@ -101,24 +101,24 @@
             <div class="alert alert-info border d-flex align-items-center p-3 my-3 rounded-3 shadow-sm gap-3">
                 <span class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true" style="width: 24px; height: 24px;"></span>
                 <div>
-                    <div class="fw-bold text-dark">Письмо отправляется...</div>
-                    <div class="small text-muted">Воркер Celery в данный момент передает сообщение на SMTP-сервер.</div>
+                    <div class="fw-bold">Письмо отправляется...</div>
+                    <div class="small opacity-75">Воркер Celery в данный момент передает сообщение на SMTP-сервер.</div>
                 </div>
             </div>
         {% elif scheduled_email.status == 'sent' %}
-            <div class="alert alert-success border d-flex align-items-center p-3 my-3 rounded-3 shadow-sm gap-3" style="background-color: #ecfdf5; border-color: #a7f3d0 !important;">
+            <div class="alert alert-success border d-flex align-items-center p-3 my-3 rounded-3 shadow-sm gap-3">
                 <i class="bx bx-check-double text-success font-size-28"></i>
                 <div>
-                    <div class="fw-bold text-dark font-size-14">Письмо успешно отправлено адресатам!</div>
-                    <div class="small text-muted">Дата и время фактической отправки: {{ scheduled_email.sent_at|date:"d E Y, H:i" }} (МСК). Копия сохранена в папке «Отправленные» почтового ящика.</div>
+                    <div class="fw-bold font-size-14">Письмо успешно отправлено адресатам!</div>
+                    <div class="small opacity-75">Дата и время фактической отправки: {{ scheduled_email.sent_at|date:"d E Y, H:i" }} (МСК). Копия сохранена в папке «Отправленные» почтового ящика.</div>
                 </div>
             </div>
         {% elif scheduled_email.status == 'failed' %}
-            <div class="alert alert-danger border d-flex align-items-center justify-content-between p-3 my-3 rounded-3 shadow-sm flex-wrap gap-2" style="background-color: #fef2f2; border-color: #fecaca !important;">
+            <div class="alert alert-danger border d-flex align-items-center justify-content-between p-3 my-3 rounded-3 shadow-sm flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-3">
                     <i class="bx bx-error-circle text-danger font-size-28 flex-shrink-0"></i>
                     <div>
-                        <div class="fw-bold text-dark font-size-14">Ошибка при отправке письма</div>
+                        <div class="fw-bold font-size-14">Ошибка при отправке письма</div>
                         <div class="small text-danger">{{ scheduled_email.last_error|default:"Не удалось подключиться к серверу SMTP." }}</div>
                     </div>
                 </div>
@@ -140,8 +140,8 @@
             <div class="alert alert-secondary border d-flex align-items-center p-3 my-3 rounded-3 shadow-sm gap-3">
                 <i class="bx bx-x-circle text-muted font-size-28"></i>
                 <div>
-                    <div class="fw-bold text-dark">Отправка письма отменена</div>
-                    <div class="small text-muted">Письмо было снято с отправки и останется в архиве запланированных писем.</div>
+                    <div class="fw-bold">Отправка письма отменена</div>
+                    <div class="small opacity-75">Письмо было снято с отправки и останется в архиве запланированных писем.</div>
                 </div>
             </div>
         {% endif %}
@@ -164,13 +164,13 @@
         <h3 class="mailbox-detail-subject mt-2">{{ scheduled_email.subject|default:"(Без темы)" }}</h3>
 
         <!-- Карточка получателей и отправителя -->
-        <div class="mailbox-sender-box mb-4 p-3 bg-light rounded-3 border">
-            <div class="mailbox-avatar bg-primary text-white font-weight-bold">
+        <div class="mailbox-sender-box mb-4 p-3 rounded-3 border">
+            <div class="mailbox-avatar bg-primary text-white fw-bold">
                 {{ scheduled_email.to_display|first|upper }}
             </div>
             <div class="mailbox-sender-info">
                 <div class="mailbox-sender-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <span class="mailbox-sender-name font-weight-bold text-dark font-size-15">
+                    <span class="mailbox-sender-name fw-bold text-body font-size-15">
                         Кому: {{ scheduled_email.to_display }}
                     </span>
                     <span class="mailbox-sender-date text-muted font-size-12">
@@ -191,7 +191,7 @@
         </div>
 
         <!-- Тело сообщения -->
-        <div class="mailbox-message-content p-4 bg-white border rounded-3 mb-4 shadow-sm" style="min-height: 200px;">
+        <div class="mailbox-message-content p-4 border rounded-3 mb-4 shadow-sm" style="min-height: 200px;">
             {% if scheduled_email.body_html %}
                 <div class="email-html-wrapper">
                     {{ scheduled_email.body_html|sanitize_email_html|safe }}
@@ -207,8 +207,8 @@
 
         <!-- Прикрепленные файлы -->
         {% if scheduled_email.attachments.all %}
-            <div class="mailbox-attachments-box p-3 bg-light border rounded-3 mb-4">
-                <h5 class="font-weight-semibold text-dark mb-3 d-flex align-items-center gap-2 font-size-15">
+            <div class="mailbox-attachments-box p-3 bg-body-tertiary border rounded-3 mb-4">
+                <h5 class="fw-semibold text-body mb-3 d-flex align-items-center gap-2 font-size-15">
                     <i class="bx bx-paperclip text-primary font-size-18"></i> Прикрепленные файлы ({{ scheduled_email.attachments.count }})
                 </h5>
                 <div class="row g-3">
@@ -295,13 +295,13 @@
     <div class="modal fade" id="rescheduleModal" tabindex="-1" aria-labelledby="rescheduleModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
             <div class="modal-content border-0 shadow" style="border-radius: 12px; overflow: hidden;">
-                <div class="modal-header bg-light py-3 px-4 border-bottom">
+                <div class="modal-header bg-body-tertiary py-3 px-4 border-bottom">
                     <div class="d-flex align-items-center gap-2">
-                        <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background-color: #fffbeb; color: #d97706;">
+                        <div class="rounded-circle bg-warning bg-opacity-20 text-warning d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
                             <i class="bx bx-calendar-edit font-size-20"></i>
                         </div>
                         <div>
-                            <h5 class="modal-title font-weight-bold text-dark m-0 font-size-16" id="rescheduleModalLabel">Изменить время отправки</h5>
+                            <h5 class="modal-title fw-bold text-body m-0 font-size-16" id="rescheduleModalLabel">Изменить время отправки</h5>
                             <small class="text-muted font-size-12">Московское время (UTC+3)</small>
                         </div>
                     </div>
@@ -315,32 +315,32 @@
                     <div class="d-flex flex-column gap-2 mb-3">
                         <button type="button" class="schedule-preset-card modal-reschedule-preset" data-preset="tomorrow_morning">
                             <div class="d-flex align-items-center gap-2">
-                                <div class="schedule-preset-icon" style="background-color: #fef3c7; color: #d97706;">
+                                <div class="schedule-preset-icon bg-warning bg-opacity-15 text-warning">
                                     <i class="bx bx-sun"></i>
                                 </div>
-                                <span class="font-weight-semibold font-size-13 text-dark">Завтра утром (09:00)</span>
+                                <span class="fw-semibold font-size-13 text-body">Завтра утром (09:00)</span>
                             </div>
-                            <span class="badge bg-light text-muted border font-size-11" id="detailPresetTomorrowMorning"></span>
+                            <span class="badge bg-body-secondary text-body border font-size-11" id="detailPresetTomorrowMorning"></span>
                         </button>
 
                         <button type="button" class="schedule-preset-card modal-reschedule-preset" data-preset="tomorrow_afternoon">
                             <div class="d-flex align-items-center gap-2">
-                                <div class="schedule-preset-icon" style="background-color: #eff6ff; color: #0088cc;">
+                                <div class="schedule-preset-icon bg-primary bg-opacity-15 text-primary">
                                     <i class="bx bx-coffee"></i>
                                 </div>
-                                <span class="font-weight-semibold font-size-13 text-dark">Завтра днем (14:00)</span>
+                                <span class="fw-semibold font-size-13 text-body">Завтра днем (14:00)</span>
                             </div>
-                            <span class="badge bg-light text-muted border font-size-11" id="detailPresetTomorrowAfternoon"></span>
+                            <span class="badge bg-body-secondary text-body border font-size-11" id="detailPresetTomorrowAfternoon"></span>
                         </button>
 
                         <button type="button" class="schedule-preset-card modal-reschedule-preset" data-preset="next_monday">
                             <div class="d-flex align-items-center gap-2">
-                                <div class="schedule-preset-icon" style="background-color: #ecfdf5; color: #059669;">
+                                <div class="schedule-preset-icon bg-success bg-opacity-15 text-success">
                                     <i class="bx bx-briefcase"></i>
                                 </div>
-                                <span class="font-weight-semibold font-size-13 text-dark">В понедельник утром (09:00)</span>
+                                <span class="fw-semibold font-size-13 text-body">В понедельник утром (09:00)</span>
                             </div>
-                            <span class="badge bg-light text-muted border font-size-11" id="detailPresetNextMonday"></span>
+                            <span class="badge bg-body-secondary text-body border font-size-11" id="detailPresetNextMonday"></span>
                         </button>
                     </div>
 
@@ -351,16 +351,16 @@
                     </div>
 
                     <div class="mb-2">
-                        <label for="newScheduleDateTime" class="form-label font-weight-semibold text-dark font-size-13 d-flex align-items-center gap-1">
+                        <label for="newScheduleDateTime" class="form-label fw-semibold text-body font-size-13 d-flex align-items-center gap-1">
                             <i class="bx bx-calendar text-primary"></i> Указать дату и время отправки:
                         </label>
                         <input type="datetime-local" class="form-control" id="newScheduleDateTime" style="font-size: 14px; border-radius: 6px; padding: 8px 12px;">
                         <div class="invalid-feedback" id="rescheduleErrorMsg">Время отправки должно быть позже текущего момента.</div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2 px-4 d-flex justify-content-between border-top">
+                <div class="modal-footer bg-body-tertiary py-2 px-4 d-flex justify-content-between border-top">
                     <button type="button" class="btn btn-outline-secondary px-3 py-1 font-size-13" data-bs-dismiss="modal" style="border-radius: 6px;">Отмена</button>
-                    <button type="button" class="btn btn-primary font-weight-semibold px-4 py-1 font-size-13 shadow-sm d-flex align-items-center gap-1" id="btnSubmitReschedule" style="border-radius: 6px;">
+                    <button type="button" class="btn btn-primary fw-semibold px-4 py-1 font-size-13 shadow-sm d-flex align-items-center gap-1" id="btnSubmitReschedule" style="border-radius: 6px;">
                         <i class="bx bx-check font-size-16"></i> Сохранить
                     </button>
                 </div>
@@ -370,12 +370,12 @@
 
     <!-- Модальное окно предпросмотра документов и вложений -->
     <div class="modal fade" id="previewAttachmentModal" tabindex="-1" aria-labelledby="previewAttachmentModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-xl" style="max-width: 90vw;">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden; height: 86vh;">
-                <div class="modal-header bg-light py-2 px-3 border-bottom d-flex align-items-center justify-content-between">
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-fullscreen-sm-down">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden; min-height: 82vh;">
+                <div class="modal-header bg-body-tertiary py-2 px-3 border-bottom d-flex align-items-center justify-content-between">
                     <div class="d-flex align-items-center gap-2 text-truncate me-2">
                         <i class="bx bx-file text-primary font-size-22" id="previewFileIcon"></i>
-                        <h6 class="modal-title font-weight-semibold text-dark m-0 text-truncate" id="previewFileName">Предпросмотр документа</h6>
+                        <h6 class="modal-title fw-semibold text-body m-0 text-truncate" id="previewFileName">Предпросмотр документа</h6>
                         <span id="previewRiskBadge" class="badge ms-2 font-size-11"></span>
                     </div>
                     <div class="d-flex align-items-center gap-2 flex-shrink-0">
@@ -388,31 +388,31 @@
                         <button type="button" class="btn-close shadow-none ms-1" data-bs-dismiss="modal" aria-label="Закрыть"></button>
                     </div>
                 </div>
-                <div class="modal-body p-0 d-flex align-items-center justify-content-center bg-dark position-relative" style="height: calc(86vh - 54px); overflow: hidden;">
+                <div class="modal-body p-0 d-flex align-items-center justify-content-center bg-dark position-relative flex-grow-1" style="min-height: 70vh; overflow: hidden;">
                     <div id="previewLoader" class="text-white text-center position-absolute" style="z-index: 10;">
                         <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Загрузка документа...
                     </div>
                     <!-- 1. PDF / IFRAME -->
-                    <iframe id="previewIframe" src="" style="width: 100%; height: 100%; border: none; display: none;"></iframe>
+                    <iframe id="previewIframe" src="" style="width: 100%; height: 100%; min-height: 70vh; border: none; display: none;"></iframe>
                     <!-- 2. Изображение -->
                     <img id="previewImg" src="" alt="Предпросмотр" style="max-width: 100%; max-height: 100%; object-fit: contain; display: none;" />
                     <!-- 3. Текст / Код / Логи -->
-                    <div id="previewTextContainer" class="w-100 h-100 p-3 bg-white text-dark overflow-auto" style="display: none; font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; white-space: pre-wrap; word-break: break-word;"></div>
+                    <div id="previewTextContainer" class="w-100 h-100 p-3 bg-body text-body overflow-auto" style="display: none; min-height: 70vh; font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; white-space: pre-wrap; word-break: break-word;"></div>
                     <!-- 4. Аудио / Видео -->
                     <div id="previewMediaContainer" class="p-4 text-center w-100" style="display: none;">
                         <video id="previewVideo" controls class="rounded shadow" style="max-width: 90%; max-height: 70vh; display: none;"></video>
                         <audio id="previewAudio" controls style="display: none; width: 80%; max-width: 500px;"></audio>
                     </div>
                     <!-- 5. Информационная карточка для файлов без прямого рендеринга -->
-                    <div id="previewInfoCard" class="p-4 text-center bg-white rounded-3 shadow-sm mx-auto my-auto" style="max-width: 520px; display: none;">
+                    <div id="previewInfoCard" class="p-4 text-center bg-body text-body rounded-3 shadow-sm mx-auto my-auto" style="max-width: 520px; display: none;">
                         <div class="mb-3">
                             <i id="previewInfoIcon" class="bx bx-file font-size-48 text-primary"></i>
                         </div>
-                        <h5 class="font-weight-bold text-dark mb-2" id="previewInfoName"></h5>
+                        <h5 class="fw-bold text-body mb-2" id="previewInfoName"></h5>
                         <p class="text-muted small mb-3" id="previewInfoDesc">Файлы данного формата не могут быть отображены прямо в окне браузера. Вы можете скачать файл на устройство.</p>
                         <div id="previewRiskAlert" class="alert d-none text-start small mb-3 py-2 px-3"></div>
                         <div class="d-flex justify-content-center gap-2">
-                            <a href="#" id="previewInfoDownloadBtn" class="btn btn-primary px-4 py-2 font-weight-semibold d-inline-flex align-items-center gap-2 shadow-sm">
+                            <a href="#" id="previewInfoDownloadBtn" class="btn btn-primary px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2 shadow-sm">
                                 <i class="bx bx-download font-size-18"></i> <span>Скачать файл</span>
                             </a>
                         </div>

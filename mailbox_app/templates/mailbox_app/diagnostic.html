@@ -8,271 +8,264 @@
 
 {% block custom_css %}
     <link rel="stylesheet" href="{% static_version 'customers_app/css/mailbox.css' %}" />
-    <style>
-        .diag-card {
-            border-radius: 12px;
-            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
-            border: 1px solid #e2e8f0;
-            background: #ffffff;
-            margin-bottom: 20px;
-        }
-        .diag-table td, .diag-table th {
-            vertical-align: middle;
-            padding: 10px 14px;
-        }
-        .diag-badge-ms {
-            font-family: monospace;
-            font-size: 13px;
-            font-weight: 700;
-            padding: 4px 8px;
-            border-radius: 6px;
-        }
-        .diag-badge-fast { background: #dcfce7; color: #166534; }
-        .diag-badge-medium { background: #fef9c3; color: #854d0e; }
-        .diag-badge-slow { background: #fee2e2; color: #991b1b; }
-    </style>
 {% endblock %}
 
 {% block content %}
-    <section class="content-with-menu mailbox">
-        <div class="content-with-menu-container">
-            <div class="p-3 p-md-4 w-100" style="max-width: 1100px; margin: 0 auto;">
-                <!-- Заголовок и возврат -->
-                <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-                    <div>
-                        <a href="{% url 'mailbox_app:index' %}" class="btn btn-outline-secondary btn-sm mb-2">
-                            <i class="bx bx-arrow-back me-1"></i> Вернуться в почту
-                        </a>
-                        <h2 class="fw-bold text-dark m-0">🔍 Профилирование и диагностика почты</h2>
-                        <small class="text-muted">Замер сетевых задержек, SSL-рукопожатия и скорости команд Kerio Connect</small>
-                    </div>
-                    <div class="d-flex gap-2">
-                        <a href="{% url 'mailbox_app:diag' %}" class="btn btn-primary btn-sm d-flex align-items-center gap-1 shadow-sm">
-                            <i class="bx bx-refresh fs-5"></i> Повторить замер
-                        </a>
-                        <button type="button" class="btn btn-success btn-sm d-flex align-items-center gap-1 shadow-sm" onclick="copyDiagJson()">
-                            <i class="bx bx-copy fs-5"></i> Скопировать отчет
-                        </button>
+<div class="mailbox-admin-page">
+    <!-- Hero-баннер -->
+    <div class="portal-hero-banner p-3 p-md-4 mb-3">
+        <div class="portal-hero-inner d-flex align-items-center justify-content-between flex-wrap gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                     style="width: 48px; height: 48px; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.25);">
+                    <i class="bx bx-tachometer font-size-26 text-white"></i>
+                </div>
+                <div>
+                    <h2 class="h4 fw-bold text-white mb-1">Профилирование и диагностика почты</h2>
+                    <p class="mb-0 text-white-50 small">Замер сетевых задержек, SSL-рукопожатия, фонового поллера и скорости команд Kerio Connect</p>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <a href="{% url 'mailbox_app:diag' %}" class="btn btn-sm btn-light text-primary fw-semibold d-inline-flex align-items-center gap-1 shadow-sm">
+                    <i class="bx bx-refresh fs-5"></i> Повторить замер
+                </a>
+                <button type="button" class="btn btn-sm portal-btn-glass d-inline-flex align-items-center gap-1" onclick="copyDiagJson()">
+                    <i class="bx bx-copy fs-5"></i> Скопировать отчет
+                </button>
+                <a href="{% url 'mailbox_app:index' %}" class="btn btn-sm portal-btn-glass d-inline-flex align-items-center gap-1">
+                    <i class="bx bx-envelope"></i> Вернуться в почту
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Навигационные вкладки админ-раздела -->
+    {% include 'mailbox_app/admin/kerio_nav_tabs.html' with active_admin_tab='diag' %}
+
+    <!-- Сводная информация об аккаунте -->
+    <div class="diag-card p-3 mb-4">
+        <div class="row g-3">
+            <div class="col-sm-6 col-md-3">
+                <div class="text-muted small">Почтовый ящик:</div>
+                <div class="fw-bold text-body">{{ email_addr }}</div>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <div class="text-muted small">IMAP хост:</div>
+                <div class="fw-bold text-primary">{{ host }}:{{ port }} (SSL: {{ use_ssl|yesno:"Да,Нет" }})</div>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <div class="text-muted small">Общее время теста:</div>
+                <div class="fw-bold text-body fs-5">{{ total_time_ms|floatformat:1 }} мс ({{ total_time_sec|floatformat:2 }} с)</div>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <div class="text-muted small">Статус сервера:</div>
+                <span class="badge {% if error_message %}bg-danger{% else %}bg-success{% endif %} fs-6">
+                    {% if error_message %}ОШИБКА{% else %}ПОДКЛЮЧЕНО (OK){% endif %}
+                </span>
+            </div>
+        </div>
+    </div>
+
+    {% if error_message %}
+        <div class="alert alert-danger mb-4 shadow-sm">
+            <h5 class="fw-bold"><i class="bx bx-error-circle me-1"></i> Ошибка при диагностике:</h5>
+            <div>{{ error_message }}</div>
+        </div>
+    {% endif %}
+
+    <!-- Интерактивная диагностика уведомлений и фонового опроса -->
+    <div class="diag-card p-3 mb-4 border-primary shadow-sm" style="border-left: 5px solid var(--barkol-sky, #0d5c91) !important;">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 pb-2 border-bottom">
+            <div>
+                <h4 class="fw-bold text-body m-0 d-flex align-items-center gap-2">
+                    <i class="bx bxs-bell-ring text-primary fs-3"></i> Диагностика уведомлений и фонового поллера
+                </h4>
+                <small class="text-muted">Проверка фонового опроса каждые 40 сек, разрешений браузера и генерации всплывающих уведомлений</small>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-body-secondary text-body border px-3 py-2" id="diagPollerCountdownBadge">
+                    <i class="bx bx-time-five me-1"></i> Опрос через: <strong id="diagPollerTimerSec" class="text-primary">--</strong> сек
+                </span>
+            </div>
+        </div>
+
+        <!-- Статусные плитки -->
+        <div class="row g-3 mb-3">
+            <div class="col-sm-6 col-lg-3">
+                <div class="p-3 bg-body-tertiary rounded border h-100">
+                    <div class="text-muted small mb-1">Почтовый ящик:</div>
+                    <div class="fw-bold text-truncate text-body" title="{{ email_addr }}">{{ email_addr|default:"Не настроен" }}</div>
+                    <div class="mt-2 d-flex flex-wrap gap-1">
+                        {% if has_password %}
+                            <span class="badge bg-success small"><i class="bx bx-check"></i> Пароль задан</span>
+                        {% else %}
+                            <span class="badge bg-danger small"><i class="bx bx-x"></i> Пароль не задан</span>
+                        {% endif %}
+                        <span class="badge bg-secondary small">{{ mailbox_type }}</span>
                     </div>
                 </div>
+            </div>
 
-                <!-- Сводная информация об аккаунте -->
-                <div class="diag-card p-3 mb-4">
-                    <div class="row g-3">
-                        <div class="col-sm-6 col-md-3">
-                            <div class="text-muted small">Почтовый ящик:</div>
-                            <div class="fw-bold text-dark">{{ email_addr }}</div>
-                        </div>
-                        <div class="col-sm-6 col-md-3">
-                            <div class="text-muted small">IMAP хост:</div>
-                            <div class="fw-bold text-primary">{{ host }}:{{ port }} (SSL: {{ use_ssl|yesno:"Да,Нет" }})</div>
-                        </div>
-                        <div class="col-sm-6 col-md-3">
-                            <div class="text-muted small">Общее время теста:</div>
-                            <div class="fw-bold text-dark fs-5">{{ total_time_ms|floatformat:1 }} мс ({{ total_time_sec|floatformat:2 }} с)</div>
-                        </div>
-                        <div class="col-sm-6 col-md-3">
-                            <div class="text-muted small">Статус сервера:</div>
-                            <span class="badge {% if error_message %}bg-danger{% else %}bg-success{% endif %} fs-6">
-                                {% if error_message %}ОШИБКА{% else %}ПОДКЛЮЧЕНО (OK){% endif %}
-                            </span>
-                        </div>
-                    </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="p-3 bg-body-tertiary rounded border h-100">
+                    <div class="text-muted small mb-1">Системные уведомления ОС:</div>
+                    <div class="fw-bold" id="diagNotifPermStatus">Проверка...</div>
+                    <div class="mt-2" id="diagNotifPermAction"></div>
                 </div>
+            </div>
 
-                {% if error_message %}
-                    <div class="alert alert-danger mb-4 shadow-sm">
-                        <h5 class="fw-bold"><i class="bx bx-error-circle me-1"></i> Ошибка при диагностике:</h5>
-                        <div>{{ error_message }}</div>
-                    </div>
-                {% endif %}
-
-                <!-- Интерактивная диагностика уведомлений и фонового опроса -->
-                <div class="diag-card p-3 mb-4 border-primary shadow-sm" style="border-left: 5px solid #0088cc;">
-                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 pb-2 border-bottom">
-                        <div>
-                            <h4 class="fw-bold text-dark m-0 d-flex align-items-center gap-2">
-                                <i class="bx bx-bell-ring text-primary fs-3"></i> Диагностика уведомлений и фонового поллера
-                            </h4>
-                            <small class="text-muted">Проверка фонового опроса каждые 40 сек, разрешений браузера и генерации всплывающих уведомлений</small>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-light text-dark border px-3 py-2" id="diagPollerCountdownBadge">
-                                <i class="bx bx-time-five me-1"></i> Опрос через: <strong id="diagPollerTimerSec" class="text-primary">--</strong> сек
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Статусные плитки -->
-                    <div class="row g-3 mb-3">
-                        <!-- 1. Почтовый аккаунт -->
-                        <div class="col-sm-6 col-lg-3">
-                            <div class="p-3 bg-light rounded border h-100">
-                                <div class="text-muted small mb-1">Почтовый ящик:</div>
-                                <div class="fw-bold text-truncate text-dark" title="{{ email_addr }}">{{ email_addr|default:"Не настроен" }}</div>
-                                <div class="mt-2">
-                                    {% if has_password %}
-                                        <span class="badge bg-success small"><i class="bx bx-check"></i> Пароль задан</span>
-                                    {% else %}
-                                        <span class="badge bg-danger small"><i class="bx bx-x"></i> Пароль не задан</span>
-                                    {% endif %}
-                                    <span class="badge bg-secondary small">{{ mailbox_type }}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 2. Разрешение в браузере -->
-                        <div class="col-sm-6 col-lg-3">
-                            <div class="p-3 bg-light rounded border h-100">
-                                <div class="text-muted small mb-1">Системные уведомления ОС:</div>
-                                <div class="fw-bold" id="diagNotifPermStatus">Проверка...</div>
-                                <div class="mt-2" id="diagNotifPermAction">
-                                    <!-- Кнопка запроса разрешения появится если не granted -->
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 3. Service Worker / Push -->
-                        <div class="col-sm-6 col-lg-3">
-                            <div class="p-3 bg-light rounded border h-100">
-                                <div class="text-muted small mb-1">Service Worker (PWA):</div>
-                                <div class="fw-bold" id="diagSwStatus">Проверка...</div>
-                                <div class="mt-2 text-muted small" id="diagSwDetail">—</div>
-                            </div>
-                        </div>
-
-                        <!-- 4. Статус последнего опроса -->
-                        <div class="col-sm-6 col-lg-3">
-                            <div class="p-3 bg-light rounded border h-100">
-                                <div class="text-muted small mb-1">Последний опрос сервера:</div>
-                                <div class="fw-bold" id="diagLastPollStatus">Ожидание...</div>
-                                <div class="mt-2 small text-muted" id="diagLastPollTime">—</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Интерактивные кнопки ручного тестирования -->
-                    <div class="d-flex flex-wrap gap-2 mb-3 pb-3 border-bottom">
-                        <button type="button" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1 shadow-sm" onclick="runLiveUnreadCheck()">
-                            <i class="bx bx-refresh fs-5"></i> 1. Проверить API /mail/api/unread_count/ прямо сейчас
-                        </button>
-                        <button type="button" class="btn btn-outline-dark btn-sm d-flex align-items-center gap-1 shadow-sm" onclick="triggerTestToast()">
-                            <i class="bx bx-envelope fs-5 text-warning"></i> 2. Тест In-App Toast (всплывающий темный тост)
-                        </button>
-                        <button type="button" class="btn btn-outline-success btn-sm d-flex align-items-center gap-1 shadow-sm" onclick="triggerTestBrowser()">
-                            <i class="bx bx-desktop fs-5"></i> 3. Тест системного баннера ОС (Notification API)
-                        </button>
-                        <button type="button" class="btn btn-outline-info btn-sm d-flex align-items-center gap-1 shadow-sm text-dark" onclick="runServerPollerAll()">
-                            <i class="bx bx-broadcast fs-5 text-primary"></i> 4. 🚀 Запустить серверный поллер (проверить ВСЕ ящики компании)
-                        </button>
-                    </div>
-
-                    <!-- Блок оперативного результата теста API -->
-                    <div id="diagApiResultCard" class="d-none alert mb-3 p-3 shadow-sm">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <strong id="diagApiResultTitle">Результат запроса к API</strong>
-                            <span class="badge bg-dark font-monospace" id="diagApiLatency">—</span>
-                        </div>
-                        <div id="diagApiResultSummary" class="small mb-2"></div>
-                        <pre id="diagApiResultJson" class="m-0 p-2 bg-white rounded border small font-monospace" style="max-height: 180px; overflow-y: auto;"></pre>
-                    </div>
-
-                    <!-- Живой лог опросов каждые 40 секунд -->
-                    <div>
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="fw-bold small text-dark"><i class="bx bx-list-ul me-1"></i> Живой монитор автоматического опроса (каждые 40 сек):</span>
-                            <button type="button" class="btn btn-link btn-sm text-decoration-none p-0 text-muted" onclick="clearPollLog()">Очистить лог</button>
-                        </div>
-                        <div class="table-responsive border rounded" style="max-height: 220px; overflow-y: auto;">
-                            <table class="table table-sm table-striped m-0 small">
-                                <thead class="table-light sticky-top">
-                                    <tr>
-                                        <th style="width: 80px;">Время</th>
-                                        <th style="width: 100px;">Статус</th>
-                                        <th style="width: 120px;">Непрочитанных</th>
-                                        <th style="width: 100px;">Задержка</th>
-                                        <th>Детали / Ответ сервера</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="diagPollLogTableBody">
-                                    <tr id="diagPollLogEmptyRow">
-                                        <td colspan="5" class="text-center text-muted py-3">Ожидание первого такта опроса (до 40 сек)... Либо нажмите кнопку «Проверить API» выше.</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="p-3 bg-body-tertiary rounded border h-100">
+                    <div class="text-muted small mb-1">Service Worker (PWA):</div>
+                    <div class="fw-bold" id="diagSwStatus">Проверка...</div>
+                    <div class="mt-2 text-muted small" id="diagSwDetail">—</div>
                 </div>
+            </div>
 
-                <!-- Таблица пошаговых замеров -->
-                <div class="diag-card overflow-hidden">
-                    <div class="p-3 bg-light border-bottom d-flex justify-content-between align-items-center">
-                        <h5 class="fw-bold m-0 text-dark">Пошаговый хронометраж IMAP-операций</h5>
-                        <small class="text-muted">Замеры выполнены с точностью до 0.1 мс</small>
-                    </div>
-                    <div class="table-responsive">
-                        <table class="table table-hover diag-table m-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th style="width: 40px;">#</th>
-                                    <th>Операция / Команда</th>
-                                    <th style="width: 140px;" class="text-end">Время (мс)</th>
-                                    <th style="width: 100px;" class="text-center">Статус</th>
-                                    <th>Детали / Ответ сервера</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for step in steps %}
-                                    <tr>
-                                        <td class="text-muted">{{ forloop.counter }}</td>
-                                        <td class="fw-semibold text-dark">{{ step.step }}</td>
-                                        <td class="text-end">
-                                            <span class="diag-badge-ms {% if step.ms < 25 %}diag-badge-fast{% elif step.ms < 150 %}diag-badge-medium{% else %}diag-badge-slow{% endif %}">
-                                                {{ step.ms|floatformat:1 }} ms
-                                            </span>
-                                        </td>
-                                        <td class="text-center">
-                                            {% if step.status == 'OK' %}
-                                                <span class="badge bg-success">OK</span>
-                                            {% else %}
-                                                <span class="badge bg-danger">{{ step.status }}</span>
-                                            {% endif %}
-                                        </td>
-                                        <td class="small text-muted font-monospace">{{ step.details }}</td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Блок JSON отчета для отправки в чат -->
-                <div class="diag-card p-3">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h6 class="fw-bold text-dark m-0">📋 JSON-отчет для разработчика</h6>
-                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="copyDiagJson()">
-                            <i class="bx bx-copy"></i> Копировать в буфер
-                        </button>
-                    </div>
-                    <textarea id="diagJsonTextarea" class="form-control font-monospace small bg-light" rows="10" readonly>{{ json_report }}</textarea>
+            <div class="col-sm-6 col-lg-3">
+                <div class="p-3 bg-body-tertiary rounded border h-100">
+                    <div class="text-muted small mb-1">Последний опрос сервера:</div>
+                    <div class="fw-bold" id="diagLastPollStatus">Ожидание...</div>
+                    <div class="mt-2 small text-muted" id="diagLastPollTime">—</div>
                 </div>
             </div>
         </div>
-    </section>
 
+        <!-- Интерактивные кнопки ручного тестирования -->
+        <div class="d-flex flex-wrap gap-2 mb-3 pb-3 border-bottom">
+            <button type="button" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1 shadow-sm" onclick="runLiveUnreadCheck()">
+                <i class="bx bx-refresh fs-5"></i> 1. Проверить API /mail/api/unread_count/ прямо сейчас
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 shadow-sm" onclick="triggerTestToast()">
+                <i class="bx bx-envelope fs-5 text-warning"></i> 2. Тест In-App Toast (всплывающее уведомление)
+            </button>
+            <button type="button" class="btn btn-outline-success btn-sm d-flex align-items-center gap-1 shadow-sm" onclick="triggerTestBrowser()">
+                <i class="bx bx-desktop fs-5"></i> 3. Тест системного баннера ОС (Notification API)
+            </button>
+            <button type="button" class="btn btn-outline-info btn-sm d-flex align-items-center gap-1 shadow-sm" onclick="runServerPollerAll()">
+                <i class="bx bx-broadcast fs-5 text-primary"></i> 4. Запустить серверный поллер (проверить ВСЕ ящики компании)
+            </button>
+        </div>
+
+        <!-- Блок оперативного результата теста API -->
+        <div id="diagApiResultCard" class="d-none alert mb-3 p-3 shadow-sm">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong id="diagApiResultTitle">Результат запроса к API</strong>
+                <span class="badge bg-dark font-monospace" id="diagApiLatency">—</span>
+            </div>
+            <div id="diagApiResultSummary" class="small mb-2"></div>
+            <pre id="diagApiResultJson" class="m-0 p-2 bg-body text-body rounded border small font-monospace" style="max-height: 180px; overflow-y: auto;"></pre>
+        </div>
+
+        <!-- Живой лог опросов каждые 40 секунд -->
+        <div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold small text-body"><i class="bx bx-list-ul me-1"></i> Живой монитор автоматического опроса (каждые 40 сек):</span>
+                <button type="button" class="btn btn-link btn-sm text-decoration-none p-0 text-muted" onclick="clearPollLog()">Очистить лог</button>
+            </div>
+            <div class="table-responsive border rounded" style="max-height: 220px; overflow-y: auto;">
+                <table class="table table-sm table-striped m-0 small">
+                    <thead class="table-kerio-head sticky-top">
+                        <tr>
+                            <th style="width: 80px;">Время</th>
+                            <th style="width: 100px;">Статус</th>
+                            <th style="width: 120px;">Непрочитанных</th>
+                            <th style="width: 100px;">Задержка</th>
+                            <th>Детали / Ответ сервера</th>
+                        </tr>
+                    </thead>
+                    <tbody id="diagPollLogTableBody">
+                        <tr id="diagPollLogEmptyRow">
+                            <td colspan="5" class="text-center text-muted py-3">Ожидание первого такта опроса (до 40 сек)... Либо нажмите кнопку «Проверить API» выше.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Таблица пошаговых замеров -->
+    <div class="diag-card overflow-hidden">
+        <div class="p-3 bg-body-tertiary border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="fw-bold m-0 text-body">Пошаговый хронометраж IMAP-операций</h5>
+            <small class="text-muted">Замеры выполнены с точностью до 0.1 мс</small>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover diag-table m-0">
+                <thead class="table-kerio-head">
+                    <tr>
+                        <th style="width: 40px;">#</th>
+                        <th>Операция / Команда</th>
+                        <th style="width: 140px;" class="text-end">Время (мс)</th>
+                        <th style="width: 100px;" class="text-center">Статус</th>
+                        <th>Детали / Ответ сервера</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for step in steps %}
+                        <tr>
+                            <td class="text-muted">{{ forloop.counter }}</td>
+                            <td class="fw-semibold text-body">{{ step.step }}</td>
+                            <td class="text-end">
+                                <span class="diag-badge-ms {% if step.ms < 25 %}diag-badge-fast{% elif step.ms < 150 %}diag-badge-medium{% else %}diag-badge-slow{% endif %}">
+                                    {{ step.ms|floatformat:1 }} ms
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                {% if step.status == 'OK' %}
+                                    <span class="badge bg-success">OK</span>
+                                {% else %}
+                                    <span class="badge bg-danger">{{ step.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="small text-muted font-monospace">{{ step.details }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Блок JSON отчета для отправки в чат -->
+    <div class="diag-card p-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="fw-bold text-body m-0">JSON-отчет для разработчика</h6>
+            <button type="button" class="btn btn-sm btn-outline-primary" onclick="copyDiagJson()">
+                <i class="bx bx-copy"></i> Копировать в буфер
+            </button>
+        </div>
+        <textarea id="diagJsonTextarea" class="form-control font-monospace small bg-body-tertiary text-body" rows="10" readonly>{{ json_report }}</textarea>
+    </div>
+</div>
+{% endblock %}
+
+{% block custom_script %}
     <script>
-        function copyDiagJson() {
-            var textarea = document.getElementById('diagJsonTextarea');
-            textarea.select();
-            document.execCommand('copy');
-            if (window.toastr) {
-                toastr.success('Отчет скопирован в буфер обмена!');
-            } else {
-                alert('Отчет скопирован в буфер обмена! Вставьте его в чат.');
+        function notifyDiag(level, msg) {
+            if (typeof window.mailboxNotify === 'function') {
+                window.mailboxNotify(level, msg, 'Диагностика почты');
+            } else if (window.PortalToast && typeof window.PortalToast[level] === 'function') {
+                window.PortalToast[level](msg, 'Диагностика почты');
             }
         }
 
-        // --- ДИАГНОСТИКА УВЕДОМЛЕНИЙ И ЖИВОГО ОПРОСА ---
+        function copyDiagJson() {
+            var textarea = document.getElementById('diagJsonTextarea');
+            if (!textarea) return;
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(textarea.value).then(function() {
+                    notifyDiag('success', 'Отчет скопирован в буфер обмена!');
+                }).catch(function() {
+                    textarea.select();
+                    document.execCommand('copy');
+                    notifyDiag('success', 'Отчет скопирован в буфер обмена!');
+                });
+            } else {
+                textarea.select();
+                document.execCommand('copy');
+                notifyDiag('success', 'Отчет скопирован в буфер обмена!');
+            }
+        }
 
         function updateBrowserNotifStatus() {
             var permEl = document.getElementById('diagNotifPermStatus');
@@ -332,13 +325,13 @@
                     uid: Date.now()
                 });
             } else {
-                alert('Модуль BarkolMailNotifications не инициализирован.');
+                notifyDiag('warning', 'Модуль BarkolMailNotifications не инициализирован.');
             }
         }
 
         function triggerTestBrowser() {
             if (!('Notification' in window)) {
-                alert('Данный браузер не поддерживает Notification API.');
+                notifyDiag('error', 'Данный браузер не поддерживает Notification API.');
                 return;
             }
             if (Notification.permission !== 'granted') {
@@ -349,7 +342,7 @@
                             window.BarkolMailNotifications.testBrowser();
                         }
                     } else {
-                        alert('Разрешение отклонено (' + res + '). Включите уведомления в настройках браузера.');
+                        notifyDiag('warning', 'Разрешение отклонено (' + res + '). Включите уведомления в настройках браузера.');
                     }
                 });
                 return;
@@ -395,12 +388,12 @@
                 card.classList.remove('alert-info');
                 if (d.success) {
                     card.classList.add('alert-success');
-                    summary.innerHTML = '<strong>✅ Успешный ответ:</strong> Ящик: <code>' + (d.mailbox_email || '—') +
+                    summary.innerHTML = '<strong>Успешный ответ:</strong> Ящик: <code>' + (d.mailbox_email || '—') +
                         '</code> | Непрочитанных: <strong class="badge bg-primary fs-6">' + d.unread_count +
                         '</strong> | Новое: ' + (d.has_new ? '<span class="badge bg-success">ДА</span>' : 'НЕТ');
                 } else {
                     card.classList.add('alert-danger');
-                    summary.innerHTML = '<strong>❌ Ошибка проверки:</strong> ' + (d.error || 'Сервер вернул success=false');
+                    summary.innerHTML = '<strong>Ошибка проверки:</strong> ' + (d.error || 'Сервер вернул success=false');
                 }
                 jsonBox.textContent = JSON.stringify(d, null, 2);
                 addLogEntry(new Date(), d.success ? 'OK' : 'ERR', d.unread_count || 0, resObj.ms + ' мс', d.error || (d.latest ? ('Тема: ' + d.latest.subject) : 'Нет новых'));
@@ -410,7 +403,7 @@
                 latencyBadge.textContent = ms + ' мс';
                 card.classList.remove('alert-info');
                 card.classList.add('alert-danger');
-                summary.innerHTML = '<strong>❌ Сетевая ошибка HTTP:</strong> ' + err.message;
+                summary.innerHTML = '<strong>Сетевая ошибка HTTP:</strong> ' + err.message;
                 jsonBox.textContent = String(err);
                 addLogEntry(new Date(), 'HTTP_ERR', 0, ms + ' мс', err.message);
             });
@@ -433,7 +426,6 @@
 
             tbody.insertBefore(tr, tbody.firstChild);
 
-            // Ограничиваем историю 15 записями
             while (tbody.children.length > 15) {
                 tbody.removeChild(tbody.lastChild);
             }
@@ -492,7 +484,7 @@
                 if (d.success) {
                     var sm = d.summary || {};
                     card.classList.add('alert-success');
-                    summary.innerHTML = '<strong>🚀 Серверный поллер успешно завершен:</strong> ' +
+                    summary.innerHTML = '<strong>Серверный поллер успешно завершен:</strong> ' +
                         'Обработано ящиков: <strong>' + (sm.processed || 0) + '</strong> | ' +
                         'Успешно: <span class="badge bg-success">' + (sm.success || 0) + '</span> | ' +
                         'Новых писем обнаружено: <strong class="badge bg-primary fs-6">' + (sm.new_emails_total || 0) + '</strong> | ' +
@@ -500,7 +492,7 @@
                         'Ошибок: ' + (sm.errors ? ('<span class="badge bg-danger">' + sm.errors + '</span>') : '0');
                 } else {
                     card.classList.add('alert-danger');
-                    summary.innerHTML = '<strong>❌ Ошибка выполнения поллера:</strong> ' + (d.error || 'Ошибка');
+                    summary.innerHTML = '<strong>Ошибка выполнения поллера:</strong> ' + (d.error || 'Ошибка');
                 }
                 jsonBox.textContent = JSON.stringify(d, null, 2);
                 addLogEntry(new Date(), d.success ? 'POLLER_OK' : 'POLLER_ERR', (d.summary && d.summary.new_emails_total) || 0, resObj.ms + ' мс', 'Ручной запуск серверного поллера всех ящиков');
@@ -510,13 +502,12 @@
                 latencyBadge.textContent = ms + ' мс';
                 card.classList.remove('alert-info');
                 card.classList.add('alert-danger');
-                summary.innerHTML = '<strong>❌ Сетевая ошибка HTTP:</strong> ' + err.message;
+                summary.innerHTML = '<strong>Сетевая ошибка HTTP:</strong> ' + err.message;
                 jsonBox.textContent = String(err);
                 addLogEntry(new Date(), 'HTTP_ERR', 0, ms + ' мс', err.message);
             });
         }
 
-        // Подписка на автоматический поллер
         function initDiagnosticsMonitor() {
             updateBrowserNotifStatus();
 
@@ -538,7 +529,6 @@
                 });
             }
 
-            // Таймер обратного отсчета (секундомер)
             setInterval(function() {
                 if (window.BarkolMailNotifications && window.BarkolMailNotifications.getStatus) {
                     var stat = window.BarkolMailNotifications.getStatus();

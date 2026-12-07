@@ -17,19 +17,19 @@
             {{ form.scheduled_at }}
             <input type="hidden" name="draft_uid" id="draftUidInput" value="{{ draft_uid|default:'' }}">
 
-            <header class="mailbox-compose-header d-flex align-items-center justify-content-between p-3 border-bottom bg-white flex-wrap gap-2">
+            <header class="mailbox-compose-header d-flex align-items-center justify-content-between p-3 border-bottom flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2">
                     <button type="button" class="btn btn-outline-primary btn-sm mobile-folder-drawer-toggle d-md-none d-flex align-items-center gap-1 shadow-none"
                             data-bs-toggle="offcanvas" data-bs-target="#mailboxMobileDrawer" aria-controls="mailboxMobileDrawer">
                         <i class="bx bx-folder-open font-size-18"></i>
                     </button>
-                    <h4 class="mailbox-page-title m-0 fw-bold text-dark font-size-17 d-flex align-items-center gap-2">
+                    <h4 class="mailbox-page-title m-0 fw-bold text-body font-size-17 d-flex align-items-center gap-2">
                         <i class="bx bx-edit text-primary d-none d-sm-inline"></i> <span>Новое сообщение</span>
                     </h4>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap ms-auto">
                     <!-- Индикатор запланированного времени -->
-                    <div id="scheduledNoticeBadge" class="d-none align-items-center gap-2 shadow-sm px-3 py-1 bg-warning bg-opacity-15 border border-warning-subtle text-dark" style="border-radius: 20px;">
+                    <div id="scheduledNoticeBadge" class="d-none align-items-center gap-2 shadow-sm px-3 py-1 bg-warning bg-opacity-15 border border-warning-subtle text-body" style="border-radius: 20px;">
                         <i class="bx bx-time-five font-size-15" style="color: #d97706;"></i>
                         <span class="font-size-12">Отправка: <strong id="scheduledNoticeTime"></strong> (МСК)</span>
                         <button type="button" class="btn-close ms-1" style="font-size: 9px;" id="btnResetScheduled" onclick="resetToImmediateSend()" title="Сбросить на обычную отправку" aria-label="Сбросить"></button>
@@ -43,8 +43,8 @@
 
                     <!-- Основная сплит-кнопка отправки письма в шапке -->
                     <div class="btn-group shadow-sm" id="sendBtnGroup" style="border-radius: 6px;">
-                        <button type="submit" class="btn btn-primary px-3 py-1-5 font-weight-semibold d-flex align-items-center gap-2" id="sendMailBtn" style="border-top-left-radius: 6px; border-bottom-left-radius: 6px;">
-                            <i class="bx bx-paper-plane font-size-16" id="sendBtnIcon"></i> <span id="sendBtnText">Отправить</span>
+                        <button type="submit" class="btn btn-primary px-3 py-1-5 fw-semibold d-flex align-items-center gap-2" id="sendMailBtn" style="border-top-left-radius: 6px; border-bottom-left-radius: 6px;">
+                            <i class="bx bx-send font-size-16" id="sendBtnIcon"></i> <span id="sendBtnText">Отправить</span>
                         </button>
                         <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split px-2" id="sendBtnDropdownToggle" data-bs-toggle="dropdown" aria-expanded="false" title="Варианты отправки" style="border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-left: 1px solid rgba(255,255,255,0.25);">
                             <span class="visually-hidden">Варианты отправки</span>
@@ -52,11 +52,11 @@
                         <ul class="dropdown-menu dropdown-menu-end shadow border-0 py-2 mt-1" style="border-radius: 10px; min-width: 270px; z-index: 1060;">
                             <li>
                                 <a class="dropdown-item d-flex align-items-center gap-3 py-2 px-3 cursor-pointer" onclick="selectSendNow()">
-                                    <div class="schedule-preset-icon bg-primary bg-opacity-15 text-primary d-flex align-items-center justify-content-center" style="background-color: #eff6ff; color: #0088cc; width: 34px; height: 34px; border-radius: 6px;">
-                                        <i class="bx bx-paper-plane font-size-18"></i>
+                                    <div class="schedule-preset-icon bg-primary bg-opacity-15 text-primary d-flex align-items-center justify-content-center" style="width: 34px; height: 34px; border-radius: 6px;">
+                                        <i class="bx bx-send font-size-18"></i>
                                     </div>
                                     <div>
-                                        <div class="font-weight-semibold font-size-13 text-dark">Отправить сейчас</div>
+                                        <div class="fw-semibold font-size-13 text-body">Отправить сейчас</div>
                                         <small class="text-muted font-size-11">Мгновенная отправка через SMTP</small>
                                     </div>
                                 </a>
@@ -64,11 +64,11 @@
                             <li><hr class="dropdown-divider my-1"></li>
                             <li>
                                 <a class="dropdown-item d-flex align-items-center gap-3 py-2 px-3 cursor-pointer" data-bs-toggle="modal" data-bs-target="#scheduleSendModal">
-                                    <div class="schedule-preset-icon bg-warning bg-opacity-15 text-warning d-flex align-items-center justify-content-center" style="background-color: #fef3c7; color: #d97706; width: 34px; height: 34px; border-radius: 6px;">
+                                    <div class="schedule-preset-icon bg-warning bg-opacity-15 text-warning d-flex align-items-center justify-content-center" style="width: 34px; height: 34px; border-radius: 6px;">
                                         <i class="bx bx-time-five font-size-18"></i>
                                     </div>
                                     <div>
-                                        <div class="font-weight-semibold font-size-13 text-dark">Запланировать отправку</div>
+                                        <div class="fw-semibold font-size-13 text-body">Запланировать отправку</div>
                                         <small class="text-muted font-size-11">Выбрать дату и время (МСК)</small>
                                     </div>
                                 </a>
@@ -155,7 +155,7 @@
             <!-- Поле Текст сообщения -->
             <div class="mailbox-form-row mb-4 mt-3">
                 <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                    <label class="m-0 fw-semibold text-dark">Сообщение:</label>
+                    <label class="m-0 fw-semibold text-body">Сообщение:</label>
                     <div class="d-flex align-items-center gap-2">
                         <!-- Кнопка быстрой вставки официальной корпоративной подписи -->
                         <button type="button" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 shadow-none py-1 px-2"
@@ -181,11 +181,11 @@
                                            data-template-name="{{ t.name|escape }}"
                                            data-template-subject="{{ t.subject|escape }}"
                                            data-template-body="{{ t.body_html|escape }}">
-                                            <span class="fw-semibold text-dark text-truncate">
+                                            <span class="fw-semibold text-body text-truncate">
                                                 {% if t.is_global %}
                                                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1" style="font-size: 10px;">Общий</span>
                                                 {% else %}
-                                                    <span class="badge bg-light text-secondary border me-1" style="font-size: 10px;">Личный</span>
+                                                    <span class="badge bg-body-secondary text-body border me-1" style="font-size: 10px;">Личный</span>
                                                 {% endif %}
                                                 {{ t.name }}
                                             </span>
@@ -218,16 +218,16 @@
 
             <!-- Вложения из пересылаемого письма -->
             {% if forward_attachments %}
-            <div class="mail-forward-attachments-card p-3 bg-light rounded border border-primary border-opacity-25 mb-4" id="forwardAttachmentsBlock">
+            <div class="mail-forward-attachments-card p-3 bg-body-tertiary rounded border border-primary border-opacity-25 mb-4" id="forwardAttachmentsBlock">
                 <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                    <label class="font-weight-semibold text-dark m-0 d-flex align-items-center gap-1 font-size-14">
+                    <label class="fw-semibold text-body m-0 d-flex align-items-center gap-1 font-size-14">
                         <i class="bx bx-share text-primary font-size-18"></i> Вложения из пересылаемого письма (<span id="forwardAttachmentsCount">{{ forward_attachments|length }}</span>)
                     </label>
                     <small class="text-muted font-size-12">Будут отправлены вместе с письмом. Нажмите <i class="bx bx-x text-danger"></i>, чтобы исключить файл</small>
                 </div>
                 <div class="d-flex flex-wrap gap-2" id="forwardAttachmentsList">
                     {% for att in forward_attachments %}
-                        <div class="badge bg-white text-dark border p-2 d-inline-flex align-items-center gap-2 shadow-sm font-size-13 forward-attachment-chip" id="forward_att_{{ att.part_index }}" data-size="{{ att.size }}" style="border-radius: 6px;">
+                        <div class="badge bg-body text-body border p-2 d-inline-flex align-items-center gap-2 shadow-sm font-size-13 forward-attachment-chip" id="forward_att_{{ att.part_index }}" data-size="{{ att.size }}" style="border-radius: 6px;">
                             <input type="hidden" name="forward_parts" value="{{ att.part_index }}">
                             <i class="{{ att.file_icon|default:'bx bx-file text-primary font-size-16' }}"></i>
                             <span class="text-truncate" style="max-width: 220px;" title="{{ att.filename }}">{{ att.filename }}</span>
@@ -247,13 +247,13 @@
             {% endif %}
 
             <!-- Вложения файлов с Drag & Drop -->
-            <div class="mail-attachments-card p-3 bg-light rounded border mb-4">
+            <div class="mail-attachments-card p-3 bg-body-tertiary rounded border mb-4">
                 <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                    <label class="font-weight-semibold text-dark m-0 d-flex align-items-center gap-1 font-size-14">
+                    <label class="fw-semibold text-body m-0 d-flex align-items-center gap-1 font-size-14">
                         <i class="bx bx-paperclip text-primary font-size-18"></i> Прикрепить файлы
                     </label>
                     <div class="d-flex align-items-center gap-2">
-                        <span id="attachmentsSummary" class="badge bg-white text-secondary border d-none font-size-11 py-1 px-2">
+                        <span id="attachmentsSummary" class="badge bg-body-secondary text-body border d-none font-size-11 py-1 px-2">
                             Файлов: <strong id="attachmentsCount">0</strong> (<span id="attachmentsTotalSize">0 КБ</span>)
                         </span>
                         <small class="text-muted font-size-12">Перетащите файлы, вставьте скриншот из буфера (Ctrl+V) или выберите на диске</small>
@@ -277,7 +277,7 @@
                         <i class="bx bx-cloud-upload text-primary" style="font-size: 38px;"></i>
                     </div>
                     <div class="dropzone-text">
-                        <span class="fw-semibold text-dark font-size-14">Перетащите файлы сюда или вставьте скриншот (Ctrl+V)</span>
+                        <span class="fw-semibold text-body font-size-14">Перетащите файлы сюда или вставьте скриншот (Ctrl+V)</span>
                         <span class="text-muted font-size-13"> или </span>
                         <span class="text-primary font-size-14 fw-semibold text-decoration-underline">выберите на компьютере</span>
                     </div>
@@ -302,8 +302,8 @@
                 </a>
 
                 <div class="d-flex align-items-center gap-2 flex-wrap ms-auto">
-                    <button type="submit" class="btn btn-primary px-4 py-2 font-weight-semibold d-flex align-items-center gap-2 shadow-sm" id="bottomSendMailBtn" style="border-radius: 6px;">
-                        <i class="bx bx-paper-plane font-size-17" id="bottomSendBtnIcon"></i> <span id="bottomSendBtnText">Отправить</span>
+                    <button type="submit" class="btn btn-primary px-4 py-2 fw-semibold d-flex align-items-center gap-2 shadow-sm" id="bottomSendMailBtn" style="border-radius: 6px;">
+                        <i class="bx bx-send font-size-17" id="bottomSendBtnIcon"></i> <span id="bottomSendBtnText">Отправить</span>
                     </button>
                 </div>
             </div>
@@ -315,8 +315,8 @@
     <div class="modal fade" id="scheduleSendModal" tabindex="-1" aria-labelledby="scheduleSendModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
-                <div class="modal-header bg-light py-2 px-3 border-bottom d-flex align-items-center justify-content-between">
-                    <h6 class="modal-title font-weight-semibold text-dark m-0 d-flex align-items-center gap-2" id="scheduleSendModalLabel">
+                <div class="modal-header bg-body-tertiary py-2 px-3 border-bottom d-flex align-items-center justify-content-between">
+                    <h6 class="modal-title fw-semibold text-body m-0 d-flex align-items-center gap-2" id="scheduleSendModalLabel">
                         <i class="bx bx-time-five text-primary font-size-18"></i> Запланировать отправку письма
                     </h6>
                     <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Закрыть"></button>
@@ -347,16 +347,16 @@
                         </button>
                     </div>
 
-                    <div class="border rounded p-3 bg-light">
-                        <label class="font-weight-semibold text-dark mb-1 font-size-13 d-flex align-items-center gap-1">
+                    <div class="border rounded p-3 bg-body-tertiary">
+                        <label class="fw-semibold text-body mb-1 font-size-13 d-flex align-items-center gap-1">
                             <i class="bx bx-calendar-event text-primary"></i> Выбрать точную дату и время (МСК):
                         </label>
                         <input type="datetime-local" class="form-control" id="customScheduledDatetime">
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2 px-3 border-top d-flex justify-content-end gap-2">
+                <div class="modal-footer bg-body-tertiary py-2 px-3 border-top d-flex justify-content-end gap-2">
                     <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Отмена</button>
-                    <button type="button" class="btn btn-primary btn-sm px-4 font-weight-semibold" onclick="applyCustomSchedule()">
+                    <button type="button" class="btn btn-primary btn-sm px-4 fw-semibold" onclick="applyCustomSchedule()">
                         <i class="bx bx-check font-size-16 me-1"></i> Запланировать
                     </button>
                 </div>
@@ -368,19 +368,19 @@
     <div class="modal fade" id="saveTemplateModal" tabindex="-1" aria-labelledby="saveTemplateModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
-                <div class="modal-header bg-light py-2 px-3 border-bottom d-flex align-items-center justify-content-between">
-                    <h6 class="modal-title font-weight-semibold text-dark m-0 d-flex align-items-center gap-2" id="saveTemplateModalLabel">
+                <div class="modal-header bg-body-tertiary py-2 px-3 border-bottom d-flex align-items-center justify-content-between">
+                    <h6 class="modal-title fw-semibold text-body m-0 d-flex align-items-center gap-2" id="saveTemplateModalLabel">
                         <i class="bx bx-bookmark-plus text-primary font-size-18"></i> Сохранить как шаблон ответа
                     </h6>
                     <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Закрыть"></button>
                 </div>
                 <div class="modal-body p-3">
                     <div class="mb-3">
-                        <label class="form-label font-weight-semibold text-dark font-size-13">Название шаблона <span class="text-danger">*</span></label>
+                        <label class="form-label fw-semibold text-body font-size-13">Название шаблона <span class="text-danger">*</span></label>
                         <input type="text" class="form-control" id="templateNameInput" placeholder="Например: Согласование заявки, Справка...">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label font-weight-semibold text-dark font-size-13">Тема письма (по умолчанию)</label>
+                        <label class="form-label fw-semibold text-body font-size-13">Тема письма (по умолчанию)</label>
                         <input type="text" class="form-control" id="templateSubjectInput" placeholder="Тема сообщения...">
                     </div>
                     {% if request.user.is_superuser or request.user.is_staff %}
@@ -392,9 +392,9 @@
                         </div>
                     {% endif %}
                 </div>
-                <div class="modal-footer bg-light py-2 px-3 border-top d-flex justify-content-end gap-2">
+                <div class="modal-footer bg-body-tertiary py-2 px-3 border-top d-flex justify-content-end gap-2">
                     <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Отмена</button>
-                    <button type="button" class="btn btn-primary btn-sm px-4 font-weight-semibold" id="btnSubmitSaveTemplate" onclick="submitSaveTemplate()">
+                    <button type="button" class="btn btn-primary btn-sm px-4 fw-semibold" id="btnSubmitSaveTemplate" onclick="submitSaveTemplate()">
                         <i class="bx bx-check font-size-16 me-1"></i> Сохранить
                     </button>
                 </div>

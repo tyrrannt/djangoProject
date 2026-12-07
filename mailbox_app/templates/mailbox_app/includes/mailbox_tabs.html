@@ -31,16 +31,36 @@
             {% endfor %}
         </nav>
 
-        {% if can_manage_mailboxes %}
-            <div class="mailbox-tabs-actions ms-2 flex-shrink-0 d-flex align-items-center mb-1">
+        <div class="mailbox-tabs-actions ms-2 flex-shrink-0 d-flex align-items-center gap-1 mb-1">
+            {% if mailbox_view == 'folder' and current_folder %}
+                <a href="?refresh=1{% if sort_by %}&sort={{ sort_by }}&dir={{ sort_dir }}{% endif %}{% if filter_by %}&filter={{ filter_by }}{% endif %}{{ filter_query_params }}"
+                   hx-get="?refresh=1{% if sort_by %}&sort={{ sort_by }}&dir={{ sort_dir }}{% endif %}{% if filter_by %}&filter={{ filter_by }}{% endif %}{{ filter_query_params }}"
+                   hx-target="#mailboxMainContent"
+                   hx-swap="outerHTML"
+                   hx-push-url="true"
+                   class="btn btn-outline-secondary btn-sm mailbox-tab-icon-btn d-md-none d-inline-flex align-items-center justify-content-center shadow-none"
+                   title="Обновить письма">
+                    <i class="bx bx-refresh font-size-16"></i>
+                </a>
+                <button type="button"
+                        class="btn btn-outline-secondary btn-sm mailbox-tab-icon-btn d-md-none d-inline-flex align-items-center justify-content-center shadow-none {% if search_query or date_range and date_range != 'all' or q_scope and q_scope != 'all' %}btn-primary text-white border-primary{% endif %}"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#mobileMailboxSearchCollapse"
+                        aria-expanded="{% if search_query or date_range and date_range != 'all' or q_scope and q_scope != 'all' %}true{% else %}false{% endif %}"
+                        aria-controls="mobileMailboxSearchCollapse"
+                        title="Поиск и фильтры">
+                    <i class="bx bx-search font-size-16"></i>
+                </button>
+            {% endif %}
+            {% if can_manage_mailboxes %}
                 <a href="{% url 'mailbox_app:mailbox_admin_list' %}"
                    class="btn btn-outline-secondary btn-sm mailbox-manage-btn d-inline-flex align-items-center gap-1 shadow-none"
                    title="Управление корпоративными почтовыми ящиками">
                     <i class="bx bx-cog font-size-15"></i>
                     <span class="d-none d-md-inline">Управление ящиками</span>
                 </a>
-            </div>
-        {% endif %}
+            {% endif %}
+        </div>
     </div>
 </div>
 {% endif %}

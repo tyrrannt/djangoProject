@@ -18,3 +18,11 @@ def sanitize_email_html_filter(value: str) -> str:
 def email_iframe_srcdoc_filter(value: str) -> str:
     """Готовит изолированный HTML-документ письма для вывода в ``iframe[srcdoc]``."""
     return wrap_email_html_for_iframe(value or "")
+
+
+@register.filter(name="split_slash")
+def split_slash_filter(value: str) -> list[str]:
+    """Разбивает строку описания по ``/`` на непустые очищенные сегменты для переноса."""
+    if not value:
+        return []
+    return [part.strip() for part in str(value).split("/") if part.strip()]

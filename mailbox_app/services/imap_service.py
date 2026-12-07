@@ -273,6 +273,13 @@ class ImapMailService:
         if cache_key and not force_refresh:
             cached_data = cache.get(cache_key)
             if cached_data is not None:
+                icon_map = {
+                    "bx bx-inbox": "bx bx-archive-in",
+                    "bx bx-paper-plane": "bx bx-send",
+                }
+                for folder in cached_data:
+                    if isinstance(folder, dict) and folder.get("icon") in icon_map:
+                        folder["icon"] = icon_map[folder["icon"]]
                 return cached_data
 
         if not self.client:
@@ -334,10 +341,10 @@ class ImapMailService:
                 folder_type = root_type
                 if folder_type == "inbox":
                     display_name = "Входящие"
-                    icon = "bx bx-inbox"
+                    icon = "bx bx-archive-in"
                 elif folder_type == "sent":
                     display_name = "Отправленные"
-                    icon = "bx bx-paper-plane"
+                    icon = "bx bx-send"
                 elif folder_type == "drafts":
                     display_name = "Черновики"
                     icon = "bx bx-edit"

@@ -1,6 +1,7 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
 {% load static_version %}
+{% load mailbox_tags %}
 
 {% block title %}
     Пользователи Kerio Connect — Корпоративная почта БАРКОЛ
@@ -8,317 +9,107 @@
 
 {% block custom_css %}
     <link rel="stylesheet" href="{% static_version 'customers_app/css/mailbox.css' %}" />
-    <style>
-        .kerio-user-card {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
-            padding: 14px;
-            margin-bottom: 12px;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-            transition: box-shadow 0.2s ease, border-color 0.2s ease;
-        }
-        .kerio-user-card:hover {
-            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
-            border-color: #cbd5e1;
-        }
-        .badge-pop3-active {
-            background: #dcfce7 !important;
-            color: #14532d !important;
-            border: 1px solid #86efac !important;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 3px 8px;
-            border-radius: 6px;
-            white-space: nowrap;
-        }
-        .badge-pop3-none {
-            background: #f1f5f9 !important;
-            color: #64748b !important;
-            border: 1px solid #cbd5e1 !important;
-            font-size: 11px;
-            font-weight: 500;
-            padding: 3px 8px;
-            border-radius: 6px;
-            white-space: nowrap;
-        }
-        .badge-smtp-individual {
-            background: #dcfce7 !important;
-            color: #14532d !important;
-            border: 1px solid #86efac !important;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 3px 8px;
-            border-radius: 6px;
-            white-space: nowrap;
-        }
-        .badge-smtp-server {
-            background: #e0f2fe !important;
-            color: #0369a1 !important;
-            border: 1px solid #bae6fd !important;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 3px 8px;
-            border-radius: 6px;
-            white-space: nowrap;
-        }
-        .badge-smtp-none {
-            background: #fef3c7 !important;
-            color: #92400e !important;
-            border: 1px solid #fde68a !important;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 3px 8px;
-            border-radius: 6px;
-            white-space: nowrap;
-        }
-        .badge-quota {
-            background: #f8fafc !important;
-            color: #1e293b !important;
-            border: 1px solid #cbd5e1 !important;
-            font-size: 11px;
-            font-weight: 600;
-            padding: 3px 8px;
-            white-space: nowrap;
-        }
-        .badge-portal-linked {
-            background: #dcfce7 !important;
-            color: #14532d !important;
-            border: 1px solid #86efac !important;
-            font-size: 10.5px;
-            font-weight: 600;
-            padding: 2px 8px;
-            border-radius: 12px;
-            white-space: nowrap;
-        }
-        .user-full-name {
-            color: #0f172a !important;
-            font-weight: 700 !important;
-            font-size: 13.5px;
-            line-height: 1.3;
-        }
-        .user-email-text {
-            color: #0284c7 !important;
-            font-weight: 600 !important;
-            font-size: 12px;
-        }
-        .user-desc-text {
-            color: #64748b !important;
-            font-size: 11.5px;
-        }
-        .table-kerio-head {
-            background-color: #f8fafc !important;
-            color: #1e293b !important;
-            font-weight: 700 !important;
-            font-size: 11.5px !important;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            border-bottom: 2px solid #cbd5e1 !important;
-        }
-        .table-kerio td {
-            vertical-align: middle;
-            padding: 12px 14px;
-        }
-        .btn-action-relay {
-            color: #0284c7 !important;
-            font-weight: 600 !important;
-            font-size: 11px;
-            text-decoration: underline !important;
-            background: none;
-            border: none;
-            padding: 0;
-            cursor: pointer;
-        }
-        .btn-action-relay:hover {
-            color: #0369a1 !important;
-        }
-        .user-avatar-circle {
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #0284c7, #0369a1);
-            color: #ffffff;
-            font-weight: 700;
-            font-size: 13.5px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            box-shadow: 0 1px 3px rgba(2, 132, 199, 0.25);
-        }
-        .server-status-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 5px 12px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 600;
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
-            color: #0f172a;
-            white-space: nowrap;
-        }
-        .status-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            display: inline-block;
-        }
-        .status-dot-online {
-            background: #16a34a;
-            box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.25);
-        }
-        .status-dot-offline {
-            background: #dc2626;
-            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.25);
-        }
-        .dropdown-toggle-no-caret::after {
-            display: none !important;
-        }
-        .action-dots-btn {
-            width: 32px;
-            height: 32px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 50%;
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
-            color: #64748b;
-            transition: all 0.15s ease;
-        }
-        .action-dots-btn:hover, .action-dots-btn:focus {
-            background: #f1f5f9;
-            color: #0f172a;
-            border-color: #94a3b8;
-        }
-        .table-responsive-kerio {
-            width: 100%;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-        }
-    </style>
 {% endblock %}
 
 {% block content %}
-    <section class="content-with-menu mailbox">
-        <div class="content-with-menu-container" data-mailbox-view="folder">
-            <div class="inner-menu-toggle">
-                <a href="#" class="inner-menu-expand" data-open="inner-menu">
-                    Папки <i class="fas fa-chevron-right"></i>
-                </a>
-            </div>
-
-            <!-- Боковое меню папок -->
-            {% include 'mailbox_app/includes/mailbox_sidebar.html' %}
-
-            <!-- Основная область администрирования Kerio Connect -->
-            <div class="inner-body mailbox-settings" id="mailboxMainContent">
-                <!-- Полоса вкладок корпоративных ящиков -->
-                {% include 'mailbox_app/includes/mailbox_tabs.html' %}
-
-                <div class="mailbox-settings-container w-100">
-                    <!-- Навигационные вкладки админ-раздела -->
-                    {% include 'mailbox_app/admin/kerio_nav_tabs.html' with active_admin_tab='kerio_users' total_items=total_items %}
-
-                    <!-- Шапка раздела -->
-                    <header class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom flex-wrap gap-2">
-                        <div class="d-flex align-items-center gap-2">
-                            <button type="button" class="btn btn-outline-primary btn-sm mobile-folder-drawer-toggle d-md-none d-flex align-items-center gap-1 shadow-none"
-                                    data-bs-toggle="offcanvas" data-bs-target="#mailboxMobileDrawer" aria-controls="mailboxMobileDrawer">
-                                <i class="bx bx-folder-open font-size-18"></i>
+<div class="mailbox-admin-page">
+    <!-- Hero-баннер раздела Kerio Connect -->
+    <div class="portal-hero-banner p-3 p-md-4 mb-3">
+        <div class="portal-hero-inner d-flex align-items-center justify-content-between flex-wrap gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                     style="width: 48px; height: 48px; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.25);">
+                    <i class="bx bx-server font-size-26 text-white"></i>
+                </div>
+                <div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <h2 class="h4 fw-bold text-white mb-0">Управление сервером Kerio Connect <span class="d-none d-sm-inline">9.4.1</span></h2>
+                        <div class="server-status-pill" id="serverStatusWidget">
+                            <span class="status-dot {% if error_message %}status-dot-offline{% else %}status-dot-online{% endif %}" id="serverStatusDot"></span>
+                            <span id="serverStatusText">{% if error_message %}Сервер недоступен{% else %}API Online{% endif %}</span>
+                            <button type="button" class="btn btn-link btn-sm p-0 ms-1 text-white" onclick="checkKerioConnection()" title="Проверить связь с сервером">
+                                <i class="bx bx-refresh font-size-16"></i>
                             </button>
-                            <div>
-                                <h4 class="mailbox-page-title m-0 d-flex align-items-center gap-2">
-                                    <i class="bx bx-server text-primary"></i>
-                                    <span>Управление сервером Kerio Connect <span class="d-none d-sm-inline">9.4.1</span></span>
-                                </h4>
-                                <small class="text-muted d-none d-md-block">Управление учетными записями, сборщиком Загрузка POP3 и синхронизация с порталом</small>
-                            </div>
-                        </div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <!-- Статус API -->
-                            <div class="server-status-pill bg-light border" id="serverStatusWidget">
-                                <span class="status-dot {% if error_message %}status-dot-offline{% else %}status-dot-online{% endif %}" id="serverStatusDot"></span>
-                                <span id="serverStatusText">{% if error_message %}Сервер недоступен{% else %}Kerio Connect API Online{% endif %}</span>
-                                <button type="button" class="btn btn-link btn-sm p-0 ms-1 text-muted" onclick="checkKerioConnection()" title="Проверить связь с сервером">
-                                    <i class="bx bx-refresh font-size-16"></i>
-                                </button>
-                            </div>
-
-                            <!-- Кнопка аудита статусов ящиков Kerio + ISPmanager -->
-                            <button type="button" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1 shadow-sm" style="min-height: 36px;" onclick="runSyncAudit()" id="btnSyncAudit" title="Сверить наличие ящиков в Kerio Connect и на удаленном сервере ISPmanager (Reg.ru)">
-                                <i class="bx bx-check-shield font-size-16" id="btnSyncAuditIcon"></i>
-                                <span id="btnSyncAuditText"><span class="d-none d-xl-inline">Проверить статус </span>(Kerio ↔ ISP<span class="d-none d-lg-inline">manager</span>)</span>
-                            </button>
-
-                            <!-- Кнопка пакетной смены паролей ISPManager / Доставка SMTP -->
-                            <button type="button" class="btn btn-outline-warning btn-sm d-flex align-items-center gap-1 shadow-sm" style="min-height: 36px;" onclick="openBatchChangeIspPasswordModal()" id="btnBatchIspPassword" title="Пакетная смена паролей на внешнем сервере ISPManager и в правилах «Доставка SMTP» / «Загрузка POP3» Kerio Connect">
-                                <i class="bx bx-shield-quarter font-size-16"></i>
-                                <span><span class="d-none d-xl-inline">Пакетная </span>смена паролей<span class="d-none d-lg-inline"> ISP</span></span>
-                            </button>
-
-                            <a href="{% url 'mailbox_app:kerio_admin_user_create' %}" class="btn btn-primary btn-sm d-flex align-items-center gap-1 shadow-sm" style="min-height: 36px; background-color: #0088cc; border-color: #0088cc;">
-                                <i class="bx bx-user-plus font-size-16"></i> <span>Создать ящик<span class="d-none d-sm-inline"> сотрудника</span></span>
-                            </a>
-                        </div>
-                    </header>
-
-                    <!-- Предупреждение об ошибке подключения -->
-                    {% if error_message %}
-                        <div class="alert alert-danger d-flex align-items-center gap-2 py-3 px-3 mb-4 rounded-3 shadow-sm font-size-13" role="alert">
-                            <i class="bx bx-error-circle font-size-22 text-danger flex-shrink-0"></i>
-                            <div class="flex-grow-1">
-                                <strong class="d-block mb-1">Связь с сервером Kerio Connect временно недоступна:</strong>
-                                <span>{{ error_message }}</span>
-                            </div>
-                            <button type="button" class="btn btn-outline-danger btn-sm" onclick="checkKerioConnection()">Повторить</button>
-                        </div>
-                    {% endif %}
-
-                    <!-- Панель поиска и фильтрации -->
-                    <div class="card border-0 shadow-sm mb-3" style="border-radius: 10px; background: #ffffff;">
-                        <div class="card-body p-2 p-md-3">
-                            <form method="get" class="row g-2 align-items-center">
-                                <div class="col-12 col-sm-6 col-lg-5">
-                                    <div class="input-group input-group-sm">
-                                        <span class="input-group-text bg-light border-end-0"><i class="bx bx-search text-muted"></i></span>
-                                        <input type="text" class="form-control border-start-0" name="q" value="{{ search_query }}" placeholder="Поиск по логину, ФИО или описанию..." autocomplete="off">
-                                    </div>
-                                </div>
-                                <div class="col-7 col-sm-3 col-lg-4">
-                                    <div class="input-group input-group-sm">
-                                        <span class="input-group-text bg-light"><i class="bx bx-globe text-muted"></i></span>
-                                        <select name="domain" class="form-select form-select-sm" onchange="this.form.submit()">
-                                            <option value="all" {% if current_domain == 'all' %}selected{% endif %}>Все домены</option>
-                                            {% for d in domains %}
-                                                <option value="{{ d }}" {% if current_domain == d %}selected{% endif %}>@{{ d }}</option>
-                                            {% endfor %}
-                                        </select>
-                                    </div>
-                                </div>
-                                <div class="col-5 col-sm-3 col-lg-3 d-flex gap-1">
-                                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1" style="background-color: #0088cc; border-color: #0088cc;">Найти</button>
-                                    {% if search_query or current_domain != 'barkol.ru' %}
-                                        <a href="{% url 'mailbox_app:kerio_admin_users' %}" class="btn btn-outline-secondary btn-sm" title="Сбросить фильтры">
-                                            <i class="bx bx-x"></i>
-                                        </a>
-                                    {% endif %}
-                                </div>
-                            </form>
                         </div>
                     </div>
+                    <p class="mb-0 mt-1 text-white-50 small">Управление учетными записями, сборщиком Загрузка POP3 и синхронизация с порталом</p>
+                </div>
+            </div>
 
-                    <!-- Десктопная таблица пользователей (>=769px) -->
-                    <div class="card border shadow-sm d-none d-md-block mb-4" style="border-radius: 10px; border-color: #cbd5e1 !important; overflow: hidden; background: #ffffff;">
-                        <div class="table-responsive-kerio">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button type="button" class="btn btn-sm portal-btn-glass d-inline-flex align-items-center gap-1" onclick="runSyncAudit()" id="btnSyncAudit" title="Сверить наличие ящиков в Kerio Connect и на удаленном сервере ISPmanager (Reg.ru)">
+                    <i class="bx bx-check-shield font-size-16" id="btnSyncAuditIcon"></i>
+                    <span id="btnSyncAuditText"><span class="d-none d-xl-inline">Проверить статус </span>(Kerio ↔ ISP<span class="d-none d-lg-inline">manager</span>)</span>
+                </button>
+                <button type="button" class="btn btn-sm portal-btn-glass d-inline-flex align-items-center gap-1" onclick="openBatchChangeIspPasswordModal()" id="btnBatchIspPassword" title="Пакетная смена паролей на внешнем сервере ISPManager и в правилах «Доставка SMTP» / «Загрузка POP3» Kerio Connect">
+                    <i class="bx bx-shield-quarter font-size-16"></i>
+                    <span><span class="d-none d-xl-inline">Пакетная </span>смена паролей<span class="d-none d-lg-inline"> ISP</span></span>
+                </button>
+                <a href="{% url 'mailbox_app:kerio_admin_user_create' %}" class="btn btn-sm btn-light text-primary fw-semibold d-inline-flex align-items-center gap-1 shadow-sm">
+                    <i class="bx bx-user-plus font-size-16"></i> <span>Создать ящик<span class="d-none d-sm-inline"> сотрудника</span></span>
+                </a>
+                <a href="{% url 'mailbox_app:folder' 'INBOX' %}" class="btn btn-sm portal-btn-glass d-inline-flex align-items-center gap-1">
+                    <i class="bx bx-envelope"></i> К почте
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Навигационные вкладки админ-раздела -->
+    {% include 'mailbox_app/admin/kerio_nav_tabs.html' with active_admin_tab='kerio_users' total_items=total_items %}
+
+    <!-- Предупреждение об ошибке подключения -->
+    {% if error_message %}
+        <div class="alert alert-danger d-flex align-items-center gap-2 py-3 px-3 mb-3 rounded-3 shadow-sm font-size-13" role="alert">
+            <i class="bx bx-error-circle font-size-22 flex-shrink-0"></i>
+            <div class="flex-grow-1">
+                <strong class="d-block mb-1">Связь с сервером Kerio Connect временно недоступна:</strong>
+                <span>{{ error_message }}</span>
+            </div>
+            <button type="button" class="btn btn-outline-danger btn-sm" onclick="checkKerioConnection()">Повторить</button>
+        </div>
+    {% endif %}
+
+    <!-- Панель поиска и фильтрации -->
+    <div class="portal-panel p-2 p-md-3 mb-3">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-12 col-sm-6 col-lg-5">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text"><i class="bx bx-search text-muted"></i></span>
+                    <input type="text" class="form-control" name="q" value="{{ search_query }}" placeholder="Поиск по логину, ФИО или описанию..." autocomplete="off">
+                </div>
+            </div>
+            <div class="col-7 col-sm-3 col-lg-4">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text"><i class="bx bx-globe text-muted"></i></span>
+                    <select name="domain" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="all" {% if current_domain == 'all' %}selected{% endif %}>Все домены</option>
+                        {% for d in domains %}
+                            <option value="{{ d }}" {% if current_domain == d %}selected{% endif %}>@{{ d }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="col-5 col-sm-3 col-lg-3 d-flex gap-1">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Найти</button>
+                {% if search_query or current_domain != 'barkol.ru' %}
+                    <a href="{% url 'mailbox_app:kerio_admin_users' %}" class="btn btn-outline-secondary btn-sm" title="Сбросить фильтры">
+                        <i class="bx bx-x"></i>
+                    </a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+
+    <!-- Десктопная таблица пользователей (>=769px) -->
+    <div class="portal-panel d-none d-md-block mb-4 overflow-hidden">
+                        <div class="table-responsive-kerio mailbox-sticky-table-wrap">
                             <table class="table table-hover align-middle mb-0 table-kerio">
                                 <thead class="table-kerio-head">
                                     <tr>
-                                        <th class="ps-3 py-3 text-nowrap" style="width: 1%;">Пользователь / Email</th>
-                                        <th class="py-3" style="min-width: 220px;">Внешняя доставка (POP3 / SMTP)</th>
-                                        <th class="py-3 text-nowrap" style="width: 1%; min-width: 140px;">Профиль портала</th>
+                                        <th class="ps-3 py-3" style="min-width: 240px; max-width: 340px;">Пользователь / Email</th>
+                                        <th class="py-3" style="min-width: 210px;">Внешняя доставка (POP3 / SMTP)</th>
+                                        <th class="py-3" style="min-width: 140px; max-width: 210px;">Профиль портала</th>
                                         <th class="py-3 text-nowrap" style="width: 1%; min-width: 90px;">Квота</th>
                                         <th class="py-3 text-center text-nowrap" style="width: 65px;">Статус</th>
                                         <th class="pe-3 py-3 text-end text-nowrap" style="width: 55px;">Действия</th>
@@ -327,17 +118,17 @@
                                 <tbody>
                                     {% for u in users %}
                                         <tr id="user-row-{{ u.loginName }}">
-                                            <td class="ps-3 py-2.5 text-nowrap" style="width: 1%;">
-                                                <div class="d-flex align-items-center gap-2">
-                                                    <div class="user-avatar-circle flex-shrink-0">
+                                            <td class="ps-3 py-2.5" style="min-width: 240px; max-width: 340px;">
+                                                <div class="d-flex align-items-start gap-2">
+                                                    <div class="user-avatar-circle flex-shrink-0 mt-1">
                                                         {% if u.fullName %}
                                                             {{ u.fullName|slice:":1"|upper }}
                                                         {% else %}
                                                             {{ u.loginName|slice:":1"|upper }}
                                                         {% endif %}
                                                     </div>
-                                                    <div class="d-inline-block">
-                                                        <div class="user-full-name text-nowrap">
+                                                    <div class="min-width-0">
+                                                        <div class="user-full-name">
                                                             {{ u.fullName|default:u.loginName }}
                                                         </div>
                                                         <div class="user-email-text d-flex align-items-center gap-1 text-nowrap">
@@ -345,7 +136,11 @@
                                                             <span class="user-select-all">{{ u.email|default:u.loginName }}</span>
                                                         </div>
                                                         {% if u.description %}
-                                                            <div class="user-desc-text text-nowrap fst-italic">{{ u.description }}</div>
+                                                            <div class="user-desc-text fst-italic">
+                                                                {% for part in u.description|split_slash %}
+                                                                    <div class="user-desc-line">{{ part }}</div>
+                                                                {% endfor %}
+                                                            </div>
                                                         {% endif %}
                                                     </div>
                                                 </div>
@@ -391,11 +186,11 @@
                                                     {% endif %}
                                                 </div>
                                             </td>
-                                            <td class="py-2.5 text-nowrap" style="width: 1%;">
+                                            <td class="py-2.5" style="min-width: 140px; max-width: 210px;">
                                                 {% if u.django_user %}
                                                     <div class="d-flex align-items-center gap-1">
-                                                        <i class="bx bx-user-check text-success font-size-16"></i>
-                                                        <span class="font-size-13 text-dark fw-bold">{{ u.django_user.get_full_name|default:u.django_user.username }}</span>
+                                                        <i class="bx bx-user-check text-success font-size-16 flex-shrink-0"></i>
+                                                        <span class="font-size-13 text-body fw-bold">{{ u.django_user.get_full_name|default:u.django_user.username }}</span>
                                                     </div>
                                                     {% if u.mail_account %}
                                                         <span class="badge-portal-linked d-inline-block mt-1">
@@ -403,7 +198,7 @@
                                                         </span>
                                                     {% endif %}
                                                 {% else %}
-                                                    <span class="badge bg-light text-muted border font-size-11">
+                                                    <span class="badge bg-body-secondary text-body border font-size-11">
                                                         <i class="bx bx-link-alt me-1"></i>Не привязан
                                                     </span>
                                                 {% endif %}
@@ -414,7 +209,7 @@
                                                         <i class="bx bx-pie-chart-alt-2 me-1 text-primary"></i>{{ u.itemBox.limit }} МБ
                                                     </span>
                                                 {% else %}
-                                                    <span class="badge bg-light text-secondary border font-size-11 rounded-pill">
+                                                    <span class="badge bg-body-secondary text-body border font-size-11 rounded-pill">
                                                         <i class="bx bx-infinite me-1 text-muted"></i>Безлимит
                                                     </span>
                                                 {% endif %}
@@ -434,6 +229,7 @@
                                                             data-bs-toggle="dropdown"
                                                             data-bs-display="dynamic"
                                                             data-bs-boundary="viewport"
+                                                            data-bs-popper-config='{"strategy":"fixed"}'
                                                             aria-expanded="false"
                                                             title="Действия над ящиком {{ u.loginName }}">
                                                         <i class="bx bx-dots-vertical-rounded font-size-18"></i>
@@ -494,8 +290,8 @@
                                         <tr>
                                             <td colspan="6" class="text-center py-5 text-muted">
                                                 <i class="bx bx-user-x font-size-48 d-block mb-2 text-secondary opacity-50"></i>
-                                                <div class="fw-bold font-size-15 text-dark">Пользователи не найдены</div>
-                                                <small class="text-secondary">Измените параметры поиска или создайте нового пользователя почты</small>
+                                                <div class="fw-bold font-size-15 text-body">Пользователи не найдены</div>
+                                                <small class="text-muted">Измените параметры поиска или создайте нового пользователя почты</small>
                                             </td>
                                         </tr>
                                     {% endfor %}
@@ -589,23 +385,27 @@
                                 </div>
 
                                 {% if u.description %}
-                                    <div class="user-desc-text mb-2 fst-italic">{{ u.description }}</div>
+                                    <div class="user-desc-text mb-2 fst-italic">
+                                        {% for part in u.description|split_slash %}
+                                            <div class="user-desc-line">{{ part }}</div>
+                                        {% endfor %}
+                                    </div>
                                 {% endif %}
 
                                 <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between py-1.5 border-top border-bottom my-2 font-size-12">
                                     <div class="d-flex align-items-center gap-1">
                                         {% if u.django_user %}
                                             <i class="bx bx-user-check text-success font-size-15"></i>
-                                            <span class="text-dark fw-semibold">{{ u.django_user.get_full_name|default:u.django_user.username }}</span>
+                                            <span class="text-body fw-semibold">{{ u.django_user.get_full_name|default:u.django_user.username }}</span>
                                         {% else %}
-                                            <span class="badge bg-light text-muted border font-size-11"><i class="bx bx-link-alt me-1"></i>Не привязан</span>
+                                            <span class="badge bg-body-secondary text-body border font-size-11"><i class="bx bx-link-alt me-1"></i>Не привязан</span>
                                         {% endif %}
                                     </div>
                                     <div>
                                         {% if u.itemBox and u.itemBox.isEnabled %}
                                             <span class="badge badge-quota rounded-pill"><i class="bx bx-pie-chart-alt-2 me-1 text-primary"></i>{{ u.itemBox.limit }} МБ</span>
                                         {% else %}
-                                            <span class="badge bg-light text-secondary border rounded-pill">Безлимит</span>
+                                            <span class="badge bg-body-secondary text-body border rounded-pill">Безлимит</span>
                                         {% endif %}
                                     </div>
                                 </div>
@@ -631,23 +431,19 @@
                                 </div>
                             </div>
                         {% empty %}
-                            <div class="text-center py-4 text-muted card border shadow-sm p-4" style="border-color: #cbd5e1;">
-                                <i class="bx bx-user-x font-size-40 mb-2 text-secondary"></i>
-                                <div class="fw-bold text-dark">Пользователи не найдены</div>
+                            <div class="text-center py-4 text-muted portal-panel p-4">
+                                <i class="bx bx-user-x font-size-40 mb-2 opacity-50"></i>
+                                <div class="fw-bold text-body">Пользователи не найдены</div>
                             </div>
                         {% endfor %}
                     </div>
-                </div>
-            </div>
-        </div>
-    </section>
 
     <!-- Модальное окно смены пароля -->
     <div class="modal fade" id="resetPasswordModal" tabindex="-1" aria-labelledby="resetPasswordModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow">
-                <div class="modal-header bg-light py-3 px-4">
-                    <h5 class="modal-title font-size-16 fw-bold d-flex align-items-center gap-2" id="resetPasswordModalLabel">
+                <div class="modal-header bg-body-tertiary py-3 px-4 border-bottom">
+                    <h5 class="modal-title font-size-16 fw-bold text-body d-flex align-items-center gap-2" id="resetPasswordModalLabel">
                         <i class="bx bx-key text-warning font-size-20"></i> Смена пароля пользователя
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
@@ -660,7 +456,7 @@
 
                     <div class="mb-3">
                         <label class="form-label font-size-13 fw-semibold">Пользователь</label>
-                        <input type="text" class="form-control font-monospace bg-light" id="modalResetUserLogin" readonly>
+                        <input type="text" class="form-control font-monospace bg-body-tertiary" id="modalResetUserLogin" readonly>
                     </div>
 
                     <div class="mb-3">
@@ -679,8 +475,8 @@
                     <input type="hidden" id="modalResetDomain" value="barkol.ru">
                     <div id="resetPasswordError" class="alert alert-danger py-2 px-3 d-none font-size-12"></div>
                 </div>
-                <div class="modal-footer bg-light py-2 px-4">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                <div class="modal-footer bg-body-tertiary py-2 px-4 border-top">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
                     <button type="button" class="btn btn-primary btn-sm" id="btnSubmitResetPassword" onclick="submitPasswordReset()">
                         <i class="bx bx-check me-1"></i> Сохранить пароль
                     </button>
@@ -693,8 +489,8 @@
     <div class="modal fade" id="changeIspPasswordModal" tabindex="-1" aria-labelledby="changeIspPasswordModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow">
-                <div class="modal-header bg-light py-3 px-4">
-                    <h5 class="modal-title font-size-16 fw-bold d-flex align-items-center gap-2" id="changeIspPasswordModalLabel">
+                <div class="modal-header bg-body-tertiary py-3 px-4 border-bottom">
+                    <h5 class="modal-title font-size-16 fw-bold text-body d-flex align-items-center gap-2" id="changeIspPasswordModalLabel">
                         <i class="bx bx-lock-alt text-warning font-size-20"></i> Смена пароля ISPManager / Доставка SMTP
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
@@ -707,7 +503,7 @@
 
                     <div class="mb-3">
                         <label class="form-label font-size-13 fw-semibold">Пользователь / Email</label>
-                        <input type="text" class="form-control font-monospace bg-light" id="modalChangeIspUserLogin" readonly>
+                        <input type="text" class="form-control font-monospace bg-body-tertiary" id="modalChangeIspUserLogin" readonly>
                     </div>
 
                     <div class="mb-3">
@@ -726,8 +522,8 @@
                     <input type="hidden" id="modalChangeIspDomain" value="barkol.ru">
                     <div id="changeIspPasswordError" class="alert alert-danger py-2 px-3 d-none font-size-12"></div>
                 </div>
-                <div class="modal-footer bg-light py-2 px-4">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                <div class="modal-footer bg-body-tertiary py-2 px-4 border-top">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
                     <button type="button" class="btn btn-warning btn-sm fw-semibold" id="btnSubmitChangeIspPassword" onclick="submitChangeIspPassword()">
                         <i class="bx bx-check me-1"></i> Сохранить пароль ISP
                     </button>
@@ -736,7 +532,6 @@
         </div>
     </div>
 
-    <!-- Модальное окно пакетной смены паролей ISPManager / Доставка SMTP -->
     <!-- Модальное окно пакетной смены паролей ISPManager / Доставка SMTP -->
     <div class="modal fade" id="batchChangeIspPasswordModal" tabindex="-1" aria-labelledby="batchChangeIspPasswordModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -747,7 +542,7 @@
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
                 </div>
-                <div class="modal-body p-4 bg-light">
+                <div class="modal-body p-4 bg-body-tertiary">
                     <div class="alert alert-info py-2 px-3 mb-3 font-size-12 d-flex align-items-center gap-2">
                         <i class="bx bx-info-circle font-size-20 flex-shrink-0"></i>
                         <div>
@@ -778,7 +573,7 @@
 
                                     <!-- Настройки генератора случайных паролей -->
                                     <div class="col-12" id="batchGeneratorOptionsGroup">
-                                        <div class="p-2.5 bg-light rounded border">
+                                        <div class="p-2.5 bg-body-tertiary rounded border">
                                             <div class="row g-2 align-items-center">
                                                 <div class="col-12 col-md-3">
                                                     <label class="form-label font-size-12 fw-semibold mb-1" for="batchPasswordLength">Длина пароля</label>
@@ -834,12 +629,12 @@
                         </div>
 
                         <div class="card border mb-3">
-                            <div class="card-header bg-white py-2 px-3 d-flex justify-content-between align-items-center">
-                                <span class="font-size-13 fw-bold text-dark">Выбор учетных записей (всего: <span id="batchSelectedCount">{{ users|length }}</span>)</span>
+                            <div class="card-header bg-body-tertiary py-2 px-3 d-flex justify-content-between align-items-center">
+                                <span class="font-size-13 fw-bold text-body">Выбор учетных записей (всего: <span id="batchSelectedCount">{{ users|length }}</span>)</span>
                                 <div class="d-flex gap-2">
                                     <button type="button" class="btn btn-link btn-sm p-0 font-size-12 text-primary" onclick="toggleAllBatchUsers(true)">Выбрать все</button>
                                     <span class="text-muted">|</span>
-                                    <button type="button" class="btn btn-link btn-sm p-0 font-size-12 text-secondary" onclick="toggleAllBatchUsers(false)">Снять выбор</button>
+                                    <button type="button" class="btn btn-link btn-sm p-0 font-size-12 text-muted" onclick="toggleAllBatchUsers(false)">Снять выбор</button>
                                 </div>
                             </div>
                             <div class="card-body p-2" style="max-height: 220px; overflow-y: auto;">
@@ -863,7 +658,7 @@
                     <div id="batchProgressSection" class="d-none text-center py-3">
                         <div class="d-flex align-items-center justify-content-center gap-2 mb-2">
                             <div class="spinner-border spinner-border-sm text-warning" role="status"></div>
-                            <h5 class="fw-bold text-dark mb-0 font-size-16">Выполняется пакетная смена паролей в фоне...</h5>
+                            <h5 class="fw-bold text-body mb-0 font-size-16">Выполняется пакетная смена паролей в фоне...</h5>
                         </div>
                         <p class="text-muted font-size-12 mb-3">Задача выполняется воркером Celery. Прогресс и протокол действий обновляются в реальном времени.</p>
 
@@ -871,7 +666,7 @@
                         <div class="progress mb-2" style="height: 22px; border-radius: 8px;">
                             <div id="batchProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-warning text-dark fw-bold font-size-12" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0%</div>
                         </div>
-                        <div id="batchProgressStatus" class="fw-semibold text-dark font-size-13 mb-3">Инициализация задачи Celery...</div>
+                        <div id="batchProgressStatus" class="fw-semibold text-body font-size-13 mb-3">Инициализация задачи Celery...</div>
 
                         <!-- Окно живого лога -->
                         <div class="card border bg-dark text-light text-start shadow-sm mb-2" style="border-radius: 8px; overflow: hidden;">
@@ -887,22 +682,22 @@
 
                     <!-- Блок результатов -->
                     <div id="batchResultsSection" class="d-none">
-                        <div class="alert alert-success py-2 px-3 mb-2 d-flex align-items-center justify-content-between font-size-13" id="batchSuccessSummary">
+                        <div class="alert alert-success py-2 px-3 mb-2 d-flex align-items-center justify-content-between flex-wrap gap-2 font-size-13" id="batchSuccessSummary">
                             <div class="d-flex align-items-center gap-2">
                                 <i class="bx bx-check-circle font-size-22 flex-shrink-0"></i>
                                 <span id="batchResultsSummaryText">Операция успешно завершена!</span>
                             </div>
-                            <button type="button" class="btn btn-sm btn-outline-dark" onclick="copyBatchResultsToClipboard()">
+                            <button type="button" class="btn btn-sm btn-outline-success" onclick="copyBatchResultsToClipboard()">
                                 <i class="bx bx-copy me-1"></i> Скопировать отчет с паролями
                             </button>
                         </div>
-                        <div class="alert alert-light border py-1.5 px-3 mb-3 font-size-11 text-muted d-flex align-items-center justify-content-between">
+                        <div class="alert alert-secondary border py-1.5 px-3 mb-3 font-size-11 text-muted d-flex align-items-center justify-content-between flex-wrap gap-2">
                             <span><i class="bx bx-file me-1"></i> Полный журнал сохранен на сервере: <code>cplogs/kerio_batch_passwords.log</code></span>
                             <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">1-shot SMTP Relay OK</span>
                         </div>
-                        <div class="table-responsive bg-white rounded border" style="max-height: 280px; overflow-y: auto;">
+                        <div class="table-responsive bg-body rounded border" style="max-height: 280px; overflow-y: auto;">
                             <table class="table table-sm table-hover align-middle mb-0 font-size-12">
-                                <thead class="table-light sticky-top">
+                                <thead class="table-kerio-head sticky-top">
                                     <tr>
                                        <th>Логин / Email</th>
                                        <th>Новый пароль ISP</th>
@@ -918,8 +713,8 @@
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2 px-4 d-flex justify-content-between">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
+                <div class="modal-footer bg-body-tertiary py-2 px-4 d-flex justify-content-between border-top">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
                     <button type="button" class="btn btn-warning btn-sm fw-bold" id="btnRunBatchChangeIsp" onclick="submitBatchChangeIspPasswords()">
                         <i class="bx bx-play-circle me-1"></i> Запустить смену паролей
                     </button>
@@ -939,15 +734,15 @@
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Закрыть"></button>
                 </div>
                 <div class="modal-body p-4">
-                    <p class="font-size-14 text-dark mb-2">
+                    <p class="font-size-14 text-body mb-2">
                         Вы действительно хотите удалить учетную запись <strong id="modalDeleteUserDisplay"></strong>?
                     </p>
                     <div class="alert alert-warning py-2 px-3 font-size-12 mb-3">
                         <i class="bx bx-error me-1"></i> Будет удален почтовый ящик в Kerio Connect, а также правила «Загрузка POP3» и «Доставка SMTP».
                     </div>
-                    <div class="form-check p-2 bg-light border rounded mb-2">
+                    <div class="form-check p-2 bg-body-tertiary border rounded mb-2">
                         <input class="form-check-input ms-0 me-2" type="checkbox" id="modalDeleteExternal" checked>
-                        <label class="form-check-label font-size-13 fw-semibold text-dark" for="modalDeleteExternal">
+                        <label class="form-check-label font-size-13 fw-semibold text-body" for="modalDeleteExternal">
                             Удалить почтовый ящик также с внешнего сервера ISPmanager (Reg.ru)
                         </label>
                     </div>
@@ -955,8 +750,8 @@
                     <input type="hidden" id="modalDeleteDomain" value="barkol.ru">
                     <div id="deleteUserError" class="alert alert-danger py-2 px-3 mt-3 d-none font-size-12"></div>
                 </div>
-                <div class="modal-footer bg-light py-2 px-4">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                <div class="modal-footer bg-body-tertiary py-2 px-4 border-top">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
                     <button type="button" class="btn btn-danger btn-sm" id="btnSubmitDeleteUser" onclick="submitDeleteUser()">
                         <i class="bx bx-trash me-1"></i> Удалить навсегда
                     </button>
@@ -967,7 +762,7 @@
 
     <!-- Модальное окно аудита синхронизации Kerio Connect ↔ ISPmanager -->
     <div class="modal fade" id="kerioSyncAuditModal" tabindex="-1" aria-labelledby="kerioSyncAuditModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-dialog modal-xl modal-fullscreen-sm-down modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
                 <div class="modal-header bg-primary text-white py-3 px-4">
                     <h5 class="modal-title font-size-16 fw-bold d-flex align-items-center gap-2" id="kerioSyncAuditModalLabel">
@@ -976,42 +771,42 @@
                     </h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Закрыть"></button>
                 </div>
-                <div class="modal-body p-4 bg-light">
+                <div class="modal-body p-4 bg-body-tertiary">
                     <!-- Сводные карточки метрик -->
                     <div class="row g-2 mb-3">
                         <div class="col-6 col-md-2">
-                            <div class="card border h-100 shadow-none text-center p-2" style="background: #ffffff; border-color: #cbd5e1 !important; border-radius: 8px;">
+                            <div class="card border h-100 shadow-none text-center p-2 bg-body" style="border-radius: 8px;">
                                 <div class="font-size-11 text-muted text-uppercase fw-bold">В Kerio Connect</div>
-                                <div class="font-size-20 fw-bold text-dark" id="auditStatKerio">0</div>
+                                <div class="font-size-20 fw-bold text-body" id="auditStatKerio">0</div>
                             </div>
                         </div>
                         <div class="col-6 col-md-2">
-                            <div class="card border h-100 shadow-none text-center p-2" style="background: #ffffff; border-color: #cbd5e1 !important; border-radius: 8px;">
+                            <div class="card border h-100 shadow-none text-center p-2 bg-body" style="border-radius: 8px;">
                                 <div class="font-size-11 text-muted text-uppercase fw-bold">В ISPmanager</div>
                                 <div class="font-size-20 fw-bold text-primary" id="auditStatIsp">0</div>
                             </div>
                         </div>
                         <div class="col-6 col-md-3">
-                            <div class="card border h-100 shadow-none text-center p-2" style="background: #f0fdf4; border-color: #86efac !important; border-radius: 8px;">
+                            <div class="card border border-success-subtle bg-success-subtle h-100 shadow-none text-center p-2" style="border-radius: 8px;">
                                 <div class="font-size-11 text-success text-uppercase fw-bold">Созданы везде (OK)</div>
                                 <div class="font-size-20 fw-bold text-success" id="auditStatSynced">0</div>
                             </div>
                         </div>
                         <div class="col-6 col-md-3">
-                            <div class="card border h-100 shadow-none text-center p-2" style="background: #fef2f2; border-color: #fca5a5 !important; border-radius: 8px;">
+                            <div class="card border border-danger-subtle bg-danger-subtle h-100 shadow-none text-center p-2" style="border-radius: 8px;">
                                 <div class="font-size-11 text-danger text-uppercase fw-bold">Нет в ISPmanager</div>
                                 <div class="font-size-20 fw-bold text-danger" id="auditStatMissingIsp">0</div>
                             </div>
                         </div>
                         <div class="col-12 col-md-2">
-                            <div class="card border h-100 shadow-none text-center p-2" style="background: #f8fafc; border-color: #cbd5e1 !important; border-radius: 8px;">
-                                <div class="font-size-11 text-secondary text-uppercase fw-bold">Только на хостинге</div>
-                                <div class="font-size-20 fw-bold text-secondary" id="auditStatOrphans">0</div>
+                            <div class="card border h-100 shadow-none text-center p-2 bg-body-secondary" style="border-radius: 8px;">
+                                <div class="font-size-11 text-muted text-uppercase fw-bold">Только на хостинге</div>
+                                <div class="font-size-20 fw-bold text-muted" id="auditStatOrphans">0</div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Оповещение об ошибке ISPmanager API (если возникла) -->
+                    <!-- Оповещение об ошибке ISPmanager API -->
                     <div id="auditIspErrorAlert" class="alert alert-warning py-2 px-3 d-none font-size-12 mb-3">
                         <i class="bx bx-error-circle me-1"></i>
                         <span id="auditIspErrorText"></span>
@@ -1021,18 +816,18 @@
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                         <div class="d-flex flex-wrap gap-1" role="group" id="auditFilterButtonGroup">
                             <button type="button" class="btn btn-sm btn-primary active" onclick="filterAuditTable('all')" id="btnFilterAll">Все (<span id="countFilterAll">0</span>)</button>
-                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="filterAuditTable('missing_in_isp')" id="btnFilterMissing">⚠️ Отсутствуют в ISPmanager (<span id="countFilterMissing">0</span>)</button>
-                            <button type="button" class="btn btn-sm btn-outline-success" onclick="filterAuditTable('synced')" id="btnFilterSynced">✅ Созданы везде (<span id="countFilterSynced">0</span>)</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="filterAuditTable('orphan_in_isp')" id="btnFilterOrphan">ℹ️ Только в ISPmanager (<span id="countFilterOrphan">0</span>)</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="filterAuditTable('missing_in_isp')" id="btnFilterMissing">Отсутствуют в ISPmanager (<span id="countFilterMissing">0</span>)</button>
+                            <button type="button" class="btn btn-sm btn-outline-success" onclick="filterAuditTable('synced')" id="btnFilterSynced">Созданы везде (<span id="countFilterSynced">0</span>)</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="filterAuditTable('orphan_in_isp')" id="btnFilterOrphan">Только в ISPmanager (<span id="countFilterOrphan">0</span>)</button>
                         </div>
                         <div class="input-group input-group-sm flex-grow-1 flex-md-grow-0" style="max-width: 280px;">
-                            <span class="input-group-text bg-white border-end-0"><i class="bx bx-search text-muted"></i></span>
-                            <input type="text" class="form-control border-start-0" id="auditSearchInput" placeholder="Поиск в результатах аудита..." oninput="filterAuditTable(currentAuditFilter)">
+                            <span class="input-group-text"><i class="bx bx-search text-muted"></i></span>
+                            <input type="text" class="form-control" id="auditSearchInput" placeholder="Поиск в результатах аудита..." oninput="filterAuditTable(currentAuditFilter)">
                         </div>
                     </div>
 
                     <!-- Таблица аудита -->
-                    <div class="card border shadow-sm" style="border-radius: 8px; border-color: #cbd5e1 !important; overflow: hidden; background: #ffffff;">
+                    <div class="card border shadow-sm bg-body overflow-hidden" style="border-radius: 8px;">
                         <div class="table-responsive" style="max-height: 480px;">
                             <table class="table table-hover align-middle mb-0 font-size-13" id="auditResultsTable">
                                 <thead class="table-kerio-head" style="position: sticky; top: 0; z-index: 2;">
@@ -1045,25 +840,49 @@
                                         <th style="width: 10%;" class="text-end pe-3">Действия</th>
                                     </tr>
                                 </thead>
-                                <tbody id="auditTableBody">
-                                    <!-- Динамические строки аудита -->
-                                </tbody>
+                                <tbody id="auditTableBody"></tbody>
                             </table>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2 px-4 d-flex justify-content-between">
+                <div class="modal-footer bg-body-tertiary py-2 px-4 d-flex justify-content-between border-top">
                     <span class="font-size-11 text-muted" id="auditTimestampText">Аудит выполнен только что</span>
                     <div class="d-flex gap-2">
                         <button type="button" class="btn btn-outline-primary btn-sm" onclick="runSyncAudit()">
                             <i class="bx bx-refresh me-1"></i> Повторить аудит
                         </button>
-                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
                     </div>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- Модальное окно ввода пароля для синхронизации SMTP / создания ISP-ящика -->
+    <div class="modal fade" id="kerioPasswordPromptModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
+                <div class="modal-header bg-body-tertiary py-3 px-4 border-bottom">
+                    <h6 class="modal-title fw-bold text-body m-0 d-flex align-items-center gap-2" id="kerioPromptTitle">Ввод пароля</h6>
+                    <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="small text-muted mb-3" id="kerioPromptDesc"></p>
+                    <div class="input-group">
+                        <input type="password" class="form-control font-monospace" id="kerioPromptInput" placeholder="Введите пароль...">
+                        <button class="btn btn-outline-secondary" type="button" onclick="togglePasswordVisibility('kerioPromptInput')" title="Показать/скрыть">
+                            <i class="bx bx-show" id="kerioPromptInputIcon"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="modal-footer bg-body-tertiary py-2 px-4 border-top d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Отмена</button>
+                    <button type="button" class="btn btn-primary btn-sm px-4 fw-semibold" id="kerioPromptOkBtn">Продолжить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block custom_script %}
@@ -1093,6 +912,54 @@
             } else if (typeof $ !== 'undefined' && $.fn.modal) {
                 $(modalEl).modal('hide');
             }
+        }
+
+        function notifyKerio(level, msg) {
+            if (typeof window.mailboxNotify === "function") {
+                window.mailboxNotify(level, msg, "Kerio Connect");
+            } else if (window.PortalToast && typeof window.PortalToast[level] === "function") {
+                window.PortalToast[level](msg, "Kerio Connect");
+            }
+        }
+
+        function confirmKerio(title, text, onConfirm, options) {
+            if (typeof window.mailboxConfirmDialog === "function") {
+                window.mailboxConfirmDialog(title, text, onConfirm, options);
+            } else if (typeof onConfirm === "function") {
+                onConfirm();
+            }
+        }
+
+        function kerioPromptPasswordDialog(title, desc, placeholder, allowEmpty, onSubmit) {
+            var modalEl = document.getElementById("kerioPasswordPromptModal");
+            if (!modalEl) return;
+            var titleEl = document.getElementById("kerioPromptTitle");
+            var descEl = document.getElementById("kerioPromptDesc");
+            var inputEl = document.getElementById("kerioPromptInput");
+            var okBtn = document.getElementById("kerioPromptOkBtn");
+            if (titleEl) titleEl.textContent = title || "Ввод пароля";
+            if (descEl) descEl.textContent = desc || "";
+            if (inputEl) {
+                inputEl.value = "";
+                inputEl.type = "password";
+                inputEl.placeholder = placeholder || "Введите пароль...";
+                var iconEl = document.getElementById("kerioPromptInputIcon");
+                if (iconEl) iconEl.className = "bx bx-show";
+            }
+            var newOk = okBtn.cloneNode(true);
+            okBtn.parentNode.replaceChild(newOk, okBtn);
+            newOk.addEventListener("click", function() {
+                var val = inputEl ? inputEl.value.trim() : "";
+                if (!allowEmpty && !val) {
+                    notifyKerio("warning", "Пожалуйста, введите пароль.");
+                    if (inputEl) inputEl.focus();
+                    return;
+                }
+                hideKerioModal("kerioPasswordPromptModal");
+                if (typeof onSubmit === "function") onSubmit(val);
+            });
+            showKerioModal("kerioPasswordPromptModal");
+            setTimeout(function() { if (inputEl) inputEl.focus(); }, 200);
         }
 
         // Получение CSRF токена из cookies
@@ -1129,7 +996,7 @@
             .then(function(data) {
                 if (data.success) {
                     if (dot) dot.className = "status-dot status-dot-online";
-                    if (text) text.innerText = "Kerio Connect API Online (" + (data.domains_count || 1) + " дом.)";
+                    if (text) text.innerText = "API Online (" + (data.domains_count || 1) + " дом.)";
                 } else {
                     if (dot) dot.className = "status-dot status-dot-offline";
                     if (text) text.innerText = "Ошибка: " + (data.message || data.error);
@@ -1159,13 +1026,15 @@
             .then(function(res) { return res.json(); })
             .then(function(data) {
                 if (!data.success) {
-                    alert("Ошибка переключения статуса: " + (data.message || "Неизвестная ошибка"));
-                    location.reload();
+                    notifyKerio("error", "Ошибка переключения статуса: " + (data.message || "Неизвестная ошибка"));
+                    setTimeout(function() { location.reload(); }, 1500);
+                } else {
+                    notifyKerio("success", "Статус пользователя '" + loginName + "' обновлён.");
                 }
             })
             .catch(function(err) {
-                alert("Сетевая ошибка при изменении статуса");
-                location.reload();
+                notifyKerio("error", "Сетевая ошибка при изменении статуса");
+                setTimeout(function() { location.reload(); }, 1500);
             });
         }
 
@@ -1261,7 +1130,7 @@
                 }
                 if (data.success) {
                     hideKerioModal("resetPasswordModal");
-                    alert("Пароль для пользователя '" + rawLogin + "' успешно обновлен!");
+                    notifyKerio("success", "Пароль для пользователя '" + rawLogin + "' успешно обновлен!");
                 } else {
                     if (errBox) {
                         errBox.innerText = data.message || "Ошибка обновления пароля";
@@ -1345,7 +1214,7 @@
                 }
                 if (data.success) {
                     hideKerioModal("changeIspPasswordModal");
-                    alert("Пароль ISPManager и Доставки SMTP для '" + rawLogin + "' успешно обновлен!");
+                    notifyKerio("success", "Пароль ISPManager и Доставки SMTP для '" + rawLogin + "' успешно обновлен!");
                 } else {
                     if (errBox) {
                         errBox.innerText = data.message || "Ошибка обновления пароля";
@@ -1450,7 +1319,7 @@
             checkedBoxes.forEach(function(b) { logins.push(b.value); });
 
             if (logins.length === 0) {
-                alert("Пожалуйста, выберите хотя бы одного пользователя.");
+                notifyKerio("warning", "Пожалуйста, выберите хотя бы одного пользователя.");
                 return;
             }
 
@@ -1466,18 +1335,26 @@
             var specialChars = document.getElementById("batchSpecialChars") ? document.getElementById("batchSpecialChars").value : "!@#$%&*-_=+";
 
             if (mode === "generate" && !optLower && !optUpper && !optDigits && !optSpecial) {
-                alert("Пожалуйста, выберите хотя бы один набор символов для генерации паролей.");
+                notifyKerio("warning", "Пожалуйста, выберите хотя бы один набор символов для генерации паролей.");
                 return;
             }
 
             if (mode === "explicit" && !explicitPass) {
-                alert("Пожалуйста, введите общий пароль или выберите режим автоматической генерации.");
+                notifyKerio("warning", "Пожалуйста, введите общий пароль или выберите режим автоматической генерации.");
                 return;
             }
 
-            if (!confirm("Вы действительно хотите запустить пакетную смену паролей ISPManager и Доставки SMTP для " + logins.length + " пользователей?")) {
-                return;
-            }
+            confirmKerio(
+                "Пакетная смена паролей",
+                "Вы действительно хотите запустить пакетную смену паролей ISPManager и Доставки SMTP для " + logins.length + " пользователей?",
+                function() {
+                    startBatchChangeIspTask(logins, domain, mode, explicitPass, pwdLength, optLower, optUpper, optDigits, optSpecial, specialChars);
+                },
+                { confirmText: "Запустить", variant: "warning", iconClass: "bx-shield-quarter" }
+            );
+        }
+
+        function startBatchChangeIspTask(logins, domain, mode, explicitPass, pwdLength, optLower, optUpper, optDigits, optSpecial, specialChars) {
 
             var formSection = document.getElementById("batchFormSection");
             var progSection = document.getElementById("batchProgressSection");
@@ -1587,7 +1464,7 @@
                             if (progSection) progSection.classList.add("d-none");
                             if (formSection) formSection.classList.remove("d-none");
                             if (btnRun) btnRun.disabled = false;
-                            alert("Сбой задачи Celery: " + (sData.error || "Неизвестная ошибка"));
+                            notifyKerio("error", "Сбой задачи Celery: " + (sData.error || "Неизвестная ошибка"));
                         }
                     })
                     .catch(function(pollErr) {
@@ -1599,7 +1476,7 @@
                 if (progSection) progSection.classList.add("d-none");
                 if (formSection) formSection.classList.remove("d-none");
                 if (btnRun) btnRun.disabled = false;
-                alert("Ошибка запуска пакетной смены паролей: " + err);
+                notifyKerio("error", "Ошибка запуска пакетной смены паролей: " + err);
             });
         }
 
@@ -1627,12 +1504,12 @@
                     var steps = item.steps || {};
                     var ispBadge = steps.external_server === 'ok' ? '<span class="badge bg-success">OK</span>' : '<span class="badge bg-warning text-dark">' + (steps.external_server || '—') + '</span>';
                     var smtpBadge = steps.kerio_smtp_delivery === 'ok' ? '<span class="badge bg-success">OK</span>' : '<span class="badge bg-danger">' + (steps.kerio_smtp_delivery || '—') + '</span>';
-                    var pop3Badge = steps.kerio_pop3_download === 'ok' ? '<span class="badge bg-success">OK</span>' : '<span class="badge bg-light text-dark">' + (steps.kerio_pop3_download || '—') + '</span>';
-                    var profBadge = (steps.user_work_profile && steps.user_work_profile.indexOf('updated') !== -1) || steps.user_work_profile === 'ok' ? '<span class="badge bg-success">OK</span>' : '<span class="badge bg-light text-dark">' + (steps.user_work_profile || '—') + '</span>';
+                    var pop3Badge = steps.kerio_pop3_download === 'ok' ? '<span class="badge bg-success">OK</span>' : '<span class="badge bg-body-secondary text-body border">' + (steps.kerio_pop3_download || '—') + '</span>';
+                    var profBadge = (steps.user_work_profile && steps.user_work_profile.indexOf('updated') !== -1) || steps.user_work_profile === 'ok' ? '<span class="badge bg-success">OK</span>' : '<span class="badge bg-body-secondary text-body border">' + (steps.user_work_profile || '—') + '</span>';
                     var authBadge = steps.smtp_auth_verification === 'ok' ? '<span class="badge bg-success">Verified</span>' : '<span class="badge bg-warning text-dark">' + (steps.smtp_auth_verification || '—') + '</span>';
 
                     tr.innerHTML = '<td><strong>' + item.login + '</strong><br><small class="text-muted">' + item.email + '</small></td>' +
-                                   '<td><code class="user-select-all fw-bold text-dark font-monospace">' + (item.new_password || '—') + '</code></td>' +
+                                   '<td><code class="user-select-all fw-bold text-body font-monospace">' + (item.new_password || '—') + '</code></td>' +
                                    '<td>' + ispBadge + '</td>' +
                                    '<td>' + smtpBadge + '</td>' +
                                    '<td>' + pop3Badge + '</td>' +
@@ -1651,9 +1528,9 @@
             });
             var text = lines.join("\n");
             navigator.clipboard.writeText(text).then(function() {
-                alert("Таблица с новыми паролями сотрудников скопирована в буфер обмена!");
+                notifyKerio("success", "Таблица с новыми паролями сотрудников скопирована в буфер обмена!");
             }).catch(function() {
-                alert("Не удалось скопировать. Пожалуйста, выделите текст в таблице вручную.");
+                notifyKerio("warning", "Не удалось скопировать. Пожалуйста, выделите текст в таблице вручную.");
             });
         }
 
@@ -1737,51 +1614,60 @@
 
         // Синхронизация и создание правила «Доставка SMTP»
         function syncUserSmtpDelivery(loginName, domain, userPassword) {
-            if (!userPassword) {
-                if (!confirm("Настроить индивидуальное правило маршрутизации «Доставка SMTP» (исходящая ретрансляция smtp.barkol.ru:587 с авторизацией SMTP AUTH) для пользователя '" + loginName + "'?")) {
-                    return;
+            var executeSync = function(pwd) {
+                var payload = {
+                    action: "sync_smtp_route",
+                    login_name: loginName,
+                    domain_name: domain || "barkol.ru"
+                };
+                if (pwd) {
+                    payload.password = pwd;
                 }
-            }
 
-            var payload = {
-                action: "sync_smtp_route",
-                login_name: loginName,
-                domain_name: domain || "barkol.ru"
-            };
-            if (userPassword) {
-                payload.password = userPassword;
-            }
-
-            fetch("{% url 'mailbox_app:api_kerio_action' %}", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRFToken": getCsrfToken()
-                },
-                body: JSON.stringify(payload)
-            })
-            .then(function(res) { return res.json(); })
-            .then(function(data) {
-                if (data.success) {
-                    if (data.details && data.details.action === "server_relay") {
-                        var enterPass = confirm(data.message + "\n\nЖелаете ввести пароль сотрудника сейчас, чтобы создать индивидуальную запись в таблице Kerio Connect?");
-                        if (enterPass) {
-                            var pass = prompt("Введите пароль учетной записи для '" + loginName + "':");
-                            if (pass && pass.trim()) {
-                                syncUserSmtpDelivery(loginName, domain, pass.trim());
-                                return;
-                            }
+                fetch("{% url 'mailbox_app:api_kerio_action' %}", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": getCsrfToken()
+                    },
+                    body: JSON.stringify(payload)
+                })
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    if (data.success) {
+                        if (data.details && data.details.action === "server_relay") {
+                            kerioPromptPasswordDialog(
+                                "Индивидуальное правило SMTP AUTH",
+                                data.message + " Введите пароль сотрудника '" + loginName + "', чтобы создать индивидуальную запись в Kerio Connect:",
+                                "Пароль сотрудника...",
+                                false,
+                                function(enteredPass) {
+                                    syncUserSmtpDelivery(loginName, domain, enteredPass);
+                                }
+                            );
+                            return;
                         }
+                        notifyKerio("success", data.message || "Правило «Доставка SMTP» успешно настроено!");
+                        setTimeout(function() { window.location.reload(); }, 1000);
+                    } else {
+                        notifyKerio("error", "Ошибка настройки правила: " + (data.message || "Не удалось настроить."));
                     }
-                    alert(data.message || "Правило «Доставка SMTP» успешно настроено!");
-                    window.location.reload();
-                } else {
-                    alert("Ошибка настройки правила: " + (data.message || "Не удалось настроить."));
-                }
-            })
-            .catch(function(err) {
-                alert("Сетевая ошибка при настройке правила: " + err);
-            });
+                })
+                .catch(function(err) {
+                    notifyKerio("error", "Сетевая ошибка при настройке правила: " + err);
+                });
+            };
+
+            if (!userPassword) {
+                confirmKerio(
+                    "Настроить правило «Доставка SMTP»?",
+                    "Настроить индивидуальное правило маршрутизации (исходящая ретрансляция smtp.barkol.ru:587 с SMTP AUTH) для пользователя '" + loginName + "'?",
+                    function() { executeSync(null); },
+                    { confirmText: "Настроить", variant: "primary", iconClass: "bx-send" }
+                );
+            } else {
+                executeSync(userPassword);
+            }
         }
 
         // ==========================================
@@ -1822,7 +1708,7 @@
                 }
 
                 if (!data.success) {
-                    alert("Ошибка при выполнении аудита: " + (data.message || "Неизвестная ошибка"));
+                    notifyKerio("error", "Ошибка при выполнении аудита: " + (data.message || "Неизвестная ошибка"));
                     return;
                 }
 
@@ -1847,7 +1733,7 @@
                     if (btnIcon) btnIcon.className = "bx bx-check-shield font-size-16";
                     if (btnText) btnText.innerText = "Проверить статус (Kerio ↔ ISPmanager)";
                 }
-                alert("Сетевая ошибка при проведении аудита: " + err);
+                notifyKerio("error", "Сетевая ошибка при проведении аудита: " + err);
             });
         }
 
@@ -1952,7 +1838,7 @@
                 visibleCount++;
                 var tr = document.createElement("tr");
 
-                var userCol = '<div class="fw-bold text-dark">' + (item.full_name || item.login || item.name || item.email) + '</div>' +
+                var userCol = '<div class="fw-bold text-body">' + (item.full_name || item.login || item.name || item.email) + '</div>' +
                               '<div class="font-size-12 text-primary font-monospace">' + item.email + '</div>';
 
                 var kerioCol = item.in_kerio
@@ -1969,7 +1855,7 @@
 
                 var pop3Col = item.has_pop3
                     ? '<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1"><i class="bx bx-down-arrow-circle me-1"></i> Активен</span>'
-                    : '<span class="badge bg-light text-muted border px-2 py-1">—</span>';
+                    : '<span class="badge bg-body-secondary text-muted border px-2 py-1">—</span>';
 
                 var smtpCol = '';
                 if (item.is_individual_smtp_delivery) {
@@ -1977,7 +1863,7 @@
                 } else if (item.has_smtp_delivery) {
                     smtpCol = '<span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 px-2 py-1" title="Серверный ретранслятор"><i class="bx bx-server me-1"></i> Серверный</span>';
                 } else {
-                    smtpCol = '<span class="badge bg-light text-muted border px-2 py-1">—</span>';
+                    smtpCol = '<span class="badge bg-body-secondary text-muted border px-2 py-1">—</span>';
                 }
 
                 var actionCol = '';
@@ -2037,75 +1923,84 @@
             var domain = domainName || "barkol.ru";
             var email = loginName + "@" + domain;
 
-            var pass = prompt("Введите пароль для создания ящика '" + email + "' в ISPmanager (или оставьте пустым для автопоиска пароля в профиле сотрудника):");
-            if (pass === null) return;
+            kerioPromptPasswordDialog(
+                "Создание ящика в ISPmanager",
+                "Введите пароль для создания ящика '" + email + "' в ISPmanager (или оставьте поле пустым для автопоиска пароля в профиле сотрудника):",
+                "Пароль (опционально)...",
+                true,
+                function(pass) {
+                    var payload = {
+                        action: "create_isp_mailbox",
+                        login_name: loginName,
+                        domain_name: domain,
+                        full_name: fullName || "",
+                        quota_mb: quotaMb || null
+                    };
+                    if (pass && pass.trim()) {
+                        payload.password = pass.trim();
+                    }
 
-            var payload = {
-                action: "create_isp_mailbox",
-                login_name: loginName,
-                domain_name: domain,
-                full_name: fullName || "",
-                quota_mb: quotaMb || null
-            };
-            if (pass && pass.trim()) {
-                payload.password = pass.trim();
-            }
-
-            fetch("{% url 'mailbox_app:api_kerio_action' %}", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRFToken": getCsrfToken()
-                },
-                body: JSON.stringify(payload)
-            })
-            .then(function(res) { return res.json(); })
-            .then(function(data) {
-                if (data.success) {
-                    alert(data.message || ("Почтовый ящик " + email + " успешно создан в ISPmanager!"));
-                    runSyncAudit(domain);
-                } else {
-                    alert("Ошибка создания ящика в ISPmanager: " + (data.message || "Неизвестная ошибка"));
+                    fetch("{% url 'mailbox_app:api_kerio_action' %}", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRFToken": getCsrfToken()
+                        },
+                        body: JSON.stringify(payload)
+                    })
+                    .then(function(res) { return res.json(); })
+                    .then(function(data) {
+                        if (data.success) {
+                            notifyKerio("success", data.message || ("Почтовый ящик " + email + " успешно создан в ISPmanager!"));
+                            runSyncAudit(domain);
+                        } else {
+                            notifyKerio("error", "Ошибка создания ящика в ISPmanager: " + (data.message || "Неизвестная ошибка"));
+                        }
+                    })
+                    .catch(function(err) {
+                        notifyKerio("error", "Сетевая ошибка при создании ящика в ISPmanager: " + err);
+                    });
                 }
-            })
-            .catch(function(err) {
-                alert("Сетевая ошибка при создании ящика в ISPmanager: " + err);
-            });
+            );
         }
 
         function sync1cUser(loginName, domainName, fullName, userId) {
             var domain = domainName || "{{ current_domain|default:'barkol.ru' }}";
             var email = loginName + "@" + domain;
-            if (!confirm("Синхронизировать почтовый ящик «" + email + "» с моделью пользователя портала и отправить данные в 1С (ЗУП)?")) {
-                return;
-            }
-            fetch("{% url 'mailbox_app:api_kerio_action' %}", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRFToken": getCsrfToken()
+            confirmKerio(
+                "Синхронизация с 1С (ЗУП)",
+                "Синхронизировать почтовый ящик «" + email + "» с моделью пользователя портала и отправить данные в 1С (ЗУП)?",
+                function() {
+                    fetch("{% url 'mailbox_app:api_kerio_action' %}", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRFToken": getCsrfToken()
+                        },
+                        body: JSON.stringify({
+                            action: "sync_1c",
+                            login_name: loginName,
+                            domain_name: domain,
+                            email: email,
+                            full_name: fullName || "",
+                            user_id: userId || null
+                        })
+                    })
+                    .then(function(res) { return res.json(); })
+                    .then(function(data) {
+                        if (data.success) {
+                            notifyKerio("success", data.message || ("Email " + email + " успешно синхронизирован с 1С и порталом!"));
+                            setTimeout(function() { window.location.reload(); }, 1000);
+                        } else {
+                            notifyKerio("warning", "Замечание синхронизации: " + (data.message || "Не удалось синхронизировать"));
+                        }
+                    })
+                    .catch(function(err) {
+                        notifyKerio("error", "Сетевая ошибка при синхронизации с 1С: " + err);
+                    });
                 },
-                body: JSON.stringify({
-                    action: "sync_1c",
-                    login_name: loginName,
-                    domain_name: domain,
-                    email: email,
-                    full_name: fullName || "",
-                    user_id: userId || null
-                })
-            })
-            .then(function(res) { return res.json(); })
-            .then(function(data) {
-                if (data.success) {
-                    alert(data.message || ("Email " + email + " успешно синхронизирован с 1С и порталом!"));
-                    window.location.reload();
-                } else {
-                    alert("Замечание синхронизации: " + (data.message || "Не удалось синхронизировать"));
-                }
-            })
-            .catch(function(err) {
-                alert("Сетевая ошибка при синхронизации с 1С: " + err);
-            });
+                { confirmText: "Синхронизировать", variant: "primary", iconClass: "bx-sync" }
+            );
         }
     </script>
 {% endblock %}

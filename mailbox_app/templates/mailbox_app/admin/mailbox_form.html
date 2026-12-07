@@ -8,364 +8,315 @@
 
 {% block custom_css %}
     <link rel="stylesheet" href="{% static_version 'customers_app/css/mailbox.css' %}" />
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2/css/select2.css' %}" />
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2-bootstrap-theme/select2-bootstrap.min.css' %}" />
-    <style>
-        .form-section-header {
-            font-size: 14px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: #1e293b;
-            border-bottom: 2px solid #e2e8f0;
-            padding-bottom: 8px;
-            margin-bottom: 16px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .preset-pill {
-            cursor: pointer;
-            font-size: 11px;
-            padding: 4px 9px;
-            border-radius: 6px;
-            background: #f1f5f9;
-            color: #334155;
-            border: 1px solid #cbd5e1;
-            transition: all 0.15s ease;
-            user-select: none;
-        }
-        .preset-pill:hover {
-            background: #0088cc;
-            color: #ffffff;
-            border-color: #0088cc;
-        }
-        .preset-pill.active {
-            background: #0088cc;
-            color: #ffffff;
-            border-color: #0088cc;
-        }
-    </style>
 {% endblock %}
 
 {% block content %}
-    <section class="content-with-menu mailbox">
-        <div class="content-with-menu-container" data-mailbox-view="folder">
-            <div class="inner-menu-toggle">
-                <a href="#" class="inner-menu-expand" data-open="inner-menu">
-                    Папки <i class="fas fa-chevron-right"></i>
-                </a>
-            </div>
-
-            <!-- Боковое меню папок -->
-            {% include 'mailbox_app/includes/mailbox_sidebar.html' %}
-
-            <!-- Основная область формы -->
-            <div class="inner-body mailbox-settings" id="mailboxMainContent">
-                <!-- Полоса вкладок корпоративных почтовых ящиков (Thunderbird Style) -->
-                {% include 'mailbox_app/includes/mailbox_tabs.html' %}
-
-                <div class="mailbox-settings-container" style="max-width: 1000px;">
-                    <!-- Шапка формы -->
-                    <header class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom flex-wrap gap-2">
-                        <div class="d-flex align-items-center gap-2">
-                            <button type="button" class="btn btn-outline-primary btn-sm mobile-folder-drawer-toggle d-md-none d-flex align-items-center gap-1 shadow-none"
-                                    data-bs-toggle="offcanvas" data-bs-target="#mailboxMobileDrawer" aria-controls="mailboxMobileDrawer">
-                                <i class="bx bx-folder-open font-size-18"></i>
-                            </button>
-                            <h4 class="mailbox-page-title m-0 d-flex align-items-center gap-2">
-                                <i class="bx bx-briefcase-alt-2 text-primary"></i>
-                                <span>{{ title }}</span>
-                            </h4>
-                        </div>
-                        <a href="{% url 'mailbox_app:mailbox_admin_list' %}" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1">
-                            <i class="bx bx-arrow-back font-size-16"></i> <span class="d-none d-sm-inline">К списку ящиков</span>
-                        </a>
-                    </header>
-
-                    <form method="post" id="mailboxAdminForm" novalidate>
-                        {% csrf_token %}
-
-                        {% if form.errors %}
-                            <div class="alert alert-danger py-2 px-3 mb-4 font-size-13">
-                                <strong>Пожалуйста, исправьте следующие ошибки:</strong>
-                                <ul class="mb-0 mt-1">
-                                    {% for field, errors in form.errors.items %}
-                                        <li>{{ field }}: {{ errors|join:", " }}</li>
-                                    {% endfor %}
-                                </ul>
-                            </div>
-                        {% endif %}
-
-                        <!-- Блок 1: Основные сведения -->
-                        <div class="card border-0 shadow-sm mb-4" style="border-radius: 10px;">
-                            <div class="card-body p-4">
-                                <div class="form-section-header">
-                                    <i class="bx bx-info-circle text-primary font-size-18"></i>
-                                    <span>Основные сведения</span>
-                                </div>
-
-                                <div class="row g-3">
-                                    <div class="col-12 col-md-6">
-                                        <label class="form-label fw-bold font-size-13">Наименование ящика <span class="text-danger">*</span></label>
-                                        {{ form.name }}
-                                        <small class="text-muted font-size-11">Отображается на вкладке ящика, например «Отдел кадров» или «Приёмная»</small>
-                                    </div>
-
-                                    <div class="col-12 col-md-6">
-                                        <label class="form-label fw-bold font-size-13">Почтовый адрес (Email) <span class="text-danger">*</span></label>
-                                        {{ form.email }}
-                                    </div>
-
-                                    <div class="col-12 col-md-6">
-                                        <label class="form-label fw-bold font-size-13">Домен ящика</label>
-                                        {{ form.domain }}
-                                        <div class="d-flex align-items-center gap-1 mt-2 flex-wrap">
-                                            <span class="text-muted font-size-11 me-1">Пресеты:</span>
-                                            <span class="preset-pill" onclick="applyDomainPreset('barkol.ru')">barkol.ru</span>
-                                            <span class="preset-pill" onclick="applyDomainPreset('yandex.ru')">yandex.ru</span>
-                                            <span class="preset-pill" onclick="applyDomainPreset('mail.ru')">mail.ru</span>
-                                            <span class="preset-pill" onclick="applyDomainPreset('gmail.com')">gmail.com</span>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-12 col-md-6">
-                                        <label class="form-label fw-bold font-size-13">Имя отправителя (From)</label>
-                                        {{ form.display_name }}
-                                        <small class="text-muted font-size-11">Если не заполнено, будет использоваться наименование ящика</small>
-                                    </div>
-
-                                    <div class="col-12">
-                                        <label class="form-label fw-bold font-size-13">Описание / Назначение</label>
-                                        {{ form.description }}
-                                    </div>
-
-                                    <div class="col-12">
-                                        <div class="form-check form-switch mt-2">
-                                            {{ form.is_active }}
-                                            <label class="form-check-label fw-semibold font-size-13" for="{{ form.is_active.id_for_label }}">
-                                                Ящик активен (доступен для работы сотрудникам)
-                                            </label>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Блок 2: Входящая почта (IMAP) -->
-                        <div class="card border-0 shadow-sm mb-4" style="border-radius: 10px;">
-                            <div class="card-body p-4">
-                                <div class="form-section-header">
-                                    <i class="bx bx-download text-primary font-size-18"></i>
-                                    <span>Входящая почта (IMAP)</span>
-                                </div>
-
-                                <div class="row g-3">
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label fw-bold font-size-13">Протокол</label>
-                                        {{ form.incoming_protocol }}
-                                    </div>
-
-                                    <div class="col-12 col-md-5">
-                                        <label class="form-label fw-bold font-size-13">Сервер IMAP <span class="text-danger">*</span></label>
-                                        {{ form.imap_host }}
-                                    </div>
-
-                                    <div class="col-6 col-md-3">
-                                        <label class="form-label fw-bold font-size-13">Порт IMAP</label>
-                                        {{ form.imap_port }}
-                                    </div>
-
-                                    <div class="col-6 col-md-4">
-                                        <label class="form-label fw-bold font-size-13">Шифрование IMAP</label>
-                                        {{ form.imap_security }}
-                                    </div>
-
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label fw-bold font-size-13">Логин IMAP</label>
-                                        {{ form.imap_username }}
-                                        <small class="text-muted font-size-11">Обычно совпадает с полным email</small>
-                                    </div>
-
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label fw-bold font-size-13">Пароль IMAP</label>
-                                        <div class="input-group input-group-sm">
-                                            {{ form.raw_imap_password }}
-                                            <button class="btn btn-outline-secondary" type="button" onclick="togglePasswordVisibility('id_imap_password', this)">
-                                                <i class="bx bx-show"></i>
-                                            </button>
-                                        </div>
-                                        <small class="text-muted font-size-11">{{ form.raw_imap_password.help_text }}</small>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Блок 3: Исходящая почта (SMTP) -->
-                        <div class="card border-0 shadow-sm mb-4" style="border-radius: 10px;">
-                            <div class="card-body p-4">
-                                <div class="form-section-header">
-                                    <i class="bx bx-send text-primary font-size-18"></i>
-                                    <span>Исходящая почта (SMTP)</span>
-                                </div>
-
-                                <div class="row g-3">
-                                    <div class="col-12 col-md-6">
-                                        <label class="form-label fw-bold font-size-13">Сервер SMTP <span class="text-danger">*</span></label>
-                                        {{ form.smtp_host }}
-                                    </div>
-
-                                    <div class="col-6 col-md-3">
-                                        <label class="form-label fw-bold font-size-13">Порт SMTP</label>
-                                        {{ form.smtp_port }}
-                                    </div>
-
-                                    <div class="col-6 col-md-3">
-                                        <label class="form-label fw-bold font-size-13">Шифрование SMTP</label>
-                                        {{ form.smtp_security }}
-                                    </div>
-
-                                    <div class="col-12">
-                                        <div class="form-check form-switch my-1">
-                                            {{ form.smtp_same_as_imap }}
-                                            <label class="form-check-label fw-semibold font-size-13" for="{{ form.smtp_same_as_imap.id_for_label }}">
-                                                Логин и пароль SMTP совпадают с IMAP
-                                            </label>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-12 col-md-6 smtp-custom-auth-field {% if form.smtp_same_as_imap.value %}d-none{% endif %}">
-                                        <label class="form-label fw-bold font-size-13">Логин SMTP</label>
-                                        {{ form.smtp_username }}
-                                    </div>
-
-                                    <div class="col-12 col-md-6 smtp-custom-auth-field {% if form.smtp_same_as_imap.value %}d-none{% endif %}">
-                                        <label class="form-label fw-bold font-size-13">Пароль SMTP</label>
-                                        <div class="input-group input-group-sm">
-                                            {{ form.raw_smtp_password }}
-                                            <button class="btn btn-outline-secondary" type="button" onclick="togglePasswordVisibility('id_smtp_password', this)">
-                                                <i class="bx bx-show"></i>
-                                            </button>
-                                        </div>
-                                        <small class="text-muted font-size-11">{{ form.raw_smtp_password.help_text }}</small>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Блок 4: Внешний сервер ISPManager (Reg.ru / Доставка SMTP) -->
-                        <div class="card border-0 shadow-sm mb-4" style="border-radius: 10px;">
-                            <div class="card-body p-4">
-                                <div class="form-section-header">
-                                    <i class="bx bx-server text-primary font-size-18"></i>
-                                    <span>Внешний сервер (ISPManager / Доставка SMTP)</span>
-                                </div>
-
-                                <div class="row g-3">
-                                    <div class="col-12 col-md-8">
-                                        <label class="form-label fw-bold font-size-13">Внешний пароль ящика (ISPManager / Reg.ru)</label>
-                                        <div class="input-group input-group-sm">
-                                            {{ form.work_application_password }}
-                                            <button class="btn btn-outline-secondary" type="button" onclick="togglePasswordVisibility('id_work_application_password', this)" title="Показать/скрыть пароль">
-                                                <i class="bx bx-show"></i>
-                                            </button>
-                                            <button class="btn btn-outline-secondary" type="button" onclick="copyFieldValue('id_work_application_password')" title="Скопировать пароль">
-                                                <i class="bx bx-copy"></i>
-                                            </button>
-                                        </div>
-                                        <small class="text-muted font-size-11">
-                                            Пароль учетной записи на внешнем хостинге ISPManager (Reg.ru), используемый почтовым сервером Kerio для авторизации в «Доставка SMTP» (SMTP AUTH) и «Загрузка POP3». Автоматически обновляется при пакетной смене паролей.
-                                        </small>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Блок 5: Назначение сотрудников с доступом (Many-to-Many) -->
-                        <div class="card border-0 shadow-sm mb-4" style="border-radius: 10px;">
-                            <div class="card-body p-4">
-                                <div class="form-section-header">
-                                    <i class="bx bx-user-check text-primary font-size-18"></i>
-                                    <span>Сотрудники с доступом (Many-to-Many)</span>
-                                </div>
-
-                                <p class="text-muted font-size-12 mb-3">
-                                    Выберите одного или нескольких сотрудников, которым будет предоставлен доступ к данному ящику.
-                                    У выбранных сотрудников ящик появится в виде отдельной вкладки в корпоративной почте.
-                                </p>
-
-                                <div class="mb-2">
-                                    {{ form.users }}
-                                </div>
-                                <small class="text-muted font-size-11">
-                                    Удерживайте Ctrl (или Cmd на Mac) для выбора нескольких сотрудников.
-                                </small>
-                            </div>
-                        </div>
-
-                        <!-- Блок 5: Подпись к письмам -->
-                        <div class="card border-0 shadow-sm mb-4" style="border-radius: 10px;">
-                            <div class="card-body p-4">
-                                <div class="form-section-header">
-                                    <i class="bx bx-pen text-primary font-size-18"></i>
-                                    <span>Подпись к письмам (HTML)</span>
-                                </div>
-
-                                <div class="mb-2">
-                                    {{ form.signature_html }}
-                                </div>
-                                <small class="text-muted font-size-11">
-                                    Индивидуальная подпись, которая автоматически добавляется к новым письмам, отправляемым с этого адреса.
-                                </small>
-                            </div>
-                        </div>
-
-                        <!-- Блок живой проверки подключения -->
-                        <div id="liveTestBanner" class="alert d-none py-3 px-3 mb-4 font-size-13 shadow-sm border" style="border-radius: 8px;">
-                            <div class="d-flex align-items-center gap-2 mb-1">
-                                <span id="liveTestIcon" class="font-size-18"></span>
-                                <strong id="liveTestTitle"></strong>
-                            </div>
-                            <div id="liveTestImap" class="font-size-12 mt-1"></div>
-                            <div id="liveTestSmtp" class="font-size-12 mt-1"></div>
-                        </div>
-
-                        <!-- Панель кнопок сохранения и проверки -->
-                        <div class="d-flex align-items-center justify-content-between pt-3 pb-5 flex-wrap gap-2">
-                            <div class="d-flex align-items-center gap-2 flex-wrap">
-                                <button type="submit" class="btn btn-primary px-4 py-2 fw-semibold d-flex align-items-center gap-1 shadow-sm" style="min-height: 40px;">
-                                    <i class="bx bx-check font-size-18"></i>
-                                    <span>{% if is_create %}Создать почтовый ящик{% else %}Сохранить изменения{% endif %}</span>
-                                </button>
-                                <a href="{% url 'mailbox_app:mailbox_admin_list' %}" class="btn btn-outline-secondary px-3 py-2" style="min-height: 40px; display: inline-flex; align-items: center;">
-                                    Отмена
-                                </a>
-                            </div>
-
-                            <button type="button" id="btnTestConnForm" class="btn btn-outline-info px-3 py-2 d-flex align-items-center gap-1 shadow-sm" style="min-height: 40px;" onclick="runLiveConnectionTest()">
-                                <i class="bx bx-wifi font-size-18"></i>
-                                <span>Проверить подключение</span>
-                            </button>
-                        </div>
-                    </form>
+<div class="mailbox-admin-page">
+    <!-- Hero-баннер -->
+    <div class="portal-hero-banner p-3 p-md-4 mb-3">
+        <div class="portal-hero-inner d-flex align-items-center justify-content-between flex-wrap gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                     style="width: 48px; height: 48px; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.25);">
+                    <i class="bx bx-briefcase-alt-2 font-size-26 text-white"></i>
+                </div>
+                <div>
+                    <h2 class="h4 fw-bold text-white mb-1">{{ title }}</h2>
+                    <p class="mb-0 text-white-50 small">Настройка подключения (IMAP/SMTP), пресетов домена и прав доступа сотрудников</p>
                 </div>
             </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <a href="{% url 'mailbox_app:mailbox_admin_list' %}" class="btn btn-sm portal-btn-glass d-inline-flex align-items-center gap-1">
+                    <i class="bx bx-arrow-back"></i> К списку ящиков
+                </a>
+                <a href="{% url 'mailbox_app:folder' 'INBOX' %}" class="btn btn-sm portal-btn-glass d-inline-flex align-items-center gap-1">
+                    <i class="bx bx-envelope"></i> К почте
+                </a>
+            </div>
         </div>
-    </section>
+    </div>
+
+    <!-- Навигационные вкладки админ-раздела -->
+    {% include 'mailbox_app/admin/kerio_nav_tabs.html' with active_admin_tab='portal_mailboxes' %}
+
+    <div class="mx-auto" style="max-width: 1000px;">
+        <form method="post" id="mailboxAdminForm" novalidate>
+            {% csrf_token %}
+
+            {% if form.errors %}
+                <div class="alert alert-danger py-2 px-3 mb-4 font-size-13">
+                    <strong>Пожалуйста, исправьте следующие ошибки:</strong>
+                    <ul class="mb-0 mt-1">
+                        {% for field, errors in form.errors.items %}
+                            <li>{{ field }}: {{ errors|join:", " }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+
+            <!-- Блок 1: Основные сведения -->
+            <div class="portal-panel p-3 p-md-4 mb-4">
+                <div class="form-section-header">
+                    <i class="bx bx-info-circle text-primary font-size-18"></i>
+                    <span>Основные сведения</span>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold font-size-13">Наименование ящика <span class="text-danger">*</span></label>
+                        {{ form.name }}
+                        <small class="text-muted font-size-11">Отображается на вкладке ящика, например «Отдел кадров» или «Приёмная»</small>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold font-size-13">Почтовый адрес (Email) <span class="text-danger">*</span></label>
+                        {{ form.email }}
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold font-size-13">Домен ящика</label>
+                        {{ form.domain }}
+                        <div class="d-flex align-items-center gap-1 mt-2 flex-wrap">
+                            <span class="text-muted font-size-11 me-1">Пресеты:</span>
+                            <span class="preset-pill" onclick="applyDomainPreset('barkol.ru')">barkol.ru</span>
+                            <span class="preset-pill" onclick="applyDomainPreset('yandex.ru')">yandex.ru</span>
+                            <span class="preset-pill" onclick="applyDomainPreset('mail.ru')">mail.ru</span>
+                            <span class="preset-pill" onclick="applyDomainPreset('gmail.com')">gmail.com</span>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold font-size-13">Имя отправителя (From)</label>
+                        {{ form.display_name }}
+                        <small class="text-muted font-size-11">Если не заполнено, будет использоваться наименование ящика</small>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label fw-bold font-size-13">Описание / Назначение</label>
+                        {{ form.description }}
+                    </div>
+
+                    <div class="col-12">
+                        <div class="form-check form-switch mt-2">
+                            {{ form.is_active }}
+                            <label class="form-check-label fw-semibold font-size-13" for="{{ form.is_active.id_for_label }}">
+                                Ящик активен (доступен для работы сотрудникам)
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Блок 2: Входящая почта (IMAP) -->
+            <div class="portal-panel p-3 p-md-4 mb-4">
+                <div class="form-section-header">
+                    <i class="bx bx-download text-primary font-size-18"></i>
+                    <span>Входящая почта (IMAP)</span>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-12 col-md-4">
+                        <label class="form-label fw-bold font-size-13">Протокол</label>
+                        {{ form.incoming_protocol }}
+                    </div>
+
+                    <div class="col-12 col-md-5">
+                        <label class="form-label fw-bold font-size-13">Сервер IMAP <span class="text-danger">*</span></label>
+                        {{ form.imap_host }}
+                    </div>
+
+                    <div class="col-6 col-md-3">
+                        <label class="form-label fw-bold font-size-13">Порт IMAP</label>
+                        {{ form.imap_port }}
+                    </div>
+
+                    <div class="col-6 col-md-4">
+                        <label class="form-label fw-bold font-size-13">Шифрование IMAP</label>
+                        {{ form.imap_security }}
+                    </div>
+
+                    <div class="col-12 col-md-4">
+                        <label class="form-label fw-bold font-size-13">Логин IMAP</label>
+                        {{ form.imap_username }}
+                        <small class="text-muted font-size-11">Обычно совпадает с полным email</small>
+                    </div>
+
+                    <div class="col-12 col-md-4">
+                        <label class="form-label fw-bold font-size-13">Пароль IMAP</label>
+                        <div class="input-group input-group-sm">
+                            {{ form.raw_imap_password }}
+                            <button class="btn btn-outline-secondary" type="button" onclick="togglePasswordVisibility('id_imap_password', this)">
+                                <i class="bx bx-show"></i>
+                            </button>
+                        </div>
+                        <small class="text-muted font-size-11">{{ form.raw_imap_password.help_text }}</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Блок 3: Исходящая почта (SMTP) -->
+            <div class="portal-panel p-3 p-md-4 mb-4">
+                <div class="form-section-header">
+                    <i class="bx bx-send text-primary font-size-18"></i>
+                    <span>Исходящая почта (SMTP)</span>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-bold font-size-13">Сервер SMTP <span class="text-danger">*</span></label>
+                        {{ form.smtp_host }}
+                    </div>
+
+                    <div class="col-6 col-md-3">
+                        <label class="form-label fw-bold font-size-13">Порт SMTP</label>
+                        {{ form.smtp_port }}
+                    </div>
+
+                    <div class="col-6 col-md-3">
+                        <label class="form-label fw-bold font-size-13">Шифрование SMTP</label>
+                        {{ form.smtp_security }}
+                    </div>
+
+                    <div class="col-12">
+                        <div class="form-check form-switch my-1">
+                            {{ form.smtp_same_as_imap }}
+                            <label class="form-check-label fw-semibold font-size-13" for="{{ form.smtp_same_as_imap.id_for_label }}">
+                                Логин и пароль SMTP совпадают с IMAP
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-md-6 smtp-custom-auth-field {% if form.smtp_same_as_imap.value %}d-none{% endif %}">
+                        <label class="form-label fw-bold font-size-13">Логин SMTP</label>
+                        {{ form.smtp_username }}
+                    </div>
+
+                    <div class="col-12 col-md-6 smtp-custom-auth-field {% if form.smtp_same_as_imap.value %}d-none{% endif %}">
+                        <label class="form-label fw-bold font-size-13">Пароль SMTP</label>
+                        <div class="input-group input-group-sm">
+                            {{ form.raw_smtp_password }}
+                            <button class="btn btn-outline-secondary" type="button" onclick="togglePasswordVisibility('id_smtp_password', this)">
+                                <i class="bx bx-show"></i>
+                            </button>
+                        </div>
+                        <small class="text-muted font-size-11">{{ form.raw_smtp_password.help_text }}</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Блок 4: Внешний сервер ISPManager (Reg.ru / Доставка SMTP) -->
+            <div class="portal-panel p-3 p-md-4 mb-4">
+                <div class="form-section-header">
+                    <i class="bx bx-server text-primary font-size-18"></i>
+                    <span>Внешний сервер (ISPManager / Доставка SMTP)</span>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-12 col-md-8">
+                        <label class="form-label fw-bold font-size-13">Внешний пароль ящика (ISPManager / Reg.ru)</label>
+                        <div class="input-group input-group-sm">
+                            {{ form.work_application_password }}
+                            <button class="btn btn-outline-secondary" type="button" onclick="togglePasswordVisibility('id_work_application_password', this)" title="Показать/скрыть пароль">
+                                <i class="bx bx-show"></i>
+                            </button>
+                            <button class="btn btn-outline-secondary" type="button" onclick="copyFieldValue('id_work_application_password')" title="Скопировать пароль">
+                                <i class="bx bx-copy"></i>
+                            </button>
+                        </div>
+                        <small class="text-muted font-size-11">
+                            Пароль учетной записи на внешнем хостинге ISPManager (Reg.ru), используемый почтовым сервером Kerio для авторизации в «Доставка SMTP» (SMTP AUTH) и «Загрузка POP3». Автоматически обновляется при пакетной смене паролей.
+                        </small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Блок 5: Назначение сотрудников с доступом (Many-to-Many) -->
+            <div class="portal-panel p-3 p-md-4 mb-4">
+                <div class="form-section-header">
+                    <i class="bx bx-user-check text-primary font-size-18"></i>
+                    <span>Сотрудники с доступом (Many-to-Many)</span>
+                </div>
+
+                <p class="text-muted font-size-12 mb-3">
+                    Выберите одного или нескольких сотрудников, которым будет предоставлен доступ к данному ящику.
+                    У выбранных сотрудников ящик появится в виде отдельной вкладки в корпоративной почте.
+                </p>
+
+                <div class="mb-2">
+                    {{ form.users }}
+                </div>
+                <small class="text-muted font-size-11">
+                    Удерживайте Ctrl (или Cmd на Mac) для выбора нескольких сотрудников.
+                </small>
+            </div>
+
+            <!-- Блок 6: Подпись к письмам -->
+            <div class="portal-panel p-3 p-md-4 mb-4">
+                <div class="form-section-header">
+                    <i class="bx bx-pen text-primary font-size-18"></i>
+                    <span>Подпись к письмам (HTML)</span>
+                </div>
+
+                <div class="mb-2">
+                    {{ form.signature_html }}
+                </div>
+                <small class="text-muted font-size-11">
+                    Индивидуальная подпись, которая автоматически добавляется к новым письмам, отправляемым с этого адреса.
+                </small>
+            </div>
+
+            <!-- Блок живой проверки подключения -->
+            <div id="liveTestBanner" class="alert d-none py-3 px-3 mb-4 font-size-13 shadow-sm border" style="border-radius: 8px;">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span id="liveTestIcon" class="font-size-18"></span>
+                    <strong id="liveTestTitle"></strong>
+                </div>
+                <div id="liveTestImap" class="font-size-12 mt-1"></div>
+                <div id="liveTestSmtp" class="font-size-12 mt-1"></div>
+            </div>
+
+            <!-- Панель кнопок сохранения и проверки -->
+            <div class="d-flex align-items-center justify-content-between pt-2 pb-4 flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <button type="submit" class="btn btn-primary px-4 py-2 fw-semibold d-flex align-items-center gap-1 shadow-sm" style="min-height: 40px;">
+                        <i class="bx bx-check font-size-18"></i>
+                        <span>{% if is_create %}Создать почтовый ящик{% else %}Сохранить изменения{% endif %}</span>
+                    </button>
+                    <a href="{% url 'mailbox_app:mailbox_admin_list' %}" class="btn btn-outline-secondary px-3 py-2 d-inline-flex align-items-center" style="min-height: 40px;">
+                        Отмена
+                    </a>
+                </div>
+
+                <button type="button" id="btnTestConnForm" class="btn btn-outline-info px-3 py-2 d-flex align-items-center gap-1 shadow-sm" style="min-height: 40px;" onclick="runLiveConnectionTest()">
+                    <i class="bx bx-wifi font-size-18"></i>
+                    <span>Проверить подключение</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
 {% endblock %}
 
 {% block custom_script %}
-    <!-- Скрипты управления формой -->
-    <script src="{% static 'admin_templates/vendor/select2/js/select2.js' %}"></script>
     <script>
+        function notifyForm(level, msg) {
+            if (typeof window.mailboxNotify === 'function') {
+                window.mailboxNotify(level, msg, 'Управление ящиками');
+            } else if (window.PortalToast && typeof window.PortalToast[level] === 'function') {
+                window.PortalToast[level](msg, 'Управление ящиками');
+            }
+        }
+
         $(document).ready(function() {
-            // Инициализация Select2 для сотрудников
-            $('.select2-users').select2({
-                placeholder: "Выберите сотрудников с доступом...",
-                allowClear: true,
-                width: '100%',
-                theme: 'bootstrap'
-            });
+            // Инициализация Select2 для сотрудников (Bootstrap 5 + Dark Mode)
+            if ($.fn.select2) {
+                $('.select2-users').select2({
+                    placeholder: "Выберите сотрудников с доступом...",
+                    allowClear: true,
+                    width: '100%',
+                    theme: 'bootstrap-5'
+                });
+            }
 
             // Переключатель "Совпадает с IMAP"
             $('#id_smtp_same_as_imap').on('change', function() {
@@ -391,6 +342,7 @@
         // Показать/скрыть пароль
         function togglePasswordVisibility(fieldId, btn) {
             var input = document.getElementById(fieldId);
+            if (!input) return;
             if (input.type === "password") {
                 input.type = "text";
                 btn.innerHTML = '<i class="bx bx-hide"></i>';
@@ -404,13 +356,13 @@
         function copyFieldValue(fieldId) {
             var input = document.getElementById(fieldId);
             if (!input || !input.value) {
-                alert('Поле не содержит значения для копирования.');
+                notifyForm('warning', 'Поле не содержит значения для копирования.');
                 return;
             }
             if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(input.value).then(() => {
-                    alert('Пароль успешно скопирован в буфер обмена!');
-                }).catch(() => {
+                navigator.clipboard.writeText(input.value).then(function() {
+                    notifyForm('success', 'Пароль успешно скопирован в буфер обмена!');
+                }).catch(function() {
                     copyFallback(input);
                 });
             } else {
@@ -423,9 +375,9 @@
             input.select();
             try {
                 document.execCommand('copy');
-                alert('Пароль успешно скопирован в буфер обмена!');
+                notifyForm('success', 'Пароль успешно скопирован в буфер обмена!');
             } catch (err) {
-                alert('Не удалось скопировать пароль автоматически.');
+                notifyForm('error', 'Не удалось скопировать пароль автоматически.');
             }
         }
 
@@ -433,8 +385,8 @@
         function applyDomainPreset(domainName) {
             $('#id_domain').val(domainName);
             fetch("{% url 'mailbox_app:api_mailbox_domain_defaults' %}?domain=" + encodeURIComponent(domainName))
-                .then(res => res.json())
-                .then(data => {
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
                     if (data.imap_host) $('#id_imap_host').val(data.imap_host);
                     if (data.imap_port) $('#id_imap_port').val(data.imap_port);
                     if (data.imap_security) $('#id_imap_security').val(data.imap_security);
@@ -442,7 +394,7 @@
                     if (data.smtp_port) $('#id_smtp_port').val(data.smtp_port);
                     if (data.smtp_security) $('#id_smtp_security').val(data.smtp_security);
                 })
-                .catch(err => console.error("Ошибка загрузки пресета:", err));
+                .catch(function(err) { console.error("Ошибка загрузки пресета:", err); });
         }
 
         // Живая проверка подключения из полей формы
@@ -485,8 +437,8 @@
                 },
                 body: JSON.stringify(payload)
             })
-            .then(res => res.json())
-            .then(data => {
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
                 btn.disabled = false;
                 btn.innerHTML = '<i class="bx bx-wifi font-size-18"></i> <span>Проверить подключение</span>';
 
@@ -503,7 +455,7 @@
                 imapDiv.innerHTML = `<strong>IMAP:</strong> ${data.imap_ok ? '<span class="text-success">OK</span>' : '<span class="text-danger">Ошибка</span>'} — ${data.imap_message}`;
                 smtpDiv.innerHTML = `<strong>SMTP:</strong> ${data.smtp_ok ? '<span class="text-success">OK</span>' : '<span class="text-danger">Ошибка</span>'} — ${data.smtp_message}`;
             })
-            .catch(err => {
+            .catch(function(err) {
                 btn.disabled = false;
                 btn.innerHTML = '<i class="bx bx-wifi font-size-18"></i> <span>Проверить подключение</span>';
                 banner.className = 'alert alert-danger py-3 px-3 mb-4 font-size-13 shadow-sm border';

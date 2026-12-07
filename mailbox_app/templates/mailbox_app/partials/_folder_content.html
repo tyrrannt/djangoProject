@@ -4,7 +4,7 @@
 <!-- Основная область списка писем (HTMX Target) -->
 <div class="inner-body mailbox-folder" id="mailboxMainContent" data-mailbox-view="folder" data-current-folder="{{ current_folder }}" data-current-type="{{ current_folder_type|default:current_type }}" data-page="{{ page }}">
     <!-- Полоса вкладок корпоративных почтовых ящиков (Thunderbird Style) -->
-    {% include 'mailbox_app/includes/mailbox_tabs.html' %}
+    {% include 'mailbox_app/includes/mailbox_tabs.html' with mailbox_view='folder' %}
 
     <!-- Шапка папки и поиск (Thunderbird Mobile App Bar) -->
     <header class="mailbox-header-bar">
@@ -21,13 +21,13 @@
                     {{ current_folder_display }}
                     <span class="mailbox-count-badge" id="mailboxHeaderTotalCount">{{ total_count }} писем</span>
                 </h4>
-                <span class="badge bg-light text-secondary border d-md-none" id="mailboxMobileHeaderTotalCount" style="font-size: 11px;">
+                <span class="badge bg-body-secondary text-body border d-md-none" id="mailboxMobileHeaderTotalCount" style="font-size: 11px;">
                     {{ total_count }}
                 </span>
             </div>
 
-            <!-- Действия шапки: Кнопка Обновить и Форма поиска -->
-            <div class="d-flex align-items-center gap-2">
+            <!-- Действия шапки (Десктоп >= 768px): Кнопка Обновить, Split-View и Форма поиска -->
+            <div class="d-none d-md-flex align-items-center gap-2 flex-wrap">
                 <a href="?refresh=1{% if sort_by %}&sort={{ sort_by }}&dir={{ sort_dir }}{% endif %}{% if filter_by %}&filter={{ filter_by }}{% endif %}{{ filter_query_params }}"
                    hx-get="?refresh=1{% if sort_by %}&sort={{ sort_by }}&dir={{ sort_dir }}{% endif %}{% if filter_by %}&filter={{ filter_by }}{% endif %}{{ filter_query_params }}"
                    hx-target="#mailboxMainContent"
@@ -38,6 +38,14 @@
                     <i class="bx bx-refresh font-size-18"></i>
                     <span class="d-none d-sm-inline">Обновить</span>
                 </a>
+                <button type="button"
+                        id="btnToggleSplitView"
+                        class="btn btn-outline-secondary btn-sm d-none d-xl-inline-flex align-items-center gap-1 shadow-none"
+                        title="Панель чтения справа (Split-View)"
+                        aria-pressed="false">
+                    <i class="bx bx-columns font-size-18"></i>
+                    <span class="d-none d-xxl-inline">Чтение</span>
+                </button>
 
                 <!-- Форма расширенного поиска и фильтрации -->
                 <form method="get"
@@ -145,6 +153,83 @@
                 </form>
             </div>
         </div>
+
+        <!-- Выезжающий блок поиска и фильтров для мобильных (Thunderbird Mobile Search) -->
+        <div class="collapse d-md-none {% if search_query or date_range != 'all' or q_scope != 'all' %}show{% endif %} w-100 mt-2" id="mobileMailboxSearchCollapse">
+            <form method="get"
+                  hx-get="{% url 'mailbox_app:folder' current_folder %}"
+                  hx-target="#mailboxMainContent"
+                  hx-swap="outerHTML"
+                  hx-push-url="true"
+                  class="mailbox-mobile-search-panel">
+                {% if sort_by %}<input type="hidden" name="sort" value="{{ sort_by }}">{% endif %}
+                {% if sort_dir %}<input type="hidden" name="dir" value="{{ sort_dir }}">{% endif %}
+                {% if filter_by and filter_by != 'all' %}<input type="hidden" name="filter" value="{{ filter_by }}">{% endif %}
+
+                <div class="input-group input-group-sm mb-2">
+                    <input type="text"
+                           class="form-control"
+                           name="q"
+                           value="{{ search_query }}"
+                           placeholder="Что ищем в «{{ current_folder_display }}»..."
+                           autocomplete="off"
+                           aria-label="Поиск писем">
+                    <button class="btn btn-primary d-inline-flex align-items-center justify-content-center px-3" type="submit" title="Найти">
+                        <i class="bx bx-search"></i>
+                    </button>
+                    {% if search_query or date_range != 'all' or q_scope != 'all' %}
+                        <a href="{% url 'mailbox_app:folder' current_folder %}?{% if filter_by and filter_by != 'all' %}filter={{ filter_by }}&{% endif %}{% if sort_by %}sort={{ sort_by }}&dir={{ sort_dir }}{% endif %}"
+                           hx-get="{% url 'mailbox_app:folder' current_folder %}?{% if filter_by and filter_by != 'all' %}filter={{ filter_by }}&{% endif %}{% if sort_by %}sort={{ sort_by }}&dir={{ sort_dir }}{% endif %}"
+                           hx-target="#mailboxMainContent"
+                           hx-swap="outerHTML"
+                           hx-push-url="true"
+                           class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center"
+                           title="Сбросить поиск">
+                            <i class="bx bx-x"></i>
+                        </a>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex flex-column gap-2">
+                    <div>
+                        <div class="text-uppercase text-muted fw-bold mb-1" style="font-size: 10px; letter-spacing: 0.4px;">Где искать:</div>
+                        <div class="mailbox-mobile-scope-group">
+                            <input type="radio" class="btn-check" name="scope" id="mScopeAll" value="all" {% if q_scope == 'all' or not q_scope %}checked{% endif %}>
+                            <label class="btn btn-outline-secondary btn-sm" for="mScopeAll">Везде</label>
+
+                            <input type="radio" class="btn-check" name="scope" id="mScopeHeaders" value="headers" {% if q_scope == 'headers' %}checked{% endif %}>
+                            <label class="btn btn-outline-secondary btn-sm" for="mScopeHeaders">Тема и автор</label>
+
+                            <input type="radio" class="btn-check" name="scope" id="mScopeBody" value="body" {% if q_scope == 'body' %}checked{% endif %}>
+                            <label class="btn btn-outline-secondary btn-sm" for="mScopeBody">Только текст</label>
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="text-uppercase text-muted fw-bold flex-shrink-0" style="font-size: 10px; letter-spacing: 0.4px;">Период:</span>
+                        <select class="form-select form-select-sm" name="date_range" id="mobileFilterDateRangeSelect"
+                                onchange="document.getElementById('mobileCustomDateRangeInputs').classList.toggle('d-none', this.value !== 'custom')">
+                            <option value="all" {% if date_range == 'all' or not date_range %}selected{% endif %}>За всё время</option>
+                            <option value="today" {% if date_range == 'today' %}selected{% endif %}>За сегодня</option>
+                            <option value="week" {% if date_range == 'week' %}selected{% endif %}>За неделю</option>
+                            <option value="month" {% if date_range == 'month' %}selected{% endif %}>За месяц</option>
+                            <option value="custom" {% if date_range == 'custom' %}selected{% endif %}>Указать даты...</option>
+                        </select>
+                    </div>
+
+                    <div id="mobileCustomDateRangeInputs" class="{% if date_range != 'custom' %}d-none{% endif %}">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <input type="date" class="form-control form-control-sm" name="date_from" value="{{ date_from }}" aria-label="С даты">
+                            </div>
+                            <div class="col-6">
+                                <input type="date" class="form-control form-control-sm" name="date_to" value="{{ date_to }}" aria-label="По дату">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
     </header>
 
     {% if error_message %}
@@ -154,7 +239,7 @@
     {% endif %}
 
     <!-- Панель быстрых фильтров и выпадающей сортировки (Outlook / Thunderbird style) -->
-    <div class="mailbox-quick-filters px-3 py-2 bg-white border-bottom d-flex align-items-center justify-content-between gap-2 flex-wrap">
+    <div class="mailbox-quick-filters px-3 py-2 border-bottom d-flex align-items-center justify-content-between gap-2 flex-wrap">
         <!-- Лента фильтров и чипов активных параметров -->
         <div class="mailbox-filter-chips-scroll d-flex align-items-center gap-1 flex-wrap">
             <!-- Компактная иконка сортировки на смартфонах (открывает Bottom Sheet) -->
@@ -240,7 +325,7 @@
                 <span class="d-none d-sm-inline">{{ current_sort_label }}</span>
             </button>
             <ul class="dropdown-menu dropdown-menu-end shadow border-0" aria-labelledby="sortDropdownBtn" style="min-width: 240px; border-radius: 10px; font-size: 13px; z-index: 1060;">
-                <li class="dropdown-header text-uppercase text-muted font-weight-bold" style="font-size: 11px;">Сортировка по дате</li>
+                <li class="dropdown-header text-uppercase text-muted fw-bold" style="font-size: 11px;">Сортировка по дате</li>
                 <li>
                     <a class="dropdown-item d-flex align-items-center justify-content-between {% if sort_by == 'date' and sort_dir == 'desc' %}active fw-bold{% endif %}"
                        href="?sort=date&dir=desc{% if filter_by %}&filter={{ filter_by }}{% endif %}{{ filter_query_params }}"
@@ -264,7 +349,7 @@
                     </a>
                 </li>
                 <li><hr class="dropdown-divider"></li>
-                <li class="dropdown-header text-uppercase text-muted font-weight-bold" style="font-size: 11px;">{% if show_recipient %}По получателю / теме{% else %}По автору / теме{% endif %}</li>
+                <li class="dropdown-header text-uppercase text-muted fw-bold" style="font-size: 11px;">{% if show_recipient %}По получателю / теме{% else %}По автору / теме{% endif %}</li>
                 <li>
                     <a class="dropdown-item d-flex align-items-center justify-content-between {% if sort_by == 'from' and sort_dir == 'asc' %}active fw-bold{% endif %}"
                        href="?sort=from&dir=asc{% if filter_by %}&filter={{ filter_by }}{% endif %}{{ filter_query_params }}"
@@ -310,7 +395,7 @@
                     </a>
                 </li>
                 <li><hr class="dropdown-divider"></li>
-                <li class="dropdown-header text-uppercase text-muted font-weight-bold" style="font-size: 11px;">По размеру и статусу</li>
+                <li class="dropdown-header text-uppercase text-muted fw-bold" style="font-size: 11px;">По размеру и статусу</li>
                 <li>
                     <a class="dropdown-item d-flex align-items-center justify-content-between {% if sort_by == 'size' and sort_dir == 'desc' %}active fw-bold{% endif %}"
                        href="?sort=size&dir=desc{% if filter_by %}&filter={{ filter_by }}{% endif %}{{ filter_query_params }}"
@@ -368,7 +453,7 @@
     </div>
 
     <!-- Панель массовых действий и пагинации -->
-    <div class="mailbox-toolbar d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 py-2 bg-light border-bottom">
+    <div class="mailbox-toolbar d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 py-2 border-bottom">
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <!-- Мастер-чекбокс в тулбаре -->
             <div class="form-check m-0 d-flex align-items-center me-1">
@@ -432,9 +517,9 @@
             </button>
         </div>
 
-        <!-- Пагинация (верхняя) -->
+        <!-- Пагинация (верхняя — только десктоп, на мобильных пагинация внизу) -->
         {% if total_pages > 1 %}
-            <div class="d-flex align-items-center gap-1 small text-muted ms-auto">
+            <div class="d-none d-md-flex align-items-center gap-1 small text-muted ms-auto">
                 <span class="d-none d-sm-inline me-1">{{ page }} из {{ total_pages }} ({{ total_count }})</span>
                 <span class="d-sm-none fw-bold me-1" style="font-size: 11px;">{{ page }}/{{ total_pages }}</span>
                 <div class="d-flex align-items-center gap-1">
@@ -469,7 +554,7 @@
     </div>
 
     <!-- Интерактивное уведомление о поступивших письмах -->
-    <div id="mailboxLiveNewMailAlert" class="d-none alert alert-primary alert-dismissible fade show border-0 shadow-sm mx-3 mt-2 mb-2 d-flex align-items-center justify-content-between p-2" role="alert" style="border-radius: 10px; background-color: #e0f2fe; color: #0369a1;">
+    <div id="mailboxLiveNewMailAlert" class="d-none alert alert-info alert-dismissible fade show border-0 shadow-sm mx-3 mt-2 mb-2 d-flex align-items-center justify-content-between p-2" role="alert" style="border-radius: 10px;">
         <div class="d-flex align-items-center gap-2 overflow-hidden">
             <i class="bx bx-envelope font-size-20 flex-shrink-0 text-primary"></i>
             <div class="text-truncate small">
@@ -489,8 +574,11 @@
         </div>
     </div>
 
-    <!-- Таблица списка писем -->
-    <div class="table-responsive mailbox-table-container">
+    <!-- Двухпанельный контейнер: список писем + Split-View панель чтения -->
+    <div class="mailbox-split-layout">
+        <div class="mailbox-split-list-col">
+            <!-- Таблица списка писем -->
+            <div class="table-responsive mailbox-table-container mailbox-folder-table-scroll">
         <table class="mailbox-table">
             <thead>
                 <tr>
@@ -573,7 +661,9 @@
             </thead>
             <tbody>
                 {% for msg in messages_list %}
-                    <tr class="{% if not msg.is_seen %}unread{% else %}read{% endif %}"
+                    <tr class="mailbox-mail-row {% if not msg.is_seen %}unread{% else %}read{% endif %}"
+                        data-mail-uid="{{ msg.uid }}"
+                        {% if not is_drafts %}data-split-email-url="{% url 'mailbox_app:email_detail' current_folder msg.uid %}"{% endif %}
                         hx-get="{% if is_drafts %}{% url 'mailbox_app:compose' %}?draft_uid={{ msg.uid }}&folder={{ current_folder|urlencode }}{% else %}{% url 'mailbox_app:email_detail' current_folder msg.uid %}{% endif %}"
                         hx-target="#mailboxMainContent"
                         hx-swap="outerHTML"
@@ -637,7 +727,7 @@
                         <td colspan="6" class="text-center py-5 text-muted">
                             <div class="py-4">
                                 <i class="bx bx-envelope-open display-4 text-muted opacity-50 mb-2"></i>
-                                <div class="font-weight-semibold font-size-16">В этой папке нет писем</div>
+                                <div class="fw-semibold font-size-16">В этой папке нет писем</div>
                                 <div class="small mt-1">{% if search_query %}По вашему запросу «{{ search_query }}» ничего не найдено{% elif filter_by != 'all' %}Нет писем, соответствующих выбранному фильтру{% else %}Папка пуста{% endif %}</div>
                             </div>
                         </td>
@@ -649,7 +739,7 @@
 
     <!-- Нижняя пагинация для длинных списков -->
     {% if total_pages > 1 %}
-        <div class="p-3 border-top d-flex justify-content-end align-items-center bg-white">
+        <div class="p-3 border-top d-flex justify-content-end align-items-center mailbox-pagination-bar">
             <div class="d-flex align-items-center gap-2 small text-muted">
                 <span>Страница {{ page }} из {{ total_pages }} (Всего: {{ total_count }})</span>
                 <div class="d-flex align-items-center gap-1">
@@ -682,6 +772,17 @@
             </div>
         </div>
     {% endif %}
+        </div><!-- /.mailbox-split-list-col -->
+
+        <!-- Правая панель быстрого чтения писем (Split-View, >= 1200px) -->
+        <aside id="mailboxSplitReadingPane" class="mailbox-split-pane" aria-label="Панель чтения письма">
+            <div class="mailbox-split-placeholder">
+                <i class="bx bx-envelope-open"></i>
+                <div class="fw-semibold">Выберите письмо для просмотра</div>
+                <div class="small mt-1">Содержимое откроется справа без выхода из списка писем</div>
+            </div>
+        </aside>
+    </div><!-- /.mailbox-split-layout -->
 
     <!-- Модальное окно подтверждения удаления / действий -->
     <div class="modal fade" id="deleteMailModal" tabindex="-1" aria-hidden="true">
@@ -691,13 +792,13 @@
                     <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" id="deleteModalIconBox" style="width: 68px; height: 68px; background: rgba(220, 53, 69, 0.12); color: #dc3545;">
                         <i class="bx bx-trash" id="deleteModalIcon" style="font-size: 34px;"></i>
                     </div>
-                    <h5 class="font-weight-bold text-dark mb-2" id="deleteModalTitle">Удалить выбранные письма?</h5>
+                    <h5 class="fw-bold text-body mb-2" id="deleteModalTitle">Удалить выбранные письма?</h5>
                     <p class="text-muted small mb-4" id="deleteModalDesc">Выбранные письма будут перемещены в папку «Корзина».</p>
                     <div class="d-flex justify-content-center gap-2">
                         <button type="button" class="btn btn-outline-secondary px-4 py-2" data-bs-dismiss="modal">
                             Отмена
                         </button>
-                        <button type="button" class="btn btn-danger px-4 py-2 font-weight-semibold d-flex align-items-center gap-1 shadow-sm" id="confirmDeleteActionBtn">
+                        <button type="button" class="btn btn-danger px-4 py-2 fw-semibold d-flex align-items-center gap-1 shadow-sm" id="confirmDeleteActionBtn">
                             <i class="bx bx-trash font-size-18" id="confirmActionIcon"></i> <span id="confirmDeleteBtnText">Удалить</span>
                         </button>
                     </div>
@@ -714,9 +815,9 @@
                     <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width: 60px; height: 60px; background: rgba(255, 193, 7, 0.15); color: #e0a800;">
                         <i class="bx bx-error" style="font-size: 32px;"></i>
                     </div>
-                    <h5 class="font-weight-bold text-dark mb-2" id="warningModalTitle">Выберите письма</h5>
+                    <h5 class="fw-bold text-body mb-2" id="warningModalTitle">Выберите письма</h5>
                     <p class="text-muted small mb-4" id="warningModalDesc">Пожалуйста, отметьте хотя бы одно письмо из списка для выполнения этого действия.</p>
-                    <button type="button" class="btn btn-primary px-4 py-2 font-weight-semibold" data-bs-dismiss="modal">
+                    <button type="button" class="btn btn-primary px-4 py-2 fw-semibold" data-bs-dismiss="modal">
                         Понятно
                     </button>
                 </div>
@@ -727,12 +828,12 @@
     <!-- Мобильная шторка сортировки писем (Thunderbird Mobile Bottom Sheet) -->
     <div class="modal fade mobile-bottom-sheet d-md-none" id="mobileMailSortModal" tabindex="-1" aria-labelledby="mobileMailSortModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-bottom m-0">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px 20px 0 0; background: #ffffff;">
-                <div class="bottom-sheet-handle mx-auto my-2" style="width: 40px; height: 5px; background: #cbd5e1; border-radius: 3px;"></div>
+            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px 20px 0 0;">
+                <div class="bottom-sheet-handle mx-auto my-2" style="width: 40px; height: 5px; background: var(--portal-input-border); border-radius: 3px;"></div>
                 <div class="modal-header border-bottom py-2 px-3">
                     <div class="d-flex align-items-center gap-2">
                         <i class="bx bx-sort-alt-2 fs-5 text-primary"></i>
-                        <h6 class="modal-title fw-bold text-dark m-0" id="mobileMailSortModalLabel">Сортировка сообщений</h6>
+                        <h6 class="modal-title fw-bold text-body m-0" id="mobileMailSortModalLabel">Сортировка сообщений</h6>
                     </div>
                     <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Закрыть"></button>
                 </div>

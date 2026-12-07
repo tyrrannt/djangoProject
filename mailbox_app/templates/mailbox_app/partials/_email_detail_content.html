@@ -10,11 +10,11 @@
     <div class="mailbox-detail-container">
         <!-- Панель действий (Thunderbird Mobile Detail Toolbar) -->
         <div class="mailbox-detail-toolbar">
-            <div class="d-flex gap-2 align-items-center flex-wrap">
+            <div class="mailbox-detail-toolbar-primary">
                 <!-- Кнопка вызова Drawer папок на мобильных -->
-                <button type="button" class="btn btn-outline-primary btn-sm mobile-folder-drawer-toggle d-md-none d-flex align-items-center gap-1 shadow-none"
-                        data-bs-toggle="offcanvas" data-bs-target="#mailboxMobileDrawer" aria-controls="mailboxMobileDrawer">
-                    <i class="bx bx-folder"></i>
+                <button type="button" class="btn btn-outline-primary btn-sm mobile-folder-drawer-toggle d-md-none d-inline-flex align-items-center justify-content-center shadow-none"
+                        data-bs-toggle="offcanvas" data-bs-target="#mailboxMobileDrawer" aria-controls="mailboxMobileDrawer" title="Папки почты">
+                    <i class="bx bx-folder font-size-16"></i>
                 </button>
 
                 <a href="{% url 'mailbox_app:folder' current_folder %}"
@@ -22,12 +22,13 @@
                    hx-target="#mailboxMainContent"
                    hx-swap="outerHTML"
                    hx-push-url="true"
-                   class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1">
-                    <i class="bx bx-arrow-back font-size-16"></i> <span class="d-none d-sm-inline">Назад к папке</span>
+                   class="btn btn-outline-secondary btn-sm mailbox-detail-back-btn d-inline-flex align-items-center gap-1"
+                   title="Назад к папке">
+                    <i class="bx bx-arrow-back font-size-16"></i> <span class="d-none d-md-inline">Назад к папке</span>
                 </a>
 
                 {% if is_junk %}
-                    <button type="button" class="btn btn-success btn-sm d-flex align-items-center gap-1 shadow-sm" onclick="markCurrentAsNotSpam()" title="Переместить во «Входящие» и обучить спам-фильтр">
+                    <button type="button" class="btn btn-success btn-sm d-inline-flex align-items-center gap-1 shadow-sm" onclick="markCurrentAsNotSpam()" title="Переместить во «Входящие» и обучить спам-фильтр">
                         <i class="bx bx-check-shield font-size-16"></i> <span>Это не спам</span>
                     </button>
                 {% endif %}
@@ -37,19 +38,27 @@
                    hx-target="#mailboxMainContent"
                    hx-swap="outerHTML"
                    hx-push-url="true"
-                   class="btn btn-primary btn-sm d-flex align-items-center gap-1 shadow-sm"
+                   class="btn btn-primary btn-sm mailbox-detail-reply-btn d-inline-flex align-items-center justify-content-center gap-1 shadow-sm"
                    title="Ответить только отправителю">
-                    <i class="bx bx-reply font-size-16"></i> <span>Ответить</span>
+                    <i class="bx bx-undo font-size-16"></i> <span>Ответить</span>
                 </a>
 
+                <button type="button" class="btn btn-outline-danger btn-sm mailbox-detail-delete-btn d-inline-flex align-items-center justify-content-center gap-1 shadow-none" onclick="deleteCurrentEmail()" title="Удалить письмо">
+                    <i class="bx bx-trash font-size-16"></i> <span class="d-none d-md-inline">Удалить</span>
+                </button>
+            </div>
+
+            <div class="mailbox-detail-toolbar-secondary">
                 <a href="{% url 'mailbox_app:compose' %}?reply_all_uid={{ email.uid }}&folder={{ current_folder }}"
                    hx-get="{% url 'mailbox_app:compose' %}?reply_all_uid={{ email.uid }}&folder={{ current_folder }}"
                    hx-target="#mailboxMainContent"
                    hx-swap="outerHTML"
                    hx-push-url="true"
-                   class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1 shadow-sm"
+                   class="btn btn-outline-primary btn-sm mailbox-detail-sec-btn d-inline-flex align-items-center gap-1 shadow-sm"
                    title="Ответить отправителю и всем участникам в копии">
-                    <i class="bx bx-reply-all font-size-16"></i> <span class="d-none d-sm-inline">Ответить всем</span>
+                    <i class="bx bx-reply-all font-size-16"></i>
+                    <span class="mailbox-tb-desktop-label">Ответить всем</span>
+                    <span class="mailbox-tb-mobile-label">Всем</span>
                 </a>
 
                 <a href="{% url 'mailbox_app:compose' %}?forward_uid={{ email.uid }}&folder={{ current_folder }}"
@@ -57,14 +66,20 @@
                    hx-target="#mailboxMainContent"
                    hx-swap="outerHTML"
                    hx-push-url="true"
-                   class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1">
-                    <i class="bx bx-share font-size-16"></i> <span class="d-none d-sm-inline">Переслать</span>
+                   class="btn btn-outline-secondary btn-sm mailbox-detail-sec-btn d-inline-flex align-items-center gap-1"
+                   title="Переслать письмо">
+                    <i class="bx bx-share font-size-16"></i>
+                    <span class="mailbox-tb-desktop-label">Переслать</span>
+                    <span class="mailbox-tb-mobile-label">Переслать</span>
                 </a>
 
                 <!-- Перемещение в другую папку -->
-                <div class="btn-group">
-                    <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle d-flex align-items-center gap-1 shadow-none" data-bs-toggle="dropdown" aria-expanded="false" title="Переместить письмо в другую папку">
-                        <i class="bx bx-folder font-size-16"></i> <span class="d-none d-sm-inline">Переместить</span>
+                <div class="btn-group mailbox-detail-move-group">
+                    <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle mailbox-detail-sec-btn d-inline-flex align-items-center gap-1 shadow-none"
+                            data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="Переместить письмо в другую папку">
+                        <i class="bx bx-folder font-size-16"></i>
+                        <span class="mailbox-tb-desktop-label">Переместить</span>
+                        <span class="mailbox-tb-mobile-label">В папку</span>
                     </button>
                     <ul class="dropdown-menu shadow border-0 py-2 mt-1" style="border-radius: 10px; min-width: 220px; max-height: 320px; overflow-y: auto; z-index: 1050;">
                         <li class="dropdown-header text-uppercase text-muted" style="font-size: 11px;">Выберите папку:</li>
@@ -83,15 +98,11 @@
 
                 <!-- Кнопка официального бланка / печати -->
                 <a href="{% url 'mailbox_app:print_letterhead' current_folder email.uid %}" target="_blank"
-                   class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 shadow-none" title="Открыть и распечатать официальный служебный бланк письма">
-                    <i class="bx bx-printer font-size-16 text-primary"></i> <span class="d-none d-sm-inline">Официальный бланк</span>
+                   class="btn btn-outline-secondary btn-sm mailbox-detail-sec-btn d-inline-flex align-items-center gap-1 shadow-none" title="Открыть и распечатать официальный служебный бланк письма">
+                    <i class="bx bx-printer font-size-16 text-primary"></i>
+                    <span class="mailbox-tb-desktop-label">Официальный бланк</span>
+                    <span class="mailbox-tb-mobile-label">Бланк</span>
                 </a>
-            </div>
-
-            <div>
-                <button type="button" class="btn btn-outline-danger btn-sm d-flex align-items-center gap-1 shadow-none" onclick="deleteCurrentEmail()" title="Удалить письмо">
-                    <i class="bx bx-trash font-size-16"></i> <span class="d-none d-sm-inline">Удалить</span>
-                </button>
             </div>
         </div>
 
@@ -101,7 +112,7 @@
                 <div class="d-flex align-items-center gap-2">
                     <i class="bx bx-shield-quarter text-warning font-size-24 flex-shrink-0"></i>
                     <div>
-                        <strong class="text-dark">Это письмо находится в папке «Спам».</strong>
+                        <strong class="text-body">Это письмо находится в папке «Спам».</strong>
                         <div class="small text-muted">Если письмо попало сюда по ошибке, нажмите «Это не спам», чтобы переместить его во «Входящие» и обучить фильтр.</div>
                     </div>
                 </div>
@@ -157,7 +168,7 @@
                 <div class="mailbox-sender-meta">
                     {% if show_recipient %}
                         {% if email.to_raw %}<div><b>Кому:</b> {{ email.to_raw }}</div>{% endif %}
-                        <div class="d-flex align-items-center flex-wrap gap-1">
+                        <div class="d-flex align-items-center flex-wrap gap-1 mailbox-sender-actions">
                             <b>От:</b> &lt;{{ email.from_email }}&gt;
                             {% if email.from_email %}
                                 <a href="{% url 'mailbox_app:folder' 'INBOX' %}?q={{ email.from_email|urlencode }}&scope=headers"
@@ -165,14 +176,14 @@
                                    hx-target="#mailboxMainContent"
                                    hx-swap="outerHTML"
                                    hx-push-url="true"
-                                   class="badge bg-light text-primary border text-decoration-none ms-1 px-2 py-1 align-middle"
+                                   class="badge bg-body-secondary text-primary border text-decoration-none mailbox-sender-chip px-2 py-1 align-middle"
                                    title="Найти все письма с {{ email.from_name|default:email.from_email }}">
                                     <i class="bx bx-search-alt align-middle me-1"></i>Все письма автора
                                 </a>
                             {% endif %}
                         </div>
                     {% else %}
-                        <div class="d-flex align-items-center flex-wrap gap-1">
+                        <div class="d-flex align-items-center flex-wrap gap-1 mailbox-sender-actions">
                             <b>От:</b> &lt;{{ email.from_email }}&gt;
                             {% if email.from_email %}
                                 <!-- Поиск всей переписки с автором в 1 клик -->
@@ -181,23 +192,23 @@
                                    hx-target="#mailboxMainContent"
                                    hx-swap="outerHTML"
                                    hx-push-url="true"
-                                   class="badge bg-light text-primary border text-decoration-none ms-1 px-2 py-1 align-middle"
+                                   class="badge bg-body-secondary text-primary border text-decoration-none mailbox-sender-chip px-2 py-1 align-middle"
                                    title="Найти всю переписку с {{ email.from_name|default:email.from_email }}">
                                     <i class="bx bx-search-alt align-middle me-1"></i>Все письма автора
                                 </a>
 
                                 <!-- Быстрое добавление в контакты -->
                                 {% if not is_in_contacts %}
-                                    <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 ms-1 align-middle font-size-12 d-inline-flex align-items-center gap-1 shadow-none"
+                                    <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 align-middle font-size-12 d-inline-flex align-items-center gap-1 shadow-none mailbox-sender-chip-btn"
                                             id="btnAddSenderToContacts" onclick="addContactQuick('{{ email.from_name|escapejs }}', '{{ email.from_email|escapejs }}')"
                                             title="Сохранить отправителя в персональную адресную книгу">
                                         <i class="bx bx-user-plus font-size-13"></i> В контакты
                                     </button>
-                                    <span id="contactAddedBadge" class="badge bg-success-subtle text-success border border-success-subtle ms-1 d-none py-1 px-2 align-middle">
+                                    <span id="contactAddedBadge" class="badge bg-success-subtle text-success border border-success-subtle d-none py-1 px-2 align-middle">
                                         <i class="bx bx-check me-1"></i>В контактах
                                     </span>
                                 {% else %}
-                                    <span class="badge bg-light text-success border ms-1 py-1 px-2 align-middle" title="Контакт уже сохранен в адресной книге">
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle py-1 px-2 align-middle" title="Контакт уже сохранен в адресной книге">
                                         <i class="bx bx-check me-1"></i>В контактах
                                     </span>
                                 {% endif %}
@@ -221,50 +232,6 @@
                             srcdoc="{{ email.body_html|email_iframe_srcdoc }}"
                             style="width: 100%; height: 160px; border: 0; display: block; overflow: hidden; background: transparent;"></iframe>
                 </div>
-                <script>
-                    (function () {
-                        var frame = document.getElementById('emailBodyFrame');
-                        if (!frame) return;
-
-                        function adjustIframeHeight() {
-                            try {
-                                var doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
-                                if (!doc || !doc.body) return;
-                                var h = Math.max(
-                                    doc.documentElement ? doc.documentElement.scrollHeight : 0,
-                                    doc.body.scrollHeight || 0,
-                                    120
-                                );
-                                frame.style.height = (h + 16) + 'px';
-                            } catch (e) {}
-                        }
-
-                        frame.addEventListener('load', function () {
-                            adjustIframeHeight();
-                            try {
-                                var doc = frame.contentDocument || frame.contentWindow.document;
-                                if (doc && doc.body) {
-                                    if (typeof ResizeObserver !== 'undefined') {
-                                        var ro = new ResizeObserver(adjustIframeHeight);
-                                        ro.observe(doc.body);
-                                    }
-                                    var imgs = doc.querySelectorAll('img');
-                                    for (var i = 0; i < imgs.length; i++) {
-                                        if (!imgs[i].complete) {
-                                            imgs[i].addEventListener('load', adjustIframeHeight);
-                                            imgs[i].addEventListener('error', adjustIframeHeight);
-                                        }
-                                    }
-                                }
-                            } catch (e) {}
-                        });
-
-                        if (frame.contentDocument && frame.contentDocument.readyState === 'complete') {
-                            adjustIframeHeight();
-                        }
-                        window.addEventListener('resize', adjustIframeHeight);
-                    })();
-                </script>
             {% elif email.body_text %}
                 <div style="white-space: pre-wrap; font-family: inherit;">{{ email.body_text }}</div>
             {% else %}
@@ -278,7 +245,7 @@
         {% if email.attachments %}
             <div class="mailbox-attachments-box">
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-                    <h5 class="font-weight-semibold text-dark m-0 d-flex align-items-center gap-2">
+                    <h5 class="fw-semibold text-body m-0 d-flex align-items-center gap-2">
                         <i class="bx bx-paperclip text-primary font-size-18"></i> Вложенные файлы ({{ email.attachments|length }})
                     </h5>
                     {% if email.attachments %}
@@ -381,7 +348,7 @@
                     {% for att in email.attachments %}
                         {% if att.is_image %}
                             <div class="col-md-6 col-lg-4">
-                                <div class="border rounded p-2 bg-white text-center shadow-sm">
+                                <div class="border rounded p-2 bg-body-tertiary text-center shadow-sm">
                                     <a href="{% url 'mailbox_app:download_attachment' current_folder email.uid att.part_index %}?inline=1" target="_blank" title="Нажмите для открытия в полном размере">
                                         <img src="{% url 'mailbox_app:download_attachment' current_folder email.uid att.part_index %}?inline=1"
                                              class="img-fluid rounded"
@@ -389,7 +356,7 @@
                                              alt="{{ att.filename }}"
                                              loading="lazy" />
                                     </a>
-                                    <div class="mt-2 small text-truncate text-dark font-weight-semibold">{{ att.filename }}</div>
+                                    <div class="mt-2 small text-truncate text-body fw-semibold">{{ att.filename }}</div>
                                     <div class="text-muted" style="font-size: 11px;">{{ att.size_human }}</div>
                                 </div>
                             </div>
@@ -408,13 +375,13 @@
                     <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width: 68px; height: 68px; background: rgba(220, 53, 69, 0.12); color: #dc3545;">
                         <i class="bx bx-trash" style="font-size: 34px;"></i>
                     </div>
-                    <h5 class="font-weight-bold text-dark mb-2">Переместить письмо в корзину?</h5>
+                    <h5 class="fw-bold text-body mb-2">Переместить письмо в корзину?</h5>
                     <p class="text-muted small mb-4">Письмо будет удалено из текущей папки и перемещено в «Корзина».</p>
                     <div class="d-flex justify-content-center gap-2">
                         <button type="button" class="btn btn-outline-secondary px-4 py-2" data-bs-dismiss="modal">
                             Отмена
                         </button>
-                        <button type="button" class="btn btn-danger px-4 py-2 font-weight-semibold d-flex align-items-center gap-1 shadow-sm" id="confirmDeleteSingleBtn" onclick="executeDeleteCurrentEmail()">
+                        <button type="button" class="btn btn-danger px-4 py-2 fw-semibold d-flex align-items-center gap-1 shadow-sm" id="confirmDeleteSingleBtn" onclick="executeDeleteCurrentEmail()">
                             <i class="bx bx-trash font-size-18"></i> <span>Удалить</span>
                         </button>
                     </div>
@@ -431,9 +398,9 @@
                     <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width: 60px; height: 60px; background: rgba(255, 193, 7, 0.15); color: #e0a800;">
                         <i class="bx bx-error" style="font-size: 32px;"></i>
                     </div>
-                    <h5 class="font-weight-bold text-dark mb-2" id="warningModalTitle">Ошибка</h5>
+                    <h5 class="fw-bold text-body mb-2" id="warningModalTitle">Ошибка</h5>
                     <p class="text-muted small mb-4" id="warningModalDesc">Не удалось выполнить действие.</p>
-                    <button type="button" class="btn btn-primary px-4 py-2 font-weight-semibold" data-bs-dismiss="modal">
+                    <button type="button" class="btn btn-primary px-4 py-2 fw-semibold" data-bs-dismiss="modal">
                         Понятно
                     </button>
                 </div>
@@ -443,12 +410,12 @@
 
     <!-- Модальное окно предпросмотра документов и вложений -->
     <div class="modal fade" id="previewAttachmentModal" tabindex="-1" aria-labelledby="previewAttachmentModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-xl" style="max-width: 90vw;">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden; height: 86vh;">
-                <div class="modal-header bg-light py-2 px-3 border-bottom d-flex align-items-center justify-content-between">
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-fullscreen-sm-down">
+            <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden; min-height: 82vh;">
+                <div class="modal-header bg-body-tertiary py-2 px-3 border-bottom d-flex align-items-center justify-content-between">
                     <div class="d-flex align-items-center gap-2 text-truncate me-2">
                         <i class="bx bx-file text-primary font-size-22" id="previewFileIcon"></i>
-                        <h6 class="modal-title font-weight-semibold text-dark m-0 text-truncate" id="previewFileName">Предпросмотр документа</h6>
+                        <h6 class="modal-title fw-semibold text-body m-0 text-truncate" id="previewFileName">Предпросмотр документа</h6>
                         <span id="previewRiskBadge" class="badge ms-2 font-size-11"></span>
                     </div>
                     <div class="d-flex align-items-center gap-2 flex-shrink-0">
@@ -461,31 +428,31 @@
                         <button type="button" class="btn-close shadow-none ms-1" data-bs-dismiss="modal" aria-label="Закрыть"></button>
                     </div>
                 </div>
-                <div class="modal-body p-0 d-flex align-items-center justify-content-center bg-dark position-relative" style="height: calc(86vh - 54px); overflow: hidden;">
+                <div class="modal-body p-0 d-flex align-items-center justify-content-center bg-dark position-relative flex-grow-1" style="min-height: 70vh; overflow: hidden;">
                     <div id="previewLoader" class="text-white text-center position-absolute" style="z-index: 10;">
                         <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Загрузка документа...
                     </div>
                     <!-- 1. PDF / IFRAME -->
-                    <iframe id="previewIframe" src="" style="width: 100%; height: 100%; border: none; display: none;"></iframe>
+                    <iframe id="previewIframe" src="" style="width: 100%; height: 100%; min-height: 70vh; border: none; display: none;"></iframe>
                     <!-- 2. Изображение -->
                     <img id="previewImg" src="" alt="Предпросмотр" style="max-width: 100%; max-height: 100%; object-fit: contain; display: none;" />
                     <!-- 3. Текст / Код / Логи -->
-                    <div id="previewTextContainer" class="w-100 h-100 p-3 bg-white text-dark overflow-auto" style="display: none; font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; white-space: pre-wrap; word-break: break-word;"></div>
+                    <div id="previewTextContainer" class="w-100 h-100 p-3 bg-body text-body overflow-auto" style="display: none; min-height: 70vh; font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; white-space: pre-wrap; word-break: break-word;"></div>
                     <!-- 4. Аудио / Видео -->
                     <div id="previewMediaContainer" class="p-4 text-center w-100" style="display: none;">
                         <video id="previewVideo" controls class="rounded shadow" style="max-width: 90%; max-height: 70vh; display: none;"></video>
                         <audio id="previewAudio" controls style="display: none; width: 80%; max-width: 500px;"></audio>
                     </div>
                     <!-- 5. Информационная карточка для файлов без прямого рендеринга (Word, Excel, Архивы, Исполняемые файлы) -->
-                    <div id="previewInfoCard" class="p-4 text-center bg-white rounded-3 shadow-sm mx-auto my-auto" style="max-width: 520px; display: none;">
+                    <div id="previewInfoCard" class="p-4 text-center bg-body text-body rounded-3 shadow-sm mx-auto my-auto" style="max-width: 520px; display: none;">
                         <div class="mb-3">
                             <i id="previewInfoIcon" class="bx bx-file font-size-48 text-primary"></i>
                         </div>
-                        <h5 class="font-weight-bold text-dark mb-2" id="previewInfoName"></h5>
+                        <h5 class="fw-bold text-body mb-2" id="previewInfoName"></h5>
                         <p class="text-muted small mb-3" id="previewInfoDesc">Файлы данного формата не могут быть безопасно отображены прямо в окне браузера без конвертации. Вы можете скачать файл на устройство.</p>
                         <div id="previewRiskAlert" class="alert d-none text-start small mb-3 py-2 px-3"></div>
                         <div class="d-flex justify-content-center gap-2">
-                            <a href="#" id="previewInfoDownloadBtn" class="btn btn-primary px-4 py-2 font-weight-semibold d-inline-flex align-items-center gap-2 shadow-sm">
+                            <a href="#" id="previewInfoDownloadBtn" class="btn btn-primary px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2 shadow-sm">
                                 <i class="bx bx-download font-size-18"></i> <span>Скачать файл</span>
                             </a>
                         </div>
@@ -495,13 +462,6 @@
         </div>
     </div>
 </div>
-
-<script>
-    // Мгновенное оповещение фонового сервиса об открытии письма для актуализации счетчиков непрочитанных
-    if (typeof document !== 'undefined') {
-        document.dispatchEvent(new CustomEvent('mailbox_poller_recheck'));
-    }
-</script>
 
 {% if is_htmx %}
     <!-- Out-of-Band обновление боковой панели папок и мобильной шторки при HTMX-запросах -->

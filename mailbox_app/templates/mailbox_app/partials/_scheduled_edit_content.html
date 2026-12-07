@@ -16,18 +16,18 @@
             {{ form.send_mode }}
             {{ form.scheduled_at }}
 
-            <header class="mailbox-compose-header d-flex align-items-center justify-content-between p-3 border-bottom bg-white flex-wrap gap-2">
+            <header class="mailbox-compose-header d-flex align-items-center justify-content-between p-3 border-bottom flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2">
                     <button type="button" class="btn btn-outline-primary btn-sm mobile-folder-drawer-toggle d-md-none d-flex align-items-center gap-1 shadow-none"
                             data-bs-toggle="offcanvas" data-bs-target="#mailboxMobileDrawer" aria-controls="mailboxMobileDrawer">
                         <i class="bx bx-folder"></i>
                     </button>
                     <div class="d-flex align-items-center gap-2">
-                        <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background-color: #fffbeb; color: #d97706;">
+                        <div class="rounded-circle bg-warning bg-opacity-20 text-warning d-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px;">
                             <i class="bx bx-edit font-size-18"></i>
                         </div>
                         <div>
-                            <h4 class="mailbox-title m-0 fw-bold text-dark font-size-17">Редактирование запланированного письма</h4>
+                            <h4 class="mailbox-title m-0 fw-bold text-body font-size-17">Редактирование запланированного письма</h4>
                             <small class="text-muted font-size-12">Отправка запланирована на: <strong id="headerScheduledTime">{{ scheduled_email.scheduled_at|date:"d.m.Y H:i" }} (МСК)</strong></small>
                         </div>
                     </div>
@@ -35,7 +35,7 @@
                 <div class="d-flex align-items-center gap-2 flex-wrap ms-auto">
                     <!-- Сплит-кнопка сохранения запланированного письма в шапке -->
                     <div class="btn-group shadow-sm" id="editBtnGroup" style="border-radius: 6px;">
-                        <button type="submit" class="btn btn-primary px-3 py-1-5 font-weight-semibold d-flex align-items-center gap-2" id="saveEditBtn" style="border-top-left-radius: 6px; border-bottom-left-radius: 6px;">
+                        <button type="submit" class="btn btn-primary px-3 py-1-5 fw-semibold d-flex align-items-center gap-2" id="saveEditBtn" style="border-top-left-radius: 6px; border-bottom-left-radius: 6px;">
                             <i class="bx bx-check-double font-size-16" id="sendBtnIcon"></i> <span id="sendBtnText">Сохранить</span>
                         </button>
                         <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split px-2" id="editBtnDropdownToggle" data-bs-toggle="dropdown" aria-expanded="false" title="Дополнительные действия" style="border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-left: 1px solid rgba(255,255,255,0.25);">
@@ -44,11 +44,11 @@
                         <ul class="dropdown-menu dropdown-menu-end shadow border-0 py-2 mt-1" style="border-radius: 10px; min-width: 270px; z-index: 1060;">
                             <li>
                                 <a class="dropdown-item d-flex align-items-center gap-3 py-2 px-3 cursor-pointer" id="menuSaveAndSendNow">
-                                    <div class="schedule-preset-icon bg-primary bg-opacity-15 text-primary d-flex align-items-center justify-content-center" style="background-color: #eff6ff; color: #0088cc; width: 34px; height: 34px; border-radius: 6px;">
-                                        <i class="bx bx-paper-plane font-size-18"></i>
+                                    <div class="schedule-preset-icon bg-primary bg-opacity-15 text-primary d-flex align-items-center justify-content-center" style="width: 34px; height: 34px; border-radius: 6px;">
+                                        <i class="bx bx-send font-size-18"></i>
                                     </div>
                                     <div>
-                                        <div class="font-weight-semibold font-size-13 text-dark">Сохранить и отправить сейчас</div>
+                                        <div class="fw-semibold font-size-13 text-body">Сохранить и отправить сейчас</div>
                                         <small class="text-muted font-size-11">Мгновенная отправка адресатам</small>
                                     </div>
                                 </a>
@@ -56,11 +56,11 @@
                             <li><hr class="dropdown-divider my-1"></li>
                             <li>
                                 <a class="dropdown-item d-flex align-items-center gap-3 py-2 px-3 cursor-pointer" id="menuOpenScheduleModal" data-bs-toggle="modal" data-bs-target="#scheduleSendModal">
-                                    <div class="schedule-preset-icon bg-warning bg-opacity-15 text-warning d-flex align-items-center justify-content-center" style="background-color: #fef3c7; color: #d97706; width: 34px; height: 34px; border-radius: 6px;">
+                                    <div class="schedule-preset-icon bg-warning bg-opacity-15 text-warning d-flex align-items-center justify-content-center" style="width: 34px; height: 34px; border-radius: 6px;">
                                         <i class="bx bx-time-five font-size-18"></i>
                                     </div>
                                     <div>
-                                        <div class="font-weight-semibold font-size-13 text-dark">Изменить дату и время</div>
+                                        <div class="fw-semibold font-size-13 text-body">Изменить дату и время</div>
                                         <small class="text-muted font-size-11">Выбрать другое время отправки</small>
                                     </div>
                                 </a>
@@ -79,12 +79,12 @@
                 </div>
             </header>
 
-            <div class="p-4 bg-white">
+            <div class="p-3 p-md-4">
 
             <!-- Поле Кому -->
             <div class="mailbox-form-row position-relative">
                 <div class="d-flex justify-content-between align-items-center mb-1">
-                    <label for="mailRecipientInput" class="m-0 font-weight-semibold text-dark">
+                    <label for="mailRecipientInput" class="m-0 fw-semibold text-body">
                         Кому: <span class="text-danger">*</span>
                     </label>
                     <div class="mailbox-toggle-links">
@@ -101,44 +101,44 @@
 
             <!-- Поле Копия -->
             <div class="mailbox-form-row position-relative" id="ccRow" style="{% if not form.cc.value %}display: none;{% endif %}">
-                <label class="font-weight-semibold text-dark">Копия:</label>
+                <label class="fw-semibold text-body">Копия:</label>
                 {{ form.cc }}
                 <div id="contactAutocompleteListCc" class="contact-autocomplete-box"></div>
             </div>
 
             <!-- Поле Скрытая копия -->
             <div class="mailbox-form-row position-relative" id="bccRow" style="{% if not form.bcc.value %}display: none;{% endif %}">
-                <label class="font-weight-semibold text-dark">Скрытая копия:</label>
+                <label class="fw-semibold text-body">Скрытая копия:</label>
                 {{ form.bcc }}
                 <div id="contactAutocompleteListBcc" class="contact-autocomplete-box"></div>
             </div>
 
             <!-- Поле Тема -->
             <div class="mailbox-form-row">
-                <label class="font-weight-semibold text-dark">Тема:</label>
+                <label class="fw-semibold text-body">Тема:</label>
                 {{ form.subject }}
             </div>
 
             <!-- Поле Текст сообщения (CKEditor 5) -->
             <div class="mailbox-form-row mb-4">
-                <label class="font-weight-semibold text-dark mb-1">Сообщение:</label>
-                <div class="mailbox-editor-wrapper">
+                <label class="fw-semibold text-body mb-1">Сообщение:</label>
+                <div class="ckeditor5-compose-wrapper">
                     {{ form.body_html }}
                 </div>
             </div>
 
             <!-- Уже прикрепленные файлы письма -->
             {% if existing_attachments %}
-                <div class="p-3 bg-light rounded-3 border mb-4">
+                <div class="p-3 bg-body-tertiary rounded-3 border mb-4">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <label class="font-weight-semibold text-dark m-0 d-flex align-items-center gap-1 font-size-14">
+                        <label class="fw-semibold text-body m-0 d-flex align-items-center gap-1 font-size-14">
                             <i class="bx bx-paperclip text-primary font-size-18"></i> Текущие вложения письма ({{ existing_attachments.count }})
                         </label>
                         <small class="text-muted font-size-12">Отметьте галочкой для удаления</small>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
                         {% for att in existing_attachments %}
-                            <div class="badge bg-white text-dark border p-2 d-flex align-items-center gap-2 shadow-sm font-size-13" style="border-radius: 6px;">
+                            <div class="badge bg-body text-body border p-2 d-flex align-items-center gap-2 shadow-sm font-size-13" style="border-radius: 6px;">
                                 <i class="bx bx-file text-primary font-size-16"></i>
                                 <span class="text-truncate" style="max-width: 200px;" title="{{ att.filename }}">{{ att.filename }}</span>
                                 <small class="text-muted">({{ att.file_size_human }})</small>
@@ -155,9 +155,9 @@
             {% endif %}
 
             <!-- Прикрепление новых файлов -->
-            <div class="p-3 bg-light rounded-3 border mb-4">
+            <div class="p-3 bg-body-tertiary rounded-3 border mb-4">
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                    <label class="font-weight-semibold text-dark m-0 d-flex align-items-center gap-1 font-size-14">
+                    <label class="fw-semibold text-body m-0 d-flex align-items-center gap-1 font-size-14">
                         <i class="bx bx-plus-circle text-success font-size-18"></i> Добавить новые файлы
                     </label>
                     <small class="text-muted font-size-12">Можно выбрать несколько файлов</small>
@@ -178,7 +178,7 @@
                 </a>
 
                 <div class="d-flex align-items-center gap-2 flex-wrap ms-auto">
-                    <button type="submit" class="btn btn-primary px-4 py-2 font-weight-semibold d-flex align-items-center gap-2 shadow-sm" style="border-radius: 6px;">
+                    <button type="submit" class="btn btn-primary px-4 py-2 fw-semibold d-flex align-items-center gap-2 shadow-sm" style="border-radius: 6px;">
                         <i class="bx bx-check-double font-size-17"></i> <span>Сохранить изменения</span>
                     </button>
                 </div>
@@ -191,13 +191,13 @@
     <div class="modal fade" id="scheduleSendModal" tabindex="-1" aria-labelledby="scheduleSendModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
             <div class="modal-content border-0 shadow" style="border-radius: 12px; overflow: hidden;">
-                <div class="modal-header bg-light py-3 px-4 border-bottom">
+                <div class="modal-header bg-body-tertiary py-3 px-4 border-bottom">
                     <div class="d-flex align-items-center gap-2">
-                        <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; background-color: #fffbeb; color: #d97706;">
+                        <div class="rounded-circle bg-warning bg-opacity-20 text-warning d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
                             <i class="bx bx-time-five font-size-20"></i>
                         </div>
                         <div>
-                            <h5 class="modal-title font-weight-bold text-dark m-0 font-size-16" id="scheduleSendModalLabel">Изменить время отправки</h5>
+                            <h5 class="modal-title fw-bold text-body m-0 font-size-16" id="scheduleSendModalLabel">Изменить время отправки</h5>
                             <small class="text-muted font-size-12">Московское время (UTC+3)</small>
                         </div>
                     </div>
@@ -209,32 +209,32 @@
                     <div class="d-flex flex-column gap-2 mb-3">
                         <button type="button" class="schedule-preset-card schedule-preset-btn modal-reschedule-preset" data-preset="tomorrow_morning">
                             <div class="d-flex align-items-center gap-2">
-                                <div class="schedule-preset-icon" style="background-color: #fef3c7; color: #d97706;">
+                                <div class="schedule-preset-icon bg-warning bg-opacity-15 text-warning">
                                     <i class="bx bx-sun"></i>
                                 </div>
-                                <span class="font-weight-semibold font-size-13 text-dark">Завтра утром (09:00)</span>
+                                <span class="fw-semibold font-size-13 text-body">Завтра утром (09:00)</span>
                             </div>
-                            <span class="badge bg-light text-muted border font-size-11" id="editPresetTomorrowMorning"></span>
+                            <span class="badge bg-body-secondary text-body border font-size-11" id="editPresetTomorrowMorning"></span>
                         </button>
 
                         <button type="button" class="schedule-preset-card schedule-preset-btn modal-reschedule-preset" data-preset="tomorrow_afternoon">
                             <div class="d-flex align-items-center gap-2">
-                                <div class="schedule-preset-icon" style="background-color: #eff6ff; color: #0088cc;">
+                                <div class="schedule-preset-icon bg-primary bg-opacity-15 text-primary">
                                     <i class="bx bx-coffee"></i>
                                 </div>
-                                <span class="font-weight-semibold font-size-13 text-dark">Завтра днем (14:00)</span>
+                                <span class="fw-semibold font-size-13 text-body">Завтра днем (14:00)</span>
                             </div>
-                            <span class="badge bg-light text-muted border font-size-11" id="editPresetTomorrowAfternoon"></span>
+                            <span class="badge bg-body-secondary text-body border font-size-11" id="editPresetTomorrowAfternoon"></span>
                         </button>
 
                         <button type="button" class="schedule-preset-card schedule-preset-btn modal-reschedule-preset" data-preset="next_monday">
                             <div class="d-flex align-items-center gap-2">
-                                <div class="schedule-preset-icon" style="background-color: #ecfdf5; color: #059669;">
+                                <div class="schedule-preset-icon bg-success bg-opacity-15 text-success">
                                     <i class="bx bx-briefcase"></i>
                                 </div>
-                                <span class="font-weight-semibold font-size-13 text-dark">В понедельник утром (09:00)</span>
+                                <span class="fw-semibold font-size-13 text-body">В понедельник утром (09:00)</span>
                             </div>
-                            <span class="badge bg-light text-muted border font-size-11" id="editPresetNextMonday"></span>
+                            <span class="badge bg-body-secondary text-body border font-size-11" id="editPresetNextMonday"></span>
                         </button>
                     </div>
 
@@ -245,16 +245,16 @@
                     </div>
 
                     <div class="mb-2">
-                        <label for="customEditScheduleDateTime" class="form-label font-weight-semibold text-dark font-size-13 d-flex align-items-center gap-1">
+                        <label for="customEditScheduleDateTime" class="form-label fw-semibold text-body font-size-13 d-flex align-items-center gap-1">
                             <i class="bx bx-calendar text-primary"></i> Новая дата и время отправки:
                         </label>
                         <input type="datetime-local" class="form-control" id="customEditScheduleDateTime" style="font-size: 14px; border-radius: 6px; padding: 8px 12px;">
                         <div class="invalid-feedback" id="editScheduleDateError">Время отправки должно быть позже текущего момента.</div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2 px-4 d-flex justify-content-between border-top">
+                <div class="modal-footer bg-body-tertiary py-2 px-4 d-flex justify-content-between border-top">
                     <button type="button" class="btn btn-outline-secondary px-3 py-1 font-size-13" data-bs-dismiss="modal" style="border-radius: 6px;">Отмена</button>
-                    <button type="button" class="btn btn-primary font-weight-semibold px-4 py-1 font-size-13 shadow-sm d-flex align-items-center gap-1" id="btnConfirmEditSchedule" style="border-radius: 6px;">
+                    <button type="button" class="btn btn-primary fw-semibold px-4 py-1 font-size-13 shadow-sm d-flex align-items-center gap-1" id="btnConfirmEditSchedule" style="border-radius: 6px;">
                         <i class="bx bx-check font-size-16"></i> Применить
                     </button>
                 </div>

@@ -37,15 +37,15 @@
                 </div>
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label font-weight-semibold text-dark mb-1">Корпоративный Email:</label>
+                        <label class="form-label fw-semibold text-body mb-1">Корпоративный Email:</label>
                         {{ form.email }}
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label font-weight-semibold text-dark mb-1">Имя отправителя (Display Name):</label>
+                        <label class="form-label fw-semibold text-body mb-1">Имя отправителя (Display Name):</label>
                         {{ form.display_name }}
                     </div>
                     <div class="col-md-12">
-                        <label class="form-label font-weight-semibold text-dark mb-1">Пароль от почты:</label>
+                        <label class="form-label fw-semibold text-body mb-1">Пароль от почты:</label>
                         {{ form.password }}
                         <small class="text-muted d-block mt-1">Пароль хранится в зашифрованном виде (Fernet AES). Оставьте пустым, если не меняется.</small>
                     </div>
@@ -60,11 +60,11 @@
                     </div>
                     <div class="row g-3">
                         <div class="col-md-8">
-                            <label class="form-label font-weight-semibold text-dark mb-1">Сервер IMAP:</label>
+                            <label class="form-label fw-semibold text-body mb-1">Сервер IMAP:</label>
                             {{ form.imap_host }}
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label font-weight-semibold text-dark mb-1">Порт IMAP (SSL 993):</label>
+                            <label class="form-label fw-semibold text-body mb-1">Порт IMAP (SSL 993):</label>
                             {{ form.imap_port }}
                         </div>
                     </div>
@@ -77,11 +77,11 @@
                     </div>
                     <div class="row g-3">
                         <div class="col-md-8">
-                            <label class="form-label font-weight-semibold text-dark mb-1">Сервер SMTP:</label>
+                            <label class="form-label fw-semibold text-body mb-1">Сервер SMTP:</label>
                             {{ form.smtp_host }}
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label font-weight-semibold text-dark mb-1">Порт SMTP (SSL 465):</label>
+                            <label class="form-label fw-semibold text-body mb-1">Порт SMTP (SSL 465):</label>
                             {{ form.smtp_port }}
                         </div>
                     </div>
@@ -108,7 +108,7 @@
                    class="btn btn-outline-secondary px-3 py-2 d-flex align-items-center gap-1">
                     <i class="bx bx-arrow-back font-size-16"></i> <span>К письмам</span>
                 </a>
-                <button type="submit" class="btn btn-primary px-4 py-2 font-weight-semibold d-flex align-items-center gap-2 shadow-sm">
+                <button type="submit" class="btn btn-primary px-4 py-2 fw-semibold d-flex align-items-center gap-2 shadow-sm">
                     <i class="bx bx-save font-size-18"></i> <span>Сохранить настройки</span>
                 </button>
             </div>
