@@ -6376,8 +6376,9 @@ class LaborProtectionInstructions(Documents):
 
 # Регистрируем модели и их file-поля
 FILE_FIELDS_REGISTRY = {
-    Operational: ['doc_file', 'scan_file'],
+    Operational: ['scan_file'],
     LaborProtection: ['doc_file', 'scan_file'],
+    LaborProtectionInstructions: ['doc_file', 'scan_file'],
     GuidanceDocuments: ['doc_file', 'scan_file'],
     Provisions: ['doc_file', 'scan_file'],
     Briefings: ['doc_file', 'scan_file'],
@@ -6401,8 +6402,8 @@ def delete_old_file_on_change(sender, instance, **kwargs):
         return
 
     for field in FILE_FIELDS_REGISTRY[sender]:
-        old_file = getattr(old_instance, field)
-        new_file = getattr(instance, field)
+        old_file = getattr(old_instance, field, None)
+        new_file = getattr(instance, field, None)
 
         if old_file and old_file.name != getattr(new_file, 'name', None):
             try:
