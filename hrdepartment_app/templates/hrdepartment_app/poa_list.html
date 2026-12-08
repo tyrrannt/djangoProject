@@ -1,67 +1,19 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
-    Реестр доверенностей // Отдел кадров
+    {{ title|default:"Реестр доверенностей" }} // Отдел кадров
 {% endblock %}
 
 {% block custom_css %}
-    <style>
-        :root {
-            --touch-target-size: 44px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-        }
-        .status-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 4px 10px;
-            border-radius: 6px;
-            font-size: 0.8rem;
-            font-weight: 600;
-        }
-        .status-received {
-            background-color: #d1e7dd;
-            color: #0f5132;
-        }
-        .status-pending {
-            background-color: #fff3cd;
-            color: #664d03;
-        }
-        .status-cancelled {
-            background-color: #f8d7da;
-            color: #842029;
-        }
-        .status-mchd {
-            background-color: #e0f2fe;
-            color: #0369a1;
-            border: 1px solid #bae6fd;
-        }
-        .expiry-danger {
-            color: #dc3545;
-            font-weight: 700;
-        }
-        .expiry-warning {
-            color: #fd7e14;
-            font-weight: 600;
-        }
-        .expiry-normal {
-            color: #198754;
-        }
-    </style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
-    <div class="portal-hero-banner mb-4">
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner">
         <div class="portal-hero-inner p-4">
             <div class="row align-items-center g-3">
                 <div class="col">
@@ -69,178 +21,200 @@
                         <i class="bx bx-certification me-2"></i>Реестр доверенностей
                     </h3>
                     <div class="text-white-50">
-                        Учет выданных, действующих и отозванных доверенностей сотрудникам
+                        Учёт выданных, действующих, электронных (МЧД) и отозванных доверенностей сотрудникам
                     </div>
                 </div>
                 <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
                     <a href="{% url 'hrdepartment_app:poa_add' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
-                        <i class="bx bx-plus me-1"></i> Добавить доверенность
+                        <i class="bx bx-plus me-1"></i>Добавить доверенность
                     </a>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="portal-panel p-4 mb-4">
-        <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0" id="datatable-ecommerce-list" style="width: 100%;">
-                            <thead class="table-light">
-                                <tr>
-                                    <th style="width: 12%;">Номер</th>
-                                    <th style="width: 13%;">Дата выдачи</th>
-                                    <th style="width: 15%;">Дата окончания</th>
-                                    <th style="width: 25%;">Кому выдана</th>
-                                    <th style="width: 20%;">Организация / Орган</th>
-                                    <th style="width: 15%;" class="text-center">Статус</th>
-                                </tr>
-                                <tr id="filter-row">
-                                    <th><input type="text" placeholder="Поиск номера..." class="form-control form-control-sm form-control-modern" /></th>
-                                    <th><input type="text" placeholder="Дата..." class="form-control form-control-sm form-control-modern" /></th>
-                                    <th><input type="text" placeholder="Окончание..." class="form-control form-control-sm form-control-modern" /></th>
-                                    <th><input type="text" placeholder="Поверенный..." class="form-control form-control-sm form-control-modern" /></th>
-                                    <th><input type="text" placeholder="Организация..." class="form-control form-control-sm form-control-modern" /></th>
-                                    <th><input type="text" placeholder="Статус..." class="form-control form-control-sm form-control-modern" /></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <!-- AJAX DataTables -->
-                            </tbody>
-                        </table>
+    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+        <div class="hrdoc-legend">
+            <span class="hrdoc-legend-item">
+                <span class="hrdoc-status-badge is-active"><i class="bx bx-check-circle"></i>Получена</span>
+            </span>
+            <span class="hrdoc-legend-item">
+                <span class="hrdoc-status-badge is-warning"><i class="bx bx-time"></i>Ожидает</span>
+            </span>
+            <span class="hrdoc-legend-item">
+                <span class="hrdoc-status-badge is-expired"><i class="bx bx-x-circle"></i>Отменена</span>
+            </span>
+            <span class="hrdoc-legend-item">
+                <span class="hrdoc-status-badge is-info"><i class="bx bx-chip"></i>МЧД</span>
+            </span>
+        </div>
+
+        <div class="hrdoc-table-wrap">
+            <table class="table table-hover align-middle hrdoc-table hrdoc-table-clickable mb-0" id="datatable-ecommerce-list">
+                <thead class="hrdoc-thead">
+                    <tr>
+                        <th style="width: 12%;">Номер</th>
+                        <th style="width: 13%;">Дата выдачи</th>
+                        <th style="width: 14%;">Дата окончания</th>
+                        <th style="width: 24%;">Кому выдана</th>
+                        <th style="width: 21%;">Организация / Орган</th>
+                        <th style="width: 16%;" class="text-center">Статус</th>
+                    </tr>
+                    <tr id="filter-row">
+                        <th><input type="text" placeholder="Номер..." class="form-control form-control-sm hrdoc-dt-input" /></th>
+                        <th><input type="text" placeholder="Дата..." class="form-control form-control-sm hrdoc-dt-input" /></th>
+                        <th><input type="text" placeholder="Окончание..." class="form-control form-control-sm hrdoc-dt-input" /></th>
+                        <th><input type="text" placeholder="Поверенный..." class="form-control form-control-sm hrdoc-dt-input" /></th>
+                        <th><input type="text" placeholder="Организация..." class="form-control form-control-sm hrdoc-dt-input" /></th>
+                        <th><input type="text" placeholder="Статус..." class="form-control form-control-sm hrdoc-dt-input" /></th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
         </div>
     </div>
 </div>
 {% endblock %}
 
 {% block custom_script %}
-<script>
-    $(document).ready(function () {
-        var table = $('#datatable-ecommerce-list').DataTable({
-            "scrollX": true,
-            "serverSide": true,
-            "ajax": "{% url 'hrdepartment_app:poa_list' %}",
-            "language": {
-                "url": "{% static 'admin_templates/vendor/datatables/media/Russian.json' %}"
-            },
-            "ordering": false,
-            "pageLength": 25,
-            "dom": 'BT<"clear">lrtip',
-            "buttons": [
-                'copy', 'csv', 'excel', 'pdf', 'print'
-            ],
-            "columns": [
-                {
-                    "data": "number",
-                    "render": function(data, type, row) {
-                        return '<span class="fw-bold font-monospace text-primary">' + data + '</span>';
-                    }
-                },
-                {
-                    "data": "issue_date",
-                    "render": function(data, type, row) {
-                        return '<span class="font-monospace">' + formatDate(data) + '</span>';
-                    }
-                },
-                {
-                    "data": "expiry_date",
-                    "render": function(data, type, row) {
-                        return renderExpiryDate(data, row);
-                    }
-                },
-                {
-                    "data": "grantee_name_user",
-                    "render": function(data, type, row) {
-                        return '<span class="fw-semibold text-dark">' + (data || '—') + '</span>';
-                    }
-                },
-                {
-                    "data": "organization",
-                    "render": function(data, type, row) {
-                        return '<span class="text-muted">' + (data || '—') + '</span>';
-                    }
-                },
-                {
-                    "data": "is_received",
-                    "render": function(data, type, row) {
-                        var statusHtml = '';
-                        if (row.cancellation_date) {
-                            statusHtml = '<span class="status-badge status-cancelled"><i class="bx bx-x-circle"></i> Отменена</span>';
-                        } else if (data) {
-                            statusHtml = '<span class="status-badge status-received"><i class="bx bx-check-circle"></i> Получена</span>';
-                        } else {
-                            statusHtml = '<span class="status-badge status-pending"><i class="bx bx-time"></i> Ожидает</span>';
-                        }
-                        if (row.has_mchd) {
-                            statusHtml += '<span class="status-badge status-mchd" title="Машиночитаемая доверенность (прикреплен архив МЧД)"><i class="bx bx-chip"></i> МЧД</span>';
-                        }
-                        return '<div class="text-center d-flex justify-content-center align-items-center flex-wrap gap-1">' + statusHtml + '</div>';
-                    },
+    <script>
+        'use strict';
+
+        $(document).ready(function () {
+            function escapeHtml(val) {
+                if (val === null || val === undefined) return '';
+                return String(val)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function formatDate(dateString) {
+                if (!dateString) return '—';
+                var date = new Date(dateString);
+                if (isNaN(date.getTime())) return escapeHtml(dateString);
+                var day = ('0' + date.getDate()).slice(-2);
+                var month = ('0' + (date.getMonth() + 1)).slice(-2);
+                return day + '.' + month + '.' + date.getFullYear();
+            }
+
+            function renderExpiryDate(dateString, row) {
+                if (!dateString) {
+                    return '<span class="text-muted">—</span>';
                 }
-            ],
-            "initComplete": function() {
-                this.api()
-                    .columns()
-                    .every(function() {
+                var expiryDate = new Date(dateString);
+                var formattedDate = formatDate(dateString);
+                if (row.cancellation_date) {
+                    return '<a href="/hr/poa/' + row.pk + '/" class="hrdoc-cell-link font-monospace text-muted">' + formattedDate + '</a>';
+                }
+
+                var today = new Date();
+                today.setHours(0, 0, 0, 0);
+                var diffDays = Math.ceil((expiryDate - today) / (1000 * 60 * 60 * 24));
+                var cssClass = 'hrdoc-expiry-normal';
+                var tooltip = '';
+
+                if (diffDays < 0) {
+                    cssClass = 'hrdoc-expiry-danger';
+                    tooltip = 'Просрочена ' + Math.abs(diffDays) + ' дн.';
+                } else if (diffDays <= 30) {
+                    cssClass = 'hrdoc-expiry-warning';
+                    if (diffDays === 0) tooltip = 'Истекает сегодня';
+                    else if (diffDays === 1) tooltip = 'Истекает завтра';
+                    else tooltip = 'Истекает через ' + diffDays + ' дн.';
+                } else {
+                    tooltip = 'Действительна ещё ' + diffDays + ' дн.';
+                }
+
+                return '<a href="/hr/poa/' + row.pk + '/" class="hrdoc-cell-link font-monospace text-nowrap ' + cssClass + '" title="' + escapeHtml(tooltip) + '">' + formattedDate + '</a>';
+            }
+
+            $('#datatable-ecommerce-list thead').on('click mousedown', 'input', function (e) {
+                e.stopPropagation();
+            });
+
+            $('#datatable-ecommerce-list').DataTable({
+                "scrollX": true,
+                "serverSide": true,
+                "processing": true,
+                "ajax": "{% url 'hrdepartment_app:poa_list' %}",
+                "language": {
+                    "url": "{% static 'admin_templates/vendor/datatables/media/Russian.json' %}"
+                },
+                "ordering": false,
+                "pageLength": 25,
+                "lengthMenu": [[10, 25, 50, 75, 100], [10, 25, 50, 75, 100]],
+                "dom": 'BT<"clear">lrtip',
+                "buttons": ['copy', 'csv', 'excel', 'pdf', 'print'],
+                "fnRowCallback": function (nRow, aData) {
+                    if (aData['cancellation_date']) {
+                        $(nRow).addClass('hrdoc-row-expired');
+                    }
+                },
+                "columns": [
+                    {
+                        "data": "number",
+                        "render": function (data, type, row) {
+                            return '<a href="/hr/poa/' + row.pk + '/" class="hrdoc-cell-link hrdoc-cell-link--primary font-monospace">' + (data ? escapeHtml(data) : '(б/н)') + '</a>';
+                        }
+                    },
+                    {
+                        "data": "issue_date",
+                        "render": function (data, type, row) {
+                            return '<a href="/hr/poa/' + row.pk + '/" class="hrdoc-cell-link font-monospace text-nowrap">' + formatDate(data) + '</a>';
+                        }
+                    },
+                    {
+                        "data": "expiry_date",
+                        "render": function (data, type, row) {
+                            return renderExpiryDate(data, row);
+                        }
+                    },
+                    {
+                        "data": "grantee_name_user",
+                        "render": function (data, type, row) {
+                            return '<a href="/hr/poa/' + row.pk + '/" class="hrdoc-cell-link fw-semibold">' + (data ? escapeHtml(data) : '—') + '</a>';
+                        }
+                    },
+                    {
+                        "data": "organization",
+                        "render": function (data, type, row) {
+                            return '<a href="/hr/poa/' + row.pk + '/" class="hrdoc-cell-link">' + (data ? escapeHtml(data) : '—') + '</a>';
+                        }
+                    },
+                    {
+                        "data": "is_received",
+                        "className": "text-center",
+                        "render": function (data, type, row) {
+                            var badges = '';
+                            if (row.cancellation_date) {
+                                badges += '<span class="hrdoc-status-badge is-expired"><i class="bx bx-x-circle"></i>Отменена</span>';
+                            } else if (data) {
+                                badges += '<span class="hrdoc-status-badge is-active"><i class="bx bx-check-circle"></i>Получена</span>';
+                            } else {
+                                badges += '<span class="hrdoc-status-badge is-warning"><i class="bx bx-time"></i>Ожидает</span>';
+                            }
+                            if (row.has_mchd) {
+                                badges += '<span class="hrdoc-status-badge is-info" title="Прикреплён архив МЧД"><i class="bx bx-chip"></i>МЧД</span>';
+                            }
+                            return '<div class="d-flex justify-content-center align-items-center flex-wrap gap-1">' + badges + '</div>';
+                        }
+                    }
+                ],
+                "initComplete": function () {
+                    this.api().columns().every(function (idx) {
                         var that = this;
-                        $('input', this.header()).on('keyup change clear', function() {
+                        var $input = $('#filter-row th').eq(idx).find('input');
+                        $input.on('keyup change clear', function () {
                             if (that.search() !== this.value) {
                                 that.search(this.value).draw();
                             }
                         });
                     });
-            },
-            "fnRowCallback": function(nRow, aData, iDisplayIndex, iDisplayIndexFull) {
-                var id = aData['pk'];
-                $(nRow).attr("href", id + '/');
-                $(nRow).css('cursor', 'pointer');
-                $(nRow).click(function() {
-                    window.location = $(this).attr('href');
-                    return false;
-                });
-            }
+                }
+            });
         });
-
-        function formatDate(dateString) {
-            if (!dateString) return '—';
-            var date = new Date(dateString);
-            var day = ('0' + date.getDate()).slice(-2);
-            var month = ('0' + (date.getMonth() + 1)).slice(-2);
-            var year = date.getFullYear();
-            return day + '.' + month + '.' + year;
-        }
-
-        function renderExpiryDate(dateString, row) {
-            if (!dateString) {
-                return '<span class="text-muted">—</span>';
-            }
-
-            var expiryDate = new Date(dateString);
-            var today = new Date();
-            today.setHours(0, 0, 0, 0);
-
-            var diffTime = expiryDate - today;
-            var diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-            var formattedDate = formatDate(dateString);
-            var cssClass = 'expiry-normal';
-            var tooltip = '';
-
-            if (row.cancellation_date) {
-                return '<span class="font-monospace text-muted">' + formattedDate + '</span>';
-            }
-
-            if (diffDays < 0) {
-                cssClass = 'expiry-danger';
-                tooltip = 'Просрочена ' + Math.abs(diffDays) + ' дн.';
-            } else if (diffDays <= 30) {
-                cssClass = 'expiry-warning';
-                if (diffDays === 0) tooltip = 'Истекает сегодня';
-                else if (diffDays === 1) tooltip = 'Истекает завтра';
-                else tooltip = 'Истекает через ' + diffDays + ' дн.';
-            } else {
-                tooltip = 'Действительна еще ' + diffDays + ' дн.';
-            }
-
-            return '<span class="font-monospace ' + cssClass + '" title="' + tooltip + '">' + formattedDate + '</span>';
-        }
-    });
-</script>
+    </script>
 {% endblock %}

@@ -1,210 +1,182 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
-{% load widget_tweaks %}
 
 {% block title %}
-    {% if object %}Редактирование доверенности № {{ object.number }}{% else %}Создание доверенности{% endif %} // Отдел кадров
+    {% if object.pk %}Редактирование доверенности № {{ object.number }}{% else %}Создание доверенности{% endif %} // Отдел кадров
 {% endblock %}
 
 {% block custom_css %}
-    <style>
-        :root {
-            --touch-target-size: 42px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-            font-size: 0.875rem;
-            border-radius: 6px;
-            transition: all 0.2s ease;
-        }
-        .btn-touch:hover {
-            transform: translateY(-1px);
-        }
-        .form-section-title {
-            font-size: 1.05rem;
-            font-weight: 700;
-            color: #1e293b;
-            padding-bottom: 8px;
-            margin-bottom: 16px;
-            border-bottom: 1px solid #e2e8f0;
-            display: flex;
-            align-items: center;
-        }
-    </style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row justify-content-center">
-        <div class="col-12 col-xl-10">
-            <!-- Header -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                <div>
-                    <h3 class="font-weight-bold text-dark mb-1">
-                        <i class="bx bx-certification text-primary me-2"></i>
-                        {% if object %}Редактирование доверенности № {{ object.number }}{% else %}Оформление новой доверенности{% endif %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx {% if object.pk %}bx-edit{% else %}bx-file-plus{% endif %} me-2"></i>{% if object.pk %}Редактирование доверенности № {{ object.number }}{% else %}Новая доверенность{% endif %}
                     </h3>
-                    <p class="text-muted small mb-0">Заполните реквизиты доверенности, выберите стороны и прикрепите скан документа</p>
-                </div>
-                <div>
-                    <a href="{% if object %}{% url 'hrdepartment_app:poa_detail' object.pk %}{% else %}{% url 'hrdepartment_app:poa_list' %}{% endif %}" class="btn btn-outline-secondary btn-touch font-weight-semibold">
-                        <i class="bx bx-arrow-back me-1"></i> Отмена
-                    </a>
-                </div>
-            </div>
-
-            <!-- Form Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3 px-4 rounded-top">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
-                        <i class="bx bx-edit text-primary me-2"></i>Параметры доверенности
-                    </h5>
-                </header>
-                <div class="card-body p-4">
-                    <form method="post" enctype="multipart/form-data" novalidate class="ecommerce-form">
-                        {% csrf_token %}
-
-                        {% if form.errors %}
-                            <div class="alert alert-danger mb-4">
-                                <strong>Ошибка валидации:</strong> Проверьте правильность заполнения полей формы.
-                                {{ form.errors }}
-                            </div>
+                    <div class="text-white-50">
+                        {% if object.pk %}
+                            Выдана {{ object.issue_date|date:"d.m.Y" }} г. · Изменение реквизитов, сторон и файлов доверенности
+                        {% else %}
+                            Заполните реквизиты доверенности, выберите стороны и прикрепите скан и архив МЧД
                         {% endif %}
-
-                        <!-- Section 1: Main Requisites -->
-                        <div class="mb-4">
-                            <div class="form-section-title">
-                                <i class="bx bx-file text-primary me-2"></i>1. Основные реквизиты
-                            </div>
-                            <div class="row g-3">
-                                <div class="col-12 col-md-3">
-                                    <label class="form-label font-weight-bold text-dark" for="{{ form.number.id_for_label }}">
-                                        Номер доверенности <span class="text-danger">*</span>
-                                    </label>
-                                    {{ form.number|add_class:"form-control form-control-modern" }}
-                                    {% if form.number.errors %}
-                                        <div class="text-danger small mt-1">{{ form.number.errors.0 }}</div>
-                                    {% endif %}
-                                </div>
-                                <div class="col-12 col-md-3">
-                                    <label class="form-label font-weight-bold text-dark" for="{{ form.issue_date.id_for_label }}">
-                                        Дата выдачи <span class="text-danger">*</span>
-                                    </label>
-                                    {{ form.issue_date|add_class:"form-control form-control-modern" }}
-                                    {% if form.issue_date.errors %}
-                                        <div class="text-danger small mt-1">{{ form.issue_date.errors.0 }}</div>
-                                    {% endif %}
-                                </div>
-                                <div class="col-12 col-md-3">
-                                    <label class="form-label font-weight-bold text-dark" for="{{ form.expiry_date.id_for_label }}">
-                                        Дата окончания <span class="text-danger">*</span>
-                                    </label>
-                                    {{ form.expiry_date|add_class:"form-control form-control-modern" }}
-                                    {% if form.expiry_date.errors %}
-                                        <div class="text-danger small mt-1">{{ form.expiry_date.errors.0 }}</div>
-                                    {% endif %}
-                                </div>
-                                <div class="col-12 col-md-3">
-                                    <label class="form-label font-weight-bold text-dark" for="{{ form.cancellation_date.id_for_label }}">
-                                        Дата отмены / отзыва
-                                    </label>
-                                    {{ form.cancellation_date|add_class:"form-control form-control-modern" }}
-                                    {% if form.cancellation_date.errors %}
-                                        <div class="text-danger small mt-1">{{ form.cancellation_date.errors.0 }}</div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Section 2: Parties -->
-                        <div class="mb-4">
-                            <div class="form-section-title">
-                                <i class="bx bx-group text-primary me-2"></i>2. Стороны доверенности
-                            </div>
-                            <div class="row g-3">
-                                <div class="col-12 col-md-6">
-                                    <label class="form-label font-weight-bold text-dark" for="{{ form.initiator_name_user.id_for_label }}">
-                                        ФИО инициатора <span class="text-danger">*</span>
-                                    </label>
-                                    {{ form.initiator_name_user|add_class:"form-control form-control-modern" }}
-                                    {% if form.initiator_name_user.errors %}
-                                        <div class="text-danger small mt-1">{{ form.initiator_name_user.errors.0 }}</div>
-                                    {% endif %}
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <label class="form-label font-weight-bold text-dark" for="{{ form.grantee_name_user.id_for_label }}">
-                                        ФИО поверенного лица <span class="text-danger">*</span>
-                                    </label>
-                                    {{ form.grantee_name_user|add_class:"form-control form-control-modern" }}
-                                    {% if form.grantee_name_user.errors %}
-                                        <div class="text-danger small mt-1">{{ form.grantee_name_user.errors.0 }}</div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Section 3: Organization, Scan and MChD -->
-                        <div class="mb-4">
-                            <div class="form-section-title">
-                                <i class="bx bx-building text-primary me-2"></i>3. Организация, скан и архив МЧД
-                            </div>
-                            <div class="row g-3">
-                                <div class="col-12 col-md-6">
-                                    <label class="form-label font-weight-bold text-dark" for="{{ form.organization.id_for_label }}">
-                                        Организация / Орган / Описание полномочий
-                                    </label>
-                                    {{ form.organization|add_class:"form-control form-control-modern" }}
-                                    {% if form.organization.errors %}
-                                        <div class="text-danger small mt-1">{{ form.organization.errors.0 }}</div>
-                                    {% endif %}
-                                </div>
-                                <div class="col-12 col-md-3">
-                                    <label class="form-label font-weight-bold text-dark" for="{{ form.scan_file.id_for_label }}">
-                                        Скан-копия документа (.pdf)
-                                    </label>
-                                    {{ form.scan_file|add_class:"form-control form-control-modern" }}
-                                    {% if form.scan_file.errors %}
-                                        <div class="text-danger small mt-1">{{ form.scan_file.errors.0 }}</div>
-                                    {% endif %}
-                                </div>
-                                <div class="col-12 col-md-3">
-                                    <label class="form-label font-weight-bold text-dark" for="{{ form.mchd_file.id_for_label }}">
-                                        Архив МЧД (.zip, .rar, .7z, .xml)
-                                    </label>
-                                    {{ form.mchd_file|add_class:"form-control form-control-modern" }}
-                                    {% if form.mchd_file.errors %}
-                                        <div class="text-danger small mt-1">{{ form.mchd_file.errors.0 }}</div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Action Bar -->
-                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-3 border-top">
-                            <a href="{% if object %}{% url 'hrdepartment_app:poa_detail' object.pk %}{% else %}{% url 'hrdepartment_app:poa_list' %}{% endif %}" class="btn btn-outline-secondary btn-touch font-weight-semibold">
-                                <i class="bx bx-arrow-back me-1"></i> Отмена
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <button type="submit" form="hrdocForm" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-save me-1"></i>Сохранить
+                    </button>
+                    {% if object.pk %}
+                        <a href="{% url 'hrdepartment_app:poa_detail' object.pk %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                            <i class="bx bx-arrow-back me-1"></i>К карточке
+                        </a>
+                        {% if user.is_superuser or request.user == object.executor %}
+                            <a href="{% url 'hrdepartment_app:poa_delete' object.pk %}" class="btn hrdoc-btn-glass-danger btn-sm px-3 py-2">
+                                <i class="bx bx-trash me-1"></i>Удалить
                             </a>
-                            <div class="d-flex gap-2">
-                                {% if object and user.is_superuser or request.user == object.executor %}
-                                    <a href="{% url 'hrdepartment_app:poa_delete' object.pk %}" class="btn btn-outline-danger btn-touch font-weight-semibold">
-                                        <i class="bx bx-trash me-1"></i> Удалить
-                                    </a>
-                                {% endif %}
-                                <button type="submit" class="btn btn-success font-weight-semibold btn-touch">
-                                    <i class="bx bx-save me-1"></i> {% if object %}Сохранить изменения{% else %}Создать доверенность{% endif %}
-                                </button>
-                            </div>
-                        </div>
-                    </form>
+                        {% endif %}
+                    {% else %}
+                        <a href="{% url 'hrdepartment_app:poa_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                            <i class="bx bx-arrow-back me-1"></i>Отмена
+                        </a>
+                    {% endif %}
                 </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+
+    <form id="hrdocForm" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="portal-panel p-3 p-md-4 mb-4">
+            {% include 'hrdepartment_app/includes/_hrdoc_form_errors.html' %}
+
+            <!-- Секция 1: Основные реквизиты -->
+            <div class="hrdoc-form-section">
+                <div class="hrdoc-form-section-title">
+                    <i class="bx bx-file text-primary"></i>1. Основные реквизиты
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-3">
+                        <label class="hrdoc-field-label" for="{{ form.number.id_for_label }}">Номер доверенности <span class="text-danger">*</span></label>
+                        {{ form.number }}
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="hrdoc-field-label" for="{{ form.issue_date.id_for_label }}">Дата выдачи <span class="text-danger">*</span></label>
+                        {{ form.issue_date }}
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="hrdoc-field-label" for="{{ form.expiry_date.id_for_label }}">Дата окончания <span class="text-danger">*</span></label>
+                        {{ form.expiry_date }}
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="hrdoc-field-label" for="{{ form.cancellation_date.id_for_label }}">Дата отмены / отзыва</label>
+                        {{ form.cancellation_date }}
+                        <div class="hrdoc-form-hint">Заполняется при досрочном отзыве</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Секция 2: Стороны и организация -->
+            <div class="hrdoc-form-section">
+                <div class="hrdoc-form-section-title">
+                    <i class="bx bx-group text-primary"></i>2. Стороны доверенности и организация
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label class="hrdoc-field-label" for="{{ form.initiator_name_user.id_for_label }}">ФИО инициатора <span class="text-danger">*</span></label>
+                        {{ form.initiator_name_user }}
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="hrdoc-field-label" for="{{ form.grantee_name_user.id_for_label }}">ФИО поверенного лица <span class="text-danger">*</span></label>
+                        {{ form.grantee_name_user }}
+                    </div>
+                    <div class="col-12">
+                        <label class="hrdoc-field-label" for="{{ form.organization.id_for_label }}">Организация / Орган</label>
+                        {{ form.organization }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Секция 3: Файлы доверенности -->
+            <div class="hrdoc-form-section">
+                <div class="hrdoc-form-section-title">
+                    <i class="bx bx-paperclip text-primary"></i>3. Скан документа и архив МЧД
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label class="hrdoc-field-label" for="{{ form.scan_file.id_for_label }}">
+                            <i class="bx bxs-file-pdf text-danger me-1"></i>Скан-копия документа (.pdf, .jpg, .png)
+                        </label>
+                        {% if object.pk and object.scan_file %}
+                            <div class="hrdoc-file-preview">
+                                <div class="hrdoc-file-preview__info">
+                                    <i class="bx bxs-file-pdf text-danger fs-5"></i>
+                                    <span class="text-truncate">{{ object.scan_file|filename }}</span>
+                                </div>
+                                <a href="{{ object.scan_file.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger">
+                                    <i class="bx bx-link-external me-1"></i>Открыть
+                                </a>
+                            </div>
+                        {% endif %}
+                        <input type="file" name="scan_file" id="{{ form.scan_file.id_for_label }}" class="form-control"
+                               accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+                        <div class="hrdoc-form-hint">Электронный образ доверенности (PDF или изображение)</div>
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label class="hrdoc-field-label" for="{{ form.mchd_file.id_for_label }}">
+                            <i class="bx bx-archive text-info me-1"></i>Архив МЧД (.zip, .rar, .7z, .xml, .sig, .p7s)
+                        </label>
+                        {% if object.pk and object.mchd_file %}
+                            <div class="hrdoc-file-preview">
+                                <div class="hrdoc-file-preview__info">
+                                    <i class="bx bx-archive text-info fs-5"></i>
+                                    <span class="text-truncate">{{ object.mchd_file|filename }}</span>
+                                </div>
+                                <a href="{{ object.mchd_file.url }}" download class="btn btn-sm btn-outline-info">
+                                    <i class="bx bx-download me-1"></i>Скачать
+                                </a>
+                            </div>
+                        {% endif %}
+                        <input type="file" name="mchd_file" id="{{ form.mchd_file.id_for_label }}" class="form-control"
+                               accept=".zip,.rar,.7z,.xml,.sig,.p7s">
+                        <div class="hrdoc-form-hint">Архив машиночитаемой доверенности и электронной подписи</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="hrdoc-form-actions">
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bx bx-save me-1"></i>{% if object.pk %}Сохранить изменения{% else %}Создать доверенность{% endif %}
+                    </button>
+                    {% if object.pk %}
+                        <a href="{% url 'hrdepartment_app:poa_detail' object.pk %}" class="btn btn-outline-secondary px-4">
+                            <i class="bx bx-arrow-back me-1"></i>Отмена
+                        </a>
+                    {% else %}
+                        <a href="{% url 'hrdepartment_app:poa_list' %}" class="btn btn-outline-secondary px-4">
+                            <i class="bx bx-x me-1"></i>Отмена
+                        </a>
+                    {% endif %}
+                </div>
+                {% if object.pk %}
+                    {% if user.is_superuser or request.user == object.executor %}
+                        <div>
+                            <a href="{% url 'hrdepartment_app:poa_delete' object.pk %}" class="btn btn-outline-danger px-3">
+                                <i class="bx bx-trash me-1"></i>Удалить
+                            </a>
+                        </div>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </div>
+    </form>
+</div>
 {% endblock %}

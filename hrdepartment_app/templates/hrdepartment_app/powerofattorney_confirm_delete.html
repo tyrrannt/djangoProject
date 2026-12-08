@@ -1,66 +1,75 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 
 {% block title %}
-    Удаление доверенности // Отдел кадров
+    Удаление доверенности № {{ object.number }} // Отдел кадров
 {% endblock %}
 
 {% block custom_css %}
-    <style>
-        :root {
-            --touch-target-size: 42px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-            font-size: 0.875rem;
-            border-radius: 6px;
-            transition: all 0.2s ease;
-        }
-        .btn-touch:hover {
-            transform: translateY(-1px);
-        }
-    </style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row justify-content-center">
-        <div class="col-12 col-md-8 col-lg-6">
-            <div class="card card-modern shadow-sm border-0 mt-4">
-                <header class="card-header bg-danger text-white py-3 px-4 rounded-top">
-                    <h5 class="card-title text-white mb-0 font-weight-bold">
-                        <i class="bx bx-trash me-2"></i> Удаление доверенности
-                    </h5>
-                </header>
-                <div class="card-body p-4 text-center">
-                    <div class="my-3">
-                        <i class="bx bx-error-circle text-danger" style="font-size: 4rem;"></i>
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner hrdoc-hero-danger">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-error me-2"></i>Удаление доверенности
+                    </h3>
+                    <div class="text-white-50">
+                        Подтвердите безвозвратное удаление доверенности из реестра
                     </div>
-                    <h5 class="text-dark font-weight-bold mb-3">Подтвердите удаление</h5>
-                    <div class="p-3 bg-light rounded text-start mb-3 border">
-                        <div class="small text-muted mb-1">Объект:</div>
-                        <div class="fw-bold text-dark fs-6">Вы действительно хотите удалить доверенность «№ {{ object.number }} от {{ object.issue_date|date:"d.m.Y" }}»?</div>
-                    </div>
-                    <p class="text-muted small mb-0">Это действие необратимо. Запись будет удалена из базы данных.</p>
                 </div>
-                <div class="card-footer bg-light px-4 py-3 border-top rounded-bottom d-flex justify-content-between align-items-center">
-                    <a href="{% url 'hrdepartment_app:poa_list' %}" class="btn btn-outline-secondary btn-touch font-weight-semibold">
-                        <i class="bx bx-arrow-back me-1"></i> Отмена
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'hrdepartment_app:poa_detail' object.pk %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i>Назад к доверенности
                     </a>
-                    <form method="post" class="m-0">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-danger btn-touch font-weight-semibold">
-                            <i class="bx bx-trash me-1"></i> Да, удалить
-                        </button>
-                    </form>
                 </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+
+    <div class="hrdoc-delete-wrap w-100">
+        <div class="portal-panel p-4 mb-4">
+            <div class="text-center mb-3">
+                <i class="bx bx-trash text-danger" style="font-size: 3rem;"></i>
+                <h4 class="fw-bold mt-2 mb-1">Вы действительно хотите удалить эту доверенность?</h4>
+                <p class="text-muted small mb-0">Проверьте данные документа перед подтверждением</p>
+            </div>
+
+            <div class="hrdoc-delete-summary mb-3">
+                <div class="fw-semibold mb-1">
+                    Доверенность № {{ object.number }} от {{ object.issue_date|date:"d.m.Y" }} г.
+                </div>
+                <div class="small text-muted d-flex flex-column gap-1">
+                    <span><i class="bx bx-calendar me-1"></i><strong>Действует до:</strong> {{ object.expiry_date|date:"d.m.Y" }} г.</span>
+                    {% if object.grantee_name_user %}
+                        <span><i class="bx bx-user me-1"></i><strong>Поверенное лицо:</strong> {{ object.grantee_name_user }}</span>
+                    {% endif %}
+                    {% if object.organization %}
+                        <span><i class="bx bx-buildings me-1"></i><strong>Организация:</strong> {{ object.organization }}</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="alert alert-warning small mb-4">
+                <i class="bx bx-info-circle me-1"></i>
+                Это действие необратимо. Запись доверенности и прикреплённые файлы (скан, МЧД) будут удалены из базы данных.
+            </div>
+
+            <form method="post" class="d-flex flex-wrap justify-content-center gap-2">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger px-4">
+                    <i class="bx bx-trash me-1"></i>Да, удалить
+                </button>
+                <a href="{% url 'hrdepartment_app:poa_detail' object.pk %}" class="btn btn-outline-secondary px-4">
+                    <i class="bx bx-x me-1"></i>Отмена
+                </a>
+            </form>
+        </div>
+    </div>
+</div>
 {% endblock %}

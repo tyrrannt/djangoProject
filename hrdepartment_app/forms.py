@@ -3573,6 +3573,13 @@ class PowerOfAttorneyForm(forms.ModelForm):
         # Применяем кастомную стилизацию ко всем полям
         for field in self.fields:
             make_custom_field(self.fields[field])
+        _configure_hr_doc_form(self)
+        if "scan_file" in self.fields:
+            self.fields["scan_file"].widget.attrs["accept"] = (
+                ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+            )
+        if "mchd_file" in self.fields:
+            self.fields["mchd_file"].widget.attrs["accept"] = ".zip,.rar,.7z,.xml,.sig,.p7s"
 
 
 class PeriodicWorkForm(forms.ModelForm):
