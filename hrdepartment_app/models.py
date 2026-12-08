@@ -392,7 +392,10 @@ class MedicalOrganisation(models.Model):
         verbose_name="Наименование", max_length=250, default=""
     )
     alternative_name = models.CharField(
-        verbose_name="Наименование", max_length=300, default=""
+        verbose_name="Альтернативное наименование",
+        max_length=300,
+        blank=True,
+        default="",
     )
     ogrn = models.CharField(verbose_name="ОГРН", max_length=13, default="")
     address = models.CharField(verbose_name="Адрес", max_length=250, default="")
@@ -404,6 +407,10 @@ class MedicalOrganisation(models.Model):
 
     def get_title(self):
         return self.description
+
+    def get_print_name(self) -> str:
+        """Возвращает альтернативное наименование для бланков ПМО/ПО, если оно заполнено, иначе основное."""
+        return (self.alternative_name or "").strip() or self.description
 
     @staticmethod
     def get_absolute_url():
@@ -462,14 +469,29 @@ def Med(obj_model, filepath: str, filename_pmo: str, filename_po: str, request_u
         div_address = ""
         divisions = getattr(work_profile, 'divisions', None)
         if divisions and divisions.address:
-            division_str = str(divisions)
+            division_str = str(divisions).strip()
+            division_short = (
+                division_str[6:].strip()
+                if division_str.startswith("ОП МПД")
+                else division_str
+            )
+            raw_address = divisions.address.strip()
+            addr_match = re.search(
+                r"по\s+адресу\s*:\s*(.+)$", raw_address, flags=re.IGNORECASE
+            )
+            clean_address = (
+                addr_match.group(1) if addr_match else raw_address
+            ).strip().rstrip(".")
             div_address = (
-                f"Адрес обособленного подразделения места производственной деятельности {division_str[6:]} "
-                f"(далее – {division_str}): {divisions.address}."
+                f"Адрес обособленного подразделения места производственной деятельности {division_short} "
+                f"(далее – {division_str}): {clean_address}."
             )
 
         # Безопасное получение title (без риска StopIteration)
         title_raw = inspection_type.get(obj_model.type_inspection, "неизвестный")
+        org_print_name = (
+            obj_model.organisation.get_print_name() if obj_model.organisation else ""
+        )
 
         context = {
             "gender": gender,
@@ -483,7 +505,7 @@ def Med(obj_model, filepath: str, filename_pmo: str, filename_po: str, request_u
             "oms": getattr(obj_model.person.user_profile, 'oms', ''),
             "status": obj_model.get_working_status_display(),
             "harmful": ", ".join(harmful),
-            "organisation": obj_model.organisation,
+            "organisation": org_print_name,
             "ogrn": getattr(obj_model.organisation, 'ogrn', ''),
             "email": getattr(obj_model.organisation, 'email', ''),
             "tel": getattr(obj_model.organisation, 'phone', ''),
@@ -500,6 +522,7 @@ def Med(obj_model, filepath: str, filename_pmo: str, filename_po: str, request_u
             "FIO": obj_model.person,
             "snils": getattr(obj_model.person.user_profile, 'snils', ''),
             "oms": getattr(obj_model.person.user_profile, 'oms', ''),
+            "organisation": org_print_name,
             "div_address": div_address,
         }
 

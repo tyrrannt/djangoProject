@@ -55,6 +55,11 @@
                         <label class="hrdoc-field-label" for="{{ form.description.id_for_label }}">Наименование организации <span class="text-danger">*</span></label>
                         {{ form.description }}
                     </div>
+                    <div class="col-12">
+                        <label class="hrdoc-field-label" for="{{ form.alternative_name.id_for_label }}">Альтернативное наименование (для бланков ПМО/ПО)</label>
+                        {{ form.alternative_name }}
+                        <div class="hrdoc-form-hint">Если заполнено, подставляется в печатные бланки вместо наименования из 1С. При синхронизации с 1С не перезаписывается.</div>
+                    </div>
                     <div class="col-12 col-md-6">
                         <label class="hrdoc-field-label" for="{{ form.ogrn.id_for_label }}">ОГРН</label>
                         {{ form.ogrn }}

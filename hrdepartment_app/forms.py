@@ -60,21 +60,31 @@ def present_or_future_date(value):
 class MedicalOrganisationAddForm(forms.ModelForm):
     class Meta:
         model = MedicalOrganisation
-        fields = ("ref_key", "description", "ogrn", "address", "email", "phone")
+        fields = ("ref_key", "description", "alternative_name", "ogrn", "address", "email", "phone")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         _configure_hr_doc_form(self)
+        self.fields["alternative_name"].required = False
+        self.fields["alternative_name"].widget.attrs.setdefault(
+            "placeholder",
+            "Развёрнутое наименование для бланков ПМО/ПО (если отличается от 1С)",
+        )
 
 
 class MedicalOrganisationUpdateForm(forms.ModelForm):
     class Meta:
         model = MedicalOrganisation
-        fields = ("ref_key", "description", "ogrn", "address", "email", "phone")
+        fields = ("ref_key", "description", "alternative_name", "ogrn", "address", "email", "phone")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         _configure_hr_doc_form(self)
+        self.fields["alternative_name"].required = False
+        self.fields["alternative_name"].widget.attrs.setdefault(
+            "placeholder",
+            "Развёрнутое наименование для бланков ПМО/ПО (если отличается от 1С)",
+        )
 
 
 class MedicalExaminationAddForm(forms.ModelForm):

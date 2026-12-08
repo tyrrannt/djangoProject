@@ -939,8 +939,8 @@ class MedicalAdmin(ModelAdmin):
 @admin.register(MedicalOrganisation)
 class MedicalOrganisationAdmin(ModelAdmin):
     """Администрирование медицинских организаций."""
-    list_display = ("description", "ogrn", "address", "email", "phone")
-    search_fields = ["description", "ogrn", "email"]
+    list_display = ("description", "alternative_name", "ogrn", "address", "email", "phone")
+    search_fields = ["description", "alternative_name", "ogrn", "email"]
     compressed_fields = True
     warn_unsaved_form = True
 
