@@ -60,63 +60,75 @@ class HelpItemUpdateForm(forms.ModelForm):
         self.fields["text"].required = False
 
 
+def _configure_blank_form(form: forms.ModelForm) -> None:
+    """Единая настройка виджетов Bootstrap 5 + Select2 BS5 для форм раздела /blank/."""
+    for name, field in form.fields.items():
+        if isinstance(field, forms.BooleanField):
+            field.widget = forms.CheckboxInput(
+                attrs={"class": "form-check-input", "role": "switch"}
+            )
+            continue
+
+        if isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
+            attrs = field.widget.attrs
+            attrs.pop("data-plugin-multiselect", None)
+            attrs["class"] = "form-select"
+            attrs["data-plugin-selectTwo"] = "true"
+            attrs["data-plugin-options"] = '{"theme": "bootstrap-5", "width": "100%"}'
+            continue
+
+        if isinstance(field, forms.FileField):
+            attrs = field.widget.attrs
+            attrs["class"] = "form-control"
+            if name == "draft":
+                attrs["accept"] = ".doc,.docx,.xls,.xlsx"
+            elif name == "scan":
+                attrs["accept"] = ".pdf,application/pdf"
+            elif name == "sample":
+                attrs["accept"] = ".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+            continue
+
+        attrs = field.widget.attrs
+        attrs["class"] = "form-control"
+
+
 class DocumentFormAddForm(forms.ModelForm):
     division = forms.ModelMultipleChoiceField(
-        queryset=Division.objects.filter(active=True).exclude(name__icontains='Основное подразделение'))
+        queryset=Division.objects.filter(active=True).exclude(
+            name__icontains="Основное подразделение"
+        ),
+        required=False,
+        label="Подразделения",
+    )
 
     class Meta:
         model = DocumentForm
-        fields = ("title", "draft", "draft_visible", "scan", "sample", "division", "employee", "executor")
+        fields = (
+            "title",
+            "draft",
+            "draft_visible",
+            "scan",
+            "sample",
+            "division",
+            "employee",
+            "executor",
+        )
 
     def __init__(self, *args, **kwargs):
-        """
-        :param args:
-        :param kwargs: Содержит словарь, в котором содержится текущий пользователь
-        """
         self.user = kwargs.pop("user")
         super(DocumentFormAddForm, self).__init__(*args, **kwargs)
         self.fields["executor"].queryset = DataBaseUser.objects.filter(pk=self.user)
-        self.fields["employee"].queryset = DataBaseUser.objects.filter(is_active=True).exclude(username="proxmox")
-        self.fields["division"].widget.attrs.update(
-            {
-                "data-plugin-multiselect": True,
-                "multiple": "multiple",
-                "data-plugin-options": '{ "maxHeight": 200, "includeSelectAllOption": true }',
-            }
-        )
-        self.fields["employee"].widget.attrs.update(
-            {
-                "data-plugin-multiselect": True,
-                "multiple": "multiple",
-                "data-plugin-options": '{ "maxHeight": 200, "includeSelectAllOption": true }',
-            }
-        )
-        self.fields["draft"].widget.attrs.update(
-            {"accept": ".doc, .docx, .xls, .xlsx"}
-        )
-        self.fields["scan"].widget.attrs.update(
-            {"accept": ".pdf"}
-        )
-        self.fields["sample"].widget.attrs.update(
-            {"accept": ".jpg, .jpeg, .png, .pdf"}
-        )
-        for field in self.fields:
-            if field not in ["division", "employee"]:
-                make_custom_field(self.fields[field])
+        self.fields["executor"].initial = self.user
+        self.fields["employee"].queryset = DataBaseUser.objects.filter(
+            is_active=True
+        ).exclude(username="proxmox")
+        self.fields["employee"].required = False
+        self.fields["division"].required = False
+        _configure_blank_form(self)
 
 
 class DocumentFormUpdateForm(forms.ModelForm):
-    """
-    Этот класс представляет форму для обновления объекта DocumentForm.
-
-    Attributes:
-        sample (forms.URLField): необязательное поле URL-адреса для предоставления образца документа.
-
-    Meta:
-       model (DocumentForm): соответствующая модель для этой формы.
-       fields (list[str]): поля, которые будут отображаться в форме.
-
-    """
+    """Форма редактирования бланка документа (DocumentForm)."""
 
     class Meta:
         model = DocumentForm
@@ -126,18 +138,14 @@ class DocumentFormUpdateForm(forms.ModelForm):
         self.user = kwargs.pop("user")
         super(DocumentFormUpdateForm, self).__init__(*args, **kwargs)
         self.fields["division"].queryset = Division.objects.filter(active=True).exclude(
-            name__icontains='Основное подразделение')
-        self.fields["draft"].widget.attrs.update(
-            {"accept": ".doc, .docx, .xls, .xlsx"}
+            name__icontains="Основное подразделение"
         )
-        self.fields["scan"].widget.attrs.update(
-            {"accept": ".pdf"}
-        )
-        self.fields["sample"].widget.attrs.update(
-            {"accept": ".jpg, .jpeg, .png, .pdf"}
-        )
-        for field in self.fields:
-            make_custom_field(self.fields[field])
+        self.fields["division"].required = False
+        self.fields["employee"].queryset = DataBaseUser.objects.filter(
+            is_active=True
+        ).exclude(username="proxmox")
+        self.fields["employee"].required = False
+        _configure_blank_form(self)
 
 
 class PoemForm(forms.ModelForm):

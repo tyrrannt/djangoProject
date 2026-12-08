@@ -123,13 +123,19 @@ class DocumentForm(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def get_data(self):
+        divisions_list = list(self.division.values_list('name', flat=True))
         return {
             'pk': self.pk,
             'title': self.title,
-            'division': self.division.name if self.division else '',
-            'draft': 'Есть' if self.draft else 'Отсутствует',
-            'scan': 'Есть' if self.scan else 'Отсутствует',
-            'sample': 'Есть' if self.sample else 'Отсутствует',
+            'division': ', '.join(divisions_list) if divisions_list else 'Все подразделения',
+            'has_draft': bool(self.draft),
+            'draft_visible': bool(self.draft_visible and self.draft),
+            'has_scan': bool(self.scan),
+            'has_sample': bool(self.sample),
+            'draft': 'Есть' if (self.draft and self.draft_visible) else '',
+            'scan': 'Есть' if self.scan else '',
+            'sample': 'Есть' if self.sample else '',
+            'updated_at': self.updated_at.strftime('%d.%m.%Y') if self.updated_at else '',
         }
 
     def __str__(self):

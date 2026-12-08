@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,136 +8,351 @@
 {% endblock %}
 
 {% block custom_css %}
-<style>
-    :root {
-        --touch-target-size: 44px;
-    }
-    .btn-touch {
-        min-height: var(--touch-target-size);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 8px 16px;
-        font-weight: 600;
-    }
-    .file-download-box {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        padding: 16px 20px;
-        transition: all 0.2s ease;
-    }
-    .file-download-box:hover {
-        background: #f1f5f9;
-        border-color: #cbd5e1;
-    }
-</style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <!-- Header -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                <div>
-                    <h3 class="font-weight-bold text-dark mb-1">
-                        <i class="bx bx-file-blank text-primary me-2"></i>{{ object.title }}
+<div class="container-fluid px-0 hrdoc-page">
+    <input id="id_contract_number" value="{{ scan_pdf_url }}" type="hidden">
+
+    <!-- Hero-шапка бланка -->
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-file-blank me-2"></i>{{ object.title }}
                     </h3>
-                    <p class="text-muted small mb-0">Карточка бланка документа организации</p>
-                </div>
-                <div class="d-flex gap-2">
-                    {% if user.is_superuser or object.executor == user %}
-                        <a href="{% url 'library_app:blank_update' object.pk %}" class="btn btn-primary btn-touch">
-                            <i class="bx bx-pencil me-1"></i> Редактировать
-                        </a>
-                    {% endif %}
-                    <a href="{% url 'library_app:blank_list' %}" class="btn btn-outline-secondary btn-touch">
-                        <i class="bx bx-arrow-back me-1"></i> К списку бланков
-                    </a>
-                </div>
-            </div>
-
-            <!-- Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
-                        <i class="bx bx-download text-primary me-2"></i>Файлы для скачивания
-                    </h5>
-                </header>
-                <div class="card-body p-4">
-                    <div class="row g-3">
-                        {% if object.draft_visible and object.draft %}
-                            <div class="col-12 col-md-6 col-lg-4">
-                                <div class="file-download-box d-flex align-items-center justify-content-between h-100">
-                                    <div class="d-flex align-items-center gap-3">
-                                        <i class="bx bxs-file-doc text-primary" style="font-size: 2.5rem;"></i>
-                                        <div>
-                                            <strong class="d-block text-dark">Шаблон (DOCX)</strong>
-                                            <small class="text-muted">Файл для заполнения</small>
-                                        </div>
-                                    </div>
-                                    <a href="{{ object.draft.url }}?v={{ object.updated_at.timestamp }}" target="_blank" class="btn btn-sm btn-primary btn-touch">
-                                        <i class="bx bx-download"></i>
-                                    </a>
-                                </div>
-                            </div>
+                    <div class="text-white-50">
+                        Карточка бланка документа · Обновлён {{ object.updated_at|date:"d.m.Y H:i" }}
+                    </div>
+                    <div class="hrdoc-hero-badges">
+                        {% if show_draft %}
+                            <span class="hrdoc-hero-pill is-info">
+                                <i class="bx bxs-file-doc"></i>{% if object.draft_visible %}Шаблон доступен{% else %}Черновик (скрыт от пользователей){% endif %}
+                            </span>
                         {% endif %}
-
                         {% if object.scan %}
-                            <div class="col-12 col-md-6 col-lg-4">
-                                <div class="file-download-box d-flex align-items-center justify-content-between h-100">
-                                    <div class="d-flex align-items-center gap-3">
-                                        <i class="bx bxs-file-pdf text-danger" style="font-size: 2.5rem;"></i>
-                                        <div>
-                                            <strong class="d-block text-dark">Скан бланка (PDF)</strong>
-                                            <small class="text-muted">Утвержденная копия</small>
-                                        </div>
-                                    </div>
-                                    <a href="{{ object.scan.url }}?v={{ object.updated_at.timestamp }}" target="_blank" class="btn btn-sm btn-danger btn-touch">
-                                        <i class="bx bx-download"></i>
-                                    </a>
-                                </div>
-                            </div>
+                            <span class="hrdoc-hero-pill is-active">
+                                <i class="bx bxs-file-pdf"></i>Скан PDF
+                            </span>
                         {% endif %}
-
                         {% if object.sample %}
-                            <div class="col-12 col-md-6 col-lg-4">
-                                <div class="file-download-box d-flex align-items-center justify-content-between h-100">
-                                    <div class="d-flex align-items-center gap-3">
-                                        <i class="bx bxs-file-pdf text-success" style="font-size: 2.5rem;"></i>
-                                        <div>
-                                            <strong class="d-block text-dark">Образец (PDF)</strong>
-                                            <small class="text-muted">Пример заполнения</small>
-                                        </div>
-                                    </div>
-                                    <a href="{{ object.sample.url }}?v={{ object.updated_at.timestamp }}" target="_blank" class="btn btn-sm btn-success btn-touch">
-                                        <i class="bx bx-download"></i>
-                                    </a>
-                                </div>
-                            </div>
-                        {% endif %}
-
-                        {% if not object.draft and not object.scan and not object.sample %}
-                            <div class="col-12 text-center text-muted py-4">
-                                <i class="bx bx-folder-open fs-1 mb-2"></i>
-                                <p class="mb-0">Файлы к данному бланку еще не прикреплены.</p>
-                            </div>
+                            <span class="hrdoc-hero-pill is-warning">
+                                <i class="bx bx-check-shield"></i>Образец заполнения
+                            </span>
                         {% endif %}
                     </div>
                 </div>
-                <div class="card-footer bg-light p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <a href="{% url 'library_app:blank_list' %}" class="btn btn-secondary btn-touch">
-                        <i class="bx bx-arrow-back me-1"></i> Назад к списку
-                    </a>
-                    {% if user.is_superuser or object.executor == user %}
-                        <a href="{% url 'library_app:blank_update' object.pk %}" class="btn btn-outline-primary btn-touch">
-                            <i class="bx bx-pencil me-1"></i> Редактировать бланк
+                <div class="col-12 col-xl-auto d-flex flex-wrap align-items-center gap-2 justify-content-xl-end">
+                    {% if can_edit %}
+                        <a href="{% url 'library_app:blank_update' object.pk %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                            <i class="bx bx-edit me-1"></i>Редактировать
                         </a>
                     {% endif %}
+                    {% if scan_is_pdf %}
+                        <button type="button" onclick="printPdfDocument('{{ scan_pdf_url|escapejs }}', this)" class="btn portal-btn-glass btn-sm px-3 py-2">
+                            <i class="bx bx-printer me-1"></i>Печать PDF
+                        </button>
+                    {% endif %}
+                    <a href="{% url 'library_app:blank_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-list-ul me-1"></i>В реестр бланков
+                    </a>
                 </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+
+    <!-- KPI-полоса -->
+    <div class="hrdoc-kpi-grid">
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bxs-file-doc"></i>Шаблон для заполнения</div>
+            <div class="hrdoc-kpi-value">
+                {% if show_draft %}
+                    {% if object.draft_visible %}Доступен{% else %}Скрыт{% endif %}
+                {% else %}
+                    Не загружен
+                {% endif %}
+            </div>
+            <div class="hrdoc-kpi-sub">
+                {% if show_draft %}
+                    <a href="{{ object.draft.url }}?v={{ version_ts }}" download class="text-decoration-none">
+                        <i class="bx bx-download me-1"></i>Скачать шаблон
+                    </a>
+                {% else %}
+                    <span>Файл отсутствует или скрыт</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bxs-file-pdf"></i>Скан бланка (PDF)</div>
+            <div class="hrdoc-kpi-value">{% if object.scan %}Прикреплён{% else %}Не загружен{% endif %}</div>
+            <div class="hrdoc-kpi-sub">
+                {% if object.scan %}
+                    <a href="{{ object.scan.url }}?v={{ version_ts }}" download class="text-decoration-none">
+                        <i class="bx bx-download me-1"></i>Скачать PDF
+                    </a>
+                {% else %}
+                    <span>Утверждённая копия отсутствует</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-check-shield"></i>Образец заполнения</div>
+            <div class="hrdoc-kpi-value">{% if object.sample %}Прикреплён{% else %}Не загружен{% endif %}</div>
+            <div class="hrdoc-kpi-sub">
+                {% if object.sample %}
+                    <a href="{{ object.sample.url }}?v={{ version_ts }}" download class="text-decoration-none">
+                        <i class="bx bx-download me-1"></i>Скачать образец
+                    </a>
+                {% else %}
+                    <span>Пример заполнения отсутствует</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-buildings"></i>Доступ и исполнитель</div>
+            <div class="hrdoc-kpi-value">
+                {% if object.division.exists %}
+                    {{ object.division.count }} подр.
+                {% else %}
+                    Все подразделения
+                {% endif %}
+            </div>
+            <div class="hrdoc-kpi-sub">
+                <span>Исполнитель: {{ object.executor|default:"—" }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Вкладки карточки -->
+    <div class="portal-panel hrdoc-tabs-panel mb-4">
+        <div class="hrdoc-tabs-header">
+            <ul class="nav nav-tabs hrdoc-nav-tabs" id="hrdocDetailTabs" role="tablist">
+                {% if scan_is_pdf %}
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="tab-pdf-btn" data-bs-toggle="tab" data-bs-target="#tab-pdf" type="button" role="tab" aria-controls="tab-pdf" aria-selected="true">
+                            <i class="bx bxs-file-pdf text-danger"></i>
+                            <span>Скан бланка (PDF)</span>
+                        </button>
+                    </li>
+                {% endif %}
+                {% if object.sample %}
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-sample-btn" data-bs-toggle="tab" data-bs-target="#tab-sample" type="button" role="tab" aria-controls="tab-sample" aria-selected="false">
+                            <i class="bx bx-check-shield text-success"></i>
+                            <span>Образец заполнения</span>
+                        </button>
+                    </li>
+                {% endif %}
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {% if not scan_is_pdf %}active{% endif %}" id="tab-details-btn" data-bs-toggle="tab" data-bs-target="#tab-details" type="button" role="tab" aria-controls="tab-details" aria-selected="{% if not scan_is_pdf %}true{% else %}false{% endif %}">
+                        <i class="bx bx-folder-open"></i>
+                        <span>Файлы и реквизиты</span>
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <div class="tab-content hrdoc-tab-body" id="hrdocDetailTabsContent">
+            {% if scan_is_pdf %}
+                <!-- Вкладка: Скан бланка (PDF) -->
+                <div class="tab-pane fade show active" id="tab-pdf" role="tabpanel" aria-labelledby="tab-pdf-btn">
+                    <div class="hrdoc-pdf-toolbar">
+                        <div class="hrdoc-pdf-filename">
+                            <i class="bx bxs-file-pdf text-danger fs-5"></i>
+                            <span>{{ object.scan|filename }}</span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a href="{{ scan_pdf_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">
+                                <i class="bx bx-link-external me-1"></i>Открыть
+                            </a>
+                            <a href="{{ scan_pdf_url }}" download class="btn btn-sm btn-outline-primary">
+                                <i class="bx bx-download me-1"></i>Скачать PDF
+                            </a>
+                            <button type="button" onclick="printPdfDocument('{{ scan_pdf_url|escapejs }}', this)" class="btn btn-sm btn-outline-secondary">
+                                <i class="bx bx-printer me-1"></i>Печать
+                            </button>
+                        </div>
+                    </div>
+                    <div class="hrdoc-pdf-stage">
+                        {% include 'contracts_app/pdf-js.html' with pdf_url=scan_pdf_url %}
+                    </div>
+                </div>
+            {% endif %}
+
+            {% if object.sample %}
+                <!-- Вкладка: Образец заполнения -->
+                <div class="tab-pane fade" id="tab-sample" role="tabpanel" aria-labelledby="tab-sample-btn">
+                    <div class="hrdoc-pdf-toolbar">
+                        <div class="hrdoc-pdf-filename">
+                            {% if sample_is_pdf %}
+                                <i class="bx bxs-file-pdf text-success fs-5"></i>
+                            {% else %}
+                                <i class="bx bx-image text-success fs-5"></i>
+                            {% endif %}
+                            <span>{{ object.sample|filename }}</span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a href="{{ object.sample.url }}?v={{ version_ts }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary">
+                                <i class="bx bx-link-external me-1"></i>Открыть
+                            </a>
+                            <a href="{{ object.sample.url }}?v={{ version_ts }}" download class="btn btn-sm btn-outline-success">
+                                <i class="bx bx-download me-1"></i>Скачать образец
+                            </a>
+                            {% if sample_is_pdf %}
+                                <button type="button" onclick="printPdfDocument('{{ sample_pdf_url|escapejs }}', this)" class="btn btn-sm btn-outline-secondary">
+                                    <i class="bx bx-printer me-1"></i>Печать
+                                </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% if sample_is_pdf %}
+                        <div class="hrdoc-pdf-stage">
+                            <div class="portal-pdfjs-wrap">
+                                <iframe
+                                    id="blankSamplePdfFrame"
+                                    class="portal-pdfjs-frame"
+                                    data-viewer-base="{% static 'vendor/pdfjs/web/viewer.html' %}"
+                                    data-pdf-url="{{ sample_pdf_url }}"
+                                    src="about:blank"
+                                    title="Образец заполнения (PDF)"
+                                    allowfullscreen
+                                ></iframe>
+                            </div>
+                        </div>
+                    {% elif sample_is_image %}
+                        <div class="text-center py-3">
+                            <img src="{{ object.sample.url }}?v={{ version_ts }}" alt="{{ object.title }} — образец заполнения" class="img-fluid rounded border shadow-sm">
+                        </div>
+                    {% else %}
+                        <div class="hrdoc-form-hint py-3">
+                            Предпросмотр для данного формата недоступен. Используйте кнопку «Скачать образец» выше.
+                        </div>
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            <!-- Вкладка: Файлы и реквизиты -->
+            <div class="tab-pane fade {% if not scan_is_pdf %}show active{% endif %}" id="tab-details" role="tabpanel" aria-labelledby="tab-details-btn">
+                <div class="hrdoc-form-section">
+                    <div class="hrdoc-form-section-title">
+                        <i class="bx bx-download text-primary"></i>Файлы для скачивания
+                    </div>
+                    {% if show_draft or object.scan or object.sample %}
+                        <div class="row g-3">
+                            {% if show_draft %}
+                                <div class="col-12 col-md-6">
+                                    <div class="hrdoc-file-preview mb-0">
+                                        <div class="hrdoc-file-preview__info">
+                                            <i class="bx bxs-file-doc text-primary fs-5"></i>
+                                            <span class="text-truncate">Шаблон для заполнения · {{ object.draft|filename }}</span>
+                                        </div>
+                                        <a href="{{ object.draft.url }}?v={{ version_ts }}" download class="btn btn-sm btn-outline-primary text-nowrap">
+                                            <i class="bx bx-download me-1"></i>Скачать
+                                        </a>
+                                    </div>
+                                </div>
+                            {% endif %}
+                            {% if object.scan %}
+                                <div class="col-12 col-md-6">
+                                    <div class="hrdoc-file-preview mb-0">
+                                        <div class="hrdoc-file-preview__info">
+                                            <i class="bx bxs-file-pdf text-danger fs-5"></i>
+                                            <span class="text-truncate">Скан бланка (PDF) · {{ object.scan|filename }}</span>
+                                        </div>
+                                        <a href="{{ object.scan.url }}?v={{ version_ts }}" download class="btn btn-sm btn-outline-danger text-nowrap">
+                                            <i class="bx bx-download me-1"></i>Скачать
+                                        </a>
+                                    </div>
+                                </div>
+                            {% endif %}
+                            {% if object.sample %}
+                                <div class="col-12 col-md-6">
+                                    <div class="hrdoc-file-preview mb-0">
+                                        <div class="hrdoc-file-preview__info">
+                                            <i class="bx bx-check-shield text-success fs-5"></i>
+                                            <span class="text-truncate">Образец заполнения · {{ object.sample|filename }}</span>
+                                        </div>
+                                        <a href="{{ object.sample.url }}?v={{ version_ts }}" download class="btn btn-sm btn-outline-success text-nowrap">
+                                            <i class="bx bx-download me-1"></i>Скачать
+                                        </a>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% else %}
+                        <div class="hrdoc-form-hint py-2">
+                            Файлы к данному бланку ещё не прикреплены.
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="hrdoc-form-section mb-0">
+                    <div class="hrdoc-form-section-title">
+                        <i class="bx bx-info-circle text-primary"></i>Сведения о бланке
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <div class="hrdoc-field-label">Подразделения</div>
+                            <div>
+                                {% if object.division.exists %}
+                                    <div class="d-flex flex-wrap gap-1">
+                                        {% for div in object.division.all %}
+                                            <span class="hrdoc-status-badge is-info">{{ div }}</span>
+                                        {% endfor %}
+                                    </div>
+                                {% else %}
+                                    <span class="hrdoc-status-badge is-active">Все подразделения</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <div class="hrdoc-field-label">Исполнитель</div>
+                            <div>{{ object.executor|default:"—" }}</div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <div class="hrdoc-field-label">Ответственные лица</div>
+                            <div>
+                                {% if object.employee.exists %}
+                                    {% for emp in object.employee.all %}{{ emp }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <div class="hrdoc-field-label">Последнее обновление</div>
+                            <div class="font-monospace">{{ object.updated_at|date:"d.m.Y H:i" }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block custom_script %}
+    <script src="{% static_version 'customers_app/js/hr_documents_detail.js' %}"></script>
+    <script>
+        'use strict';
+        document.addEventListener('DOMContentLoaded', function () {
+            var sampleTabBtn = document.getElementById('tab-sample-btn');
+            if (sampleTabBtn) {
+                sampleTabBtn.addEventListener('shown.bs.tab', function () {
+                    var frame = document.getElementById('blankSamplePdfFrame');
+                    if (frame && (!frame.getAttribute('src') || frame.getAttribute('src') === 'about:blank')) {
+                        var url = frame.dataset.pdfUrl;
+                        if (url) {
+                            frame.src = frame.dataset.viewerBase + '?file=' + encodeURIComponent(url) + '#zoom=page-width&pagemode=none';
+                        }
+                    }
+                });
+            }
+        });
+    </script>
 {% endblock %}

@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,111 +8,157 @@
 {% endblock %}
 
 {% block custom_css %}
-<style>
-    :root {
-        --touch-target-size: 44px;
-    }
-    .btn-touch {
-        min-height: var(--touch-target-size);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 8px 16px;
-        font-weight: 600;
-    }
-</style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
-    <div class="portal-hero-banner mb-4">
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner">
         <div class="portal-hero-inner p-4">
             <div class="row align-items-center g-3">
                 <div class="col">
                     <h3 class="fw-bold text-white mb-1">
-                        <i class="bx bx-file-blank me-2"></i>{{ title|default:"Реестр бланков документов" }}
+                        <i class="bx bx-file-blank me-2"></i>{{ title|default:"Бланки документов" }}
                     </h3>
                     <div class="text-white-50">
-                        Шаблоны, образцы заполнения и бланки заявлений организации
+                        Утверждённые шаблоны, скан-копии и образцы заполнения документов организации
                     </div>
                 </div>
                 <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
-                    <a href="{% url 'library_app:blank_add' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
-                        <i class="bx bx-plus me-1"></i> Добавить бланк
-                    </a>
+                    {% if perms.library_app.add_documentform or user.is_superuser %}
+                        <a href="{% url 'library_app:blank_add' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                            <i class="bx bx-plus me-1"></i>Добавить бланк
+                        </a>
+                    {% endif %}
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="portal-panel p-4 mb-4">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0" id="datatable-ecommerce-list" style="width: 100%;">
-                            <thead class="table-light">
-                                <tr>
-                                    <th style="width: 50%;">Наименование документа</th>
-                                    <th style="width: 15%;" class="text-center">Черновик (DOCX)</th>
-                                    <th style="width: 15%;" class="text-center">Скан-копия (PDF)</th>
-                                    <th style="width: 20%;" class="text-center">Образец заполнения</th>
-                                </tr>
-                            </thead>
-                            <tbody></tbody>
-                        </table>
-                    </div>
+    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+        <div class="hrdoc-legend">
+            <span class="hrdoc-legend-item">
+                <span class="hrdoc-status-badge is-info"><i class="bx bxs-file-doc"></i>Шаблон (DOCX/XLSX)</span>
+            </span>
+            <span class="hrdoc-legend-item">
+                <span class="hrdoc-status-badge is-active"><i class="bx bxs-file-pdf"></i>Скан-копия (PDF)</span>
+            </span>
+            <span class="hrdoc-legend-item">
+                <span class="hrdoc-status-badge is-warning"><i class="bx bx-check-shield"></i>Образец заполнения</span>
+            </span>
+        </div>
+
+        <div class="hrdoc-table-wrap">
+            <table class="table table-hover align-middle hrdoc-table hrdoc-table-clickable mb-0" id="datatable-ecommerce-list">
+                <thead class="hrdoc-thead">
+                    <tr>
+                        <th style="width: 38%;">Наименование бланка</th>
+                        <th style="width: 24%;">Подразделения</th>
+                        <th style="width: 12%;" class="text-center">Шаблон</th>
+                        <th style="width: 13%;" class="text-center">Скан (PDF)</th>
+                        <th style="width: 13%;" class="text-center">Образец</th>
+                    </tr>
+                    <tr id="filter-row">
+                        <th><input type="text" placeholder="Наименование..." class="form-control form-control-sm hrdoc-dt-input" /></th>
+                        <th><input type="text" placeholder="Подразделение..." class="form-control form-control-sm hrdoc-dt-input" /></th>
+                        <th><input type="text" placeholder="Шаблон..." class="form-control form-control-sm hrdoc-dt-input" /></th>
+                        <th><input type="text" placeholder="Скан..." class="form-control form-control-sm hrdoc-dt-input" /></th>
+                        <th><input type="text" placeholder="Образец..." class="form-control form-control-sm hrdoc-dt-input" /></th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endblock %}
 
 {% block custom_script %}
     <script>
+        'use strict';
+
         $(document).ready(function () {
+            function escapeHtml(val) {
+                if (val === null || val === undefined) return '';
+                return String(val)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            $('#datatable-ecommerce-list thead').on('click mousedown', 'input', function (e) {
+                e.stopPropagation();
+            });
+
             $('#datatable-ecommerce-list').DataTable({
-                "sDom": 'BT<"clear">lfrtip',
-                "buttons": [
-                    'copy', 'csv', 'excel', 'pdf', 'print'
-                ],
+                "scrollX": true,
+                "processing": true,
                 "ajax": "{% url 'library_app:blank_list' %}",
                 "language": {
                     "url": "{% static 'admin_templates/vendor/datatables/media/Russian.json' %}"
                 },
-                "fnRowCallback": function (nRow, aData, iDisplayIndex, iDisplayIndexFull) {
-                    var id = aData['pk'];
-                    $(nRow).attr("href", id + '/');
-                    $(nRow).css('cursor', 'pointer');
-                    $(nRow).click(function () {
-                        window.location = $(this).attr('href');
-                        return false;
-                    });
-                },
+                "ordering": false,
+                "pageLength": 25,
+                "lengthMenu": [[10, 25, 50, 75, 100], [10, 25, 50, 75, 100]],
+                "dom": 'BT<"clear">lrtip',
+                "buttons": ['copy', 'csv', 'excel', 'pdf', 'print'],
                 "columns": [
                     {
                         "data": "title",
-                        "render": function(data, type, row) {
-                            return '<strong class="text-dark"><i class="bx bx-file me-2 text-primary"></i>' + data + '</strong>';
+                        "render": function (data, type, row) {
+                            return '<a href="/blank/' + row.pk + '/" class="hrdoc-cell-link hrdoc-cell-link--primary fw-semibold">' + (data ? escapeHtml(data) : '—') + '</a>';
+                        }
+                    },
+                    {
+                        "data": "division",
+                        "render": function (data, type, row) {
+                            return '<a href="/blank/' + row.pk + '/" class="hrdoc-cell-link">' + (data ? escapeHtml(data) : 'Все подразделения') + '</a>';
                         }
                     },
                     {
                         "data": "draft",
                         "className": "text-center",
-                        "render": function(data, type, row) {
-                            return data ? '<span class="badge bg-light text-primary border"><i class="bx bx-download me-1"></i>DOCX</span>' : '—';
+                        "render": function (data, type, row) {
+                            if (row.draft_visible) {
+                                return '<a href="/blank/' + row.pk + '/" class="hrdoc-cell-link"><span class="hrdoc-status-badge is-info"><i class="bx bxs-file-doc"></i>DOCX</span></a>';
+                            }
+                            return '<span class="text-muted">—</span>';
                         }
                     },
                     {
                         "data": "scan",
                         "className": "text-center",
-                        "render": function(data, type, row) {
-                            return data ? '<span class="badge bg-light text-danger border"><i class="bx bxs-file-pdf me-1"></i>PDF</span>' : '—';
+                        "render": function (data, type, row) {
+                            if (row.has_scan) {
+                                return '<a href="/blank/' + row.pk + '/" class="hrdoc-cell-link"><span class="hrdoc-status-badge is-active"><i class="bx bxs-file-pdf"></i>PDF</span></a>';
+                            }
+                            return '<span class="text-muted">—</span>';
                         }
                     },
                     {
                         "data": "sample",
                         "className": "text-center",
-                        "render": function(data, type, row) {
-                            return data ? '<span class="badge bg-light text-success border"><i class="bx bx-check-shield me-1"></i>Образец</span>' : '—';
+                        "render": function (data, type, row) {
+                            if (row.has_sample) {
+                                return '<a href="/blank/' + row.pk + '/" class="hrdoc-cell-link"><span class="hrdoc-status-badge is-warning"><i class="bx bx-check-shield"></i>Образец</span></a>';
+                            }
+                            return '<span class="text-muted">—</span>';
                         }
                     }
-                ]
+                ],
+                "initComplete": function () {
+                    this.api().columns().every(function (idx) {
+                        var that = this;
+                        var $input = $('#filter-row th').eq(idx).find('input');
+                        $input.on('keyup change clear', function () {
+                            if (that.search() !== this.value) {
+                                that.search(this.value).draw();
+                            }
+                        });
+                    });
+                }
             });
         });
     </script>

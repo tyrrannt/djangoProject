@@ -301,11 +301,23 @@ class DocumentFormList(LoginRequiredMixin, ListView):
         # Определяем, пришел ли запрос как JSON? Если да, то возвращаем JSON ответ
         if request.headers.get("x-requested-with") == "XMLHttpRequest":
             if self.request.user.is_superuser or self.request.user.is_staff:
-                dcumentform_list = DocumentForm.objects.all()
+                dcumentform_list = DocumentForm.objects.prefetch_related("division").all()
             else:
-                dcumentform_list = DocumentForm.objects.filter(
-                    Q(division__code__icontains=self.request.user.user_work_profile.divisions.code) |
-                    Q(division=None))
+                work_profile = getattr(self.request.user, "user_work_profile", None)
+                user_div = getattr(work_profile, "divisions", None)
+                if user_div and getattr(user_div, "code", None):
+                    dcumentform_list = (
+                        DocumentForm.objects.prefetch_related("division")
+                        .filter(
+                            Q(division__code__icontains=user_div.code)
+                            | Q(division__isnull=True)
+                        )
+                        .distinct()
+                    )
+                else:
+                    dcumentform_list = DocumentForm.objects.prefetch_related(
+                        "division"
+                    ).filter(division__isnull=True)
             data = [
                 dcumentform_item.get_data() for dcumentform_item in dcumentform_list
             ]
@@ -321,7 +333,27 @@ class DocumentFormItem(PermissionRequiredMixin, LoginRequiredMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["title"] = f"{self.get_object()}"
+        obj = self.object
+        can_edit = self.request.user.is_superuser or obj.executor == self.request.user
+        show_draft = bool(obj.draft and (obj.draft_visible or can_edit))
+        scan_is_pdf = bool(obj.scan and obj.scan.name.lower().endswith(".pdf"))
+        sample_is_pdf = bool(obj.sample and obj.sample.name.lower().endswith(".pdf"))
+        sample_is_image = bool(
+            obj.sample
+            and obj.sample.name.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
+        )
+        version_ts = int(obj.updated_at.timestamp()) if obj.updated_at else ""
+        context["title"] = f"{obj}"
+        context["can_edit"] = can_edit
+        context["show_draft"] = show_draft
+        context["scan_is_pdf"] = scan_is_pdf
+        context["sample_is_pdf"] = sample_is_pdf
+        context["sample_is_image"] = sample_is_image
+        context["version_ts"] = version_ts
+        context["scan_pdf_url"] = f"{obj.scan.url}?v={version_ts}" if scan_is_pdf else ""
+        context["sample_pdf_url"] = (
+            f"{obj.sample.url}?v={version_ts}" if sample_is_pdf else ""
+        )
         return context
 
 
