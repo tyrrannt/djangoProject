@@ -1,5 +1,4 @@
 # Project exclude paths
-*.bak
 *.md
 *.log
 *.pot
@@ -9,10 +8,12 @@
 *.xml
 *.csv
 .env
+*.bak
 __pycache__
 db.sqlite3
 media
 static
+staticfiles
 static/admin
 django_cache
 venv

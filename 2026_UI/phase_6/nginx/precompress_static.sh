@@ -2,9 +2,9 @@
 set -euo pipefail
 
 # Предсжатие статики после python manage.py collectstatic --noinput
-# Использование: ./precompress_static.sh [/home/proxmox/djangoProject/static]
+# Использование: ./precompress_static.sh [/home/proxmox/djangoProject/staticfiles]
 
-STATIC_DIR="${1:-/home/proxmox/djangoProject/static}"
+STATIC_DIR="${1:-/home/proxmox/djangoProject/staticfiles}"
 
 if [[ ! -d "$STATIC_DIR" ]]; then
     echo "[ERROR] Директория статики не найдена: $STATIC_DIR" >&2

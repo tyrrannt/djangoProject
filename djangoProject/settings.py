@@ -216,12 +216,11 @@ USE_TZ = True
 # )
 
 STATIC_URL = "/static/"
-# STATIC_ROOT = pathlib.Path.joinpath(BASE_DIR, 'static')
+STATIC_ROOT = pathlib.Path.joinpath(BASE_DIR, "staticfiles")
 
 STATICFILES_DIRS = [
     p for p in [
-        pathlib.Path.joinpath(BASE_DIR, "static_dev"),
-        pathlib.Path.joinpath(BASE_DIR, 'static'),
+        pathlib.Path.joinpath(BASE_DIR, "static"),
     ] if p.is_dir()
 ]
 
@@ -267,7 +266,6 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # DATA_UPLOAD_MAX_MEMORY_SIZE = 5248
 
-# STATIC_ROOT = pathlib.Path.joinpath(BASE_DIR, 'static')
 # MEDIA_ROOT = pathlib.Path.joinpath(BASE_DIR, 'media')
 # MEDIA_URL = pathlib.Path.joinpath(BASE_DIR, 'media')
 AUTH_USER_MODEL = "customers_app.DataBaseUser"
