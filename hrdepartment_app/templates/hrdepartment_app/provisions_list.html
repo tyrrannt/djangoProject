@@ -1,52 +1,67 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
-    {{ title }}
+    {{ title|default:"Положения" }}
+{% endblock %}
+
+{% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 {% endblock %}
 
 {% block content %}
-
-    <!-- start: page -->
-    <div class="container-fluid px-0">
-    <div class="portal-hero-banner mb-4">
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner">
         <div class="portal-hero-inner p-4">
             <div class="row align-items-center g-3">
                 <div class="col">
                     <h3 class="fw-bold text-white mb-1">
-                        <i class="bx bx-book-content me-2"></i>{{ title|default:"Положения" }}
+                        <i class="bx bx-book-bookmark me-2"></i>{{ title|default:"Положения" }}
                     </h3>
                     <div class="text-white-50">
-                        Положения
+                        Реестр положений и внутренних нормативных актов организации
                     </div>
                 </div>
                 <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
-                    <a href="{% url 'hrdepartment_app:provisions_add' %}"
-                                           class="btn btn-light btn-sm fw-semibold px-3 py-2">
-                                            <i class='bx bx-list-plus me-2'></i> Добавить положение </a>
+                    {% if perms.hrdepartment_app.add_provisions or user|has_group:"Положения" or user.is_superuser %}
+                        <a href="{% url 'hrdepartment_app:provisions_add' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                            <i class="bx bx-plus me-1"></i>Добавить положение
+                        </a>
+                    {% endif %}
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="portal-panel p-4 mb-4">
-        <div class="datatables-header-footer-wrapper">
-            <table class="table table-ecommerce-simple table-striped mb-0" id="datatable-ecommerce-list"
-                               style="min-width: 750px;">
+    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+        <div class="hrdoc-legend">
+            <span class="hrdoc-legend-item">
+                <span class="hrdoc-status-pill is-active"><i class="bx bx-check-double"></i></span>
+                <span>Актуальный документ</span>
+            </span>
+            <span class="hrdoc-legend-item">
+                <span class="hrdoc-status-pill is-expired"><i class="bx bx-x"></i></span>
+                <span>Не актуален / заменён</span>
+            </span>
+        </div>
 
-                            <thead>
-                            <tr>
-                                <th width="30%">Наименование</th>
-                                <th width="10%">Номер</th>
-                                <th width="10%">Дата</th>
-                                <th width="20%">Место хранения</th>
-                                <th width="10%">Приказ</th>
-                                <th width="8%">Актуален</th>
-                                <th width="12%">Исполнитель</th>
-                            </tr>
-                            </thead>
-                        </table>
+        <div class="hrdoc-table-wrap">
+            <table class="table table-hover align-middle hrdoc-table hrdoc-table-clickable mb-0" id="datatable-ecommerce-list">
+                <thead class="hrdoc-thead">
+                    <tr>
+                        <th style="width: 56px;" class="text-center">Статус</th>
+                        <th style="width: 28%;">Наименование</th>
+                        <th style="width: 11%;">Номер</th>
+                        <th style="width: 11%;">Дата</th>
+                        <th style="width: 17%;">Место хранения</th>
+                        <th style="width: 16%;">Приказ</th>
+                        <th style="width: 13%;">Исполнитель</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
         </div>
     </div>
 </div>
@@ -54,60 +69,114 @@
 
 {% block custom_script %}
     <script>
+        'use strict';
+
         $(document).ready(function () {
-            $('#datatable-ecommerce-list thead th').each(function () {
-                var title = $(this).text();
-                $(this).html('<input type="text" placeholder="' + title + '" class="fs-6" />');
+            function escapeHtml(val) {
+                if (val === null || val === undefined) return '';
+                return String(val)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            $('#datatable-ecommerce-list thead th').each(function (index) {
+                if (index > 0) {
+                    var title = $(this).text().trim();
+                    $(this).html(
+                        '<input type="text" placeholder="' + escapeHtml(title) + '" class="form-control form-control-sm hrdoc-dt-input" />'
+                    );
+                }
             });
-            var table = $('#datatable-ecommerce-list').DataTable({
+
+            $('#datatable-ecommerce-list thead').on('click mousedown', 'input', function (e) {
+                e.stopPropagation();
+            });
+
+            $('#datatable-ecommerce-list').DataTable({
                 "initComplete": function () {
-                    // Apply the search
-                    this.api()
-                        .columns()
-                        .every(function () {
-                            var that = this;
-                            $('input', this.header()).on('keyup change clear', function () {
-                                if (that.search() !== this.value) {
-                                    that.search(this.value).draw();
-                                }
-                            });
+                    this.api().columns().every(function () {
+                        var that = this;
+                        $('input', this.header()).on('keyup change clear', function () {
+                            if (that.search() !== this.value) {
+                                that.search(this.value).draw();
+                            }
                         });
+                    });
                 },
-                "ordering": false,
+                "order": [[3, 'desc'], [2, 'desc']],
                 "pageLength": 25,
-                "scrollX": true,
                 "sDom": 'BT<"clear">lrtip',
-                "buttons": [
-                    'copy', 'csv', 'excel', 'pdf', 'print'
-                ],
+                "buttons": ['copy', 'csv', 'excel', 'pdf', 'print'],
                 "ajax": "{% url 'hrdepartment_app:provisions_list' %}",
+                "processing": true,
+                "lengthMenu": [[10, 25, 50, 75, 100, 200], [10, 25, 50, 75, 100, 200]],
+                "searching": true,
                 "language": {
                     "url": "{% static 'admin_templates/vendor/datatables/media/Russian.json' %}"
                 },
-                "fnRowCallback": function (nRow, aData, iDisplayIndex, iDisplayIndexFull) {
-                    let id = aData['pk'];
-                    if (aData['actuality'] === 'Да') {
-                        $(nRow).addClass('text-success  fs-6')
-                    } else {
-                        $(nRow).addClass('text-danger  fs-6')
+                "fnRowCallback": function (nRow, aData) {
+                    if (aData['actuality'] === 'Нет') {
+                        $(nRow).addClass('hrdoc-row-expired');
                     }
-                    $(nRow).attr("href", id + '/');
-                    $(nRow).css('cursor', 'pointer');
-                    $(nRow).click(function () {
-                        window.location = $(this).attr('href');
-                        return false;
-                    });
                 },
-
                 "columns": [
-                    {"data": "document_name"},
-                    {"data": "document_number"},
-                    {"data": "document_date"},
-                    {"data": "document_division"},
-                    {"data": "document_order"},
-                    {"data": "actuality"},
-                    {"data": "executor"},
-                ],
+                    {
+                        "data": "actuality",
+                        "className": "text-center",
+                        "render": function (data, type) {
+                            if (type !== 'display') return data || '';
+                            if (data === 'Да') {
+                                return '<span class="hrdoc-status-pill is-active" title="Актуальный документ"><i class="bx bx-check-double"></i></span>';
+                            }
+                            return '<span class="hrdoc-status-pill is-expired" title="Не актуален"><i class="bx bx-x"></i></span>';
+                        }
+                    },
+                    {
+                        "data": "document_name",
+                        "render": function (data, type, row) {
+                            if (type !== 'display') return data || '';
+                            return '<a href="/hr/provisions/' + row.pk + '/" class="hrdoc-cell-link hrdoc-cell-link--primary">' + (data ? escapeHtml(data) : '—') + '</a>';
+                        }
+                    },
+                    {
+                        "data": "document_number",
+                        "render": function (data, type, row) {
+                            if (type !== 'display') return data || '';
+                            return '<a href="/hr/provisions/' + row.pk + '/" class="hrdoc-cell-link">' + (data ? escapeHtml(data) : '(б/н)') + '</a>';
+                        }
+                    },
+                    {
+                        "data": "document_date",
+                        "render": function (data, type, row) {
+                            if (type !== 'display') return data || '';
+                            return '<a href="/hr/provisions/' + row.pk + '/" class="hrdoc-cell-link text-nowrap">' + (data ? escapeHtml(data) : '—') + '</a>';
+                        }
+                    },
+                    {
+                        "data": "document_division",
+                        "render": function (data, type, row) {
+                            if (type !== 'display') return data || '';
+                            return '<a href="/hr/provisions/' + row.pk + '/" class="hrdoc-cell-link">' + (data && data !== 'None' ? escapeHtml(data) : '—') + '</a>';
+                        }
+                    },
+                    {
+                        "data": "document_order",
+                        "render": function (data, type, row) {
+                            if (type !== 'display') return data || '';
+                            return '<a href="/hr/provisions/' + row.pk + '/" class="hrdoc-cell-link">' + (data && data !== 'None' ? escapeHtml(data) : '—') + '</a>';
+                        }
+                    },
+                    {
+                        "data": "executor",
+                        "render": function (data, type, row) {
+                            if (type !== 'display') return data || '';
+                            return '<a href="/hr/provisions/' + row.pk + '/" class="hrdoc-cell-link">' + (data && data !== 'None' ? escapeHtml(data) : '—') + '</a>';
+                        }
+                    }
+                ]
             });
         });
     </script>

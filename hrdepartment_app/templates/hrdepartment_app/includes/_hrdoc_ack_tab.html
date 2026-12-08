@@ -1,0 +1,39 @@
+<!-- Вкладка 3: Лист ознакомления сотрудников -->
+<div class="tab-pane fade" id="tab-ack" role="tabpanel" aria-labelledby="tab-ack-btn">
+    {% if list_agree %}
+        <div class="hrdoc-table-wrap">
+            <table class="table table-hover align-middle hrdoc-table mb-0">
+                <thead class="hrdoc-thead">
+                    <tr>
+                        <th style="width: 56px;">#</th>
+                        <th>Сотрудник</th>
+                        <th>Должность</th>
+                        <th class="text-end" style="width: 190px;">Дата ознакомления</th>
+                        <th class="text-end" style="width: 140px;">Статус</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in list_agree %}
+                        <tr>
+                            <td class="text-muted">{{ forloop.counter }}</td>
+                            <td class="fw-semibold">{{ item.user.title }}</td>
+                            <td>{{ item.user.user_work_profile.job.get_title|default:"—" }}</td>
+                            <td class="text-end text-nowrap">{{ item.acknowledgment_date|date:"d.m.Y H:i" }}</td>
+                            <td class="text-end">
+                                <span class="hrdoc-status-badge is-active">
+                                    <i class="bx bx-check"></i>Ознакомлен
+                                </span>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="hrdoc-empty-state">
+            <i class="bx bx-user-check"></i>
+            <h5 class="mb-2">Записей об ознакомлении пока нет</h5>
+            <p class="mb-0">Подтвердите ознакомление с помощью переключателя в шапке документа.</p>
+        </div>
+    {% endif %}
+</div>

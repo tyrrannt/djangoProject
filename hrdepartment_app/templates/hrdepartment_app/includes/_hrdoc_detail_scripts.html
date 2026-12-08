@@ -1,0 +1,16 @@
+{% load static %}
+{% load static_version %}
+{% load custom %}
+<div id="hrdocDetailConfig"
+     data-pdf-url="{% if object.scan_file %}{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}{% endif %}"
+     data-ack-url="{% url 'hrdepartment_app:acknowledge_document' %}"
+     data-unack-url="{% url 'hrdepartment_app:unacknowledge_document' %}"
+     data-content-type-id="{{ object|content_type_id }}"
+     data-object-id="{{ object.id }}"
+     data-csrf-token="{{ csrf_token }}"
+     hidden></div>
+{% if object.scan_file %}
+    <script src="{% static 'admin_templates/pdf/js/pdf.js' %}"></script>
+    <script src="{% static 'admin_templates/pdf/js/viewer.js' %}"></script>
+{% endif %}
+<script src="{% static_version 'customers_app/js/hr_documents_detail.js' %}"></script>

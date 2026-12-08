@@ -1,282 +1,145 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
-    {{ title }} // Отдел кадров
+    Редактирование: {{ title|default:object }} // Отдел кадров
 {% endblock %}
 
 {% block custom_css %}
-    <style>
-        :root {
-            --touch-target-size: 42px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-            font-size: 0.875rem;
-            border-radius: 6px;
-            transition: all 0.2s ease;
-        }
-        .btn-touch:hover {
-            transform: translateY(-1px);
-        }
-        .action-buttons {
-            position: static !important;
-            width: 100% !important;
-            background: transparent !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            z-index: auto !important;
-        }
-        .toggle-content .form-label {
-            font-weight: 600;
-            color: #1e293b;
-            font-size: 0.85rem;
-            margin-bottom: 0.25rem;
-        }
-        .file-box-preview {
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 12px 16px;
-            background: #f8fafc;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            margin-bottom: 12px;
-        }
-    </style>
-
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2/css/select2.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2-bootstrap-theme/select2-bootstrap.min.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/bootstrap-multiselect/css/bootstrap-multiselect.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/bootstrap-tagsinput/bootstrap-tagsinput.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/basic.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/dropzone.css' %}"/>
-{% endblock %}
-
-{% block custom_script %}
-    <script src="{% static 'admin_templates/vendor/bootstrap-tagsinput/bootstrap-tagsinput.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/select2/js/select2.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/bootstrapv5-multiselect/js/bootstrap-multiselect.js' %}"></script>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <form class="ecommerce-form"
-                  action="{% url 'hrdepartment_app:jobdescription_update' object.pk %}"
-                  method="post" enctype="multipart/form-data">
-                {% csrf_token %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-edit me-2"></i>Редактирование должностной инструкции
+                    </h3>
+                    <div class="text-white-50">
+                        {{ object.document_name|default:object }}{% if object.document_number %} · № {{ object.document_number }}{% endif %}
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <button type="submit" form="hrdocForm" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-save me-1"></i>Сохранить
+                    </button>
+                    <a href="{% url 'hrdepartment_app:jobdescription' object.pk %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i>К карточке
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
 
-                <div class="card card-modern shadow-sm border-0 mb-4">
-                    <header class="card-header bg-light py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div>
-                            <h4 class="card-title font-weight-bold text-dark mb-1">
-                                <i class="bx bx-edit text-primary me-2"></i>Редактирование: {{ object.document_name }} {% if object.document_number %}№ {{ object.document_number }}{% endif %}
-                            </h4>
-                            <p class="card-subtitle text-muted mb-0">Внесите необходимые изменения в параметры должностной инструкции</p>
-                        </div>
-                        <div>
-                            <a href="{% url 'hrdepartment_app:jobdescription' object.pk %}" class="btn btn-outline-secondary btn-touch">
-                                <i class="bx bx-arrow-back me-1"></i> К карточке
-                            </a>
-                        </div>
-                    </header>
+    <form id="hrdocForm" action="{% url 'hrdepartment_app:jobdescription_update' object.pk %}" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="portal-panel p-3 p-md-4 mb-4">
+            {% include 'hrdepartment_app/includes/_hrdoc_form_errors.html' %}
 
-                    <div class="card-body p-4">
-                        {% if form.errors %}
-                            <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
-                                <div class="font-weight-bold mb-1"><i class="bx bx-error-circle me-1"></i> Пожалуйста, исправьте следующие ошибки:</div>
-                                <ul class="mb-0 ps-3">
-                                    {% for field, errors in form.errors.items %}
-                                        {% for error in errors %}
-                                            <li><strong>{{ field }}:</strong> {{ error }}</li>
-                                        {% endfor %}
-                                    {% endfor %}
-                                </ul>
-                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            <!-- Секция 1: Основные реквизиты -->
+            <div class="hrdoc-form-section">
+                <div class="hrdoc-form-section-title">
+                    <i class="bx bx-file text-primary"></i>1. Основные реквизиты
+                </div>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="hrdoc-field-label" for="{{ form.document_name.id_for_label }}">Наименование документа <span class="text-danger">*</span></label>
+                        {{ form.document_name }}
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="hrdoc-field-label" for="{{ form.document_number.id_for_label }}">Номер документа <span class="text-danger">*</span></label>
+                        {{ form.document_number }}
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="hrdoc-field-label" for="{{ form.document_date.id_for_label }}">Дата документа <span class="text-danger">*</span></label>
+                        {{ form.document_date }}
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="hrdoc-field-label" for="{{ form.access.id_for_label }}">Уровень доступа <span class="text-danger">*</span></label>
+                        {{ form.access }}
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="hrdoc-field-label" for="{{ form.validity_period_start.id_for_label }}">Действителен с</label>
+                        {{ form.validity_period_start }}
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="hrdoc-field-label" for="{{ form.validity_period_end.id_for_label }}">Действителен по</label>
+                        {{ form.validity_period_end }}
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="hrdoc-field-label" for="{{ form.parent_document.id_for_label }}">Предшествующий документ</label>
+                        {{ form.parent_document }}
+                    </div>
+                    {% if form.previous_document %}
+                        <div class="col-12 col-md-6">
+                            <label class="hrdoc-field-label" for="{{ form.previous_document.id_for_label }}">Предыдущий документ (текст)</label>
+                            {{ form.previous_document }}
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Секция 2: Организационные параметры и публикация -->
+            <div class="hrdoc-form-section">
+                <div class="hrdoc-form-section-title">
+                    <i class="bx bx-sitemap text-primary"></i>2. Организационные параметры и публикация
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label class="hrdoc-field-label" for="{{ form.document_job.id_for_label }}">Должность <span class="text-danger">*</span></label>
+                        {{ form.document_job }}
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="hrdoc-field-label" for="{{ form.document_division.id_for_label }}">Подразделение <span class="text-danger">*</span></label>
+                        {{ form.document_division }}
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="hrdoc-field-label" for="{{ form.document_order.id_for_label }}">Приказ об утверждении</label>
+                        {{ form.document_order }}
+                    </div>
+                    <div class="col-12">
+                        <label class="hrdoc-field-label" for="{{ form.employee.id_for_label }}">Ответственные лица</label>
+                        {{ form.employee }}
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="hrdoc-switch-card">
+                            <div class="form-check form-switch">
+                                {{ form.allowed_placed }}
+                                <label class="form-check-label" for="{{ form.allowed_placed.id_for_label }}">Разрешить публикацию</label>
                             </div>
-                        {% endif %}
-
-                        <div class="toggle toggle-primary" data-plugin-toggle data-plugin-options="{ 'isAccordion': true }">
-                            <!-- Секция: Основные реквизиты -->
-                            <section class="toggle active">
-                                <label><i class="bx bx-file me-1"></i> 1. Основные реквизиты</label>
-                                <div class="toggle-content">
-                                    <div class="row g-3">
-                                        <div class="col-12">
-                                            <label class="form-label" for="{{ form.document_name.id_for_label }}">Наименование документа <span class="text-danger">*</span></label>
-                                            {{ form.document_name }}
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label" for="{{ form.document_date.id_for_label }}">Дата документа <span class="text-danger">*</span></label>
-                                            {{ form.document_date }}
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label" for="{{ form.document_number.id_for_label }}">Номер документа <span class="text-danger">*</span></label>
-                                            {{ form.document_number }}
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label" for="{{ form.parent_document.id_for_label }}">Предшествующий документ</label>
-                                            {{ form.parent_document }}
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label" for="{{ form.access.id_for_label }}">Уровень доступа <span class="text-danger">*</span></label>
-                                            {{ form.access }}
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label" for="id_validity_period_start">Действителен с:</label>
-                                            <input type="date" class="form-control form-control-modern"
-                                                   name="validity_period_start"
-                                                   value="{{ object.validity_period_start|date:'c' }}"
-                                                   id="id_validity_period_start"/>
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label" for="id_validity_period_end">Действителен по:</label>
-                                            <input type="date" class="form-control form-control-modern"
-                                                   name="validity_period_end"
-                                                   value="{{ object.validity_period_end|date:'c' }}"
-                                                   id="id_validity_period_end"/>
-                                        </div>
-                                    </div>
-                                </div>
-                            </section>
-
-                            <!-- Секция: Служебная информация -->
-                            <section class="toggle">
-                                <label><i class="bx bx-user-pin me-1"></i> 2. Служебная информация</label>
-                                <div class="toggle-content">
-                                    <div class="row g-3">
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label" for="{{ form.document_division.id_for_label }}">Подразделение</label>
-                                            {{ form.document_division }}
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label" for="{{ form.document_job.id_for_label }}">Должность</label>
-                                            {{ form.document_job }}
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label" for="{{ form.document_order.id_for_label }}">Приказ</label>
-                                            {{ form.document_order }}
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label" for="id_executor">Исполнитель</label>
-                                            <select class="form-control form-control-modern"
-                                                    name="executor" id="id_executor"
-                                                    data-plugin-selectTwo>
-                                                <option value="{{ object.executor.pk|default:user.pk }}" selected>{{ object.executor|default:user }}</option>
-                                            </select>
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label" for="{{ form.employee.id_for_label }}">Ответственное лицо</label>
-                                            {{ form.employee }}
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label d-block">Разрешение на публикацию:</label>
-                                            <div class="form-check form-switch mt-1">
-                                                <input type="checkbox" class="form-check-input"
-                                                       name="allowed_placed" {% if object.allowed_placed %}checked{% endif %}
-                                                       id="id_allowed_placed"/>
-                                                <label class="form-check-label ms-2" for="id_allowed_placed">Разрешить публикацию</label>
-                                            </div>
-                                        </div>
-                                        <div class="col-12 col-md-4">
-                                            <label class="form-label d-block">Актуальность:</label>
-                                            <div class="form-check form-switch mt-1">
-                                                <input type="checkbox" class="form-check-input"
-                                                       name="actuality" {% if object.actuality %}checked{% endif %}
-                                                       id="id_actuality"/>
-                                                <label class="form-check-label ms-2" for="id_actuality">Актуальный документ</label>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </section>
-
-                            <!-- Секция: Файлы документа -->
-                            <section class="toggle">
-                                <label><i class="bx bx-paperclip me-1"></i> 3. Файлы документа</label>
-                                <div class="toggle-content">
-                                    <div class="row g-3">
-                                        <div class="col-12 col-md-6">
-                                            <label class="form-label" for="id_doc_file">
-                                                <i class="bx bx-file text-primary me-1"></i> Файл документа (.doc, .docx):
-                                            </label>
-                                            {% if object.doc_file %}
-                                                <div class="file-box-preview">
-                                                    <div class="d-flex align-items-center gap-2">
-                                                        <img src="{% static 'Extension/docx.png' %}" width="24" height="24" alt="DOCX">
-                                                        <span class="small font-weight-semibold text-truncate" style="max-width: 200px;">Текущий файл Word</span>
-                                                    </div>
-                                                    <a href="{{ object.doc_file.url }}?v={{ object.document_updated_at.timestamp }}" target="_blank" class="btn btn-xs btn-outline-primary">
-                                                        <i class="bx bx-download me-1"></i> Скачать
-                                                    </a>
-                                                </div>
-                                            {% endif %}
-                                            {{ form.doc_file }}
-                                            <div class="form-text small text-muted">Загрузите новый файл для замены текущего</div>
-                                        </div>
-                                        <div class="col-12 col-md-6">
-                                            <label class="form-label" for="id_scan_file">
-                                                <i class="bx bxs-file-pdf text-danger me-1"></i> Скан документа (.pdf):
-                                            </label>
-                                            {% if object.scan_file %}
-                                                <div class="file-box-preview">
-                                                    <div class="d-flex align-items-center gap-2">
-                                                        <img src="{% static 'Extension/pdf.png' %}" width="24" height="24" alt="PDF">
-                                                        <span class="small font-weight-semibold text-truncate" style="max-width: 200px;">Текущий скан PDF</span>
-                                                    </div>
-                                                    <a href="{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}" target="_blank" class="btn btn-xs btn-outline-danger">
-                                                        <i class="bx bx-file me-1"></i> Открыть
-                                                    </a>
-                                                </div>
-                                            {% endif %}
-                                            {{ form.scan_file }}
-                                            <div class="form-text small text-muted">Загрузите новый скан в формате PDF</div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </section>
+                            <div class="hrdoc-form-hint mb-0">Документ будет виден сотрудникам согласно уровню доступа</div>
                         </div>
                     </div>
-
-                    <!-- Панель кнопок строго в футере карточки -->
-                    <div class="card-footer bg-light px-4 py-3 border-top rounded-bottom">
-                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                            <div class="d-flex flex-wrap gap-2 align-items-center">
-                                <button type="submit"
-                                        class="btn btn-success btn-touch font-weight-semibold"
-                                        data-loading-text="Сохранение...">
-                                    <i class="bx bx-save text-4 me-2"></i> Сохранить
-                                </button>
-                                <a href="{% url 'hrdepartment_app:jobdescription' object.pk %}"
-                                   class="btn btn-outline-secondary btn-touch font-weight-semibold">
-                                    <i class="bx bx-x text-4 me-2"></i> Отмена
-                                </a>
-                                <a href="{% url 'hrdepartment_app:jobdescription_list' %}"
-                                   class="btn btn-outline-dark btn-touch font-weight-semibold">
-                                    <i class="bx bx-arrow-back text-4 me-2"></i> К списку
-                                </a>
+                    <div class="col-12 col-md-6">
+                        <div class="hrdoc-switch-card">
+                            <div class="form-check form-switch">
+                                {{ form.actuality }}
+                                <label class="form-check-label" for="{{ form.actuality.id_for_label }}">Актуальный документ</label>
                             </div>
-                            {% if user.is_superuser %}
-                                <div>
-                                    <a href="#" class="btn btn-outline-danger btn-touch font-weight-semibold">
-                                        <i class="bx bx-trash text-4 me-2"></i> Удалить
-                                    </a>
-                                </div>
-                            {% endif %}
+                            <div class="hrdoc-form-hint mb-0">Отмечает действующую редакцию документа</div>
                         </div>
                     </div>
                 </div>
-            </form>
+            </div>
+
+            {% include 'hrdepartment_app/includes/_hrdoc_file_fields.html' with has_doc_file=True %}
+
+            <div class="hrdoc-form-actions">
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bx bx-save me-1"></i>Сохранить изменения
+                    </button>
+                    <a href="{% url 'hrdepartment_app:jobdescription' object.pk %}" class="btn btn-outline-secondary px-4">
+                        <i class="bx bx-arrow-back me-1"></i>Отмена
+                    </a>
+                </div>
+            </div>
         </div>
-    </div>
-    <!-- end: page -->
+    </form>
+</div>
 {% endblock %}

@@ -941,6 +941,63 @@ class PurposeUpdateForm(forms.ModelForm):
         fields = "__all__"
 
 
+def _configure_hr_doc_form(form: forms.ModelForm) -> None:
+    """Единая настройка виджетов Bootstrap 5 + Select2 BS5 для 7 разделов документов HR.
+
+    Убирает конфликты legacy-виджетов (data-plugin-datepicker, data-plugin-ios-switch,
+    data-plugin-multiselect, theme='bootstrap') и приводит все поля к единому стандарту 2026 UI.
+    """
+    is_create = not getattr(getattr(form, "instance", None), "pk", None)
+
+    for name, field in form.fields.items():
+        if isinstance(field, forms.DateField):
+            field.widget = forms.DateInput(
+                format="%Y-%m-%d",
+                attrs={"type": "date", "class": "form-control"},
+            )
+            continue
+
+        if isinstance(field, forms.BooleanField):
+            field.widget = forms.CheckboxInput(
+                attrs={"class": "form-check-input", "role": "switch"},
+            )
+            continue
+
+        if isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
+            attrs = field.widget.attrs
+            attrs.pop("data-plugin-multiselect", None)
+            attrs["class"] = "form-select"
+            attrs["data-plugin-selectTwo"] = "true"
+            attrs["data-plugin-options"] = '{"theme": "bootstrap-5", "width": "100%"}'
+            continue
+
+        if isinstance(field, forms.FileField):
+            attrs = field.widget.attrs
+            attrs["class"] = "form-control"
+            if name == "doc_file":
+                attrs["accept"] = (
+                    ".doc,.docx,application/msword,"
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                )
+            elif name == "scan_file":
+                attrs["accept"] = ".pdf,application/pdf"
+            continue
+
+        attrs = field.widget.attrs
+        attrs.pop("data-plugin-datepicker", None)
+        attrs.pop("data-plugin-ios-switch", None)
+        attrs["class"] = "form-control"
+
+    if is_create:
+        user_pk = getattr(form, "user", None)
+        if "executor" in form.fields and user_pk:
+            form.fields["executor"].initial = user_pk
+            if hasattr(form.fields["executor"], "empty_label"):
+                form.fields["executor"].empty_label = None
+        if "actuality" in form.fields and form.fields["actuality"].initial is None:
+            form.fields["actuality"].initial = True
+
+
 class DocumentsJobDescriptionAddForm(forms.ModelForm):
     employee = forms.ModelMultipleChoiceField(queryset=DataBaseUser.objects.all())
     employee.widget.attrs.update(
@@ -988,6 +1045,10 @@ class DocumentsJobDescriptionAddForm(forms.ModelForm):
             "document_job",
         )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _configure_hr_doc_form(self)
+
 
 class DocumentsJobDescriptionUpdateForm(forms.ModelForm):
     employee = forms.ModelMultipleChoiceField(queryset=DataBaseUser.objects.all())
@@ -1021,6 +1082,7 @@ class DocumentsJobDescriptionUpdateForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for field in self.fields:
             make_custom_field(self.fields[field])
+        _configure_hr_doc_form(self)
 
 
 type_of_order = [("1", "Общая деятельность"), ("2", "Личный состав")]
@@ -1575,6 +1637,7 @@ class ProvisionsAddForm(forms.ModelForm):
         )
         for field in self.fields:
             make_custom_field(self.fields[field])
+        _configure_hr_doc_form(self)
 
 
 class ProvisionsUpdateForm(forms.ModelForm):
@@ -1651,6 +1714,7 @@ class ProvisionsUpdateForm(forms.ModelForm):
         )
         for field in self.fields:
             make_custom_field(self.fields[field])
+        _configure_hr_doc_form(self)
 
 
 class BriefingsAddForm(forms.ModelForm):
@@ -1730,6 +1794,7 @@ class BriefingsAddForm(forms.ModelForm):
         )
         for field in self.fields:
             make_custom_field(self.fields[field])
+        _configure_hr_doc_form(self)
 
 
 class BriefingsUpdateForm(forms.ModelForm):
@@ -1805,6 +1870,7 @@ class BriefingsUpdateForm(forms.ModelForm):
         )
         for field in self.fields:
             make_custom_field(self.fields[field])
+        _configure_hr_doc_form(self)
 
 
 class OperationalAddForm(forms.ModelForm):
@@ -1852,6 +1918,7 @@ class OperationalAddForm(forms.ModelForm):
         )
         for field in self.fields:
             make_custom_field(self.fields[field])
+        _configure_hr_doc_form(self)
 
 
 class OperationalUpdateForm(forms.ModelForm):
@@ -1894,6 +1961,7 @@ class OperationalUpdateForm(forms.ModelForm):
         )
         for field in self.fields:
             make_custom_field(self.fields[field])
+        _configure_hr_doc_form(self)
 
 
 class OrderDescriptionForm(forms.ModelForm):
@@ -1985,6 +2053,7 @@ class GuidanceDocumentsAddForm(forms.ModelForm):
         self.fields["applying_for_job"].widget.attrs.update(
             {"class": "todo-check", "data-plugin-ios-switch": True}
         )
+        _configure_hr_doc_form(self)
 
 
 class GuidanceDocumentsUpdateForm(forms.ModelForm):
@@ -2048,6 +2117,7 @@ class GuidanceDocumentsUpdateForm(forms.ModelForm):
         self.fields["applying_for_job"].widget.attrs.update(
             {"class": "todo-check", "data-plugin-ios-switch": True}
         )
+        _configure_hr_doc_form(self)
 
 
 class CreatingTeamAddForm(forms.ModelForm):
@@ -3138,6 +3208,7 @@ class LaborProtectionAddForm(forms.ModelForm):
         )
         for field in self.fields:
             make_custom_field(self.fields[field])
+        _configure_hr_doc_form(self)
 
 
 class LaborProtectionUpdateForm(forms.ModelForm):
@@ -3213,6 +3284,7 @@ class LaborProtectionUpdateForm(forms.ModelForm):
         )
         for field in self.fields:
             make_custom_field(self.fields[field])
+        _configure_hr_doc_form(self)
 
 
 class LaborProtectionInstructionsAddForm(forms.ModelForm):
@@ -3262,6 +3334,7 @@ class LaborProtectionInstructionsAddForm(forms.ModelForm):
         )
         for field in self.fields:
             make_custom_field(self.fields[field])
+        _configure_hr_doc_form(self)
 
 
 class LaborProtectionInstructionsUpdateForm(forms.ModelForm):
@@ -3306,6 +3379,7 @@ class LaborProtectionInstructionsUpdateForm(forms.ModelForm):
         )
         for field in self.fields:
             make_custom_field(self.fields[field])
+        _configure_hr_doc_form(self)
 
 
 class StudentAgreementForm(forms.ModelForm):

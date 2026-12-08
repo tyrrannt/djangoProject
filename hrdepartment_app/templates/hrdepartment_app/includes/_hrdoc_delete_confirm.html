@@ -1,0 +1,62 @@
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner hrdoc-hero-danger">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-error me-2"></i>{{ delete_title }}
+                    </h3>
+                    <div class="text-white-50">
+                        {{ delete_subtitle|default:"Подтвердите безвозвратное удаление документа из реестра" }}
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{{ cancel_url }}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i>Назад к документу
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="hrdoc-delete-wrap w-100">
+        <div class="portal-panel p-4 mb-4">
+            <div class="text-center mb-3">
+                <i class="bx bx-trash text-danger" style="font-size: 3rem;"></i>
+                <h4 class="fw-bold mt-2 mb-1">Вы действительно хотите удалить этот документ?</h4>
+                <p class="text-muted small mb-0">Проверьте данные документа перед подтверждением</p>
+            </div>
+
+            <div class="hrdoc-delete-summary mb-3">
+                <div class="fw-semibold mb-1">
+                    {{ object.document_name|default:object }}{% if object.document_number %} № {{ object.document_number }}{% endif %}
+                </div>
+                <div class="small text-muted d-flex flex-column gap-1">
+                    {% if object.document_date %}
+                        <span><i class="bx bx-calendar me-1"></i><strong>Дата документа:</strong> {{ object.document_date|date:"d.m.Y" }} г.</span>
+                    {% endif %}
+                    {% if object.storage_location_division %}
+                        <span><i class="bx bx-buildings me-1"></i><strong>Место хранения:</strong> {{ object.storage_location_division }}</span>
+                    {% elif object.document_division %}
+                        <span><i class="bx bx-buildings me-1"></i><strong>Подразделение:</strong> {{ object.document_division }}</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="alert alert-warning small mb-4">
+                <i class="bx bx-info-circle me-1"></i>
+                Это действие необратимо. Запись документа и связанные с ней файлы будут окончательно удалены из базы данных.
+            </div>
+
+            <form method="post" class="d-flex flex-wrap justify-content-center gap-2">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger px-4">
+                    <i class="bx bx-trash me-1"></i>Да, удалить
+                </button>
+                <a href="{{ cancel_url }}" class="btn btn-outline-secondary px-4">
+                    <i class="bx bx-x me-1"></i>Отмена
+                </a>
+            </form>
+        </div>
+    </div>
+</div>

@@ -1,531 +1,218 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
-{% load widget_tweaks %}
 
 {% block title %}
     {{ title }} // Отдел кадров
 {% endblock %}
 
 {% block custom_css %}
-    <style>
-        :root {
-            --touch-target-size: 42px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-            font-size: 0.875rem;
-            border-radius: 6px;
-            transition: all 0.2s ease;
-        }
-        .btn-touch:hover {
-            transform: translateY(-1px);
-        }
-        .action-buttons {
-            position: static !important;
-            width: 100% !important;
-            background: transparent !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            z-index: auto !important;
-        }
-        /* Гарантированная фиксация высоты и позиционирования для PDF.js viewer */
-        #outerContainer {
-            width: 100% !important;
-            height: 85vh !important;
-            min-height: 700px !important;
-            max-height: 1200px !important;
-            position: relative !important;
-            border-radius: 8px;
-            overflow: hidden;
-            border: 1px solid #cbd5e1;
-        }
-        @media (max-width: 768px) {
-            #outerContainer {
-                height: 65vh !important;
-                min-height: 500px !important;
-            }
-        }
-    </style>
-
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2/css/select2.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2-bootstrap-theme/select2-bootstrap.min.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/bootstrap-multiselect/css/bootstrap-multiselect.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/bootstrap-tagsinput/bootstrap-tagsinput.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/basic.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/dropzone.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/pdf/css/viewer.css' %}"/>
-    <link rel="resource" type="application/l10n" href="{% static 'admin_templates/pdf/pdfjs/web/locale/locale.properties' %}">
-{% endblock %}
-
-{% block custom_script %}
-    <script src="{% static 'admin_templates/vendor/bootstrap-tagsinput/bootstrap-tagsinput.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/select2/js/select2.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/bootstrapv5-multiselect/js/bootstrap-multiselect.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
-    <script src="{% static 'admin_templates/pdf/js/pdf.js' %}"></script>
-    <script src="{% static 'admin_templates/pdf/js/viewer.js' %}"></script>
-
-    <script>
-        $(document).ready(function () {
-            $('.acknowledgment-toggle, #acknowledgment-checkbox').change(function () {
-                var isChecked = $(this).is(':checked');
-                $('.acknowledgment-toggle, #acknowledgment-checkbox').prop('checked', isChecked);
-                var contentTypeId = $('#content-type-id').val();
-                var objectId = $(this).data('object-id');
-                var csrfToken = $('#acknowledgment-form input[name="csrfmiddlewaretoken"]').val();
-
-                var data = {
-                    'content_type_id': contentTypeId,
-                    'object_id': objectId,
-                    'csrfmiddlewaretoken': csrfToken
-                };
-
-                var url = $(this).is(':checked') ? '{% url "hrdepartment_app:acknowledge_document" %}' : '{% url "hrdepartment_app:unacknowledge_document" %}';
-
-                $.ajax({
-                    url: url,
-                    type: 'POST',
-                    data: data,
-                    success: function (response) {
-                        if (response.success) {
-                            showNotification(url);
-                        } else {
-                            alert('Error: ' + response.error);
-                        }
-                    },
-                    error: function () {
-                        alert('An error occurred while processing your request.');
-                    }
-                });
-            });
-
-            function showNotification(url) {
-                var stack_bar_top = {
-                    "dir1": "down",
-                    "dir2": "right",
-                    "push": "top",
-                    "spacing1": 0,
-                    "spacing2": 0
-                };
-
-                var notificationOptions = {
-                    addclass: 'stack-bar-top',
-                    stack: stack_bar_top,
-                    width: "100%"
-                };
-
-                if (url.includes('acknowledge')) {
-                    notificationOptions.title = 'Поздравляем!';
-                    notificationOptions.text = 'Вы успешно подтвердили документ.';
-                    notificationOptions.type = 'success';
-                }
-                if (url.includes('unacknowledge')) {
-                    notificationOptions.title = 'Внимание!';
-                    notificationOptions.text = 'Вы отменили подтверждение документа.';
-                    notificationOptions.type = 'alert';
-                }
-
-                new PNotify(notificationOptions);
-            }
-        });
-
-        function printPdfDocument(pdfUrl, btnEl) {
-            if (!pdfUrl) {
-                alert('Скан документа для печати не прикреплен.');
-                return;
-            }
-            var button = typeof btnEl === 'string' ? document.querySelector(btnEl) : btnEl;
-            var originalHtml = '';
-            if (button) {
-                originalHtml = button.innerHTML;
-                button.disabled = true;
-                button.innerHTML = '<i class="bx bx-loader-alt bx-spin me-2"></i> Подготовка к печати...';
-            }
-            function restoreButton() {
-                if (button) {
-                    button.disabled = false;
-                    button.innerHTML = originalHtml;
-                }
-            }
-            var isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-            if (isMobile) {
-                restoreButton();
-                var win = window.open(pdfUrl, '_blank');
-                if (!win) window.location.href = pdfUrl;
-                return;
-            }
-            fetch(pdfUrl, { cache: 'no-cache' })
-                .then(function (res) {
-                    if (!res.ok) throw new Error('Ошибка загрузки PDF');
-                    return res.blob();
-                })
-                .then(function (blob) {
-                    var blobUrl = URL.createObjectURL(blob);
-                    var old = document.getElementById('pdfPrintIframe');
-                    if (old) old.remove();
-                    var iframe = document.createElement('iframe');
-                    iframe.id = 'pdfPrintIframe';
-                    iframe.style.position = 'fixed';
-                    iframe.style.right = '0';
-                    iframe.style.bottom = '0';
-                    iframe.style.width = '1px';
-                    iframe.style.height = '1px';
-                    iframe.style.border = 'none';
-                    iframe.style.opacity = '0.01';
-                    iframe.style.pointerEvents = 'none';
-                    iframe.style.zIndex = '-9999';
-                    iframe.src = blobUrl;
-                    iframe.onload = function () {
-                        restoreButton();
-                        setTimeout(function () {
-                            try {
-                                iframe.contentWindow.focus();
-                                iframe.contentWindow.print();
-                                setTimeout(function () {
-                                    URL.revokeObjectURL(blobUrl);
-                                }, 120000);
-                            } catch (e) {
-                                fallbackPrint(pdfUrl);
-                            }
-                        }, 300);
-                    };
-                    iframe.onerror = function () {
-                        restoreButton();
-                        fallbackPrint(pdfUrl);
-                    };
-                    document.body.appendChild(iframe);
-                })
-                .catch(function () {
-                    restoreButton();
-                    fallbackPrint(pdfUrl);
-                });
-            function fallbackPrint(url) {
-                try {
-                    var w = window.open(url, '_blank');
-                    if (w) {
-                        w.focus();
-                        w.onload = function () {
-                            try {
-                                w.print();
-                            } catch (e) {}
-                        };
-                    } else {
-                        window.location.href = url;
-                    }
-                } catch (e) {
-                    window.location.href = url;
-                }
-            }
-        }
-
-        function printPDF() {
-            {% if object.scan_file %}
-                printPdfDocument('{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}', document.getElementById('btn-print-doc'));
-            {% endif %}
-        }
-
-        window.get_filename = function () {
-            {% if object.scan_file %}
-                return "{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}";
-            {% else %}
-                return "";
-            {% endif %}
-        };
-
-        function refreshPdfViewer() {
-            if (window.PDFViewerApplication) {
-                if (window.PDFViewerApplication.pdfViewer) {
-                    var pdfViewer = window.PDFViewerApplication.pdfViewer;
-                    var currentScale = pdfViewer.currentScaleValue;
-                    if (currentScale === 'auto' || currentScale === 'page-fit' || currentScale === 'page-width') {
-                        pdfViewer.currentScaleValue = currentScale;
-                    }
-                    pdfViewer.update();
-                }
-                if (window.PDFViewerApplication.eventBus) {
-                    try {
-                        window.PDFViewerApplication.eventBus.dispatch('resize', { source: window });
-                    } catch (e) {
-                        console.debug('PDF eventBus resize exception ignored:', e);
-                    }
-                }
-            }
-            window.dispatchEvent(new Event('resize'));
-        }
-
-        function ensurePdfLoaded() {
-            var pdfInput = document.getElementById('id_contract_number');
-            var pdfUrl = pdfInput ? pdfInput.value : '';
-            if (pdfUrl && window.PDFViewerApplication) {
-                if (!window.PDFViewerApplication.pdfDocument && !window.PDFViewerApplication.loading) {
-                    try {
-                        console.log('Explicitly opening PDF via PDFViewerApplication.open:', pdfUrl);
-                        window.PDFViewerApplication.open(pdfUrl);
-                    } catch (e) {
-                        console.debug('PDFViewerApplication.open retry error:', e);
-                    }
-                }
-            }
-        }
-
-        document.addEventListener('DOMContentLoaded', function () {
-            setTimeout(refreshPdfViewer, 100);
-            setTimeout(refreshPdfViewer, 300);
-            setTimeout(refreshPdfViewer, 600);
-            setTimeout(refreshPdfViewer, 1000);
-
-            setTimeout(ensurePdfLoaded, 250);
-            setTimeout(ensurePdfLoaded, 750);
-            setTimeout(ensurePdfLoaded, 1500);
-
-            var outerEl = document.getElementById('outerContainer');
-            var viewerEl = document.getElementById('viewerContainer');
-            if (window.ResizeObserver && outerEl) {
-                var resizeObserver = new ResizeObserver(function () {
-                    refreshPdfViewer();
-                });
-                resizeObserver.observe(outerEl);
-                if (viewerEl) {
-                    resizeObserver.observe(viewerEl);
-                }
-            }
-
-            if (window.jQuery) {
-                $(window).on('sidebar-left-toggle', function () {
-                    setTimeout(refreshPdfViewer, 50);
-                    setTimeout(refreshPdfViewer, 350);
-                });
-                $(document).on('click', '.sidebar-toggle, .sidebar-left-toggle, .toggle > label', function () {
-                    setTimeout(refreshPdfViewer, 50);
-                    setTimeout(refreshPdfViewer, 350);
-                    setTimeout(ensurePdfLoaded, 100);
-                });
-            }
-        });
-    </script>
+    {% if object.scan_file %}
+        <link rel="stylesheet" href="{% static 'admin_templates/pdf/css/viewer.css' %}"/>
+        <link rel="resource" type="application/l10n" href="{% static 'admin_templates/pdf/pdfjs/web/locale/locale.properties' %}">
+    {% endif %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
+<div class="container-fluid px-0 hrdoc-page">
     {% if object.scan_file %}
-        <input id="id_contract_number" value="{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}" hidden="hidden">
+        <input id="id_contract_number" value="{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}" type="hidden">
+    {% else %}
+        <input id="id_contract_number" value="" type="hidden">
     {% endif %}
 
-    <div class="row">
-        <div class="col-12 mb-4">
-            <div class="card card-modern shadow-sm border-0">
-                <div class="card-body p-4">
-                    <!-- Панель статуса и быстрого ознакомления в видимой части страницы -->
-                    <div class="d-flex flex-wrap justify-content-between align-items-center bg-light p-3 rounded border mb-4 gap-3">
-                        <div>
-                            <h4 class="font-weight-bold text-dark mb-1">
-                                <i class="bx bx-file text-primary me-2"></i>{{ object.document_name }} {% if object.document_number %}№ {{ object.document_number }}{% endif %}
-                                {% if object.document_date %}от {{ object.document_date }}{% endif %}
-                            </h4>
-                            <p class="text-muted small mb-0">Оперативный документ &bull; Лист ознакомления сотрудников</p>
-                        </div>
-                        <div class="d-flex align-items-center gap-3">
-                            <div class="d-flex align-items-center bg-white py-2 px-3 rounded border shadow-sm">
-                                <div class="form-check form-switch fs-5 d-flex align-items-center gap-2 m-0">
-                                    <input class="form-check-input acknowledgment-toggle" type="checkbox" role="switch"
-                                           id="acknowledgment-checkbox-top" data-object-id="{{ object.id }}"
-                                           {% if agree %}checked{% endif %}>
-                                    <label class="form-check-label fw-bold text-dark fs-6 user-select-none" for="acknowledgment-checkbox-top">
-                                        Я ознакомился с документом
-                                    </label>
-                                </div>
-                            </div>
-                            <form id="acknowledgment-form" method="post" style="display: none;">
-                                {% csrf_token %}
-                                <input type="hidden" id="content-type-id" value="{{ object|content_type_id }}">
-                            </form>
-                        </div>
+    <!-- Hero-шапка документа -->
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-file-find me-2"></i>{{ object.document_name|default:"Нормативный акт" }}{% if object.document_number %} № {{ object.document_number }}{% endif %}
+                    </h3>
+                    <div class="text-white-50">
+                        Нормативный акт / оперативные данные{% if object.document_date %} · от {{ object.document_date|date:"d.m.Y" }} г.{% endif %}{% if object.storage_location_division %} · {{ object.storage_location_division }}{% endif %}
                     </div>
-
-                    <div class="toggle toggle-primary" data-plugin-toggle data-plugin-options="{ 'isAccordion': true }">
-                        <!-- Секция: Просмотр PDF документа -->
-                        <section class="toggle active">
-                            <label><i class="bx bx-file me-1"></i> Просмотр PDF документа</label>
-                            <div class="toggle-content">
-                                {% if object.scan_file %}
-                                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                                        <div class="text-muted small">
-                                            <i class="bx bx-file-blank text-primary me-1"></i> Электронный образ документа (PDF)
-                                        </div>
-                                        <div class="d-flex gap-2">
-                                            <a href="{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}"
-                                               target="_blank" class="btn btn-sm btn-outline-danger btn-touch font-weight-semibold" title="Открыть в новой вкладке">
-                                                <i class="bx bx-link-external me-1"></i> Открыть в новой вкладке
-                                            </a>
-                                            <a href="{{ object.scan_file.url }}" download class="btn btn-sm btn-outline-secondary btn-touch font-weight-semibold" title="Скачать файл">
-                                                <i class="bx bx-download me-1"></i> Скачать PDF
-                                            </a>
-                                        </div>
-                                    </div>
-                                    {% include 'contracts_app/pdf-js.html' %}
-                                {% else %}
-                                    <div class="alert alert-info mb-0">
-                                        <i class="bx bx-info-circle me-1"></i> Скан документа не прикреплен.
-                                    </div>
-                                {% endif %}
-                            </div>
-                        </section>
-
-                        <!-- Секция: Основные реквизиты -->
-                        <section class="toggle">
-                            <label><i class="bx bx-list-check me-1"></i> Основные реквизиты</label>
-                            <div class="toggle-content">
-                                <div class="row g-3">
-                                    <div class="col-12">
-                                        <label class="form-label font-weight-semibold" for="id_document_name">Наименование документа</label>
-                                        <input type="text" class="form-control form-control-modern" disabled
-                                               name="document_name" value="{{ object.document_name }}" id="id_document_name"/>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label font-weight-semibold" for="id_document_date">Дата документа</label>
-                                        <input type="text" class="form-control form-control-modern"
-                                               name="document_date" value="{{ object.document_date }}" id="id_document_date" disabled/>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label font-weight-semibold" for="id_document_number">Номер документа</label>
-                                        <input type="text" class="form-control form-control-modern font-weight-bold" disabled
-                                               name="document_number" value="{{ object.document_number }}" id="id_document_number"/>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label font-weight-semibold" for="id_access">Уровень доступа</label>
-                                        <input type="text" class="form-control form-control-modern" disabled
-                                               name="access" value="{{ object.access }}" id="id_access"/>
-                                    </div>
-                                    <div class="col-12 col-md-6">
-                                        <label class="form-label font-weight-semibold" for="id_validity_period_start">Действителен с:</label>
-                                        <input type="text" class="form-control form-control-modern"
-                                               name="validity_period_start" id="id_validity_period_start" disabled
-                                               value="{{ object.validity_period_start|default:'' }}"/>
-                                    </div>
-                                    <div class="col-12 col-md-6">
-                                        <label class="form-label font-weight-semibold" for="id_validity_period_end">Действителен по:</label>
-                                        <input type="text" class="form-control form-control-modern"
-                                               name="validity_period_end" id="id_validity_period_end" disabled
-                                               value="{{ object.validity_period_end|default:'' }}"/>
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-
-                        <!-- Секция: Служебная информация -->
-                        <section class="toggle">
-                            <label><i class="bx bx-user-pin me-1"></i> Служебная информация</label>
-                            <div class="toggle-content">
-                                <div class="row g-3">
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label font-weight-semibold" for="id_storage_location_division">Место хранения оригинала</label>
-                                        <input type="text" class="form-control form-control-modern" disabled
-                                               name="storage_location_division" value="{{ object.storage_location_division|default:'' }}" id="id_storage_location_division"/>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label font-weight-semibold" for="id_document_order">Приказ об утверждении</label>
-                                        <input type="text" class="form-control form-control-modern" disabled
-                                               name="document_order" value="{{ object.document_order|default:'' }}" id="id_document_order"/>
-                                    </div>
-                                    <div class="col-12 col-md-4">
-                                        <label class="form-label font-weight-semibold" for="id_doc_file">Файл бланка</label>
-                                        <div>
-                                            {% if object.doc_file %}
-                                                <a href="{{ object.doc_file.url }}?v={{ object.document_updated_at.timestamp }}" target="_blank"
-                                                   class="btn btn-outline-primary btn-touch w-100">
-                                                    <i class="bx bx-download me-1"></i> Скачать бланк (.docx)
-                                                </a>
-                                            {% else %}
-                                                <span class="badge bg-light text-muted border p-2 w-100 text-center">Бланк отсутствует</span>
-                                            {% endif %}
-                                        </div>
-                                    </div>
-                                    <div class="col-12 mt-3">
-                                        <label class="form-label font-weight-semibold" for="id_description">Содержание / Аннотация</label>
-                                        <div class="p-3 bg-light rounded border">
-                                            {{ object.description|safe|default:"Нет описания" }}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-
-                        <!-- Секция: Лист ознакомления -->
-                        <section class="toggle">
-                            <label><i class="bx bx-check-double me-1"></i> Лист ознакомления сотрудников</label>
-                            <div class="toggle-content">
-                                <div class="table-responsive">
-                                    <table class="table table-bordered table-striped table-hover mb-0">
-                                        <thead class="table-light">
-                                            <tr>
-                                                <th style="width: 50px;">#</th>
-                                                <th>Сотрудник</th>
-                                                <th>Должность</th>
-                                                <th class="text-end" style="width: 180px;">Дата ознакомления</th>
-                                                <th class="text-end" style="width: 140px;">Статус</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for item in list_agree %}
-                                                <tr>
-                                                    <td>{{ forloop.counter }}</td>
-                                                    <td class="font-weight-semibold">{{ item.user.title }}</td>
-                                                    <td>{{ item.user.user_work_profile.job.get_title|default:"-" }}</td>
-                                                    <td class="text-end">{{ item.acknowledgment_date|date:"d.m.Y H:i" }}</td>
-                                                    <td class="text-end"><span class="badge bg-success">Ознакомлен</span></td>
-                                                </tr>
-                                            {% empty %}
-                                                <tr>
-                                                    <td colspan="5" class="text-center text-muted py-3">Нет записей об ознакомлении</td>
-                                                </tr>
-                                            {% endfor %}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </section>
-                    </div>
-                </div>
-
-                <!-- Панель действий строго в футере карточки -->
-                <div class="card-footer bg-light px-4 py-3 border-top rounded-bottom">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div class="d-flex flex-wrap gap-2 align-items-center">
-                            {% if perms.hrdepartment_app.change_operational or user.is_superuser %}
-                                <a href="{% url 'hrdepartment_app:operational_update' object.pk %}"
-                                   class="btn btn-primary btn-touch font-weight-semibold">
-                                    <i class="bx bx-edit text-4 me-2"></i> Изменить
-                                </a>
-                            {% endif %}
-                            {% if object.scan_file %}
-                                <button type="button" class="btn btn-outline-warning btn-touch font-weight-semibold" id="btn-print-doc"
-                                        onclick="printPdfDocument('{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}', this)">
-                                    <i class="bx bx-printer text-4 me-2"></i> Распечатать
-                                </button>
-                            {% endif %}
-                            <a href="{% url 'hrdepartment_app:operational_list' %}"
-                               class="btn btn-outline-secondary btn-touch font-weight-semibold">
-                                <i class="bx bx-arrow-back text-4 me-2"></i> К списку
+                    <div class="hrdoc-hero-badges">
+                        {% if object.actuality and not previous and not outdated %}
+                            <span class="hrdoc-hero-pill is-active"><i class="bx bx-check-circle"></i>Актуален</span>
+                        {% else %}
+                            <span class="hrdoc-hero-pill is-expired"><i class="bx bx-x-circle"></i>Не актуален</span>
+                        {% endif %}
+                        {% if object.allowed_placed %}
+                            <span class="hrdoc-hero-pill"><i class="bx bx-globe"></i>Опубликован</span>
+                        {% endif %}
+                        {% if object.applying_for_job %}
+                            <span class="hrdoc-hero-pill is-warning"><i class="bx bx-user-plus"></i>Обязательно при приёме</span>
+                        {% endif %}
+                        {% if object.parent_document %}
+                            <a href="{% url 'hrdepartment_app:operational' object.parent_document.pk %}" class="hrdoc-hero-pill is-warning" title="Перейти к предыдущей редакции">
+                                <i class="bx bx-history"></i>Предыдущая редакция
                             </a>
-                        </div>
-                        {% if user.is_superuser %}
-                            <div>
-                                <a href="{% url 'hrdepartment_app:operational_delete' object.pk %}"
-                                   class="btn btn-outline-danger btn-touch font-weight-semibold">
-                                    <i class="bx bx-trash text-4 me-2"></i> Удалить
-                                </a>
-                            </div>
                         {% endif %}
                     </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap align-items-center gap-2 justify-content-xl-end">
+                    <div class="hrdoc-ack-pill {% if agree %}is-acknowledged{% endif %}">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input acknowledgment-toggle" type="checkbox" role="switch"
+                                   id="acknowledgment-checkbox-top" data-object-id="{{ object.id }}"
+                                   {% if agree %}checked{% endif %}>
+                            <label class="form-check-label" for="acknowledgment-checkbox-top">Я ознакомился</label>
+                        </div>
+                    </div>
+                    {% if perms.hrdepartment_app.change_operational or user.is_superuser %}
+                        <a href="{% url 'hrdepartment_app:operational_update' object.pk %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                            <i class="bx bx-edit me-1"></i>Изменить
+                        </a>
+                    {% endif %}
+                    {% if object.scan_file %}
+                        <button type="button" id="btn-print-doc" onclick="printPDF(this)" class="btn portal-btn-glass btn-sm px-3 py-2">
+                            <i class="bx bx-printer me-1"></i>Печать
+                        </button>
+                    {% endif %}
+                    <a href="{% url 'hrdepartment_app:operational_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-list-ul me-1"></i>В реестр
+                    </a>
                 </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+
+    {% if previous %}
+        <div class="hrdoc-outdated-banner" role="alert">
+            <div class="hrdoc-outdated-banner__body">
+                <i class="bx bx-error-circle hrdoc-outdated-banner__icon"></i>
+                <div>
+                    <div class="fw-bold">Данная редакция документа устарела</div>
+                    <div class="small">В системе зарегистрирована более новая версия этого документа.</div>
+                </div>
+            </div>
+            <a href="{% url 'hrdepartment_app:operational' previous %}" class="btn btn-danger btn-sm fw-semibold">
+                <i class="bx bx-right-arrow-alt me-1"></i>Перейти к актуальной версии
+            </a>
+        </div>
+    {% elif outdated %}
+        <div class="hrdoc-outdated-banner" role="alert">
+            <div class="hrdoc-outdated-banner__body">
+                <i class="bx bx-time-five hrdoc-outdated-banner__icon"></i>
+                <div>
+                    <div class="fw-bold">Срок действия документа истёк</div>
+                    <div class="small">Дата окончания действия: {{ object.validity_period_end|date:"d.m.Y" }} г.</div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- KPI-полоса -->
+    <div class="hrdoc-kpi-grid">
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-hash"></i>Номер и дата</div>
+            <div class="hrdoc-kpi-value">{{ object.document_number|default:"Без номера" }}</div>
+            <div class="hrdoc-kpi-sub"><span>От {{ object.document_date|date:"d.m.Y"|default:"—" }}</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-calendar"></i>Срок действия</div>
+            <div class="hrdoc-kpi-value">{{ object.validity_period_start|date:"d.m.Y"|default:"—" }}</div>
+            <div class="hrdoc-kpi-sub"><span>По {{ object.validity_period_end|date:"d.m.Y"|default:"бессрочно" }}</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-buildings"></i>Место хранения оригинала</div>
+            <div class="hrdoc-kpi-value">{{ object.storage_location_division|default:"—" }}</div>
+            <div class="hrdoc-kpi-sub"><span>Подразделение</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-user-check"></i>Исполнитель и ознакомление</div>
+            <div class="hrdoc-kpi-value">{{ object.executor|default:"—" }}</div>
+            <div class="hrdoc-kpi-sub"><span>Ознакомились: {{ list_agree|length }}</span></div>
+        </div>
+    </div>
+
+    <!-- Вкладки документа -->
+    <div class="portal-panel hrdoc-tabs-panel mb-4">
+        <div class="hrdoc-tabs-header">
+            <ul class="nav nav-tabs hrdoc-nav-tabs" id="hrdocDetailTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="tab-pdf-btn" data-bs-toggle="tab" data-bs-target="#tab-pdf" type="button" role="tab" aria-controls="tab-pdf" aria-selected="true">
+                        <i class="bx bxs-file-pdf text-danger"></i>
+                        <span>Документ PDF</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tab-details-btn" data-bs-toggle="tab" data-bs-target="#tab-details" type="button" role="tab" aria-controls="tab-details" aria-selected="false">
+                        <i class="bx bx-info-circle"></i>
+                        <span>Реквизиты</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tab-ack-btn" data-bs-toggle="tab" data-bs-target="#tab-ack" type="button" role="tab" aria-controls="tab-ack" aria-selected="false">
+                        <i class="bx bx-check-double"></i>
+                        <span>Лист ознакомления</span>
+                        <span class="hrdoc-tab-count">{{ list_agree|length }}</span>
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <div class="tab-content hrdoc-tab-body" id="hrdocDetailTabsContent">
+            {% url 'hrdepartment_app:operational_update' object.pk as doc_update_url %}
+            {% if perms.hrdepartment_app.change_operational or user.is_superuser %}
+                {% include 'hrdepartment_app/includes/_hrdoc_pdf_tab.html' with can_edit=True update_url=doc_update_url %}
+            {% else %}
+                {% include 'hrdepartment_app/includes/_hrdoc_pdf_tab.html' with can_edit=False update_url=doc_update_url %}
+            {% endif %}
+
+            <!-- Вкладка 2: Реквизиты -->
+            <div class="tab-pane fade" id="tab-details" role="tabpanel" aria-labelledby="tab-details-btn">
+                <div class="hrdoc-kv-section">
+                    <div class="hrdoc-kv-title"><i class="bx bx-file text-primary"></i>Основные сведения</div>
+                    <div class="hrdoc-kv-grid">
+                        <div class="hrdoc-kv-item hrdoc-kv-item--full">
+                            <div class="hrdoc-kv-label">Наименование документа</div>
+                            <div class="hrdoc-kv-value">{{ object.document_name|default:"—" }}</div>
+                        </div>
+                        <div class="hrdoc-kv-item">
+                            <div class="hrdoc-kv-label">Номер документа</div>
+                            <div class="hrdoc-kv-value">{{ object.document_number|default:"—" }}</div>
+                        </div>
+                        <div class="hrdoc-kv-item">
+                            <div class="hrdoc-kv-label">Дата документа</div>
+                            <div class="hrdoc-kv-value">{{ object.document_date|date:"d.m.Y"|default:"—" }}</div>
+                        </div>
+                        <div class="hrdoc-kv-item">
+                            <div class="hrdoc-kv-label">Место хранения оригинала</div>
+                            <div class="hrdoc-kv-value">{{ object.storage_location_division|default:"—" }}</div>
+                        </div>
+                        <div class="hrdoc-kv-item">
+                            <div class="hrdoc-kv-label">Действителен с</div>
+                            <div class="hrdoc-kv-value">{{ object.validity_period_start|date:"d.m.Y"|default:"—" }}</div>
+                        </div>
+                        <div class="hrdoc-kv-item">
+                            <div class="hrdoc-kv-label">Действителен по</div>
+                            <div class="hrdoc-kv-value">{{ object.validity_period_end|date:"d.m.Y"|default:"бессрочно" }}</div>
+                        </div>
+                        <div class="hrdoc-kv-item">
+                            <div class="hrdoc-kv-label">Исполнитель</div>
+                            <div class="hrdoc-kv-value">{{ object.executor|default:"—" }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                {% if object.description %}
+                    <div class="hrdoc-kv-section">
+                        <div class="hrdoc-kv-title"><i class="bx bx-align-left text-primary"></i>Содержание / Аннотация</div>
+                        <div class="hrdoc-description-box">{{ object.description|safe }}</div>
+                    </div>
+                {% endif %}
+            </div>
+
+            {% include 'hrdepartment_app/includes/_hrdoc_ack_tab.html' %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block custom_script %}
+    {% include 'hrdepartment_app/includes/_hrdoc_detail_scripts.html' %}
 {% endblock %}

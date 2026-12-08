@@ -1,0 +1,65 @@
+{% load static %}
+{% load custom %}
+<!-- Секция 3: Файлы документа -->
+<div class="hrdoc-form-section">
+    <div class="hrdoc-form-section-title">
+        <i class="bx bx-paperclip text-primary"></i>3. Файлы документа
+    </div>
+    <div class="row g-3">
+        {% if has_doc_file %}
+            <div class="col-12 col-md-6">
+                <label class="hrdoc-field-label" for="id_doc_file">
+                    <i class="bx bxs-file-doc text-primary me-1"></i>Файл документа (.doc, .docx)
+                </label>
+                {% if object.pk and object.doc_file %}
+                    <div class="hrdoc-file-preview">
+                        <div class="hrdoc-file-preview__info">
+                            <i class="bx bxs-file-doc text-primary fs-5"></i>
+                            <span class="text-truncate">{{ object.doc_file|filename }}</span>
+                        </div>
+                        <a href="{{ object.doc_file.url }}?v={{ object.document_updated_at.timestamp }}"
+                           target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
+                            <i class="bx bx-download me-1"></i>Скачать
+                        </a>
+                    </div>
+                {% endif %}
+                <input type="file" name="doc_file" id="id_doc_file" class="form-control"
+                       accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+                <div class="hrdoc-form-hint">
+                    {% if object.pk and object.doc_file %}
+                        Выберите новый файл, чтобы заменить текущий бланк/исходник Word.
+                    {% else %}
+                        Исходный редактируемый документ в формате Word (.doc, .docx).
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="col-12 {% if has_doc_file %}col-md-6{% endif %}">
+            <label class="hrdoc-field-label" for="id_scan_file">
+                <i class="bx bxs-file-pdf text-danger me-1"></i>Скан документа (.pdf)
+            </label>
+            {% if object.pk and object.scan_file %}
+                <div class="hrdoc-file-preview">
+                    <div class="hrdoc-file-preview__info">
+                        <i class="bx bxs-file-pdf text-danger fs-5"></i>
+                        <span class="text-truncate">{{ object.scan_file|filename }}</span>
+                    </div>
+                    <a href="{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}"
+                       target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger">
+                        <i class="bx bx-link-external me-1"></i>Открыть
+                    </a>
+                </div>
+            {% endif %}
+            <input type="file" name="scan_file" id="id_scan_file" class="form-control"
+                   accept=".pdf,application/pdf">
+            <div class="hrdoc-form-hint">
+                {% if object.pk and object.scan_file %}
+                    Выберите новый PDF-файл, чтобы заменить текущий электронный образ.
+                {% else %}
+                    Электронный образ документа в формате PDF для встроенного просмотра и печати.
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>

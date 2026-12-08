@@ -1,0 +1,42 @@
+{% load static %}
+{% load custom %}
+<!-- Вкладка 1: Документ PDF (активная по умолчанию) -->
+<div class="tab-pane fade show active" id="tab-pdf" role="tabpanel" aria-labelledby="tab-pdf-btn">
+    {% if object.scan_file %}
+        <div class="hrdoc-pdf-toolbar">
+            <div class="hrdoc-pdf-filename">
+                <i class="bx bxs-file-pdf text-danger fs-5"></i>
+                <span>{{ object.scan_file|filename }}</span>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}"
+                   target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
+                    <i class="bx bx-link-external me-1"></i>Открыть
+                </a>
+                <a href="{{ object.scan_file.url }}" download class="btn btn-sm btn-outline-secondary">
+                    <i class="bx bx-download me-1"></i>Скачать PDF
+                </a>
+                <button type="button" onclick="printPDF(this)" class="btn btn-sm btn-outline-secondary">
+                    <i class="bx bx-printer me-1"></i>Печать
+                </button>
+            </div>
+        </div>
+        {% include 'contracts_app/pdf-js.html' %}
+    {% else %}
+        <div class="hrdoc-empty-state">
+            <i class="bx bx-file"></i>
+            <h5 class="mb-2">Электронный образ документа (PDF) не загружен</h5>
+            <p class="mb-3">Приложите PDF-скан в редактировании карточки или перейдите к реквизитам документа.</p>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                {% if can_edit and update_url %}
+                    <a href="{{ update_url }}" class="btn btn-primary btn-sm">
+                        <i class="bx bx-upload me-1"></i>Загрузить скан PDF
+                    </a>
+                {% endif %}
+                <button type="button" id="openDetailsTabBtn" class="btn btn-outline-secondary btn-sm">
+                    <i class="bx bx-info-circle me-1"></i>Открыть реквизиты
+                </button>
+            </div>
+        </div>
+    {% endif %}
+</div>
