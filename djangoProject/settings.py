@@ -215,6 +215,11 @@ USE_TZ = True
 #     pathlib.Path.joinpath(BASE_DIR, 'static'),
 # )
 
+import mimetypes
+
+mimetypes.add_type("text/javascript", ".mjs", True)
+mimetypes.add_type("application/wasm", ".wasm", True)
+
 STATIC_URL = "/static/"
 STATIC_ROOT = pathlib.Path.joinpath(BASE_DIR, "staticfiles")
 

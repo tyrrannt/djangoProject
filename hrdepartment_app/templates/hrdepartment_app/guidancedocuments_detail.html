@@ -8,17 +8,13 @@
 {% endblock %}
 
 {% block custom_css %}
-    {% if object.scan_file %}
-        <link rel="stylesheet" href="{% static 'admin_templates/pdf/css/viewer.css' %}"/>
-        <link rel="resource" type="application/l10n" href="{% static 'admin_templates/pdf/pdfjs/web/locale/locale.properties' %}">
-    {% endif %}
     <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 {% endblock %}
 
 {% block content %}
 <div class="container-fluid px-0 hrdoc-page">
     {% if object.scan_file %}
-        <input id="id_contract_number" value="{{ object.scan_file.url }}?v={{ object.document_updated_at.timestamp }}" type="hidden">
+        <input id="id_contract_number" value="{{ object.scan_file.url }}?v={{ object.document_updated_at|date:'U' }}" type="hidden">
     {% else %}
         <input id="id_contract_number" value="" type="hidden">
     {% endif %}

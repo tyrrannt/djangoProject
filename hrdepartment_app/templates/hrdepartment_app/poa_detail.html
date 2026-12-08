@@ -8,10 +8,6 @@
 {% endblock %}
 
 {% block custom_css %}
-    {% if poa.scan_file and poa.scan_file.name|lower|slice:"-4:" == ".pdf" %}
-        <link rel="stylesheet" href="{% static 'admin_templates/pdf/css/viewer.css' %}"/>
-        <link rel="resource" type="application/l10n" href="{% static 'admin_templates/pdf/pdfjs/web/locale/locale.properties' %}">
-    {% endif %}
     <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 {% endblock %}
 
@@ -183,7 +179,7 @@
                     </div>
 
                     {% if poa.scan_file.name|lower|slice:"-4:" == ".pdf" %}
-                        {% include 'contracts_app/pdf-js.html' %}
+                        {% include 'contracts_app/pdf-js.html' with pdf_url=poa.scan_file.url %}
                     {% else %}
                         <div class="hrdoc-scan-image-wrap">
                             <img src="{{ poa.scan_file.url }}" class="hrdoc-scan-image" alt="Скан доверенности № {{ poa.number }}">
@@ -360,9 +356,5 @@
     <div id="hrdocDetailConfig"
          data-pdf-url="{% if poa.scan_file and poa.scan_file.name|lower|slice:'-4:' == '.pdf' %}{{ poa.scan_file.url }}{% endif %}"
          hidden></div>
-    {% if poa.scan_file and poa.scan_file.name|lower|slice:"-4:" == ".pdf" %}
-        <script src="{% static 'admin_templates/pdf/js/pdf.js' %}"></script>
-        <script src="{% static 'admin_templates/pdf/js/viewer.js' %}"></script>
-    {% endif %}
     <script src="{% static_version 'customers_app/js/hr_documents_detail.js' %}"></script>
 {% endblock %}

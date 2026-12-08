@@ -8,17 +8,13 @@
 {% endblock %}
 
 {% block custom_css %}
-    {% if object.doc_file %}
-        <link rel="stylesheet" href="{% static 'admin_templates/pdf/css/viewer.css' %}"/>
-        <link rel="resource" type="application/l10n" href="{% static 'admin_templates/pdf/pdfjs/web/locale/locale.properties' %}">
-    {% endif %}
     <link rel="stylesheet" href="{% static_version 'customers_app/css/contracts.css' %}"/>
 {% endblock %}
 
 {% block content %}
 <div class="container-fluid px-0 contracts-page">
     {% if object.doc_file %}
-        <input id="id_contract_number" value="{{ object.doc_file.url }}?v={{ object.updated_at.timestamp }}" type="hidden">
+        <input id="id_contract_number" value="{{ object.doc_file.url }}?v={{ object.updated_at|date:'U' }}" type="hidden">
         <iframe id="pdfFrame" src="{{ object.doc_file.url }}" style="display:none;" title="Печать PDF"></iframe>
     {% else %}
         <input id="id_contract_number" value="" type="hidden">
@@ -209,7 +205,7 @@
                             </button>
                         </div>
                     </div>
-                    {% include 'contracts_app/pdf-js.html' %}
+                    {% include 'contracts_app/pdf-js.html' with pdf_url=object.doc_file.url %}
                 {% else %}
                     <div class="contracts-empty-state">
                         <i class="bx bx-file"></i>
@@ -527,20 +523,8 @@
 {% endblock %}
 
 {% block custom_script %}
-    {% if object.doc_file %}
-        <script src="{% static 'admin_templates/pdf/js/pdf.js' %}"></script>
-        <script src="{% static 'admin_templates/pdf/js/viewer.js' %}"></script>
-    {% endif %}
     <script>
         'use strict';
-
-        window.get_filename = function () {
-            {% if object.doc_file %}
-                return "{{ object.doc_file.url }}";
-            {% else %}
-                return "";
-            {% endif %}
-        };
 
         window.printPDF = function () {
             const iframe = document.getElementById('pdfFrame');
@@ -553,24 +537,14 @@
         };
 
         function refreshPdfViewer() {
-            if (window.PDFViewerApplication) {
-                if (window.PDFViewerApplication.pdfViewer) {
-                    const pdfViewer = window.PDFViewerApplication.pdfViewer;
-                    const currentScale = pdfViewer.currentScaleValue;
-                    if (currentScale === 'auto' || currentScale === 'page-fit' || currentScale === 'page-width') {
-                        pdfViewer.currentScaleValue = currentScale;
-                    }
-                    pdfViewer.update();
-                }
-                if (window.PDFViewerApplication.eventBus) {
-                    try {
-                        window.PDFViewerApplication.eventBus.dispatch('resize', { source: window });
-                    } catch (e) {
-                        console.debug('PDF eventBus resize exception ignored:', e);
-                    }
+            const frame = document.getElementById('portalPdfViewerFrame');
+            if (frame && frame.contentWindow) {
+                try {
+                    frame.contentWindow.dispatchEvent(new Event('resize'));
+                } catch (e) {
+                    console.debug('PDF iframe resize ignored:', e);
                 }
             }
-            window.dispatchEvent(new Event('resize'));
         }
 
         document.addEventListener('DOMContentLoaded', function () {
