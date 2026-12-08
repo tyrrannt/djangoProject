@@ -1,190 +1,99 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
-    Создание медицинского направления // Отдел кадров
+    Новое медицинское направление // Отдел кадров
 {% endblock %}
 
 {% block custom_css %}
-    <style>
-        :root {
-            --touch-target-size: 42px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-            font-size: 0.875rem;
-            border-radius: 6px;
-            transition: all 0.2s ease;
-        }
-        .btn-touch:hover {
-            transform: translateY(-1px);
-        }
-        .action-buttons {
-            position: static !important;
-            width: 100% !important;
-            background: transparent !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            z-index: auto !important;
-        }
-        .form-label {
-            font-weight: 600;
-            color: #1e293b;
-            font-size: 0.85rem;
-            margin-bottom: 0.25rem;
-        }
-    </style>
-
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2/css/select2.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2-bootstrap-theme/select2-bootstrap.min.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/bootstrap-multiselect/css/bootstrap-multiselect.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/bootstrap-tagsinput/bootstrap-tagsinput.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/basic.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/dropzone.css' %}"/>
-{% endblock %}
-
-{% block custom_script %}
-    <script src="{% static 'admin_templates/vendor/bootstrap-tagsinput/bootstrap-tagsinput.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/select2/js/select2.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/bootstrapv5-multiselect/js/bootstrap-multiselect.js' %}"></script>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <form class="ecommerce-form" action="#" method="post">
-                {% csrf_token %}
-
-                <div class="card card-modern shadow-sm border-0 mb-4">
-                    <header class="card-header bg-light py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div>
-                            <h4 class="card-title font-weight-bold text-dark mb-1">
-                                <i class="bx bx-plus-circle text-primary me-2"></i>Создание медицинского направления
-                            </h4>
-                            <p class="card-subtitle text-muted mb-0">Оформление направления сотрудника на медицинский осмотр</p>
-                        </div>
-                        <div>
-                            <a href="{% url 'hrdepartment_app:medical_list' %}" class="btn btn-outline-secondary btn-touch">
-                                <i class="bx bx-arrow-back me-1"></i> К списку
-                            </a>
-                        </div>
-                    </header>
-
-                    <div class="card-body p-4">
-                        {% if form.errors %}
-                            <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
-                                <div class="font-weight-bold mb-1"><i class="bx bx-error-circle me-1"></i> Пожалуйста, исправьте следующие ошибки:</div>
-                                <ul class="mb-0 ps-3">
-                                    {% for field, errors in form.errors.items %}
-                                        {% for error in errors %}
-                                            <li><strong>{{ field }}:</strong> {{ error }}</li>
-                                        {% endfor %}
-                                    {% endfor %}
-                                </ul>
-                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                            </div>
-                        {% endif %}
-
-                        <div class="row g-3">
-                            <div class="col-12 col-md-4">
-                                <label class="form-label" for="id_number">Номер направления <span class="text-danger">*</span></label>
-                                <input type="text" id="id_number" class="form-control form-control-modern font-weight-bold"
-                                       name="number" value="{{ object.number|default:form.number.value|default:'' }}" required placeholder="Номер направления"/>
-                                {% if form.number.errors %}
-                                    <div class="text-danger font-size-12 mt-1">{{ form.number.errors.0 }}</div>
-                                {% endif %}
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label class="form-label" for="id_view_inspection">Вид осмотра</label>
-                                <select class="form-control form-control-modern" name="view_inspection" id="id_view_inspection">
-                                    {% for key, value in all_view_inspection %}
-                                        <option value="{{ key }}" {% if object.view_inspection == key or form.view_inspection.value == key %}selected{% endif %}>{{ value }}</option>
-                                    {% endfor %}
-                                </select>
-                                {% if form.view_inspection.errors %}
-                                    <div class="text-danger font-size-12 mt-1">{{ form.view_inspection.errors.0 }}</div>
-                                {% endif %}
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label class="form-label" for="id_type_inspection">Тип осмотра</label>
-                                <select class="form-control form-control-modern" name="type_inspection" id="id_type_inspection">
-                                    {% for key, value in all_type_inspection %}
-                                        <option value="{{ key }}" {% if object.type_inspection == key or form.type_inspection.value == key %}selected{% endif %}>{{ value }}</option>
-                                    {% endfor %}
-                                </select>
-                                {% if form.type_inspection.errors %}
-                                    <div class="text-danger font-size-12 mt-1">{{ form.type_inspection.errors.0 }}</div>
-                                {% endif %}
-                            </div>
-
-                            <div class="col-12 col-md-4">
-                                <label class="form-label" for="id_working_status">Статус</label>
-                                <select class="form-control form-control-modern" name="working_status" id="id_working_status">
-                                    {% for key, value in all_status %}
-                                        <option value="{{ key }}" {% if object.working_status == key or form.working_status.value == key %}selected{% endif %}>{{ value }}</option>
-                                    {% endfor %}
-                                </select>
-                                {% if form.working_status.errors %}
-                                    <div class="text-danger font-size-12 mt-1">{{ form.working_status.errors.0 }}</div>
-                                {% endif %}
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label class="form-label" for="id_person">Сотрудник <span class="text-danger">*</span></label>
-                                <select class="form-control form-control-modern" name="person" id="id_person" data-plugin-selectTwo required>
-                                    <option value="">Выберите сотрудника</option>
-                                    {% for item in all_person.iterator %}
-                                        <option value="{{ item.pk }}" {% if object.person.pk == item.pk or form.person.value|stringformat:"s" == item.pk|stringformat:"s" %}selected{% endif %}>{{ item }}</option>
-                                    {% endfor %}
-                                </select>
-                                {% if form.person.errors %}
-                                    <div class="text-danger font-size-12 mt-1">{{ form.person.errors.0 }}</div>
-                                {% endif %}
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label class="form-label" for="id_organisation">Медицинская организация <span class="text-danger">*</span></label>
-                                <select class="form-control form-control-modern" name="organisation" data-plugin-selectTwo id="id_organisation" required>
-                                    <option value="">Выберите организацию</option>
-                                    {% for item in all_contragent.iterator %}
-                                        <option value="{{ item.pk }}" {% if object.organisation.pk == item.pk or form.organisation.value|stringformat:"s" == item.pk|stringformat:"s" %}selected{% endif %}>{{ item }}</option>
-                                    {% endfor %}
-                                </select>
-                                {% if form.organisation.errors %}
-                                    <div class="text-danger font-size-12 mt-1">{{ form.organisation.errors.0 }}</div>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Панель кнопок строго в футере карточки -->
-                    <div class="card-footer bg-light px-4 py-3 border-top rounded-bottom">
-                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                            <div class="d-flex flex-wrap gap-2 align-items-center">
-                                <button type="submit"
-                                        class="btn btn-success btn-touch font-weight-semibold"
-                                        data-loading-text="Сохранение...">
-                                    <i class="bx bx-save text-4 me-2"></i> Сохранить
-                                </button>
-                                <a href="{% url 'hrdepartment_app:medical_list' %}"
-                                   class="btn btn-outline-secondary btn-touch font-weight-semibold">
-                                    <i class="bx bx-x text-4 me-2"></i> Отмена
-                                </a>
-                                <a href="{% url 'hrdepartment_app:medical_list' %}"
-                                   class="btn btn-outline-dark btn-touch font-weight-semibold">
-                                    <i class="bx bx-arrow-back text-4 me-2"></i> К списку
-                                </a>
-                            </div>
-                        </div>
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-plus-medical me-2"></i>Новое медицинское направление
+                    </h3>
+                    <div class="text-white-50">
+                        Оформление направления сотрудника на медицинский осмотр или психиатрическое освидетельствование
                     </div>
                 </div>
-            </form>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <button type="submit" form="hrdocForm" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-save me-1"></i>Сохранить
+                    </button>
+                    <a href="{% url 'hrdepartment_app:medical_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i>Отмена
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
-    <!-- end: page -->
+
+    <form id="hrdocForm" method="post">
+        {% csrf_token %}
+        <div class="portal-panel p-3 p-md-4 mb-4">
+            {% include 'hrdepartment_app/includes/_hrdoc_form_errors.html' %}
+
+            <!-- Секция 1: Основные реквизиты направления -->
+            <div class="hrdoc-form-section">
+                <div class="hrdoc-form-section-title">
+                    <i class="bx bx-file text-primary"></i>1. Основные реквизиты направления
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-3">
+                        <label class="hrdoc-field-label" for="{{ form.number.id_for_label }}">Номер направления <span class="text-danger">*</span></label>
+                        {{ form.number }}
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="hrdoc-field-label" for="{{ form.working_status.id_for_label }}">Статус сотрудника</label>
+                        {{ form.working_status }}
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="hrdoc-field-label" for="{{ form.view_inspection.id_for_label }}">Вид осмотра</label>
+                        {{ form.view_inspection }}
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="hrdoc-field-label" for="{{ form.type_inspection.id_for_label }}">Тип осмотра</label>
+                        {{ form.type_inspection }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Секция 2: Сотрудник и медицинская организация -->
+            <div class="hrdoc-form-section">
+                <div class="hrdoc-form-section-title">
+                    <i class="bx bx-buildings text-primary"></i>2. Сотрудник и медицинская организация
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label class="hrdoc-field-label" for="{{ form.person.id_for_label }}">Сотрудник <span class="text-danger">*</span></label>
+                        {{ form.person }}
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="hrdoc-field-label" for="{{ form.organisation.id_for_label }}">Медицинская организация <span class="text-danger">*</span></label>
+                        {{ form.organisation }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="hrdoc-form-actions">
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bx bx-save me-1"></i>Создать направление
+                    </button>
+                    <a href="{% url 'hrdepartment_app:medical_list' %}" class="btn btn-outline-secondary px-4">
+                        <i class="bx bx-x me-1"></i>Отмена
+                    </a>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
 {% endblock %}

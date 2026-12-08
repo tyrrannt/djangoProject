@@ -62,11 +62,19 @@ class MedicalOrganisationAddForm(forms.ModelForm):
         model = MedicalOrganisation
         fields = ("ref_key", "description", "ogrn", "address", "email", "phone")
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _configure_hr_doc_form(self)
+
 
 class MedicalOrganisationUpdateForm(forms.ModelForm):
     class Meta:
         model = MedicalOrganisation
         fields = ("ref_key", "description", "ogrn", "address", "email", "phone")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _configure_hr_doc_form(self)
 
 
 class MedicalExaminationAddForm(forms.ModelForm):
@@ -89,24 +97,16 @@ class MedicalExaminationAddForm(forms.ModelForm):
         )
         widgets = {
             "number": forms.TextInput(
-                attrs={"class": "form-control form-control-modern font-weight-bold", "placeholder": "Номер направления"}
-            ),
-            "person": forms.Select(
-                attrs={"class": "form-control form-control-modern data-plugin-selectTwo", "data-plugin-selectTwo": True}
-            ),
-            "organisation": forms.Select(
-                attrs={"class": "form-control form-control-modern data-plugin-selectTwo", "data-plugin-selectTwo": True}
-            ),
-            "working_status": forms.Select(
-                attrs={"class": "form-control form-control-modern"}
-            ),
-            "view_inspection": forms.Select(
-                attrs={"class": "form-control form-control-modern"}
-            ),
-            "type_inspection": forms.Select(
-                attrs={"class": "form-control form-control-modern"}
+                attrs={"placeholder": "Номер направления"}
             ),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["person"].queryset = DataBaseUser.objects.filter(
+            type_users="staff_member"
+        )
+        _configure_hr_doc_form(self)
 
 
 class MedicalExaminationUpdateForm(forms.ModelForm):
@@ -121,12 +121,6 @@ class MedicalExaminationUpdateForm(forms.ModelForm):
         required=False,
         label="Вредные условия труда",
     )
-    harmful.widget.attrs.update(
-        {
-            "class": "form-control form-control-modern data-plugin-selectTwo",
-            "data-plugin-selectTwo": True,
-        }
-    )
 
     class Meta:
         model = Medical
@@ -139,18 +133,13 @@ class MedicalExaminationUpdateForm(forms.ModelForm):
         )
         widgets = {
             "number": forms.TextInput(
-                attrs={"class": "form-control form-control-modern font-weight-bold", "placeholder": "Номер направления"}
-            ),
-            "working_status": forms.Select(
-                attrs={"class": "form-control form-control-modern"}
-            ),
-            "view_inspection": forms.Select(
-                attrs={"class": "form-control form-control-modern"}
-            ),
-            "type_inspection": forms.Select(
-                attrs={"class": "form-control form-control-modern"}
+                attrs={"placeholder": "Номер направления"}
             ),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _configure_hr_doc_form(self)
 
 
 class OfficialMemoAddForm(forms.ModelForm):

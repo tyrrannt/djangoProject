@@ -1,211 +1,223 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
-    Редактирование мед. направления: {{ object.number }} // Отдел кадров
+    Направление № {{ object.number }} // Отдел кадров
 {% endblock %}
 
 {% block custom_css %}
-    <style>
-        :root {
-            --touch-target-size: 42px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-            font-size: 0.875rem;
-            border-radius: 6px;
-            transition: all 0.2s ease;
-        }
-        .btn-touch:hover {
-            transform: translateY(-1px);
-        }
-        .action-buttons {
-            position: static !important;
-            width: 100% !important;
-            background: transparent !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            z-index: auto !important;
-        }
-        .form-label {
-            font-weight: 600;
-            color: #1e293b;
-            font-size: 0.85rem;
-            margin-bottom: 0.25rem;
-        }
-    </style>
-
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2/css/select2.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2-bootstrap-theme/select2-bootstrap.min.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/bootstrap-multiselect/css/bootstrap-multiselect.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/bootstrap-tagsinput/bootstrap-tagsinput.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/basic.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/dropzone/dropzone.css' %}"/>
-{% endblock %}
-
-{% block custom_script %}
-    <script src="{% static 'admin_templates/vendor/bootstrap-tagsinput/bootstrap-tagsinput.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/select2/js/select2.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/bootstrapv5-multiselect/js/bootstrap-multiselect.js' %}"></script>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <form class="ecommerce-form" action="#" method="post">
-                {% csrf_token %}
-
-                <div class="card card-modern shadow-sm border-0 mb-4">
-                    <header class="card-header bg-light py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div>
-                            <h4 class="card-title font-weight-bold text-dark mb-1">
-                                <i class="bx bx-edit text-primary me-2"></i>Редактирование направления № {{ object.number }}
-                            </h4>
-                            <p class="card-subtitle text-muted mb-0">Сотрудник: <strong>{{ object.person }}</strong></p>
-                        </div>
-                        <div>
-                            <a href="{% url 'hrdepartment_app:medical_list' %}" class="btn btn-outline-secondary btn-touch">
-                                <i class="bx bx-arrow-back me-1"></i> К списку
-                            </a>
-                        </div>
-                    </header>
-
-                    <div class="card-body p-4">
-                        {% if form.errors %}
-                            <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
-                                <div class="font-weight-bold mb-1"><i class="bx bx-error-circle me-1"></i> Пожалуйста, исправьте следующие ошибки:</div>
-                                <ul class="mb-0 ps-3">
-                                    {% for field, errors in form.errors.items %}
-                                        {% for error in errors %}
-                                            <li><strong>{{ field }}:</strong> {{ error }}</li>
-                                        {% endfor %}
-                                    {% endfor %}
-                                </ul>
-                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                            </div>
-                        {% endif %}
-
-                        <div class="row g-3">
-                            <div class="col-12 col-md-4">
-                                <label class="form-label" for="id_number">Номер направления <span class="text-danger">*</span></label>
-                                <input type="text" id="id_number" class="form-control form-control-modern font-weight-bold"
-                                       name="number" value="{{ object.number }}" required/>
-                                {% if form.number.errors %}
-                                    <div class="text-danger font-size-12 mt-1">{{ form.number.errors.0 }}</div>
-                                {% endif %}
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label class="form-label" for="id_view_inspection">Вид осмотра</label>
-                                {{ form.view_inspection }}
-                                {% if form.view_inspection.errors %}
-                                    <div class="text-danger font-size-12 mt-1">{{ form.view_inspection.errors.0 }}</div>
-                                {% endif %}
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label class="form-label" for="id_type_inspection">Тип осмотра</label>
-                                {{ form.type_inspection }}
-                                {% if form.type_inspection.errors %}
-                                    <div class="text-danger font-size-12 mt-1">{{ form.type_inspection.errors.0 }}</div>
-                                {% endif %}
-                            </div>
-
-                            <div class="col-12 col-md-4">
-                                <label class="form-label" for="id_working_status">Статус</label>
-                                {{ form.working_status }}
-                                {% if form.working_status.errors %}
-                                    <div class="text-danger font-size-12 mt-1">{{ form.working_status.errors.0 }}</div>
-                                {% endif %}
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label class="form-label" for="id_person">Сотрудник</label>
-                                <div class="input-group">
-                                    <input type="text" id="id_person" class="form-control form-control-modern" disabled
-                                           name="person" value="{{ object.person }}"/>
-                                    {% if object.person %}
-                                        <a href="{% url 'customers_app:staff_update' object.person.pk %}" class="btn btn-outline-secondary" title="Профиль сотрудника">
-                                            <i class="bx bx-user text-4"></i>
-                                        </a>
-                                    {% endif %}
-                                </div>
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label class="form-label" for="id_organisation">Медицинская организация</label>
-                                <div class="input-group">
-                                    <input type="text" id="id_organisation" class="form-control form-control-modern" disabled
-                                           name="organisation" value="{{ object.organisation }}"/>
-                                    {% if object.organisation %}
-                                        <a href="{% url 'hrdepartment_app:medicalorg_update' object.organisation.pk %}" class="btn btn-outline-secondary" title="Карточка организации">
-                                            <i class="bx bx-building text-4"></i>
-                                        </a>
-                                    {% endif %}
-                                </div>
-                            </div>
-
-                            <div class="col-12">
-                                <label class="form-label" for="{{ form.harmful.id_for_label }}">Вредные условия труда</label>
-                                {{ form.harmful }}
-                                {% if form.harmful.errors %}
-                                    <div class="text-danger font-size-12 mt-1">{{ form.harmful.errors.0 }}</div>
-                                {% endif %}
-                            </div>
-
-                            {% if object.medical_direction or object.medical_direction2 %}
-                                <div class="col-12 mt-3 pt-3 border-top">
-                                    <label class="form-label d-block mb-2 font-weight-bold text-dark">Сформированные документы направления:</label>
-                                    <div class="d-flex flex-wrap gap-2">
-                                        {% if object.medical_direction %}
-                                            <a href="{{ object.medical_direction.url }}?v={{ object.updated_at.timestamp }}" target="_blank" class="btn btn-outline-primary btn-touch">
-                                                <i class="bx bx-file me-1"></i> Открыть документ ПМО (Медосмотр)
-                                            </a>
-                                        {% endif %}
-                                        {% if object.medical_direction2 %}
-                                            <a href="{{ object.medical_direction2.url }}?v={{ object.updated_at.timestamp }}" target="_blank" class="btn btn-outline-primary btn-touch">
-                                                <i class="bx bx-file me-1"></i> Открыть документ ПО (Психосвидетельствование)
-                                            </a>
-                                        {% endif %}
-                                    </div>
-                                </div>
-                            {% endif %}
-                        </div>
+<div class="container-fluid px-0 hrdoc-page">
+    <!-- Hero-шапка направления -->
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-plus-medical me-2"></i>Медицинское направление № {{ object.number }}
+                    </h3>
+                    <div class="text-white-50">
+                        {% if object.date_entry %}От {{ object.date_entry|date:"d.m.Y" }} г. · {% endif %}{{ object.person|default:"Сотрудник не указан" }}{% if object.organisation %} · {{ object.organisation }}{% endif %}
                     </div>
-
-                    <!-- Панель кнопок строго в футере карточки -->
-                    <div class="card-footer bg-light px-4 py-3 border-top rounded-bottom">
-                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                            <div class="d-flex flex-wrap gap-2 align-items-center">
-                                <button type="submit"
-                                        class="btn btn-success btn-touch font-weight-semibold"
-                                        data-loading-text="Сохранение...">
-                                    <i class="bx bx-save text-4 me-2"></i> Сохранить
-                                </button>
-                                <a href="{% url 'hrdepartment_app:medical_list' %}"
-                                   class="btn btn-outline-secondary btn-touch font-weight-semibold">
-                                    <i class="bx bx-x text-4 me-2"></i> Отмена
-                                </a>
-                                <a href="{% url 'hrdepartment_app:medical_list' %}"
-                                   class="btn btn-outline-dark btn-touch font-weight-semibold">
-                                    <i class="bx bx-arrow-back text-4 me-2"></i> К списку
-                                </a>
-                            </div>
-                            {% if user.is_superuser %}
-                                <div>
-                                    <a href="#" class="btn btn-outline-danger btn-touch font-weight-semibold">
-                                        <i class="bx bx-trash text-4 me-2"></i> Удалить
-                                    </a>
-                                </div>
-                            {% endif %}
-                        </div>
+                    <div class="hrdoc-hero-badges">
+                        {% if object.working_status %}
+                            <span class="hrdoc-hero-pill {% if object.working_status == '2' %}is-warning{% else %}is-active{% endif %}">
+                                <i class="bx {% if object.working_status == '2' %}bx-user-plus{% else %}bx-user-check{% endif %}"></i>{{ object.get_working_status_display }}
+                            </span>
+                        {% endif %}
+                        {% if object.view_inspection %}
+                            <span class="hrdoc-hero-pill {% if object.view_inspection == '2' %}is-info{% else %}is-active{% endif %}">
+                                <i class="bx {% if object.view_inspection == '2' %}bx-brain{% else %}bx-plus-medical{% endif %}"></i>{{ object.get_view_inspection_display }}
+                            </span>
+                        {% endif %}
+                        {% if object.type_inspection %}
+                            <span class="hrdoc-hero-pill">
+                                <i class="bx bx-category"></i>{{ object.get_type_inspection_display }}
+                            </span>
+                        {% endif %}
                     </div>
                 </div>
-            </form>
+                <div class="col-12 col-xl-auto d-flex flex-wrap align-items-center gap-2 justify-content-xl-end">
+                    <button type="submit" form="hrdocForm" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-save me-1"></i>Сохранить
+                    </button>
+                    {% if object.medical_direction %}
+                        <a href="{{ object.medical_direction.url }}?v={{ object.updated_at|date:'U' }}" target="_blank" rel="noopener noreferrer" class="btn portal-btn-glass btn-sm px-3 py-2">
+                            <i class="bx bxs-file-doc me-1"></i>Бланк ПМО
+                        </a>
+                    {% endif %}
+                    {% if object.medical_direction2 %}
+                        <a href="{{ object.medical_direction2.url }}?v={{ object.updated_at|date:'U' }}" target="_blank" rel="noopener noreferrer" class="btn portal-btn-glass btn-sm px-3 py-2">
+                            <i class="bx bxs-file-doc me-1"></i>Бланк ПО
+                        </a>
+                    {% endif %}
+                    <a href="{% url 'hrdepartment_app:medical_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-list-ul me-1"></i>В реестр
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
-    <!-- end: page -->
+
+    <!-- KPI-полоса -->
+    <div class="hrdoc-kpi-grid">
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-hash"></i>Номер и дата</div>
+            <div class="hrdoc-kpi-value font-monospace">{{ object.number }}</div>
+            <div class="hrdoc-kpi-sub">
+                <span>{% if object.date_entry %}От {{ object.date_entry|date:"d.m.Y" }} г.{% else %}Дата не указана{% endif %}</span>
+            </div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-user"></i>Сотрудник</div>
+            <div class="hrdoc-kpi-value">{{ object.person|default:"—" }}</div>
+            <div class="hrdoc-kpi-sub">
+                {% if object.person %}
+                    <a href="{% url 'customers_app:staff' object.person.pk %}" class="text-decoration-none">
+                        <i class="bx bx-link-external me-1"></i>Открыть профиль сотрудника
+                    </a>
+                {% else %}
+                    <span>Не назначен</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-buildings"></i>Медорганизация</div>
+            <div class="hrdoc-kpi-value">{{ object.organisation|default:"—" }}</div>
+            <div class="hrdoc-kpi-sub">
+                {% if object.organisation %}
+                    <a href="{% url 'hrdepartment_app:medicalorg_update' object.organisation.pk %}" class="text-decoration-none">
+                        <i class="bx bx-link-external me-1"></i>Карточка организации
+                    </a>
+                {% else %}
+                    <span>Не указана</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-file"></i>Бланки ПМО / ПО</div>
+            <div class="hrdoc-kpi-value">
+                {% if object.medical_direction and object.medical_direction2 %}
+                    ПМО + ПО
+                {% elif object.medical_direction %}
+                    Бланк ПМО
+                {% elif object.medical_direction2 %}
+                    Бланк ПО
+                {% else %}
+                    Не сформированы
+                {% endif %}
+            </div>
+            <div class="hrdoc-kpi-sub">
+                {% if object.medical_direction or object.medical_direction2 %}
+                    <span>Обновлено {{ object.updated_at|date:"d.m.Y H:i" }}</span>
+                {% else %}
+                    <span>Формируются при сохранении</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <form id="hrdocForm" method="post">
+        {% csrf_token %}
+        <div class="portal-panel p-3 p-md-4 mb-4">
+            {% include 'hrdepartment_app/includes/_hrdoc_form_errors.html' %}
+
+            <!-- Секция 1: Параметры направления -->
+            <div class="hrdoc-form-section">
+                <div class="hrdoc-form-section-title">
+                    <i class="bx bx-sliders text-primary"></i>1. Параметры направления
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-3">
+                        <label class="hrdoc-field-label" for="{{ form.number.id_for_label }}">Номер направления <span class="text-danger">*</span></label>
+                        {{ form.number }}
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="hrdoc-field-label" for="{{ form.working_status.id_for_label }}">Статус сотрудника</label>
+                        {{ form.working_status }}
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="hrdoc-field-label" for="{{ form.view_inspection.id_for_label }}">Вид осмотра</label>
+                        {{ form.view_inspection }}
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="hrdoc-field-label" for="{{ form.type_inspection.id_for_label }}">Тип осмотра</label>
+                        {{ form.type_inspection }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Секция 2: Вредные производственные факторы -->
+            <div class="hrdoc-form-section">
+                <div class="hrdoc-form-section-title">
+                    <i class="bx bx-shield-quarter text-primary"></i>2. Вредные производственные факторы
+                </div>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="hrdoc-field-label" for="{{ form.harmful.id_for_label }}">Вредные условия труда (Приказ № 29н)</label>
+                        {{ form.harmful }}
+                        <div class="hrdoc-form-hint">После сохранения формы бланки ПМО и ПО автоматически перегенерируются с учётом выбранных факторов</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Секция 3: Сформированные бланки -->
+            <div class="hrdoc-form-section">
+                <div class="hrdoc-form-section-title">
+                    <i class="bx bxs-file-doc text-primary"></i>3. Сформированные бланки ПМО и ПО
+                </div>
+                {% if object.medical_direction or object.medical_direction2 %}
+                    <div class="row g-3">
+                        {% if object.medical_direction %}
+                            <div class="col-12 col-md-6">
+                                <div class="hrdoc-file-preview mb-0">
+                                    <div class="hrdoc-file-preview__info">
+                                        <i class="bx bxs-file-doc text-primary fs-5"></i>
+                                        <span class="text-truncate">Направление ПМО (Медосмотр) · {{ object.medical_direction|filename }}</span>
+                                    </div>
+                                    <a href="{{ object.medical_direction.url }}?v={{ object.updated_at|date:'U' }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary text-nowrap">
+                                        <i class="bx bx-download me-1"></i>Скачать
+                                    </a>
+                                </div>
+                            </div>
+                        {% endif %}
+                        {% if object.medical_direction2 %}
+                            <div class="col-12 col-md-6">
+                                <div class="hrdoc-file-preview mb-0">
+                                    <div class="hrdoc-file-preview__info">
+                                        <i class="bx bxs-file-doc text-info fs-5"></i>
+                                        <span class="text-truncate">Направление ПО (Психосвидетельствование) · {{ object.medical_direction2|filename }}</span>
+                                    </div>
+                                    <a href="{{ object.medical_direction2.url }}?v={{ object.updated_at|date:'U' }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-info text-nowrap">
+                                        <i class="bx bx-download me-1"></i>Скачать
+                                    </a>
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                {% else %}
+                    <div class="hrdoc-form-hint">
+                        Бланки ещё не сформированы. Нажмите «Сохранить изменения», чтобы сгенерировать документы направления (.docx).
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="hrdoc-form-actions">
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bx bx-save me-1"></i>Сохранить изменения
+                    </button>
+                    <a href="{% url 'hrdepartment_app:medical_list' %}" class="btn btn-outline-secondary px-4">
+                        <i class="bx bx-arrow-back me-1"></i>К списку
+                    </a>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
 {% endblock %}
