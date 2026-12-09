@@ -26,11 +26,13 @@
                         Создание опросов, голосование сотрудников и аналитика итогов в реальном времени
                     </div>
                 </div>
-                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
-                    <a href="{% url 'surveys_app:survey_create' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
-                        <i class="bx bx-plus me-1"></i>Создать опрос
-                    </a>
-                </div>
+                {% if can_create_survey %}
+                    <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                        <a href="{% url 'surveys_app:survey_create' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                            <i class="bx bx-plus me-1"></i>Создать опрос
+                        </a>
+                    </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -165,10 +167,14 @@
             <div class="text-center py-5 text-muted">
                 <i class="bx bx-poll fs-1 mb-2 d-block"></i>
                 <div class="fw-semibold mb-1">Опросов по выбранному фильтру пока нет</div>
-                <div class="small mb-3">Создайте новый опрос или переключите фильтр статуса выше.</div>
-                <a href="{% url 'surveys_app:survey_create' %}" class="btn btn-primary btn-sm px-3">
-                    <i class="bx bx-plus me-1"></i>Создать первый опрос
-                </a>
+                {% if can_create_survey %}
+                    <div class="small mb-3">Создайте новый опрос или переключите фильтр статуса выше.</div>
+                    <a href="{% url 'surveys_app:survey_create' %}" class="btn btn-primary btn-sm px-3">
+                        <i class="bx bx-plus me-1"></i>Создать первый опрос
+                    </a>
+                {% else %}
+                    <div class="small mb-0">Переключите фильтр статуса выше или дождитесь приглашения на новый опрос.</div>
+                {% endif %}
             </div>
         {% endif %}
     </div>

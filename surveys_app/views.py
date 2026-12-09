@@ -25,6 +25,20 @@ from surveys_app.services.excel_service import generate_survey_report_excel
 from surveys_app.services.notification_service import send_survey_invitations
 
 
+SURVEY_INITIATORS_GROUP = "Инициаторы опроса"
+
+
+def can_create_survey(user) -> bool:
+    """Проверяет право создания опросов: суперпользователь, группа «Инициаторы опроса» или право add_survey."""
+    if not user or not user.is_authenticated:
+        return False
+    return (
+        user.is_superuser
+        or user.has_perm("surveys_app.add_survey")
+        or user.groups.filter(name=SURVEY_INITIATORS_GROUP).exists()
+    )
+
+
 def _parse_and_validate_questions(raw_json: str) -> Tuple[List[Dict], List[str]]:
     """Парсит и валидирует JSON конструктора вопросов."""
     errors: List[str] = []
@@ -256,6 +270,7 @@ def survey_list(request):
             "survey_cards": visible_cards,
             "kpi": kpi,
             "status_filter": status_filter,
+            "can_create_survey": can_create_survey(user),
         },
     )
 
@@ -263,6 +278,11 @@ def survey_list(request):
 @login_required
 def survey_create(request):
     """Создание нового опроса с интерактивным конструктором вопросов."""
+    if not can_create_survey(request.user):
+        raise PermissionDenied(
+            "Создание опросов доступно только участникам группы «Инициаторы опроса» "
+            "или пользователям с правом добавления опросов."
+        )
     default_questions = [
         {
             "id": None,
