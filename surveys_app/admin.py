@@ -30,7 +30,7 @@ class SurveyAdmin(ModelAdmin):
         "is_anonymous",
         "is_published",
     )
-    list_filter = ("is_published", "is_anonymous", "all_employees", "auto_notify")
+    list_filter = ("is_published", "is_anonymous", "all_employees", "auto_notify", "allow_result_adjustment")
     search_fields = ("title", "initiator__last_name", "initiator__first_name")
     filter_horizontal = ("responsibles", "audience_divisions", "audience_users")
     inlines = [SurveyQuestionInline]

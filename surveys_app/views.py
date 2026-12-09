@@ -18,6 +18,7 @@ from surveys_app.models import (
     SurveyChoice,
     SurveyParticipation,
     SurveyQuestion,
+    SurveyResultAdjustment,
     SurveySubmission,
 )
 from surveys_app.services.analytics_service import build_survey_results
@@ -228,6 +229,9 @@ def survey_list(request):
 
         total_aud = s.get_audience_queryset().count()
         part_cnt = s.participations.count()
+        if s.allow_result_adjustment and s.adjusted_participated_count is not None:
+            part_cnt = s.adjusted_participated_count
+            total_aud = max(total_aud, part_cnt)
         turnout = round((part_cnt / total_aud) * 100, 1) if total_aud > 0 else 0.0
 
         card = {
@@ -410,6 +414,7 @@ def survey_detail(request, pk: int):
     is_in_audience = survey.is_in_audience(request.user)
     can_vote = survey.can_vote(request.user)
     can_view_results = survey.can_view_results(request.user)
+    can_adjust_results = survey.can_adjust_results(request.user)
     participation = SurveyParticipation.objects.filter(
         survey=survey, user=request.user
     ).first()
@@ -440,7 +445,11 @@ def survey_detail(request, pk: int):
                 }
 
     results = (
-        build_survey_results(survey, include_participants_detail=is_manager)
+        build_survey_results(
+            survey,
+            include_participants_detail=is_manager,
+            include_raw_counts=can_adjust_results,
+        )
         if can_view_results
         else None
     )
@@ -491,6 +500,7 @@ def survey_detail(request, pk: int):
             "can_vote": can_vote,
             "can_submit_now": can_submit_now,
             "can_view_results": can_view_results,
+            "can_adjust_results": can_adjust_results,
             "participation": participation,
             "total_audience": total_audience,
             "participated_count": participated_count,
@@ -635,6 +645,81 @@ def survey_results_json(request, pk: int):
         survey, include_participants_detail=survey.is_manager(request.user)
     )
     return JsonResponse(data)
+
+
+@login_required
+@require_POST
+def survey_adjust_results(request, pk: int):
+    """Опциональная ручная корректировка итогов опроса (только инициатор или суперпользователь)."""
+    survey = get_object_or_404(
+        Survey.objects.prefetch_related("questions__choices"), pk=pk
+    )
+    if not survey.can_adjust_results(request.user):
+        raise PermissionDenied(
+            "Корректировка итогов отключена для этого опроса или доступна только его инициатору."
+        )
+
+    action = (request.POST.get("action") or "save").strip()
+    if action == "reset":
+        with transaction.atomic():
+            SurveyResultAdjustment.objects.filter(survey=survey).delete()
+            survey.adjusted_participated_count = None
+            survey.save(update_fields=["adjusted_participated_count"])
+        messages.success(
+            request, "Корректировки сброшены. Восстановлены фактические итоги опроса."
+        )
+        return redirect(f"{survey.get_absolute_url()}?tab=results")
+
+    with transaction.atomic():
+        raw_part = (request.POST.get("adjusted_participated_count") or "").strip()
+        if raw_part == "":
+            survey.adjusted_participated_count = None
+        else:
+            try:
+                survey.adjusted_participated_count = max(0, int(raw_part))
+            except ValueError:
+                pass
+        survey.save(update_fields=["adjusted_participated_count"])
+
+        for q in survey.questions.all():
+            if q.question_type == SurveyQuestion.TYPE_TEXT:
+                continue
+            for ch in q.choices.all():
+                raw_val = (request.POST.get(f"adj_choice_{ch.id}") or "").strip()
+                if raw_val == "":
+                    SurveyResultAdjustment.objects.filter(
+                        survey=survey, question=q, choice=ch, is_other=False
+                    ).delete()
+                else:
+                    try:
+                        val = max(0, int(raw_val))
+                    except ValueError:
+                        continue
+                    SurveyResultAdjustment.objects.update_or_create(
+                        question=q,
+                        choice=ch,
+                        is_other=False,
+                        defaults={"survey": survey, "adjusted_count": val},
+                    )
+            if q.allow_other:
+                raw_other = (request.POST.get(f"adj_other_{q.id}") or "").strip()
+                if raw_other == "":
+                    SurveyResultAdjustment.objects.filter(
+                        survey=survey, question=q, is_other=True
+                    ).delete()
+                else:
+                    try:
+                        val = max(0, int(raw_other))
+                    except ValueError:
+                        continue
+                    SurveyResultAdjustment.objects.update_or_create(
+                        question=q,
+                        is_other=True,
+                        defaults={"survey": survey, "choice": None, "adjusted_count": val},
+                    )
+
+    messages.success(request, "Итоговые показатели опроса обновлены.")
+    return redirect(f"{survey.get_absolute_url()}?tab=results")
 
 
 @login_required

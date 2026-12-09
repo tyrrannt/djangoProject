@@ -185,6 +185,13 @@
                     </div>
                     <div class="survey-switch-card">
                         <div class="form-check form-switch mb-0">
+                            {{ form.allow_result_adjustment }}
+                            <label class="form-check-label" for="{{ form.allow_result_adjustment.id_for_label }}">Разрешить корректировку итогов</label>
+                        </div>
+                        <div class="hrdoc-form-hint mb-0">Только инициатор опроса и администратор смогут корректировать итоговые значения на вкладке результатов</div>
+                    </div>
+                    <div class="survey-switch-card">
+                        <div class="form-check form-switch mb-0">
                             {{ form.is_published }}
                             <label class="form-check-label" for="{{ form.is_published.id_for_label }}">Опубликовать опрос</label>
                         </div>

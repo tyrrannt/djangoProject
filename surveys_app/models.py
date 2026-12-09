@@ -81,6 +81,16 @@ class Survey(models.Model):
         "Отправлять приглашения при начале опроса",
         default=True,
     )
+    allow_result_adjustment = models.BooleanField(
+        "Разрешить корректировку итогов",
+        default=False,
+        help_text="Позволяет инициатору опроса вручную корректировать итоговые показатели на вкладке результатов.",
+    )
+    adjusted_participated_count = models.PositiveIntegerField(
+        "Скорректированное число участников",
+        null=True,
+        blank=True,
+    )
     is_published = models.BooleanField("Опубликован", default=True)
 
     invitations_sent_at = models.DateTimeField(
@@ -171,6 +181,11 @@ class Survey(models.Model):
             and self.show_results_to_participants
             and self.is_in_audience(user)
         )
+
+    def can_adjust_results(self, user) -> bool:
+        if not user or not user.is_authenticated or not self.allow_result_adjustment:
+            return False
+        return user.is_superuser or user.pk == self.initiator_id
 
     def make_anonymous_token(self, user) -> str:
         """Генерирует необратимый HMAC-токен для переголосования в анонимном опросе."""
@@ -369,3 +384,53 @@ class SurveyNotificationLog(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_notification_type_display()} -> {self.email} ({self.survey})"
+
+
+class SurveyResultAdjustment(models.Model):
+    """Опциональная ручная корректировка итоговых показателей по вариантам ответа (инициатор / администратор)."""
+
+    survey = models.ForeignKey(
+        Survey,
+        verbose_name="Опрос",
+        on_delete=models.CASCADE,
+        related_name="result_adjustments",
+    )
+    question = models.ForeignKey(
+        SurveyQuestion,
+        verbose_name="Вопрос",
+        on_delete=models.CASCADE,
+        related_name="result_adjustments",
+    )
+    choice = models.ForeignKey(
+        SurveyChoice,
+        verbose_name="Вариант ответа",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="result_adjustments",
+    )
+    is_other = models.BooleanField("Для поля «Свой вариант»", default=False)
+    adjusted_count = models.PositiveIntegerField(
+        "Скорректированное количество голосов", default=0
+    )
+    updated_at = models.DateTimeField("Обновлено", auto_now=True)
+
+    class Meta:
+        verbose_name = "Корректировка итогов"
+        verbose_name_plural = "Корректировки итогов"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["question", "choice"],
+                condition=Q(is_other=False),
+                name="uniq_survey_adj_question_choice",
+            ),
+            models.UniqueConstraint(
+                fields=["question"],
+                condition=Q(is_other=True),
+                name="uniq_survey_adj_question_other",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        target = "Свой вариант" if self.is_other else str(self.choice)
+        return f"Корректировка #{self.survey_id} / {target}: {self.adjusted_count}"

@@ -45,6 +45,7 @@ class SurveyForm(forms.ModelForm):
             "allow_revote",
             "show_results_to_participants",
             "auto_notify",
+            "allow_result_adjustment",
             "is_published",
         )
         widgets = {
