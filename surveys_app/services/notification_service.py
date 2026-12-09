@@ -1,6 +1,8 @@
 """Сервис корпоративных HTML-уведомлений и напоминаний по опросам."""
 
+import html
 import logging
+import re
 from typing import Dict
 
 from django.conf import settings
@@ -21,13 +23,32 @@ def _get_portal_base_url(base_url: str = "") -> str:
     return getattr(settings, "PORTAL_BASE_URL", "https://corp.barkol.ru").rstrip("/")
 
 
+def _format_description_for_email(raw_html: str) -> str:
+    """Подготавливает HTML-описание из CKEditor 5 для корректного отображения абзацев в почтовых клиентах."""
+    content = (raw_html or "").strip()
+    if not content:
+        return ""
+    content = re.sub(
+        r"<(script|style)\b[^>]*>.*?</\1>", "", content, flags=re.IGNORECASE | re.DOTALL
+    )
+    content = re.sub(
+        r"<p(\s[^>]*)?>",
+        lambda m: (
+            m.group(0)
+            if m.group(1) and "style=" in m.group(1).lower()
+            else f'<p{m.group(1) or ""} style="margin: 0 0 10px 0;">'
+        ),
+        content,
+        flags=re.IGNORECASE,
+    )
+    return content
+
+
 def build_survey_email_html(
     survey: Survey, user, survey_url: str, is_reminder: bool = False
 ) -> str:
     """Рендерит красивое корпоративное HTML-письмо с приглашением на опрос."""
-    description_plain = strip_tags(survey.description or "").strip()
-    if len(description_plain) > 360:
-        description_plain = description_plain[:357].rstrip() + "..."
+    description_html = _format_description_for_email(survey.description)
 
     full_name = (
         f"{getattr(user, 'first_name', '')} {getattr(user, 'surname', '')}".strip()
@@ -38,7 +59,7 @@ def build_survey_email_html(
         "recipient_name": full_name,
         "survey_url": survey_url,
         "is_reminder": is_reminder,
-        "description_excerpt": description_plain,
+        "description_html": description_html,
         "starts_at_local": timezone.localtime(survey.starts_at).strftime("%d.%m.%Y %H:%M"),
         "ends_at_local": timezone.localtime(survey.ends_at).strftime("%d.%m.%Y %H:%M"),
         "questions_count": survey.questions.count(),
@@ -109,9 +130,15 @@ def send_survey_invitations(
         html_content = build_survey_email_html(
             survey, user, survey_url=survey_url, is_reminder=only_pending
         )
-        plain_message = strip_tags(
-            html_content.replace("<br>", "\n").replace("</p>", "\n")
+        plain_raw = re.sub(
+            r"<br\s*/?>|</p>|</div>|</li>|</h[1-6]>",
+            "\n",
+            html_content,
+            flags=re.IGNORECASE,
         )
+        plain_message = re.sub(
+            r"\n{3,}", "\n\n", html.unescape(strip_tags(plain_raw))
+        ).strip()
 
         try:
             send_mail(

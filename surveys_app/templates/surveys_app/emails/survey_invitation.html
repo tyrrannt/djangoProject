@@ -37,9 +37,9 @@
                     <div style="font-size: 17px; font-weight: 700; color: #0d2a54; margin-bottom: 6px;">
                         {{ survey.title }}
                     </div>
-                    {% if description_excerpt %}
-                        <div style="font-size: 13px; line-height: 1.5; color: #475569;">
-                            {{ description_excerpt }}
+                    {% if description_html %}
+                        <div style="font-size: 13px; line-height: 1.55; color: #475569; margin-top: 8px;">
+                            {{ description_html|safe }}
                         </div>
                     {% endif %}
                 </div>
