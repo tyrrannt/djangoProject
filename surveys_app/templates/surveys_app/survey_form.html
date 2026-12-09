@@ -1,0 +1,234 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+{% load static_version %}
+{% load custom %}
+
+{% block title %}
+    {% if object %}Редактирование опроса: {{ object.title }}{% else %}Новый опрос{% endif %} // Опросы
+{% endblock %}
+
+{% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+    <link rel="stylesheet" href="{% static_version 'surveys_app/css/surveys.css' %}"/>
+    {{ form.media.css }}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx {% if object %}bx-edit{% else %}bx-poll{% endif %} me-2"></i>{% if object %}Редактирование опроса{% else %}Конструктор нового опроса{% endif %}
+                    </h3>
+                    <div class="text-white-50">
+                        {% if object %}
+                            {{ object.title }} · Настройка параметров, аудитории и вопросов
+                        {% else %}
+                            Задайте сроки, аудиторию, условия прохождения и соберите вопросы с вариантами ответов
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <button type="submit" form="surveyBuilderForm" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-save me-1"></i>Сохранить
+                    </button>
+                    {% if object %}
+                        <a href="{% url 'surveys_app:survey_detail' object.pk %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                            <i class="bx bx-arrow-back me-1"></i>К опросу
+                        </a>
+                    {% else %}
+                        <a href="{% url 'surveys_app:survey_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                            <i class="bx bx-arrow-back me-1"></i>Отмена
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if has_submissions %}
+        <div class="alert alert-warning mb-3" role="alert">
+            <i class="bx bx-info-circle me-1"></i>
+            По этому опросу уже есть ответы сотрудников. Удаление существующих вопросов или вариантов ответа приведёт к удалению связанных голосов; редактирование текста сохраняет статистику.
+        </div>
+    {% endif %}
+
+    <form id="surveyBuilderForm" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="questions_json" id="id_questions_json" value="{{ questions_json_initial }}">
+
+        <div class="portal-panel p-3 p-md-4 mb-4">
+            {% include 'hrdepartment_app/includes/_hrdoc_form_errors.html' %}
+
+            {% if questions_errors %}
+                <div class="alert alert-danger mb-4" role="alert">
+                    <div class="fw-bold mb-1"><i class="bx bx-error-circle me-1"></i>Ошибки в вопросах опроса:</div>
+                    <ul class="mb-0 ps-3">
+                        {% for err in questions_errors %}
+                            <li>{{ err }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+
+            <!-- Секция 1: Основные сведения -->
+            <div class="hrdoc-form-section">
+                <div class="hrdoc-form-section-title">
+                    <i class="bx bx-file text-primary"></i>1. Основные сведения
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-3">
+                        <label class="hrdoc-field-label" for="{{ form.created_date.id_for_label }}">Дата опроса <span class="text-danger">*</span></label>
+                        {{ form.created_date }}
+                    </div>
+                    <div class="col-12 col-md-9">
+                        <label class="hrdoc-field-label" for="{{ form.title.id_for_label }}">Заголовок опроса <span class="text-danger">*</span></label>
+                        {{ form.title }}
+                    </div>
+                    <div class="col-12">
+                        <label class="hrdoc-field-label" for="{{ form.description.id_for_label }}">Текст опроса (вступительное описание)</label>
+                        {{ form.description }}
+                    </div>
+                    <div class="col-12 col-md-5">
+                        <label class="hrdoc-field-label" for="{{ form.initiator.id_for_label }}">Инициатор <span class="text-danger">*</span></label>
+                        {{ form.initiator }}
+                    </div>
+                    <div class="col-12 col-md-7">
+                        <label class="hrdoc-field-label" for="{{ form.responsibles.id_for_label }}">Ответственные лица</label>
+                        {{ form.responsibles }}
+                        <div class="hrdoc-form-hint">Видят опрос до начала, отслеживают результаты в реальном времени и могут управлять рассылкой</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Секция 2: Аудитория и сроки проведения -->
+            <div class="hrdoc-form-section">
+                <div class="hrdoc-form-section-title">
+                    <i class="bx bx-group text-primary"></i>2. Аудитория и сроки проведения
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label class="hrdoc-field-label" for="{{ form.starts_at.id_for_label }}">Дата и время начала <span class="text-danger">*</span></label>
+                        {{ form.starts_at }}
+                        <div class="hrdoc-form-hint">До этого времени опрос виден только инициатору и ответственным</div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="hrdoc-field-label" for="{{ form.ends_at.id_for_label }}">Дата и время окончания <span class="text-danger">*</span></label>
+                        {{ form.ends_at }}
+                        <div class="hrdoc-form-hint">После окончания голосование закрывается и формируются общие итоги</div>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="survey-switch-card">
+                            <div class="form-check form-switch mb-0">
+                                {{ form.all_employees }}
+                                <label class="form-check-label" for="{{ form.all_employees.id_for_label }}">
+                                    Для всех активных сотрудников компании
+                                </label>
+                            </div>
+                            <div class="hrdoc-form-hint mb-0">Если выключено, опрос будет виден ТОЛЬКО выбранным ниже подразделениям и сотрудникам</div>
+                        </div>
+                    </div>
+
+                    <div id="surveyAudienceSpecificWrap" class="col-12">
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label class="hrdoc-field-label" for="{{ form.audience_divisions.id_for_label }}">Подразделения аудитории</label>
+                                {{ form.audience_divisions }}
+                                <div class="hrdoc-form-hint">Все активные сотрудники указанных подразделений попадут в аудиторию</div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="hrdoc-field-label" for="{{ form.audience_users.id_for_label }}">Конкретные сотрудники аудитории</label>
+                                {{ form.audience_users }}
+                                <div class="hrdoc-form-hint">Можно комбинировать с выбором подразделений</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Секция 3: Условия прохождения и уведомления -->
+            <div class="hrdoc-form-section">
+                <div class="hrdoc-form-section-title">
+                    <i class="bx bx-sliders text-primary"></i>3. Условия прохождения и уведомления
+                </div>
+                <div class="survey-switch-grid">
+                    <div class="survey-switch-card">
+                        <div class="form-check form-switch mb-0">
+                            {{ form.is_anonymous }}
+                            <label class="form-check-label" for="{{ form.is_anonymous.id_for_label }}">Анонимный опрос</label>
+                        </div>
+                        <div class="hrdoc-form-hint mb-0">Ответы не привязываются к ФИО; фиксируется только факт явки</div>
+                    </div>
+                    <div class="survey-switch-card">
+                        <div class="form-check form-switch mb-0">
+                            {{ form.allow_revote }}
+                            <label class="form-check-label" for="{{ form.allow_revote.id_for_label }}">Разрешить изменение ответа</label>
+                        </div>
+                        <div class="hrdoc-form-hint mb-0">Участник сможет скорректировать ответы до окончания опроса</div>
+                    </div>
+                    <div class="survey-switch-card">
+                        <div class="form-check form-switch mb-0">
+                            {{ form.show_results_to_participants }}
+                            <label class="form-check-label" for="{{ form.show_results_to_participants.id_for_label }}">Показывать итоги участникам</label>
+                        </div>
+                        <div class="hrdoc-form-hint mb-0">После окончания опроса откроется вкладка с графиками для всех участников</div>
+                    </div>
+                    <div class="survey-switch-card">
+                        <div class="form-check form-switch mb-0">
+                            {{ form.auto_notify }}
+                            <label class="form-check-label" for="{{ form.auto_notify.id_for_label }}">Письмо-приглашение при старте</label>
+                        </div>
+                        <div class="hrdoc-form-hint mb-0">Автоматически отправить красивое HTML-письмо каждому сотруднику из аудитории</div>
+                    </div>
+                    <div class="survey-switch-card">
+                        <div class="form-check form-switch mb-0">
+                            {{ form.is_published }}
+                            <label class="form-check-label" for="{{ form.is_published.id_for_label }}">Опубликовать опрос</label>
+                        </div>
+                        <div class="hrdoc-form-hint mb-0">Снимите галочку, чтобы сохранить как черновик без запуска</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Секция 4: Конструктор вопросов -->
+            <div class="hrdoc-form-section">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div class="hrdoc-form-section-title mb-0">
+                        <i class="bx bx-list-check text-primary"></i>4. Вопросы опроса
+                    </div>
+                    <button type="button" id="btnAddQuestion" class="btn btn-sm btn-primary">
+                        <i class="bx bx-plus me-1"></i>Добавить вопрос
+                    </button>
+                </div>
+
+                <div id="surveyQuestionsContainer" class="survey-builder-list"></div>
+            </div>
+
+            <div class="hrdoc-form-actions">
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bx bx-save me-1"></i>{% if object %}Сохранить изменения{% else %}Создать опрос{% endif %}
+                    </button>
+                    {% if object %}
+                        <a href="{% url 'surveys_app:survey_detail' object.pk %}" class="btn btn-outline-secondary px-4">
+                            <i class="bx bx-x me-1"></i>Отмена
+                        </a>
+                    {% else %}
+                        <a href="{% url 'surveys_app:survey_list' %}" class="btn btn-outline-secondary px-4">
+                            <i class="bx bx-x me-1"></i>Отмена
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block custom_script %}
+    {{ form.media.js }}
+    <script src="{% static_version 'surveys_app/js/survey_builder.js' %}"></script>
+{% endblock %}

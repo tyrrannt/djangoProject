@@ -101,6 +101,10 @@ app.conf.beat_schedule = {
         'task': 'flight_planning.tasks.sync_all_aviation_weather_task',
         'schedule': crontab(minute='*/30'),
     },
+    'surveys_dispatch_scheduled_invitations': {
+        'task': 'surveys_app.tasks.dispatch_scheduled_survey_invitations_task',
+        'schedule': crontab(minute='*/5'),
+    },
 
 
     # 'sync_finance_directories': {

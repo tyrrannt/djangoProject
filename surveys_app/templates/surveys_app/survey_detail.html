@@ -1,0 +1,562 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+{% load static_version %}
+{% load custom %}
+
+{% block title %}
+    {{ survey.title }} // Опросы
+{% endblock %}
+
+{% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+    <link rel="stylesheet" href="{% static_version 'surveys_app/css/surveys.css' %}"/>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <!-- Hero-шапка опроса -->
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-poll me-2"></i>{{ survey.title }}
+                    </h3>
+                    <div class="text-white-50">
+                        Дата: {{ survey.created_date|date:"d.m.Y" }} · Инициатор: {{ survey.initiator }} · Период: {{ survey.starts_at|date:"d.m.Y H:i" }} — {{ survey.ends_at|date:"d.m.Y H:i" }}
+                    </div>
+                    <div class="hrdoc-hero-badges">
+                        {% if survey.status == 'active' %}
+                            <span class="hrdoc-hero-pill is-active"><i class="bx bx-play-circle"></i>{{ survey.status_label }}</span>
+                        {% elif survey.status == 'scheduled' %}
+                            <span class="hrdoc-hero-pill is-info"><i class="bx bx-calendar-event"></i>{{ survey.status_label }}</span>
+                        {% elif survey.status == 'draft' %}
+                            <span class="hrdoc-hero-pill is-warning"><i class="bx bx-edit-alt"></i>{{ survey.status_label }}</span>
+                        {% else %}
+                            <span class="hrdoc-hero-pill is-expired"><i class="bx bx-check-double"></i>{{ survey.status_label }}</span>
+                        {% endif %}
+
+                        {% if survey.is_anonymous %}
+                            <span class="hrdoc-hero-pill is-info"><i class="bx bx-shield-quarter"></i>Анонимный опрос</span>
+                        {% else %}
+                            <span class="hrdoc-hero-pill"><i class="bx bx-user-voice"></i>Открытый опрос</span>
+                        {% endif %}
+
+                        {% if survey.allow_revote %}
+                            <span class="hrdoc-hero-pill"><i class="bx bx-revision"></i>Можно изменить ответ</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="col-12 col-xl-auto d-flex flex-wrap align-items-center gap-2 justify-content-xl-end">
+                    {% if is_manager %}
+                        <a href="{% url 'surveys_app:survey_edit' survey.pk %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                            <i class="bx bx-edit me-1"></i>Редактировать
+                        </a>
+                    {% endif %}
+                    {% if can_view_results %}
+                        <a href="{% url 'surveys_app:survey_export_excel' survey.pk %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                            <i class="bx bxs-file-export me-1"></i>Excel (.xlsx)
+                        </a>
+                    {% endif %}
+                    <a href="{% url 'surveys_app:survey_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-list-ul me-1"></i>К списку опросов
+                    </a>
+                    {% if can_delete %}
+                        <form method="post" action="{% url 'surveys_app:survey_delete' survey.pk %}" class="m-0" onsubmit="return confirm('Удалить опрос «{{ survey.title|escapejs }}» и все его ответы?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn hrdoc-btn-glass-danger btn-sm px-3 py-2">
+                                <i class="bx bx-trash me-1"></i>Удалить
+                            </button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI-полоса -->
+    <div class="hrdoc-kpi-grid">
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-calendar"></i>Сроки проведения</div>
+            <div class="hrdoc-kpi-value font-monospace">{{ survey.starts_at|date:"d.m.Y" }}</div>
+            <div class="hrdoc-kpi-sub"><span>До {{ survey.ends_at|date:"d.m.Y H:i" }}</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-group"></i>Участие / Явка</div>
+            <div class="hrdoc-kpi-value">{{ participated_count }} / {{ total_audience }}</div>
+            <div class="hrdoc-kpi-sub"><span>Явка: {{ turnout_percent }}%</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-help-circle"></i>Вопросов в опросе</div>
+            <div class="hrdoc-kpi-value">{{ questions_list|length }}</div>
+            <div class="hrdoc-kpi-sub">
+                <span>{% if survey.all_employees %}Все сотрудники{% else %}Выбранная аудитория{% endif %}</span>
+            </div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-user-check"></i>Ваш статус</div>
+            <div class="hrdoc-kpi-value">
+                {% if participation %}
+                    Пройден
+                {% elif can_vote %}
+                    Ожидает ответа
+                {% elif is_manager %}
+                    Ответственный
+                {% else %}
+                    Завершён
+                {% endif %}
+            </div>
+            <div class="hrdoc-kpi-sub">
+                {% if participation %}
+                    <span>{{ participation.updated_at|date:"d.m.Y H:i" }}</span>
+                {% else %}
+                    <span>{{ survey.status_label }}</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Вкладки карточки -->
+    <div class="portal-panel hrdoc-tabs-panel mb-4">
+        <div class="hrdoc-tabs-header">
+            <ul class="nav nav-tabs hrdoc-nav-tabs" id="surveyDetailTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {% if active_tab == 'survey' %}active{% endif %}" id="tab-survey-btn" data-bs-toggle="tab" data-bs-target="#tab-survey" type="button" role="tab" aria-controls="tab-survey" aria-selected="{% if active_tab == 'survey' %}true{% else %}false{% endif %}">
+                        <i class="bx bx-edit-alt text-primary"></i>
+                        <span>{% if can_submit_now %}Прохождение опроса{% else %}Вопросы опроса{% endif %}</span>
+                    </button>
+                </li>
+                {% if can_view_results %}
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link {% if active_tab == 'results' %}active{% endif %}" id="tab-results-btn" data-bs-toggle="tab" data-bs-target="#tab-results" type="button" role="tab" aria-controls="tab-results" aria-selected="{% if active_tab == 'results' %}true{% else %}false{% endif %}">
+                            <i class="bx bx-pie-chart-alt-2 text-success"></i>
+                            <span>Результаты и аналитика</span>
+                        </button>
+                    </li>
+                {% endif %}
+                {% if is_manager %}
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link {% if active_tab == 'participants' %}active{% endif %}" id="tab-participants-btn" data-bs-toggle="tab" data-bs-target="#tab-participants" type="button" role="tab" aria-controls="tab-participants" aria-selected="{% if active_tab == 'participants' %}true{% else %}false{% endif %}">
+                            <i class="bx bx-envelope text-info"></i>
+                            <span>Участники и рассылка</span>
+                        </button>
+                    </li>
+                {% endif %}
+            </ul>
+        </div>
+
+        <div class="tab-content hrdoc-tab-body" id="surveyDetailTabsContent">
+            <!-- Вкладка 1: Прохождение / просмотр опроса -->
+            <div class="tab-pane fade {% if active_tab == 'survey' %}show active{% endif %}" id="tab-survey" role="tabpanel" aria-labelledby="tab-survey-btn">
+                {% if survey.description %}
+                    <div class="survey-description-box">
+                        {{ survey.description|safe }}
+                    </div>
+                {% endif %}
+
+                {% if survey.status == 'draft' or survey.status == 'scheduled' %}
+                    <div class="alert alert-info mb-3" role="alert">
+                        <i class="bx bx-calendar-event me-1"></i>
+                        {% if survey.status == 'draft' %}
+                            Опрос находится в статусе «Черновик» и виден только инициатору и ответственным лицам.
+                        {% else %}
+                            Опрос запланирован на <strong>{{ survey.starts_at|date:"d.m.Y H:i" }}</strong>. До этого времени он виден только инициатору и ответственным.
+                        {% endif %}
+                    </div>
+                {% elif survey.status == 'completed' %}
+                    <div class="alert alert-secondary mb-3" role="alert">
+                        <i class="bx bx-check-double me-1"></i>
+                        Опрос завершён {{ survey.ends_at|date:"d.m.Y H:i" }}. Приём ответов закрыт.
+                    </div>
+                {% elif participation and not survey.allow_revote %}
+                    <div class="alert alert-success mb-3" role="alert">
+                        <i class="bx bx-check-circle me-1"></i>
+                        <strong>Спасибо! Ваш голос учтён</strong> ({{ participation.submitted_at|date:"d.m.Y H:i" }}). Повторное голосование в этом опросе отключено.
+                    </div>
+                {% elif participation and survey.allow_revote %}
+                    <div class="alert alert-info mb-3" role="alert">
+                        <i class="bx bx-revision me-1"></i>
+                        Вы уже ответили на этот опрос ({{ participation.updated_at|date:"d.m.Y H:i" }}), но можете изменить ответы до {{ survey.ends_at|date:"d.m.Y H:i" }}.
+                    </div>
+                {% elif not is_in_audience and is_manager %}
+                    <div class="alert alert-info mb-3" role="alert">
+                        <i class="bx bx-show me-1"></i>
+                        Вы просматриваете опрос в режиме ответственного / инициатора (вы не включены в аудиторию голосующих).
+                    </div>
+                {% endif %}
+
+                <form method="post" action="{% url 'surveys_app:survey_vote' survey.pk %}">
+                    {% csrf_token %}
+
+                    {% for q_item in questions_list %}
+                        {% with q=q_item.obj %}
+                        <div class="survey-vote-card">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                                <div class="survey-vote-card__title">
+                                    {{ forloop.counter }}. {{ q.text }}
+                                    {% if q.is_required %}<span class="text-danger">*</span>{% endif %}
+                                </div>
+                                <span class="hrdoc-status-badge is-info">{{ q.get_question_type_display }}</span>
+                            </div>
+
+                            {% if q.question_type == 'text' %}
+                                <textarea
+                                    name="q_{{ q.id }}_text"
+                                    rows="3"
+                                    class="form-control mt-2"
+                                    placeholder="Введите ваш ответ..."
+                                    {% if not can_submit_now %}disabled{% endif %}
+                                    {% if q.is_required and can_submit_now %}required{% endif %}
+                                >{{ q_item.text_answer }}</textarea>
+                            {% else %}
+                                <div class="mt-2">
+                                    {% for ch in q.choices.all %}
+                                        <label class="survey-option-tile">
+                                            {% if q.question_type == 'single' %}
+                                                <input
+                                                    type="radio"
+                                                    class="form-check-input"
+                                                    name="q_{{ q.id }}"
+                                                    value="{{ ch.id }}"
+                                                    {% if ch.id in q_item.selected_ids %}checked{% endif %}
+                                                    {% if not can_submit_now %}disabled{% endif %}
+                                                >
+                                            {% else %}
+                                                <input
+                                                    type="checkbox"
+                                                    class="form-check-input"
+                                                    name="q_{{ q.id }}"
+                                                    value="{{ ch.id }}"
+                                                    {% if ch.id in q_item.selected_ids %}checked{% endif %}
+                                                    {% if not can_submit_now %}disabled{% endif %}
+                                                >
+                                            {% endif %}
+                                            <span class="survey-option-tile__text">{{ ch.text }}</span>
+                                        </label>
+                                    {% endfor %}
+
+                                    {% if q.allow_other %}
+                                        <div class="survey-option-tile flex-wrap">
+                                            {% if q.question_type == 'single' %}
+                                                <input
+                                                    type="radio"
+                                                    class="form-check-input"
+                                                    name="q_{{ q.id }}"
+                                                    value="__other__"
+                                                    {% if q_item.text_answer %}checked{% endif %}
+                                                    {% if not can_submit_now %}disabled{% endif %}
+                                                >
+                                            {% else %}
+                                                <input
+                                                    type="checkbox"
+                                                    class="form-check-input"
+                                                    name="q_{{ q.id }}"
+                                                    value="__other__"
+                                                    {% if q_item.text_answer %}checked{% endif %}
+                                                    {% if not can_submit_now %}disabled{% endif %}
+                                                >
+                                            {% endif %}
+                                            <span class="survey-option-tile__text me-2">Свой вариант:</span>
+                                            <input
+                                                type="text"
+                                                name="q_{{ q.id }}_other"
+                                                class="form-control form-control-sm flex-grow-1"
+                                                placeholder="Укажите свой вариант..."
+                                                value="{{ q_item.text_answer }}"
+                                                {% if not can_submit_now %}disabled{% endif %}
+                                            >
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        {% endwith %}
+                    {% endfor %}
+
+                    {% if can_submit_now %}
+                        <div class="hrdoc-form-actions">
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class="bx bx-send me-1"></i>{% if participation %}Сохранить обновлённые ответы{% else %}Отправить ответы{% endif %}
+                            </button>
+                        </div>
+                    {% endif %}
+                </form>
+            </div>
+
+            <!-- Вкладка 2: Результаты и аналитика (Chart.js 4) -->
+            {% if can_view_results and results %}
+                <div class="tab-pane fade {% if active_tab == 'results' %}show active{% endif %}" id="tab-results" role="tabpanel" aria-labelledby="tab-results-btn">
+                    <div id="surveyResultsRoot" data-results-url="{% url 'surveys_app:survey_results_json' survey.pk %}">
+                        <script type="application/json" id="surveyInitialResultsData">{{ results_json|safe }}</script>
+
+                        <!-- Панель управления отчётом -->
+                        <div class="survey-results-toolbar">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <label class="small fw-semibold mb-0" for="globalChartTypeSelect">Все графики:</label>
+                                <select id="globalChartTypeSelect" class="form-select form-select-sm" style="width: auto;">
+                                    <option value="">По умолчанию</option>
+                                    <option value="doughnut">Кольцевая диаграмма</option>
+                                    <option value="pie">Круговая диаграмма</option>
+                                    <option value="hbar">Горизонтальные столбцы</option>
+                                    <option value="bar">Вертикальные столбцы</option>
+                                </select>
+                                {% if is_manager and survey.status == 'active' %}
+                                    <button type="button" id="btnRefreshResults" class="btn btn-sm btn-outline-primary">
+                                        <i class="bx bx-refresh me-1"></i>Обновить
+                                    </button>
+                                    <div class="form-check form-switch mb-0 ms-1">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="toggleAutoRefresh">
+                                        <label class="form-check-label small" for="toggleAutoRefresh">Авто (15 с)</label>
+                                    </div>
+                                {% endif %}
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="small text-muted">Актуально: <span id="resultsUpdatedAt" class="font-monospace">{{ results.updated_at }}</span></span>
+                                <a href="{% url 'surveys_app:survey_export_excel' survey.pk %}" class="btn btn-sm btn-outline-success">
+                                    <i class="bx bxs-file-export me-1"></i>Скачать Excel
+                                </a>
+                                <button type="button" onclick="window.print()" class="btn btn-sm btn-outline-secondary">
+                                    <i class="bx bx-printer me-1"></i>Печать
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Сводная явка -->
+                        <div class="survey-turnout-banner">
+                            <div class="survey-turnout-chart-wrap">
+                                <canvas id="surveyTurnoutChart"></canvas>
+                                <div class="survey-turnout-center">
+                                    <strong id="turnoutPercentText">{{ results.turnout_percent }}%</strong>
+                                    <span>явка</span>
+                                </div>
+                            </div>
+                            <div>
+                                <h5 class="fw-bold mb-2">Сводка участия в опросе</h5>
+                                <div id="turnoutSummaryCounts" class="mb-2 small">
+                                    <span class="me-3"><i class="bx bx-group text-primary me-1"></i>Приглашено: <strong>{{ results.total_audience }}</strong></span>
+                                    <span class="me-3"><i class="bx bx-check-circle text-success me-1"></i>Прошли: <strong>{{ results.participated_count }}</strong></span>
+                                    <span><i class="bx bx-time text-warning me-1"></i>Не прошли: <strong>{{ results.not_participated_count }}</strong></span>
+                                </div>
+                                <div class="survey-progress-track mb-2">
+                                    <div id="turnoutProgressBar" class="survey-progress-fill" style="width: {{ results.turnout_percent|floatformat:0 }}%;"></div>
+                                </div>
+                                <div class="small text-muted">
+                                    Всего анкет: <strong>{{ results.total_submissions }}</strong> ·
+                                    Режим: <strong>{% if survey.is_anonymous %}Анонимный{% else %}Открытый{% endif %}</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Карточки результатов по вопросам -->
+                        {% for q in results.questions %}
+                            <div class="survey-result-card" data-q-id="{{ q.id }}">
+                                <div class="survey-result-card__head">
+                                    <div>
+                                        <div class="fw-bold fs-6">{{ q.order }}. {{ q.text }}</div>
+                                        <div class="small text-muted mt-1">
+                                            {{ q.question_type_label }} · Ответили: <strong id="surveyAnsweredCount_{{ q.id }}">{{ q.answered_count }}</strong> чел.
+                                        </div>
+                                    </div>
+                                    {% if q.question_type != 'text' %}
+                                        <div class="btn-group btn-group-sm survey-chart-type-group" role="group" aria-label="Тип графика">
+                                            <button type="button" class="btn btn-outline-secondary js-chart-type-btn" data-q-id="{{ q.id }}" data-chart-type="doughnut" title="Кольцевая">
+                                                <i class="bx bx-doughnut-chart"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-outline-secondary js-chart-type-btn" data-q-id="{{ q.id }}" data-chart-type="pie" title="Круговая">
+                                                <i class="bx bx-pie-chart-alt"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-outline-secondary js-chart-type-btn" data-q-id="{{ q.id }}" data-chart-type="hbar" title="Горизонтальные столбцы">
+                                                <i class="bx bx-bar-chart-alt"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-outline-secondary js-chart-type-btn" data-q-id="{{ q.id }}" data-chart-type="bar" title="Вертикальные столбцы">
+                                                <i class="bx bx-bar-chart-alt-2"></i>
+                                            </button>
+                                        </div>
+                                    {% endif %}
+                                </div>
+
+                                {% if q.question_type == 'text' %}
+                                    {% if q.text_answers %}
+                                        {% for ta in q.text_answers %}
+                                            <div class="survey-text-answer-item">
+                                                <div class="mb-1">{{ ta.text }}</div>
+                                                <div class="small text-muted">{{ ta.user_name }} · {{ ta.submitted_at }}</div>
+                                            </div>
+                                        {% endfor %}
+                                    {% else %}
+                                        <div class="small text-muted py-2">Текстовых ответов пока нет.</div>
+                                    {% endif %}
+                                {% else %}
+                                    <div class="survey-result-grid">
+                                        <div class="survey-chart-box">
+                                            <canvas id="surveyChart_{{ q.id }}"></canvas>
+                                        </div>
+                                        <div id="surveyLegend_{{ q.id }}"></div>
+                                    </div>
+
+                                    {% if q.other_answers %}
+                                        <div class="mt-3 pt-3 border-top">
+                                            <div class="small fw-semibold mb-2">Ответы «Свой вариант» ({{ q.other_answers|length }}):</div>
+                                            {% for oa in q.other_answers %}
+                                                <div class="survey-text-answer-item">
+                                                    <div class="mb-1">{{ oa.text }}</div>
+                                                    <div class="small text-muted">{{ oa.user_name }} · {{ oa.submitted_at }}</div>
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- Вкладка 3: Участники и почтовая рассылка (только для менеджеров) -->
+            {% if is_manager and results %}
+                <div class="tab-pane fade {% if active_tab == 'participants' %}show active{% endif %}" id="tab-participants" role="tabpanel" aria-labelledby="tab-participants-btn">
+                    <div class="hrdoc-form-section">
+                        <div class="hrdoc-form-section-title">
+                            <i class="bx bx-envelope text-primary"></i>Почтовые уведомления аудитории
+                        </div>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                            <div class="small text-muted">
+                                Отправлено приглашений: <strong>{{ results.notification_stats.invites_sent }}</strong> ·
+                                Напоминаний: <strong>{{ results.notification_stats.reminders_sent }}</strong> ·
+                                Ошибок: <strong>{{ results.notification_stats.total_failed }}</strong>
+                                {% if results.notification_stats.invitations_sent_at %}
+                                    · Первая рассылка: <strong>{{ results.notification_stats.invitations_sent_at }}</strong>
+                                {% endif %}
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <form method="post" action="{% url 'surveys_app:survey_send_notifications' survey.pk %}" class="m-0">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="mode" value="invite">
+                                    <button type="submit" class="btn btn-sm btn-primary">
+                                        <i class="bx bx-mail-send me-1"></i>Отправить приглашения аудитории
+                                    </button>
+                                </form>
+                                <form method="post" action="{% url 'surveys_app:survey_send_notifications' survey.pk %}" class="m-0">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="mode" value="reminder">
+                                    <button type="submit" class="btn btn-sm btn-outline-warning">
+                                        <i class="bx bx-bell me-1"></i>Напомнить непрошедшим ({{ results.not_participated_count }})
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-12 col-lg-6">
+                            <div class="hrdoc-form-section h-100 mb-0">
+                                <div class="hrdoc-form-section-title">
+                                    <i class="bx bx-check-circle text-success"></i>Прошли опрос ({{ results.participated_users|length }})
+                                </div>
+                                {% if results.participated_users %}
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-hover align-middle mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Сотрудник</th>
+                                                    <th>Подразделение</th>
+                                                    <th class="text-nowrap">Дата</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for u in results.participated_users %}
+                                                    <tr>
+                                                        <td class="fw-semibold">{{ u.name }}</td>
+                                                        <td class="small text-muted">{{ u.division }}</td>
+                                                        <td class="small font-monospace text-nowrap">{{ u.submitted_at }}</td>
+                                                    </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                {% else %}
+                                    <div class="small text-muted">Пока никто не прошёл опрос.</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-lg-6">
+                            <div class="hrdoc-form-section h-100 mb-0">
+                                <div class="hrdoc-form-section-title">
+                                    <i class="bx bx-time text-warning"></i>Ещё не прошли ({{ results.pending_users|length }})
+                                </div>
+                                {% if results.pending_users %}
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-hover align-middle mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Сотрудник</th>
+                                                    <th>Подразделение</th>
+                                                    <th>Email</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for u in results.pending_users %}
+                                                    <tr>
+                                                        <td class="fw-semibold">{{ u.name }}</td>
+                                                        <td class="small text-muted">{{ u.division }}</td>
+                                                        <td class="small font-monospace">{{ u.email }}</td>
+                                                    </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                {% else %}
+                                    <div class="small text-success fw-semibold">Все сотрудники из аудитории прошли опрос!</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if not survey.is_anonymous and results.detailed_rows %}
+                        <div class="hrdoc-form-section mt-3 mb-0">
+                            <div class="hrdoc-form-section-title">
+                                <i class="bx bx-table text-primary"></i>Детализация ответов (открытый опрос)
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Сотрудник</th>
+                                            <th>Подразделение</th>
+                                            <th class="text-nowrap">Дата</th>
+                                            {% for q in results.questions %}
+                                                <th>В{{ q.order }}. {{ q.text|truncatechars:40 }}</th>
+                                            {% endfor %}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for r in results.detailed_rows %}
+                                            <tr>
+                                                <td class="fw-semibold text-nowrap">{{ r.user_name }}</td>
+                                                <td class="small text-muted">{{ r.division }}</td>
+                                                <td class="small font-monospace text-nowrap">{{ r.submitted_at }}</td>
+                                                {% for ans_text in r.answers %}
+                                                    <td class="small">{{ ans_text }}</td>
+                                                {% endfor %}
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block custom_script %}
+    {% if can_view_results %}
+        <script src="{% static_version 'vendor/chartjs/chart.umd.min.js' %}"></script>
+        <script src="{% static_version 'surveys_app/js/survey_results.js' %}"></script>
+    {% endif %}
+{% endblock %}

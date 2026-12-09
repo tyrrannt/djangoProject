@@ -1,0 +1,176 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+{% load static_version %}
+{% load custom %}
+
+{% block title %}
+    {{ title|default:"Опросы" }} // Портал БАРКОЛ
+{% endblock %}
+
+{% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+    <link rel="stylesheet" href="{% static_version 'surveys_app/css/surveys.css' %}"/>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <!-- Hero-шапка -->
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-poll me-2"></i>Корпоративные опросы
+                    </h3>
+                    <div class="text-white-50">
+                        Создание опросов, голосование сотрудников и аналитика итогов в реальном времени
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'surveys_app:survey_create' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-plus me-1"></i>Создать опрос
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI-полоса -->
+    <div class="hrdoc-kpi-grid">
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-play-circle"></i>Активные опросы</div>
+            <div class="hrdoc-kpi-value">{{ kpi.active }}</div>
+            <div class="hrdoc-kpi-sub"><span>Открыты для голосования</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-bell"></i>Ожидают вашего ответа</div>
+            <div class="hrdoc-kpi-value">{{ kpi.pending_my_vote }}</div>
+            <div class="hrdoc-kpi-sub"><span>Требуют участия</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-check-double"></i>Завершённые</div>
+            <div class="hrdoc-kpi-value">{{ kpi.completed }}</div>
+            <div class="hrdoc-kpi-sub"><span>Сформированы итоги</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-collection"></i>Всего доступно</div>
+            <div class="hrdoc-kpi-value">{{ kpi.total }}</div>
+            <div class="hrdoc-kpi-sub"><span>Запланированных / черновиков: {{ kpi.scheduled }}</span></div>
+        </div>
+    </div>
+
+    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+        <!-- Фильтры -->
+        <div class="survey-filter-bar">
+            <a href="{% url 'surveys_app:survey_list' %}?status=all" class="survey-filter-pill {% if status_filter == 'all' %}is-active{% endif %}">
+                <i class="bx bx-grid-alt"></i>Все
+            </a>
+            <a href="{% url 'surveys_app:survey_list' %}?status=active" class="survey-filter-pill {% if status_filter == 'active' %}is-active{% endif %}">
+                <i class="bx bx-play-circle"></i>Активные
+            </a>
+            <a href="{% url 'surveys_app:survey_list' %}?status=pending" class="survey-filter-pill {% if status_filter == 'pending' %}is-active{% endif %}">
+                <i class="bx bx-time"></i>Ожидают ответа
+            </a>
+            <a href="{% url 'surveys_app:survey_list' %}?status=scheduled" class="survey-filter-pill {% if status_filter == 'scheduled' %}is-active{% endif %}">
+                <i class="bx bx-calendar-event"></i>Запланированные
+            </a>
+            <a href="{% url 'surveys_app:survey_list' %}?status=completed" class="survey-filter-pill {% if status_filter == 'completed' %}is-active{% endif %}">
+                <i class="bx bx-check-circle"></i>Завершённые
+            </a>
+            <a href="{% url 'surveys_app:survey_list' %}?status=mine" class="survey-filter-pill {% if status_filter == 'mine' %}is-active{% endif %}">
+                <i class="bx bx-user-check"></i>Мои (инициатор / ответственный)
+            </a>
+        </div>
+
+        {% if survey_cards %}
+            <div class="survey-cards-grid">
+                {% for item in survey_cards %}
+                    <article class="survey-card">
+                        <div class="survey-card__top">
+                            <div class="d-flex flex-wrap gap-1">
+                                {% if item.status == 'active' %}
+                                    <span class="hrdoc-status-badge is-active"><i class="bx bx-play-circle"></i>{{ item.status_label }}</span>
+                                {% elif item.status == 'scheduled' %}
+                                    <span class="hrdoc-status-badge is-info"><i class="bx bx-calendar-event"></i>{{ item.status_label }}</span>
+                                {% elif item.status == 'draft' %}
+                                    <span class="hrdoc-status-badge is-warning"><i class="bx bx-edit-alt"></i>{{ item.status_label }}</span>
+                                {% else %}
+                                    <span class="hrdoc-status-badge is-expired"><i class="bx bx-check-double"></i>{{ item.status_label }}</span>
+                                {% endif %}
+
+                                {% if item.survey.is_anonymous %}
+                                    <span class="hrdoc-status-badge is-info"><i class="bx bx-shield-quarter"></i>Анонимный</span>
+                                {% endif %}
+                            </div>
+
+                            {% if item.is_in_audience %}
+                                {% if item.has_voted %}
+                                    <span class="hrdoc-status-badge is-active"><i class="bx bx-check"></i>Пройден</span>
+                                {% elif item.status == 'active' %}
+                                    <span class="hrdoc-status-badge is-warning"><i class="bx bx-time-five"></i>Ждёт ответа</span>
+                                {% endif %}
+                            {% endif %}
+                        </div>
+
+                        <h5 class="survey-card__title">
+                            <a href="{% url 'surveys_app:survey_detail' item.survey.pk %}">{{ item.survey.title }}</a>
+                        </h5>
+
+                        <div class="survey-card__meta">
+                            <span><i class="bx bx-user"></i>{{ item.survey.initiator }}</span>
+                            <span><i class="bx bx-help-circle"></i>Вопросов: {{ item.questions_count }}</span>
+                            <span><i class="bx bx-calendar"></i>{{ item.survey.starts_at|date:"d.m.Y H:i" }} — {{ item.survey.ends_at|date:"d.m.Y H:i" }}</span>
+                        </div>
+
+                        {% if item.is_manager or item.can_view_results %}
+                            <div class="survey-card__progress">
+                                <div class="d-flex justify-content-between small text-muted mb-1">
+                                    <span>Явка: {{ item.participated_count }} из {{ item.total_audience }}</span>
+                                    <span class="fw-semibold">{{ item.turnout_percent }}%</span>
+                                </div>
+                                <div class="survey-progress-track">
+                                    <div class="survey-progress-fill" style="width: {{ item.turnout_percent|floatformat:0 }}%;"></div>
+                                </div>
+                            </div>
+                        {% endif %}
+
+                        <div class="survey-card__footer">
+                            <a href="{% url 'surveys_app:survey_detail' item.survey.pk %}" class="btn btn-sm btn-primary px-3">
+                                {% if item.status == 'active' and item.is_in_audience and not item.has_voted %}
+                                    <i class="bx bx-edit-alt me-1"></i>Пройти опрос
+                                {% elif item.status == 'completed' and item.can_view_results %}
+                                    <i class="bx bx-pie-chart-alt-2 me-1"></i>Смотреть итоги
+                                {% else %}
+                                    <i class="bx bx-right-arrow-alt me-1"></i>Открыть
+                                {% endif %}
+                            </a>
+
+                            <div class="d-flex gap-1">
+                                {% if item.can_view_results %}
+                                    <a href="{% url 'surveys_app:survey_detail' item.survey.pk %}?tab=results" class="btn btn-sm btn-outline-secondary" title="Результаты и графики">
+                                        <i class="bx bx-bar-chart-alt-2"></i>
+                                    </a>
+                                {% endif %}
+                                {% if item.is_manager %}
+                                    <a href="{% url 'surveys_app:survey_edit' item.survey.pk %}" class="btn btn-sm btn-outline-secondary" title="Редактировать">
+                                        <i class="bx bx-pencil"></i>
+                                    </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="text-center py-5 text-muted">
+                <i class="bx bx-poll fs-1 mb-2 d-block"></i>
+                <div class="fw-semibold mb-1">Опросов по выбранному фильтру пока нет</div>
+                <div class="small mb-3">Создайте новый опрос или переключите фильтр статуса выше.</div>
+                <a href="{% url 'surveys_app:survey_create' %}" class="btn btn-primary btn-sm px-3">
+                    <i class="bx bx-plus me-1"></i>Создать первый опрос
+                </a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

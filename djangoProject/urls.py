@@ -67,6 +67,7 @@ urlpatterns = [
     path('finance/', include('finance_app.urls')),
     path('mail/', include('mailbox_app.urls')),
     path('testing/', include('testing_app.urls')),
+    path('surveys/', include('surveys_app.urls')),
     path('ckeditor5/', include('django_ckeditor_5.urls'), name="ck_editor_5_upload_file"),
     path('media/<path:path>', protected_media_view, name='protected_media'),
 ]

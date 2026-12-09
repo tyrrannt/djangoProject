@@ -85,6 +85,7 @@ INSTALLED_APPS = [
     "chat_app.apps.ChatAppConfig",
     "mailbox_app.apps.MailboxAppConfig",
     "testing_app.apps.TestingAppConfig",
+    "surveys_app.apps.SurveysAppConfig",
     "django_bootstrap5",  # Если используем django-bootstrap5
     "rest_framework",
     "drf_spectacular",
