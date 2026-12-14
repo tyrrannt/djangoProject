@@ -1,0 +1,98 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+{% load static_version %}
+{% load custom %}
+
+{% block title %}
+    {{ title|default:"Настройка начислений тарификации" }} // Тарификация
+{% endblock %}
+
+{% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-cog me-2"></i>Настройка видов начислений тарификации
+                    </h3>
+                    <div class="text-white-50">
+                        Сопоставление видов расчётов 1С ЗУП с колонками таблицы «Тарификация»
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <form method="post" class="m-0">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="refresh_1c">
+                        <button type="submit" class="btn portal-btn-glass btn-sm px-3 py-2">
+                            <i class="bx bx-sync me-1"></i>Обновить виды из 1С
+                        </button>
+                    </form>
+                    <a href="{% url 'customers_app:tariff_dashboard' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i>К тарификациям
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save">
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="small text-muted">
+                    Всего видов расчёта 1С в настройке: <strong>{{ mappings|length }}</strong>. Изменения применяются при следующем формировании тарификации.
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm px-4">
+                    <i class="bx bx-save me-1"></i>Сохранить настройки
+                </button>
+            </div>
+
+            <div class="hrdoc-table-wrap">
+                <table class="table table-hover align-middle hrdoc-table mb-0">
+                    <thead class="hrdoc-thead">
+                        <tr>
+                            <th style="width: 45%;">Вид начисления в 1С ЗУП</th>
+                            <th style="width: 35%;">Колонка тарификации</th>
+                            <th style="width: 10%;" class="text-center">Активно</th>
+                            <th style="width: 10%;">GUID 1С</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for m in mappings %}
+                            <tr>
+                                <td class="fw-semibold">{{ m.calculation_type_name|default:"—" }}</td>
+                                <td>
+                                    <select name="col_{{ m.pk }}" class="form-select form-select-sm">
+                                        {% for code, label in column_choices %}
+                                            <option value="{{ code }}" {% if m.column_code == code %}selected{% endif %}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td class="text-center">
+                                    <div class="form-check form-switch d-inline-block mb-0">
+                                        <input type="checkbox" class="form-check-input" role="switch" name="active_{{ m.pk }}" {% if m.is_active %}checked{% endif %}>
+                                    </div>
+                                </td>
+                                <td class="font-monospace small text-muted">{{ m.calculation_type_key|slice:":8" }}…</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="hrdoc-form-actions mt-3">
+                <button type="submit" class="btn btn-primary px-4">
+                    <i class="bx bx-save me-1"></i>Сохранить настройки
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

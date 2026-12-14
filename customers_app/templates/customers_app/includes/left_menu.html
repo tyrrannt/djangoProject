@@ -259,6 +259,14 @@
                                             </a>
                                         </li>
                                     {% endif %}
+                                    {% if user.is_superuser or user|has_group:"Тарификация (полный доступ)" or user|has_group:"Тарификация (чтение)" or perms.customers_app.view_tariffication or perms.customers_app.manage_tariffication %}
+                                        <li>
+                                            <a class="nav-link" href="{% url 'customers_app:tariff_dashboard' %}">
+                                                <i class="bx bx-table me-1" aria-hidden="true"></i>
+                                                <span>Тарификация</span>
+                                            </a>
+                                        </li>
+                                    {% endif %}
                                     {% if user.is_superuser or user.is_staff or user|has_group:"Аналитика начислений (полный доступ)" %}
                                         <li>
                                             <a class="nav-link" href="{% url 'customers_app:staff_categories_manage' %}">

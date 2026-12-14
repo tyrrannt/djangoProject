@@ -1,0 +1,180 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+{% load static_version %}
+{% load custom %}
+
+{% block title %}
+    {{ title|default:"Тарификация" }} // Отчёты — Персонал
+{% endblock %}
+
+{% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <!-- Hero-шапка -->
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-table me-2"></i>Тарификация персонала
+                    </h3>
+                    <div class="text-white-50">
+                        Формирование тарификационного списка из 1С ЗУП (read-only OData), хранение истории на дату и выгрузка в Excel
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'customers_app:tariff_analytics' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-line-chart me-1"></i>Аналитика и отчёты
+                    </a>
+                    {% if can_manage %}
+                        <a href="{% url 'customers_app:tariff_settings' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                            <i class="bx bx-cog me-1"></i>Настройка начислений
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI-полоса по последнему снимку -->
+    <div class="hrdoc-kpi-grid">
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-history"></i>Снимков в истории</div>
+            <div class="hrdoc-kpi-value">{{ snapshots|length }}</div>
+            <div class="hrdoc-kpi-sub">
+                <span>{% if latest_snap %}Последний: {{ latest_snap.report_date|date:"d.m.Y" }}{% else %}История пуста{% endif %}</span>
+            </div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-user-check"></i>Занято штатных единиц</div>
+            <div class="hrdoc-kpi-value">{% if latest_snap %}{{ latest_snap.total_staff_occupied|floatformat:2 }}{% else %}0.00{% endif %}</div>
+            <div class="hrdoc-kpi-sub">
+                <span>{% if latest_snap %}Утверждено: {{ latest_snap.total_staff_approved|floatformat:2 }} · Свободно: {{ latest_snap.total_staff_vacant|floatformat:2 }}{% else %}Нет данных{% endif %}</span>
+            </div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-ruble"></i>Плановый ФОТ (последний)</div>
+            <div class="hrdoc-kpi-value font-monospace">{% if latest_snap %}{{ latest_snap.total_accrued|floatformat:2 }}{% else %}0.00{% endif %}</div>
+            <div class="hrdoc-kpi-sub"><span>руб. (оклады, надбавки и премия)</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-group"></i>Сотрудников в снимке</div>
+            <div class="hrdoc-kpi-value">{% if latest_snap %}{{ latest_snap.employees_count }}{% else %}0{% endif %}</div>
+            <div class="hrdoc-kpi-sub"><span>Активные позиции штата</span></div>
+        </div>
+    </div>
+
+    {% if can_manage %}
+        <!-- Форма формирования тарификации на дату -->
+        <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+            <div class="hrdoc-form-section mb-0">
+                <div class="hrdoc-form-section-title">
+                    <i class="bx bx-sync text-primary"></i>Сформировать и сохранить тарификацию на дату из 1С ЗУП
+                </div>
+                <form method="post" class="row g-3 align-items-end">
+                    {% csrf_token %}
+                    <div class="col-12 col-md-3">
+                        <label class="hrdoc-field-label" for="id_report_date">Дата тарификации <span class="text-danger">*</span></label>
+                        <input type="date" id="id_report_date" name="report_date" value="{{ default_date }}" class="form-control" required>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="hrdoc-field-label" for="id_title">Название снимка</label>
+                        <input type="text" id="id_title" name="title" class="form-control" placeholder="Например: Тарификация на 01.12.2026 (опционально)">
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="hrdoc-field-label" for="id_notes">Примечание</label>
+                        <input type="text" id="id_notes" name="notes" class="form-control" placeholder="Комментарий к снимку...">
+                    </div>
+                    <div class="col-12 col-md-2 d-grid">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bx bx-cloud-download me-1"></i>Сформировать
+                        </button>
+                    </div>
+                </form>
+                <div class="hrdoc-form-hint mt-2 mb-0">
+                    Запросы к 1С ЗУП выполняются строго в режиме чтения (GET OData). Перед первым запуском проверьте <a href="{% url 'customers_app:tariff_settings' %}">таблицу настройки начислений</a>.
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- История сохранённых тарификаций -->
+    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="fw-bold mb-0"><i class="bx bx-archive text-primary me-2"></i>История сохранённых тарификаций</h5>
+            <a href="{% url 'customers_app:tariff_analytics' %}" class="btn btn-sm btn-outline-primary">
+                <i class="bx bx-bar-chart-alt-2 me-1"></i>Сводные отчёты по истории
+            </a>
+        </div>
+
+        {% if snapshots %}
+            <div class="hrdoc-table-wrap">
+                <table class="table table-hover align-middle hrdoc-table mb-0">
+                    <thead class="hrdoc-thead">
+                        <tr>
+                            <th>Дата</th>
+                            <th>Название</th>
+                            <th class="text-center">Сотрудников</th>
+                            <th class="text-center">Занято / Утв. ед.</th>
+                            <th class="text-end">Оклады, руб.</th>
+                            <th class="text-end">Всего начислено, руб.</th>
+                            <th>Сформировал</th>
+                            <th class="text-end">Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in snapshots %}
+                            <tr>
+                                <td class="font-monospace text-nowrap fw-semibold">{{ s.report_date|date:"d.m.Y" }}</td>
+                                <td>
+                                    <a href="{% url 'customers_app:tariff_detail' s.pk %}" class="hrdoc-cell-link hrdoc-cell-link--primary fw-semibold">
+                                        {{ s.title }}
+                                    </a>
+                                    {% if s.notes %}
+                                        <div class="small text-muted">{{ s.notes }}</div>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">{{ s.employees_count }}</td>
+                                <td class="text-center font-monospace">
+                                    {{ s.total_staff_occupied|floatformat:2 }} / {{ s.total_staff_approved|floatformat:2 }}
+                                </td>
+                                <td class="text-end font-monospace">{{ s.total_base_salary|floatformat:2 }}</td>
+                                <td class="text-end font-monospace fw-bold">{{ s.total_accrued|floatformat:2 }}</td>
+                                <td class="small text-muted">
+                                    {{ s.created_by|default:"—" }}<br>
+                                    <span class="font-monospace">{{ s.created_at|date:"d.m.Y H:i" }}</span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <a href="{% url 'customers_app:tariff_detail' s.pk %}" class="btn btn-sm btn-outline-primary" title="Открыть">
+                                        <i class="bx bx-show"></i>
+                                    </a>
+                                    <a href="{% url 'customers_app:tariff_export_excel' s.pk %}" class="btn btn-sm btn-outline-success" title="Скачать Excel">
+                                        <i class="bx bxs-file-export"></i>
+                                    </a>
+                                    {% if can_manage %}
+                                        <form method="post" action="{% url 'customers_app:tariff_delete' s.pk %}" class="d-inline" onsubmit="return confirm('Удалить снимок «{{ s.title|escapejs }}»?');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Удалить">
+                                                <i class="bx bx-trash"></i>
+                                            </button>
+                                        </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="text-center py-5 text-muted">
+                <i class="bx bx-table fs-1 mb-2 d-block"></i>
+                <div class="fw-semibold mb-1">Сохранённых тарификаций пока нет</div>
+                <div class="small">Выберите дату выше и нажмите «Сформировать», чтобы сохранить первый снимок в историю.</div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

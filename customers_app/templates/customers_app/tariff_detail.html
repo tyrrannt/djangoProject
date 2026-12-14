@@ -1,0 +1,351 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+{% load static_version %}
+{% load custom %}
+
+{% block title %}
+    {{ snapshot.title }} // Тарификация
+{% endblock %}
+
+{% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-table me-2"></i>{{ snapshot.title }}
+                    </h3>
+                    <div class="text-white-50">
+                        Дата среза: {{ snapshot.report_date|date:"d.m.Y" }} · Источник: {{ snapshot.get_source_display }} · Сформирован: {{ snapshot.created_at|date:"d.m.Y H:i" }}
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'customers_app:tariff_export_excel' snapshot.pk %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bxs-file-export me-1"></i>Скачать Excel (.xlsx)
+                    </a>
+                    <a href="{% url 'customers_app:tariff_analytics' %}?to_id={{ snapshot.pk }}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-line-chart me-1"></i>Аналитика
+                    </a>
+                    <a href="{% url 'customers_app:tariff_dashboard' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i>К истории
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="hrdoc-kpi-grid">
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-user-check"></i>Занято / Утверждено</div>
+            <div class="hrdoc-kpi-value font-monospace">{{ snapshot.total_staff_occupied|floatformat:2 }} / {{ snapshot.total_staff_approved|floatformat:2 }}</div>
+            <div class="hrdoc-kpi-sub"><span>Свободно: {{ snapshot.total_staff_vacant|floatformat:2 }} ед.</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-wallet"></i>Оклады (тариф)</div>
+            <div class="hrdoc-kpi-value font-monospace">{{ snapshot.total_base_salary|floatformat:2 }}</div>
+            <div class="hrdoc-kpi-sub"><span>руб.</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-award"></i>Премия 15% и надбавки</div>
+            <div class="hrdoc-kpi-value font-monospace">{{ snapshot.total_bonus|floatformat:2 }}</div>
+            <div class="hrdoc-kpi-sub"><span>Вредность: {{ snapshot.total_harmful|floatformat:2 }} · Объём: {{ snapshot.total_volume|floatformat:2 }}</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-ruble"></i>Всего начислено</div>
+            <div class="hrdoc-kpi-value font-monospace">{{ snapshot.total_accrued|floatformat:2 }}</div>
+            <div class="hrdoc-kpi-sub"><span>Сотрудников: {{ snapshot.employees_count }}</span></div>
+        </div>
+    </div>
+
+    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+        <form method="get" class="row g-2 align-items-center mb-3">
+            <div class="col-12 col-md-5">
+                <input type="search" name="q" value="{{ search_q }}" class="form-control form-control-sm" placeholder="Поиск по подразделению, должности, ОКПДР или ФИО...">
+            </div>
+            <div class="col-12 col-md-auto">
+                <div class="btn-group btn-group-sm" role="group">
+                    <a href="{% url 'customers_app:tariff_detail' snapshot.pk %}{% if search_q %}?q={{ search_q|urlencode }}{% endif %}" class="btn {% if show_vacant %}btn-primary{% else %}btn-outline-primary{% endif %}">Все позиции (с вакантными)</a>
+                    <a href="{% url 'customers_app:tariff_detail' snapshot.pk %}?vacant=0{% if search_q %}&q={{ search_q|urlencode }}{% endif %}" class="btn {% if not show_vacant %}btn-primary{% else %}btn-outline-primary{% endif %}">Только занятые</a>
+                </div>
+            </div>
+            <div class="col-12 col-md-auto ms-md-auto d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary">Применить</button>
+                {% if search_q or not show_vacant %}
+                    <a href="{% url 'customers_app:tariff_detail' snapshot.pk %}" class="btn btn-sm btn-outline-secondary">Сбросить</a>
+                {% endif %}
+            </div>
+        </form>
+
+        <div class="hrdoc-table-wrap">
+            <table class="table table-hover align-middle hrdoc-table mb-0">
+                <thead class="hrdoc-thead">
+                    <tr>
+                        <th>Код</th>
+                        <th>Должность / Подразделение</th>
+                        <th class="text-center">ОКПДР</th>
+                        <th class="text-center">Ставок</th>
+                        <th>ФИО сотрудника</th>
+                        <th class="text-end">Оклад</th>
+                        <th class="text-end">Вредн. 4%</th>
+                        <th class="text-end">Объём работ</th>
+                        <th class="text-end">Квалифик.</th>
+                        <th class="text-end">Премия 15%</th>
+                        <th class="text-end">Всего начислено</th>
+                        {% if can_manage %}
+                            <th class="text-center" style="width: 88px;">Действия</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for grp in groups %}
+                        <tr class="table-active">
+                            <td class="font-monospace fw-bold">{{ grp.code }}</td>
+                            <td colspan="{% if can_manage %}11{% else %}10{% endif %}" class="fw-bold">{{ grp.name }}</td>
+                        </tr>
+                        {% for ln in grp.lines %}
+                            <tr>
+                                <td></td>
+                                <td>{{ ln.job_name }}</td>
+                                <td class="text-center font-monospace small">{{ ln.okpdr_code|default:"—" }}</td>
+                                <td class="text-center font-monospace">{% if ln.is_vacant %}{% else %}{{ ln.staff_units|floatformat:2 }}{% endif %}</td>
+                                <td>
+                                    {% if ln.is_vacant %}
+                                    {% elif ln.is_combination %}
+                                        <span class="hrdoc-status-badge is-info me-1">Совмещение</span> {{ ln.employee_name }}
+                                    {% else %}
+                                        {{ ln.employee_name }}
+                                    {% endif %}
+                                </td>
+                                <td class="text-end font-monospace">{{ ln.base_salary|floatformat:2 }}</td>
+                                <td class="text-end font-monospace">{{ ln.harmful_allowance|floatformat:2 }}</td>
+                                <td class="text-end font-monospace">{{ ln.volume_allowance|floatformat:2 }}</td>
+                                <td class="text-end font-monospace">{{ ln.qualification_allowance|floatformat:2 }}</td>
+                                <td class="text-end font-monospace">{{ ln.bonus_amount|floatformat:2 }}</td>
+                                <td class="text-end font-monospace fw-semibold">{{ ln.total_accrued|floatformat:2 }}</td>
+                                {% if can_manage %}
+                                    <td class="text-center text-nowrap">
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm btn-outline-primary py-0 px-1 me-1 js-edit-tariff-line"
+                                            title="Редактировать запись"
+                                            data-action="{% url 'customers_app:tariff_line_update' snapshot.pk ln.pk %}"
+                                            data-job-name="{{ ln.job_name }}"
+                                            data-okpdr="{{ ln.okpdr_code }}"
+                                            data-units="{{ ln.staff_units }}"
+                                            data-employee="{{ ln.employee_name }}"
+                                            data-vacant="{% if ln.is_vacant %}1{% else %}0{% endif %}"
+                                            data-combination="{% if ln.is_combination %}1{% else %}0{% endif %}"
+                                            data-base="{{ ln.base_salary }}"
+                                            data-harmful="{{ ln.harmful_allowance }}"
+                                            data-volume="{{ ln.volume_allowance }}"
+                                            data-qual="{{ ln.qualification_allowance }}"
+                                            data-bonus="{{ ln.bonus_amount }}"
+                                            data-other="{{ ln.other_amount }}"
+                                        >
+                                            <i class="bx bx-edit-alt"></i>
+                                        </button>
+                                        <form method="post" action="{% url 'customers_app:tariff_line_delete' snapshot.pk ln.pk %}" class="d-inline js-delete-tariff-line">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="next_q" value="{{ search_q }}">
+                                            <input type="hidden" name="next_vacant" value="{% if not show_vacant %}0{% endif %}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1" title="Удалить запись из отчёта">
+                                                <i class="bx bx-trash"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                {% endif %}
+                            </tr>
+                        {% endfor %}
+                        <tr class="fw-bold">
+                            <td></td>
+                            <td colspan="2">Итого по подразделению</td>
+                            <td class="text-center font-monospace">{{ grp.units|floatformat:2 }}</td>
+                            <td></td>
+                            <td class="text-end font-monospace">{{ grp.base_salary|floatformat:2 }}</td>
+                            <td class="text-end font-monospace">{{ grp.harmful|floatformat:2 }}</td>
+                            <td class="text-end font-monospace">{{ grp.volume|floatformat:2 }}</td>
+                            <td class="text-end font-monospace">{{ grp.qualification|floatformat:2 }}</td>
+                            <td class="text-end font-monospace">{{ grp.bonus|floatformat:2 }}</td>
+                            <td class="text-end font-monospace">{{ grp.total|floatformat:2 }}</td>
+                            {% if can_manage %}<td></td>{% endif %}
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="{% if can_manage %}12{% else %}11{% endif %}" class="text-center py-4 text-muted">Нет строк, соответствующих фильтру.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if can_manage %}
+<div class="modal fade" id="editTariffLineModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form method="post" action="" id="editTariffLineForm" class="modal-content">
+            {% csrf_token %}
+            <input type="hidden" name="next_q" value="{{ search_q }}">
+            <input type="hidden" name="next_vacant" value="{% if not show_vacant %}0{% endif %}">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">
+                    <i class="bx bx-edit-alt me-2 text-primary"></i>Редактирование строки тарификации
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-12 col-md-7">
+                        <label class="form-label small fw-semibold">Должность</label>
+                        <input type="text" name="job_name" id="tlJobName" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-semibold">Код ОКПДР</label>
+                        <input type="text" name="okpdr_code" id="tlOkpdr" class="form-control form-control-sm font-monospace">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-semibold">Ставок</label>
+                        <input type="text" name="staff_units" id="tlUnits" class="form-control form-control-sm font-monospace" required>
+                    </div>
+
+                    <div class="col-12 col-md-7">
+                        <label class="form-label small fw-semibold">ФИО сотрудника</label>
+                        <input type="text" name="employee_name" id="tlEmployee" class="form-control form-control-sm" placeholder="Пусто для вакантной позиции">
+                    </div>
+                    <div class="col-12 col-md-5 d-flex align-items-end gap-4 pb-1">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="is_combination" value="1" id="tlCombination">
+                            <label class="form-check-label small" for="tlCombination">Совмещение</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="is_vacant" value="1" id="tlVacant">
+                            <label class="form-check-label small" for="tlVacant">Вакантная единица</label>
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-4">
+                        <label class="form-label small fw-semibold">Оклад (тариф)</label>
+                        <input type="text" name="base_salary" id="tlBase" class="form-control form-control-sm font-monospace js-tl-sum">
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label class="form-label small fw-semibold">Вредность 4%</label>
+                        <input type="text" name="harmful_allowance" id="tlHarmful" class="form-control form-control-sm font-monospace js-tl-sum">
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label class="form-label small fw-semibold">Увеличение объёма</label>
+                        <input type="text" name="volume_allowance" id="tlVolume" class="form-control form-control-sm font-monospace js-tl-sum">
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label class="form-label small fw-semibold">За проф. квалификацию</label>
+                        <input type="text" name="qualification_allowance" id="tlQual" class="form-control form-control-sm font-monospace js-tl-sum">
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label class="form-label small fw-semibold">Премия 15%</label>
+                        <input type="text" name="bonus_amount" id="tlBonus" class="form-control form-control-sm font-monospace js-tl-sum">
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label class="form-label small fw-semibold">Прочие / доплата за совмещение</label>
+                        <input type="text" name="other_amount" id="tlOther" class="form-control form-control-sm font-monospace js-tl-sum">
+                    </div>
+                </div>
+                <div class="mt-3 p-2 rounded bg-light d-flex justify-content-between align-items-center">
+                    <span class="small text-muted fw-semibold">Итого начислено по строке:</span>
+                    <span class="fw-bold font-monospace fs-6" id="tlTotalPreview">0.00</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="submit" class="btn btn-sm btn-primary">
+                    <i class="bx bx-save me-1"></i>Сохранить изменения
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block custom_script %}
+{% if can_manage %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const modalEl = document.getElementById("editTariffLineModal");
+    const formEl = document.getElementById("editTariffLineForm");
+    if (!modalEl || !formEl) return;
+
+    const modal = new bootstrap.Modal(modalEl);
+    const fJob = document.getElementById("tlJobName");
+    const fOkpdr = document.getElementById("tlOkpdr");
+    const fUnits = document.getElementById("tlUnits");
+    const fEmp = document.getElementById("tlEmployee");
+    const fComb = document.getElementById("tlCombination");
+    const fVac = document.getElementById("tlVacant");
+    const fBase = document.getElementById("tlBase");
+    const fHarmful = document.getElementById("tlHarmful");
+    const fVolume = document.getElementById("tlVolume");
+    const fQual = document.getElementById("tlQual");
+    const fBonus = document.getElementById("tlBonus");
+    const fOther = document.getElementById("tlOther");
+    const totalPreview = document.getElementById("tlTotalPreview");
+    const sumInputs = Array.from(modalEl.querySelectorAll(".js-tl-sum"));
+
+    function parseNum(v) {
+        const n = parseFloat(String(v || "0").replace(/\s+/g, "").replace(",", "."));
+        return Number.isFinite(n) && n >= 0 ? n : 0;
+    }
+
+    function updateTotal() {
+        const total = sumInputs.reduce((acc, el) => acc + parseNum(el.value), 0);
+        totalPreview.textContent = total.toFixed(2);
+    }
+
+    function syncVacantState() {
+        const isVac = fVac.checked;
+        fEmp.disabled = isVac;
+        fComb.disabled = isVac;
+        if (isVac) {
+            fEmp.value = "";
+            fComb.checked = false;
+        }
+    }
+
+    sumInputs.forEach((el) => el.addEventListener("input", updateTotal));
+    fVac.addEventListener("change", syncVacantState);
+
+    document.querySelectorAll(".js-edit-tariff-line").forEach((btn) => {
+        btn.addEventListener("click", function () {
+            formEl.action = btn.dataset.action || "";
+            fJob.value = btn.dataset.jobName || "";
+            fOkpdr.value = btn.dataset.okpdr || "";
+            fUnits.value = (btn.dataset.units || "0.00").replace(",", ".");
+            fEmp.value = btn.dataset.employee || "";
+            fVac.checked = btn.dataset.vacant === "1";
+            fComb.checked = btn.dataset.combination === "1";
+            fBase.value = (btn.dataset.base || "0.00").replace(",", ".");
+            fHarmful.value = (btn.dataset.harmful || "0.00").replace(",", ".");
+            fVolume.value = (btn.dataset.volume || "0.00").replace(",", ".");
+            fQual.value = (btn.dataset.qual || "0.00").replace(",", ".");
+            fBonus.value = (btn.dataset.bonus || "0.00").replace(",", ".");
+            fOther.value = (btn.dataset.other || "0.00").replace(",", ".");
+            syncVacantState();
+            updateTotal();
+            modal.show();
+        });
+    });
+
+    document.querySelectorAll(".js-delete-tariff-line").forEach((delForm) => {
+        delForm.addEventListener("submit", function (e) {
+            if (!window.confirm("Удалить эту строку из отчёта? Итоговые суммы снимка будут автоматически пересчитаны.")) {
+                e.preventDefault();
+            }
+        });
+    });
+});
+</script>
+{% endif %}
+{% endblock %}

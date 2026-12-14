@@ -11,6 +11,7 @@ from . import views_onboarding
 from . import views_onboarding_docs
 from . import views_payroll_reports
 from . import views_staff_categories
+from . import views_tariffication
 from . import views_command_search
 from .views import lock_screen, DataBaseUserViewSet, ApartmentsUsageReportView, BiometricConsentListView, \
     BiometricConsentDetailView, BiometricConsentCreateView, BiometricConsentUpdateView, BiometricConsentDeleteView, \
@@ -171,6 +172,15 @@ urlpatterns = [
     path('payroll-reports/export/', views_payroll_reports.payroll_export_excel, name='payroll_export_excel'),
     path('payroll-reports/batch/<int:batch_id>/delete/', views_payroll_reports.payroll_delete_batch, name='payroll_delete_batch'),
     path('payroll-reports/rematch/', views_payroll_reports.payroll_rematch_unmatched, name='payroll_rematch_unmatched'),
+    # Тарификация (история снимков, настройка начислений, аналитика и Excel)
+    path('tariffication/', views_tariffication.tariff_dashboard, name='tariff_dashboard'),
+    path('tariffication/analytics/', views_tariffication.tariff_analytics, name='tariff_analytics'),
+    path('tariffication/settings/', views_tariffication.tariff_settings, name='tariff_settings'),
+    path('tariffication/<int:pk>/', views_tariffication.tariff_detail, name='tariff_detail'),
+    path('tariffication/<int:pk>/export/', views_tariffication.tariff_export_excel, name='tariff_export_excel'),
+    path('tariffication/<int:pk>/delete/', views_tariffication.tariff_delete, name='tariff_delete'),
+    path('tariffication/<int:pk>/lines/<int:line_id>/update/', views_tariffication.tariff_line_update, name='tariff_line_update'),
+    path('tariffication/<int:pk>/lines/<int:line_id>/delete/', views_tariffication.tariff_line_delete, name='tariff_line_delete'),
 
     # Справочник категорий персонала (АУП, ИТП, ЧЛЭ, Прочий персонал)
     path('staff-categories/', views_staff_categories.staff_categories_manage, name='staff_categories_manage'),

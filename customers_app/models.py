@@ -2615,4 +2615,179 @@ class PayrollODataDetail(models.Model):
         return f"{self.month:02d}.{self.year} | {self.calculation_type_name}: {self.amount}"
 
 
+class TariffCalculationMapping(models.Model):
+    """Таблица настройки: привязка видов начислений 1С ЗУП к колонкам тарификации."""
+
+    COL_BASE_SALARY = "base_salary"
+    COL_HARMFUL = "harmful"
+    COL_VOLUME = "volume"
+    COL_QUALIFICATION = "qualification"
+    COL_BONUS = "bonus"
+    COL_OTHER = "other"
+    COL_IGNORE = "ignore"
+
+    COLUMN_CHOICES = [
+        (COL_BASE_SALARY, "Тарифная ставка (оклад)"),
+        (COL_HARMFUL, "За вредные условия труда 4%"),
+        (COL_VOLUME, "Увеличение объема работ"),
+        (COL_QUALIFICATION, "За высокую профессиональную квалификацию"),
+        (COL_BONUS, "Премия 15% от оклада"),
+        (COL_OTHER, "Прочие постоянные доплаты (в Итого)"),
+        (COL_IGNORE, "Не учитывать в тарификации"),
+    ]
+
+    calculation_type_key = models.CharField(
+        verbose_name="GUID вида расчёта 1С", max_length=37, unique=True
+    )
+    calculation_type_name = models.CharField(
+        verbose_name="Наименование вида расчёта", max_length=255, blank=True, default=""
+    )
+    column_code = models.CharField(
+        verbose_name="Колонка тарификации",
+        max_length=32,
+        choices=COLUMN_CHOICES,
+        default=COL_IGNORE,
+    )
+    is_active = models.BooleanField(verbose_name="Активно", default=True)
+    updated_at = models.DateTimeField(verbose_name="Обновлено", auto_now=True)
+
+    class Meta:
+        verbose_name = "Настройка начисления тарификации"
+        verbose_name_plural = "Настройки начислений тарификации"
+        ordering = ["column_code", "calculation_type_name"]
+
+    def __str__(self) -> str:
+        return f"{self.calculation_type_name or self.calculation_type_key} → {self.get_column_code_display()}"
+
+
+class TariffSnapshot(models.Model):
+    """Сохранённый исторический снимок тарификации на выбранную дату."""
+
+    SOURCE_ODATA = "odata_1c"
+    SOURCE_MANUAL = "manual"
+    SOURCE_CHOICES = [
+        (SOURCE_ODATA, "1С ЗУП (OData)"),
+        (SOURCE_MANUAL, "Ручной / Импорт"),
+    ]
+
+    report_date = models.DateField(verbose_name="Дата тарификации", db_index=True)
+    title = models.CharField(verbose_name="Название", max_length=200)
+    source = models.CharField(
+        verbose_name="Источник", max_length=20, choices=SOURCE_CHOICES, default=SOURCE_ODATA
+    )
+    total_staff_approved = models.DecimalField(
+        verbose_name="Утверждено штатных единиц", max_digits=10, decimal_places=2, default=0
+    )
+    total_staff_occupied = models.DecimalField(
+        verbose_name="Занято штатных единиц", max_digits=10, decimal_places=2, default=0
+    )
+    total_staff_vacant = models.DecimalField(
+        verbose_name="Свободно штатных единиц", max_digits=10, decimal_places=2, default=0
+    )
+    total_base_salary = models.DecimalField(
+        verbose_name="Итого оклады (руб.)", max_digits=14, decimal_places=2, default=0
+    )
+    total_harmful = models.DecimalField(
+        verbose_name="Итого вредность (руб.)", max_digits=14, decimal_places=2, default=0
+    )
+    total_volume = models.DecimalField(
+        verbose_name="Итого объём работ (руб.)", max_digits=14, decimal_places=2, default=0
+    )
+    total_qualification = models.DecimalField(
+        verbose_name="Итого квалификация (руб.)", max_digits=14, decimal_places=2, default=0
+    )
+    total_bonus = models.DecimalField(
+        verbose_name="Итого премия (руб.)", max_digits=14, decimal_places=2, default=0
+    )
+    total_other = models.DecimalField(
+        verbose_name="Итого прочие доплаты (руб.)", max_digits=14, decimal_places=2, default=0
+    )
+    total_accrued = models.DecimalField(
+        verbose_name="Всего начислено (руб.)", max_digits=14, decimal_places=2, default=0
+    )
+    employees_count = models.PositiveIntegerField(
+        verbose_name="Сотрудников в тарификации", default=0
+    )
+    notes = models.TextField(verbose_name="Примечание", blank=True, default="")
+    created_by = models.ForeignKey(
+        DataBaseUser,
+        verbose_name="Сформировал",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="created_tariff_snapshots",
+    )
+    created_at = models.DateTimeField(verbose_name="Создан", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Снимок тарификации"
+        verbose_name_plural = "История тарификаций"
+        ordering = ["-report_date", "-created_at"]
+        permissions = [
+            ("view_tariffication", "Просмотр тарификации и исторических отчётов"),
+            ("manage_tariffication", "Формирование и настройка тарификации"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.title} ({self.report_date:%d.%m.%Y})"
+
+
+class TariffSnapshotLine(models.Model):
+    """Строка сохранённого снимка тарификации (фиксирует состояние на дату снимка)."""
+
+    snapshot = models.ForeignKey(
+        TariffSnapshot,
+        verbose_name="Снимок тарификации",
+        on_delete=models.CASCADE,
+        related_name="lines",
+    )
+    sort_order = models.PositiveIntegerField(verbose_name="Порядок", default=0)
+    division = models.ForeignKey(
+        Division,
+        verbose_name="Подразделение",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
+    division_code = models.CharField(verbose_name="Внутренний код", max_length=50, blank=True, default="")
+    division_name = models.CharField(verbose_name="Структурное подразделение", max_length=255, blank=True, default="")
+    job = models.ForeignKey(
+        Job,
+        verbose_name="Должность",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
+    job_name = models.CharField(verbose_name="Должность (текст)", max_length=255, blank=True, default="")
+    okpdr_code = models.CharField(verbose_name="Код по ОКПДР", max_length=32, blank=True, default="")
+    employee = models.ForeignKey(
+        DataBaseUser,
+        verbose_name="Сотрудник",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
+    employee_name = models.CharField(verbose_name="ФИО сотрудника", max_length=255, blank=True, default="")
+    is_combination = models.BooleanField(verbose_name="Совмещение", default=False)
+    is_vacant = models.BooleanField(verbose_name="Вакантная единица", default=False)
+    staff_units = models.DecimalField(
+        verbose_name="Занятых штатных единиц", max_digits=8, decimal_places=2, default=0
+    )
+    base_salary = models.DecimalField(verbose_name="Тарифная ставка (оклад)", max_digits=14, decimal_places=2, default=0)
+    harmful_allowance = models.DecimalField(verbose_name="За вредные условия труда 4%", max_digits=14, decimal_places=2, default=0)
+    volume_allowance = models.DecimalField(verbose_name="Увеличение объема работ", max_digits=14, decimal_places=2, default=0)
+    qualification_allowance = models.DecimalField(verbose_name="За высокую проф. квалификацию", max_digits=14, decimal_places=2, default=0)
+    bonus_amount = models.DecimalField(verbose_name="Премия 15% от оклада", max_digits=14, decimal_places=2, default=0)
+    other_amount = models.DecimalField(verbose_name="Прочие постоянные доплаты", max_digits=14, decimal_places=2, default=0)
+    total_accrued = models.DecimalField(verbose_name="Всего начислено", max_digits=14, decimal_places=2, default=0)
+
+    class Meta:
+        verbose_name = "Строка тарификации"
+        verbose_name_plural = "Строки тарификации"
+        ordering = ["sort_order", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.division_code} {self.job_name} — {self.employee_name or 'Вакансия'}"
+
+
 

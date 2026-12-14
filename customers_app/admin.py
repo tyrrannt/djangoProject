@@ -40,6 +40,7 @@ from .models import (
     Apartments, ApartmentBooking, BiometricConsent, ConsentType, DocumentSigner,
     PushSubscription, UserPasskey, UserCertificate,
     OrgStructure, OrgStructureNode, OrgNodeLeadershipHistory,
+    TariffCalculationMapping, TariffSnapshot, TariffSnapshotLine,
 )
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import display
@@ -1214,3 +1215,18 @@ class OrgNodeLeadershipHistoryAdmin(ModelAdmin):
             bool: True, если руководство действует в настоящее время.
         """
         return obj.is_current
+
+
+@admin.register(TariffCalculationMapping)
+class TariffCalculationMappingAdmin(ModelAdmin):
+    list_display = ("calculation_type_name", "column_code", "is_active", "updated_at")
+    list_filter = ("column_code", "is_active")
+    search_fields = ("calculation_type_name", "calculation_type_key")
+
+
+@admin.register(TariffSnapshot)
+class TariffSnapshotAdmin(ModelAdmin):
+    list_display = ("title", "report_date", "source", "total_staff_occupied", "total_accrued", "created_by", "created_at")
+    list_filter = ("source", ("report_date", RangeDateFilter))
+    search_fields = ("title", "notes")
+    readonly_fields = ("created_at",)
