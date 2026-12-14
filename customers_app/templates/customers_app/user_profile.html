@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,6 +8,7 @@
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <style>
         /* ============================================
            ДИЗАЙН-СИСТЕМА И АДАПТИВНЫЕ СТИЛИ ПРОФИЛЯ
@@ -456,6 +458,21 @@
 {% endblock %}
 
 {% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-3 mb-md-4">
+        <div class="portal-hero-inner px-3 py-2 py-md-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h2 class="h5 fw-bold text-white mb-0">
+                    <i class="bx bx-user-circle me-2"></i>Личный кабинет — {{ object.get_full_name|default:object.username }}
+                </h2>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'customers_app:avatar_update' object.pk %}" class="btn btn-outline-light btn-sm">
+                    <i class="bx bx-camera me-1"></i> Фото
+                </a>
+            </div>
+        </div>
+    </div>
     <div class="row profile-row g-3 g-md-4">
         <!-- ============================================
              ЛЕВАЯ КОЛОНКА: ПРОФИЛЬ И СТАТИСТИКА
@@ -899,6 +916,7 @@
             </div>
         </div>
     </div>
+</div>
 {% endblock %}
 
 {% block custom_script %}

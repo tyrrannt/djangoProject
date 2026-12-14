@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,6 +8,7 @@
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <style>
         :root {
             --touch-target-size: 44px;
@@ -35,32 +37,33 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                    <h2 class="h4 fw-bold text-white mb-0">
+                        <i class="fas fa-briefcase me-2"></i>{{ object.name }}
+                    </h2>
+                    {% if object.excluded_standard_spelling %}
+                        <span class="badge bg-danger"><i class="bx bx-x me-1"></i> Исключена из ШР</span>
+                    {% else %}
+                        <span class="badge bg-success"><i class="bx bx-check me-1"></i> Актуальная ШЕ</span>
+                    {% endif %}
+                </div>
+                <p class="text-white-50 small mb-0">Сведения о должности компании</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'customers_app:jobs_list' %}" class="btn btn-outline-light btn-sm">
+                    <i class="bx bx-arrow-back me-1"></i> К списку
+                </a>
+            </div>
+        </div>
+    </div>
+
     <div class="row justify-content-center">
         <div class="col-12 col-xl-10">
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div>
-                            <h2 class="card-title text-primary mb-0">
-                                <i class="fas fa-briefcase me-2"></i>{{ object.name }}
-                            </h2>
-                            <p class="card-subtitle text-muted mb-0">Сведения о должности компании</p>
-                        </div>
-                        <div>
-                            {% if object.excluded_standard_spelling %}
-                                <span class="badge bg-danger fs-6">
-                                    <i class="bx bx-x me-1"></i> Исключена из штатного расписания
-                                </span>
-                            {% else %}
-                                <span class="badge bg-success fs-6">
-                                    <i class="bx bx-check me-1"></i> Актуальная штатная единица
-                                </span>
-                            {% endif %}
-                        </div>
-                    </div>
-                </header>
-                <div class="card-body p-4">
+            <div class="portal-panel hrdoc-panel p-4 mb-4">
                     <!-- Секция 1: Основные реквизиты -->
                     <div class="section-header">
                         <i class="bx bx-id-card text-primary me-1"></i> Основные реквизиты должности
@@ -171,9 +174,8 @@
                             </a>
                         </div>
                     </div>
-                </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}

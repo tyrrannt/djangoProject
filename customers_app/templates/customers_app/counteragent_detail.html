@@ -1,7 +1,9 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2/css/select2.css' %}"/>
     <link rel="stylesheet"
           href="{% static 'admin_templates/vendor/select2-bootstrap-theme/select2-bootstrap.min.css' %}"/>
@@ -24,7 +26,25 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-buildings me-2"></i>{{ object.short_name|default:title }}
+                </h2>
+                <p class="text-white-50 small mb-0">Карточка контрагента: реквизиты, контакты и документы</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'customers_app:counteragent_update' object.pk %}" class="btn btn-light text-primary fw-semibold btn-sm">
+                    <i class="bx bx-pencil me-1"></i> Изменить
+                </a>
+                <a href="{% url 'customers_app:counteragent_list' %}" class="btn btn-outline-light btn-sm">
+                    <i class="bx bx-arrow-back me-1"></i> К списку
+                </a>
+            </div>
+        </div>
+    </div>
     <div class="ecommerce-form action-buttons-fixed">
             <div class="row">
                 <div class="col">
@@ -248,5 +268,5 @@
                        class="delete-button btn btn-danger btn-px-4 py-3 d-flex align-items-center font-weight-semibold line-height-1">
                         <i class="bx bx-trash text-4 me-2"></i> Удалить </a>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}

@@ -6,11 +6,12 @@
 {% block title %}{{ title }}{% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <link rel="stylesheet" href="{% static_version 'customers_app/css/staff_detail.css' %}"/>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
+<div class="container-fluid px-0 hrdoc-page">
     {% if pass_change %}
         <div class="alert alert-success alert-dismissible fade show" role="alert">
             <strong>{{ pass_change }}</strong>.
@@ -19,7 +20,7 @@
     {% endif %}
 
     <!-- Корпоративная шапка профиля -->
-    <div class="staff-hero-banner mb-4">
+    <div class="staff-hero-banner portal-hero-banner mb-4">
         <div class="staff-hero-inner p-4">
             <div class="row align-items-center g-3">
                 <div class="col-12 col-xl">

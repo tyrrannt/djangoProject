@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,20 +8,9 @@
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <style>
-        :root {
-            --touch-target-size: 44px;
-        }
-
-        .action-bar-responsive {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 20px;
-        }
-
+        :root { --touch-target-size: 44px; }
         .btn-touch {
             min-height: var(--touch-target-size);
             display: inline-flex;
@@ -33,42 +23,53 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="fas fa-sitemap me-2"></i>{{ affiliation.name }}
+                </h2>
+                <p class="text-white-50 small mb-0">Сведения о принадлежности (#{{ affiliation.pk }})</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'customers_app:affiliation-update' affiliation.pk %}" class="btn btn-light text-primary fw-semibold btn-sm">
+                    <i class="bx bx-pencil me-1"></i> Изменить
+                </a>
+                <a href="{% url 'customers_app:affiliation-list' %}" class="btn btn-outline-light btn-sm">
+                    <i class="bx bx-arrow-back me-1"></i> К списку
+                </a>
+            </div>
+        </div>
+    </div>
+
     <div class="row justify-content-center">
         <div class="col-12 col-md-8 col-lg-6">
-            <div class="card card-modern shadow-sm border-0">
-                <header class="card-header bg-light">
-                    <h2 class="card-title text-primary mb-0">
-                        <i class="fas fa-sitemap me-2"></i>{{ affiliation.name }}
-                    </h2>
-                    <p class="card-subtitle text-muted mb-0">Сведения о принадлежности</p>
-                </header>
-                <div class="card-body p-4">
-                    <div class="mb-3 pb-3 border-bottom">
-                        <span class="text-muted small d-block">ID записи:</span>
-                        <span class="fw-semibold text-dark">#{{ affiliation.pk }}</span>
-                    </div>
-                    <div class="mb-3 pb-3 border-bottom">
-                        <span class="text-muted small d-block">Наименование:</span>
-                        <span class="fw-bold text-dark fs-5">{{ affiliation.name }}</span>
-                    </div>
+            <div class="portal-panel hrdoc-panel p-4">
+                <div class="mb-3 pb-3 border-bottom">
+                    <span class="text-muted small d-block">ID записи:</span>
+                    <span class="fw-semibold text-dark">#{{ affiliation.pk }}</span>
+                </div>
+                <div class="mb-3 pb-3 border-bottom">
+                    <span class="text-muted small d-block">Наименование:</span>
+                    <span class="fw-bold text-dark fs-5">{{ affiliation.name }}</span>
+                </div>
 
-                    <div class="d-flex justify-content-between align-items-center mt-4">
-                        <div class="d-flex gap-2">
-                            <a href="{% url 'customers_app:affiliation-update' affiliation.pk %}" class="btn btn-primary btn-touch">
-                                <i class="bx bx-pencil me-1"></i> Изменить
-                            </a>
-                            <a href="{% url 'customers_app:affiliation-list' %}" class="btn btn-outline-secondary btn-touch">
-                                <i class="bx bx-arrow-back me-1"></i> К списку
-                            </a>
-                        </div>
-                        <a href="{% url 'customers_app:affiliation-delete' affiliation.pk %}" class="btn btn-outline-danger btn-touch">
-                            <i class="bx bx-trash me-1"></i> Удалить
+                <div class="d-flex justify-content-between align-items-center mt-4 flex-wrap gap-2">
+                    <div class="d-flex gap-2">
+                        <a href="{% url 'customers_app:affiliation-update' affiliation.pk %}" class="btn btn-primary btn-touch">
+                            <i class="bx bx-pencil me-1"></i> Изменить
+                        </a>
+                        <a href="{% url 'customers_app:affiliation-list' %}" class="btn btn-outline-secondary btn-touch">
+                            <i class="bx bx-arrow-back me-1"></i> К списку
                         </a>
                     </div>
+                    <a href="{% url 'customers_app:affiliation-delete' affiliation.pk %}" class="btn btn-outline-danger btn-touch">
+                        <i class="bx bx-trash me-1"></i> Удалить
+                    </a>
                 </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}

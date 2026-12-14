@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,11 +8,9 @@
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <style>
-        :root {
-            --touch-target-size: 44px;
-        }
-
+        :root { --touch-target-size: 44px; }
         .btn-touch {
             min-height: var(--touch-target-size);
             display: inline-flex;
@@ -20,51 +19,53 @@
             padding: 8px 20px;
             font-weight: 600;
         }
-
-        .delete-card-wrapper {
-            max-width: 550px;
-            margin: 40px auto;
-        }
     </style>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <div class="delete-card-wrapper">
-                <div class="card card-modern shadow-sm border-0">
-                    <div class="card-header bg-danger text-white py-3">
-                        <h5 class="card-title text-white mb-0">
-                            <i class="fas fa-exclamation-triangle me-2"></i>Подтверждение удаления
-                        </h5>
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-trash me-2"></i>Удаление принадлежности
+                </h2>
+                <p class="text-white-50 small mb-0">{{ affiliation.name }} (ID: #{{ affiliation.pk }})</p>
+            </div>
+            <a href="{% url 'customers_app:affiliation-list' %}" class="btn btn-outline-light btn-sm">
+                <i class="bx bx-arrow-back me-1"></i> К списку
+            </a>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+            <div class="portal-panel hrdoc-panel overflow-hidden border-top border-danger border-4">
+                <div class="p-4 text-center">
+                    <div class="mb-3">
+                        <i class="fas fa-trash-alt fa-3x text-danger opacity-75"></i>
                     </div>
-                    <div class="card-body p-4 text-center">
-                        <div class="mb-3">
-                            <i class="fas fa-trash-alt fa-3x text-danger opacity-75"></i>
-                        </div>
-                        <h4 class="font-weight-bold text-dark mb-2">Удалить принадлежность?</h4>
-                        <p class="text-muted mb-4">
-                            <strong>«{{ affiliation.name }}»</strong> (ID: #{{ affiliation.pk }})
-                        </p>
-                        <div class="alert alert-warning text-start small mb-0">
-                            <i class="fas fa-info-circle me-1"></i> Данное действие необратимо. Принадлежность будет удалена из классификатора.
-                        </div>
+                    <h4 class="fw-bold text-dark mb-2">Удалить принадлежность?</h4>
+                    <p class="text-muted mb-4">
+                        <strong>«{{ affiliation.name }}»</strong> (ID: #{{ affiliation.pk }})
+                    </p>
+                    <div class="alert alert-warning text-start small mb-0">
+                        <i class="fas fa-info-circle me-1"></i> Данное действие необратимо. Принадлежность будет удалена из классификатора.
                     </div>
-                    <div class="card-footer bg-light p-3">
-                        <form method="post" class="d-flex justify-content-center gap-3">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-danger btn-touch">
-                                <i class="fas fa-trash-alt me-1"></i> Да, удалить
-                            </button>
-                            <a href="{% url 'customers_app:affiliation-list' %}" class="btn btn-outline-secondary btn-touch">
-                                <i class="fas fa-times me-1"></i> Отмена
-                            </a>
-                        </form>
-                    </div>
+                </div>
+                <div class="bg-light border-top p-3">
+                    <form method="post" class="d-flex justify-content-center gap-3">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger btn-touch">
+                            <i class="fas fa-trash-alt me-1"></i> Да, удалить
+                        </button>
+                        <a href="{% url 'customers_app:affiliation-list' %}" class="btn btn-outline-secondary btn-touch">
+                            <i class="fas fa-times me-1"></i> Отмена
+                        </a>
+                    </form>
                 </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}

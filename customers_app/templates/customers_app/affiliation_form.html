@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,11 +8,9 @@
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <style>
-        :root {
-            --touch-target-size: 44px;
-        }
-
+        :root { --touch-target-size: 44px; }
         .btn-touch {
             min-height: var(--touch-target-size);
             display: inline-flex;
@@ -24,52 +23,58 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="fas fa-sitemap me-2"></i>{{ title|default:"Принадлежность" }}
+                </h2>
+                <p class="text-white-50 small mb-0">Управление справочником принадлежности</p>
+            </div>
+            <a href="{% url 'customers_app:affiliation-list' %}" class="btn btn-outline-light btn-sm">
+                <i class="bx bx-arrow-back me-1"></i> К списку
+            </a>
+        </div>
+    </div>
+
     <div class="row justify-content-center">
         <div class="col-12 col-md-8 col-lg-6">
-            <div class="card card-modern shadow-sm border-0">
-                <header class="card-header bg-light">
-                    <h2 class="card-title text-primary mb-0">
-                        <i class="fas fa-sitemap me-2"></i>{{ title|default:"Принадлежность" }}
-                    </h2>
-                    <p class="card-subtitle text-muted mb-0">Управление справочником принадлежности</p>
-                </header>
-                <div class="card-body p-4">
-                    {% if form.errors %}
-                        <div class="alert alert-danger mb-4">
-                            <h6 class="alert-heading font-weight-bold mb-2">Пожалуйста, исправьте ошибки:</h6>
-                            <ul class="mb-0 ps-3 small">
-                                {% for field in form %}
-                                    {% for error in field.errors %}
-                                        <li><strong>{{ field.label }}:</strong> {{ error }}</li>
-                                    {% endfor %}
+            <div class="portal-panel hrdoc-panel p-4">
+                {% if form.errors %}
+                    <div class="alert alert-danger mb-4">
+                        <h6 class="alert-heading fw-bold mb-2">Пожалуйста, исправьте ошибки:</h6>
+                        <ul class="mb-0 ps-3 small">
+                            {% for field in form %}
+                                {% for error in field.errors %}
+                                    <li><strong>{{ field.label }}:</strong> {{ error }}</li>
                                 {% endfor %}
-                                {% for error in form.non_field_errors %}
-                                    <li>{{ error }}</li>
-                                {% endfor %}
-                            </ul>
-                        </div>
-                    {% endif %}
+                            {% endfor %}
+                            {% for error in form.non_field_errors %}
+                                <li>{{ error }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endif %}
 
-                    <form method="post">
-                        {% csrf_token %}
-                        <div class="mb-4">
-                            <label for="id_name" class="form-label font-weight-semibold">Наименование принадлежности <span class="text-danger">*</span></label>
-                            <input type="text" name="name" id="id_name" class="form-control" value="{{ form.name.value|default:'' }}" required placeholder="Введите название...">
-                        </div>
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="mb-4">
+                        <label for="id_name" class="form-label fw-semibold">Наименование принадлежности <span class="text-danger">*</span></label>
+                        <input type="text" name="name" id="id_name" class="form-control" value="{{ form.name.value|default:'' }}" required placeholder="Введите название...">
+                    </div>
 
-                        <div class="d-flex justify-content-between align-items-center">
-                            <button type="submit" class="btn btn-primary btn-touch">
-                                <i class="bx bx-save me-1"></i> Сохранить
-                            </button>
-                            <a href="{% url 'customers_app:affiliation-list' %}" class="btn btn-outline-secondary btn-touch">
-                                <i class="bx bx-arrow-back me-1"></i> Отмена
-                            </a>
-                        </div>
-                    </form>
-                </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <button type="submit" class="btn btn-primary btn-touch">
+                            <i class="bx bx-save me-1"></i> Сохранить
+                        </button>
+                        <a href="{% url 'customers_app:affiliation-list' %}" class="btn btn-outline-secondary btn-touch">
+                            <i class="bx bx-arrow-back me-1"></i> Отмена
+                        </a>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}

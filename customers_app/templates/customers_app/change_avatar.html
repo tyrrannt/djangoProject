@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,6 +8,7 @@
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2/css/select2.css' %}"/>
     <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2-bootstrap-theme/select2-bootstrap.min.css' %}"/>
 
@@ -71,22 +73,28 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="fas fa-camera me-2"></i>Изменение фотографии профиля
+                </h2>
+                <p class="text-white-50 small mb-0">Обновление изображения учетной записи пользователя</p>
+            </div>
+            <a href="{% url 'customers_app:profile' object.pk %}" class="btn btn-outline-light btn-sm">
+                <i class="bx bx-arrow-back me-1"></i> К профилю
+            </a>
+        </div>
+    </div>
+
     <div class="row justify-content-center">
         <div class="col-12 col-lg-8 col-xl-7">
             <form class="ecommerce-form" action="{% url 'customers_app:avatar_update' object.pk %}"
                   method="post" enctype="multipart/form-data">
                 {% csrf_token %}
 
-                <div class="card card-modern shadow-sm border-0 mb-4">
-                    <header class="card-header bg-light py-3">
-                        <h5 class="card-title text-primary mb-0 font-weight-bold">
-                            <i class="fas fa-camera me-2"></i>Изменение фотографии профиля
-                        </h5>
-                        <p class="card-subtitle text-muted mb-0 small">Обновление изображения учетной записи пользователя</p>
-                    </header>
-
-                    <div class="card-body p-4">
+                <div class="portal-panel hrdoc-panel mb-4 p-4">
                         <!-- Текущий аватар и превью -->
                         <div class="text-center mb-4">
                             <div class="mb-3">
@@ -139,12 +147,11 @@
                                 </a>
                             </div>
                         </div>
-                    </div>
                 </div>
             </form>
         </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}
 
 {% block custom_script %}

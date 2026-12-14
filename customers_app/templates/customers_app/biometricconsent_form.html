@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,24 +8,25 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="fas fa-fingerprint me-2"></i>{{ title }}
+                </h2>
+                <p class="text-white-50 small mb-0">Оформление согласия на обработку персональных биометрических данных</p>
+            </div>
+            <a href="{% url 'customers_app:biometric_consent_list' %}" class="btn btn-outline-light btn-sm">
+                <i class="fas fa-arrow-left me-1"></i> Назад
+            </a>
+        </div>
+    </div>
+
     <div class="row">
         <div class="col">
-            <div class="card card-modern">
-                <div class="card-body">
+            <div class="portal-panel hrdoc-panel p-4">
                     <div class="datatables-header-footer-wrapper">
-                        <div class="datatable-header">
-                            <div class="row align-items-center mb-3">
-                                <div class="col-12 col-md-6">
-                                    <h2 class="mb-0">{{ title }}</h2>
-                                </div>
-                                <div class="col-12 col-md-6 text-end">
-                                    <a href="{% url 'customers_app:biometric_consent_list' %}" class="btn btn-secondary">
-                                        <i class="fas fa-arrow-left"></i> Назад
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
                         
                         <form method="post" enctype="multipart/form-data" class="mt-4">
                             {% csrf_token %}
@@ -212,14 +214,14 @@
                             </div>
                         </form>
                     </div>
-                </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <style>
         .form-group label {
             font-weight: 600;

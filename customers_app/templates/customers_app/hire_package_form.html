@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,25 +8,24 @@
 {% endblock %}
 
 {% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-package me-2"></i>{{ title }}
+                </h2>
+                <p class="text-white-50 small mb-0">Автоматическое создание записей в реестре и пакетная выгрузка заполненных Word-документов одним ZIP-архивом</p>
+            </div>
+            <a href="{% url 'customers_app:biometric_consent_list' %}" class="btn btn-outline-light btn-sm">
+                <i class="fas fa-arrow-left me-1"></i> К реестру документов
+            </a>
+        </div>
+    </div>
+
     <div class="row">
         <div class="col">
-            <div class="card card-modern">
-                <div class="card-body">
-                    <div class="row align-items-center mb-3 pb-2 border-bottom">
-                        <div class="col-12 col-md-7">
-                            <h2 class="mb-1 fw-bold" style="color: #002b49;">
-                                <i class="bx bx-package text-primary me-2"></i>{{ title }}
-                            </h2>
-                            <p class="text-muted small mb-0">
-                                Автоматическое создание записей в реестре и пакетная выгрузка заполненных Word-документов одним ZIP-архивом
-                            </p>
-                        </div>
-                        <div class="col-12 col-md-5 text-md-end mt-2 mt-md-0">
-                            <a href="{% url 'customers_app:biometric_consent_list' %}" class="btn btn-secondary">
-                                <i class="fas fa-arrow-left me-1"></i> К реестру документов
-                            </a>
-                        </div>
-                    </div>
+            <div class="portal-panel hrdoc-panel p-4">
 
                     <form method="post" id="hirePackageForm" class="mt-3">
                         {% csrf_token %}
@@ -185,13 +185,14 @@
                             </button>
                         </div>
                     </form>
-                </div>
             </div>
         </div>
     </div>
+</div>
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <style>
         .doc-type-card {
             cursor: pointer;

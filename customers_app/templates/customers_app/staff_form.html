@@ -1,10 +1,12 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}{{ title|default:"Редактирование сотрудника" }}{% endblock %}
 
 {% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2/css/select2.css' %}"/>
 <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2-bootstrap-theme/select2-bootstrap.min.css' %}"/>
 <style>
@@ -100,7 +102,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
+<div class="container-fluid px-0 hrdoc-page">
     <form action="{% url 'customers_app:staff_update' object.pk %}" method="post" prefix="main" enctype="multipart/form-data">
         {% csrf_token %}
 
@@ -112,7 +114,7 @@
         {% endif %}
 
         <!-- Шапка профиля -->
-        <div class="staff-hero-banner mb-4">
+        <div class="staff-hero-banner portal-hero-banner mb-4">
             <div class="staff-hero-inner p-4">
                 <div class="row align-items-center g-3">
                     <div class="col-auto">

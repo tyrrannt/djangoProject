@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,6 +8,7 @@
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <style>
         :root {
             --touch-target-size: 44px;
@@ -30,24 +32,36 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row justify-content-center">
-        <div class="col-12 col-xl-10">
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light d-flex justify-content-between align-items-center">
-                    <div>
-                        <h2 class="card-title text-primary mb-0">
-                            <i class="fas fa-bullhorn me-2"></i>{{ object.post_title|default:"Новость портала" }}
-                        </h2>
-                        <p class="card-subtitle text-muted mb-0">Запись №{{ object.pk }} от {{ object.creation_date|date:"d.m.Y H:i" }}</p>
-                    </div>
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                    <h2 class="h4 fw-bold text-white mb-0">
+                        <i class="fas fa-bullhorn me-2"></i>{{ object.post_title|default:"Новость портала" }}
+                    </h2>
                     {% if object.allowed_placed %}
                         <span class="badge bg-success">Опубликовано</span>
                     {% else %}
                         <span class="badge bg-secondary">Черновик</span>
                     {% endif %}
-                </header>
-                <div class="card-body p-4">
+                </div>
+                <p class="text-white-50 small mb-0">Запись №{{ object.pk }} от {{ object.creation_date|date:"d.m.Y H:i" }}</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'customers_app:post_update' object.pk %}" class="btn btn-light text-primary fw-semibold btn-sm">
+                    <i class="bx bx-pencil me-1"></i> Изменить
+                </a>
+                <a href="{% url 'customers_app:profile' request.user.pk %}" class="btn btn-outline-light btn-sm">
+                    <i class="bx bx-arrow-back me-1"></i> К профилю
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-xl-10">
+            <div class="portal-panel hrdoc-panel p-4 mb-4">
                     <div class="post-content-body mb-4">
                         {% autoescape on %}
                             {{ object.post_description|safe }}
@@ -71,9 +85,8 @@
                             </a>
                         {% endif %}
                     </div>
-                </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}
