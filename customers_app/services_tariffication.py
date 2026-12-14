@@ -3,7 +3,7 @@
 
 import datetime
 from collections import defaultdict
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlencode
 
@@ -529,6 +529,9 @@ def generate_tariff_snapshot_from_1c(
             v_amt = sums.get(TariffCalculationMapping.COL_VOLUME, Decimal("0.00"))
             q_amt = sums.get(TariffCalculationMapping.COL_QUALIFICATION, Decimal("0.00"))
             bon = sums.get(TariffCalculationMapping.COL_BONUS, Decimal("0.00"))
+            if bon == Decimal("0.00") and b_sal > Decimal("0.00"):
+                # Премия 15% от оклада начисляется отдельным документом — рассчитываем от оклада
+                bon = (b_sal * Decimal("0.15")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             oth = sums.get(TariffCalculationMapping.COL_OTHER, Decimal("0.00"))
             row_tot = b_sal + h_amt + v_amt + q_amt + bon + oth
 
@@ -771,6 +774,16 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
             else:
                 emp_label = f"совмещение {ln.employee_name}" if ln.is_combination else ln.employee_name
                 units_val = float(ln.staff_units)
+            expected_15 = (Decimal(ln.base_salary or 0) * Decimal("0.15")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            if not ln.is_vacant and (
+                Decimal(ln.bonus_amount or 0) == expected_15
+                or (Decimal(ln.bonus_amount or 0) == Decimal("0.00") and Decimal(ln.base_salary or 0) > Decimal("0.00"))
+            ):
+                bonus_val: Any = f"=ROUND(G{row}*0.15,2)"
+            else:
+                bonus_val = float(ln.bonus_amount)
             vals = [
                 "",
                 "",
@@ -782,7 +795,7 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
                 float(ln.harmful_allowance),
                 float(ln.volume_allowance),
                 float(ln.qualification_allowance),
-                float(ln.bonus_amount),
+                bonus_val,
                 float(ln.other_amount),
                 f"=SUM(G{row}:L{row})",
             ]
