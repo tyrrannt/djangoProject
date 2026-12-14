@@ -8,480 +8,312 @@
 {% endblock %}
 
 {% block custom_css %}
-    <link rel="stylesheet" href="{% static_version 'tasks_app/css/tasks_responsive.css' %}">
-    <style>
-        :root {
-            --touch-target-size: 44px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 16px;
-            font-weight: 600;
-        }
-        .kpi-card {
-            border-radius: 10px;
-            border: 1px solid #cbd5e1;
-            background: #ffffff;
-            padding: 16px;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-        .kpi-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-        }
-        .kpi-icon-box {
-            width: 44px;
-            height: 44px;
-            border-radius: 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.4rem;
-        }
-        .kpi-num {
-            font-size: 1.6rem;
-            font-weight: 700;
-            line-height: 1.2;
-        }
-        .table-custom th {
-            background-color: #002b49;
-            color: #ffffff;
-            font-size: 0.82rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            vertical-align: middle;
-            font-weight: 600;
-        }
-        .table-custom td {
-            vertical-align: middle;
-            font-size: 0.88rem;
-            color: #1e293b;
-        }
-        .progress-slim {
-            height: 6px;
-            border-radius: 3px;
-        }
-    </style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+    <link rel="stylesheet" href="{% static_version 'tasks_app/css/tasks_responsive.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <div class="row">
-        <div class="col-12">
-            <!-- Header with Responsive Switcher -->
-            {% include 'tasks_app/partials/_task_header_nav.html' with active_view='discipline' header_title='Отчет по исполнительской дисциплине' header_title_mobile='Отчет по дисциплине' header_subtitle='Анализ своевременности закрытия поручений, контроль просрочек и рейтинг подразделений компании' header_icon='bx bx-bar-chart-alt-2' %}
+<div class="container-fluid px-0 hrdoc-page">
+    {% include 'tasks_app/partials/_task_header_nav.html' with active_view='discipline' header_title='Отчет по исполнительской дисциплине' header_title_mobile='Отчет по дисциплине' header_subtitle='Анализ своевременности закрытия поручений, контроль просрочек и рейтинг подразделений компании' header_icon='bx bx-bar-chart-alt-2' %}
 
-            <!-- Filter Card (Collapsible on mobile) -->
-            <div class="card card-modern shadow-sm border-0 mb-2 bg-light">
-                <header class="card-header bg-light py-1.5 px-3 d-flex justify-content-between align-items-center">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold" style="font-size: 0.88rem;">
-                        <i class="bx bx-filter-alt text-primary me-2"></i><span class="d-none d-sm-inline">Параметры и фильтры отчета</span><span class="d-sm-none">Фильтры отчета</span>
-                    </h5>
-                    <button class="btn btn-sm btn-outline-primary d-md-none py-0 px-2" type="button" data-bs-toggle="collapse" data-bs-target="#disciplineFiltersCollapse" aria-expanded="false" aria-controls="disciplineFiltersCollapse">
-                        <i class="bx bx-slider me-1.5"></i>Параметры
-                    </button>
-                </header>
-                <div class="collapse d-md-block" id="disciplineFiltersCollapse">
-                    <div class="card-body p-2 p-md-3">
-                        <form method="get" class="row g-1.5 g-md-2 align-items-end" id="disciplineFilterForm">
-                            <div class="col-6 col-md-3">
-                                <label for="filter_date_from" class="form-label small fw-bold text-dark mb-0.5" style="font-size: 0.75rem;">Период с:</label>
-                                <input type="date" name="date_from" id="filter_date_from" class="form-control form-control-modern" value="{{ date_from|date:'Y-m-d' }}">
-                            </div>
-                            <div class="col-6 col-md-3">
-                                <label for="filter_date_to" class="form-label small fw-bold text-dark mb-0.5" style="font-size: 0.75rem;">Период по:</label>
-                                <input type="date" name="date_to" id="filter_date_to" class="form-control form-control-modern" value="{{ date_to|date:'Y-m-d' }}">
-                            </div>
-                            <div class="col-12 col-sm-6 col-md-3">
-                                <label for="filter_division" class="form-label small fw-bold text-dark mb-0.5" style="font-size: 0.75rem;">Подразделение:</label>
-                                <select name="division" id="filter_division" class="form-control form-control-modern">
-                                    <option value="">-- Все подразделения --</option>
-                                    {% for div in divisions %}
-                                        <option value="{{ div.id }}" {% if selected_division_id == div.id %}selected{% endif %}>{{ div.name }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-12 col-sm-6 col-md-3">
-                                <label for="filter_employee" class="form-label small fw-bold text-dark mb-0.5" style="font-size: 0.75rem;">Сотрудник:</label>
-                                <select name="employee" id="filter_employee" class="form-control form-control-modern">
-                                    <option value="">-- Все сотрудники --</option>
-                                    {% for u in all_active_users %}
-                                        <option value="{{ u.id }}" {% if selected_employee_id == u.id %}selected{% endif %}>{{ u.title|default:u.get_full_name|default:u.username }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-1.5 pt-1">
-                                <div class="d-flex gap-1">
-                                    <button type="submit" class="btn btn-primary btn-touch">
-                                        <i class="bx bx-filter-alt me-1.5"></i> Применить
-                                    </button>
-                                    <a href="{% url 'tasks_app:task-discipline-report' %}" class="btn btn-outline-secondary btn-touch px-2" title="Сбросить">
-                                        <i class="bx bx-reset"></i>
-                                    </a>
-                                </div>
-                                <div>
-                                    <a href="{% url 'tasks_app:task-discipline-export-excel' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}&division={{ selected_division_id|default:'' }}&employee={{ selected_employee_id|default:'' }}" class="btn btn-success btn-touch font-weight-bold">
-                                        <i class="bx bx-file me-1.5"></i> Экспорт в Excel
-                                    </a>
-                                </div>
-                            </div>
-                        </form>
+    <div class="portal-panel hrdoc-panel p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2 d-md-none">
+            <span class="fw-bold small"><i class="bx bx-filter-alt text-primary me-1"></i>Фильтры отчета</span>
+            <button class="btn btn-sm btn-outline-primary py-0 px-2" type="button" data-bs-toggle="collapse" data-bs-target="#disciplineFiltersCollapse" aria-expanded="false" aria-controls="disciplineFiltersCollapse">
+                <i class="bx bx-slider me-1"></i>Параметры
+            </button>
+        </div>
+        <div class="collapse d-md-block" id="disciplineFiltersCollapse">
+            <form method="get" class="row g-2 align-items-end" id="disciplineFilterForm">
+                <div class="col-6 col-md-3">
+                    <label for="filter_date_from" class="form-label small fw-semibold mb-1">Период с</label>
+                    <input type="date" name="date_from" id="filter_date_from" class="form-control form-control-sm" value="{{ date_from|date:'Y-m-d' }}">
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="filter_date_to" class="form-label small fw-semibold mb-1">Период по</label>
+                    <input type="date" name="date_to" id="filter_date_to" class="form-control form-control-sm" value="{{ date_to|date:'Y-m-d' }}">
+                </div>
+                <div class="col-12 col-sm-6 col-md-3">
+                    <label for="filter_division" class="form-label small fw-semibold mb-1">Подразделение</label>
+                    <select name="division" id="filter_division" class="form-select form-select-sm">
+                        <option value="">-- Все подразделения --</option>
+                        {% for div in divisions %}
+                            <option value="{{ div.id }}" {% if selected_division_id == div.id %}selected{% endif %}>{{ div.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-sm-6 col-md-3">
+                    <label for="filter_employee" class="form-label small fw-semibold mb-1">Сотрудник</label>
+                    <select name="employee" id="filter_employee" class="form-select form-select-sm">
+                        <option value="">-- Все сотрудники --</option>
+                        {% for u in all_active_users %}
+                            <option value="{{ u.id }}" {% if selected_employee_id == u.id %}selected{% endif %}>{{ u.title|default:u.get_full_name|default:u.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 pt-1">
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-sm btn-primary px-3">
+                            <i class="bx bx-filter-alt me-1"></i>Применить
+                        </button>
+                        <a href="{% url 'tasks_app:task-discipline-report' %}" class="btn btn-sm btn-outline-secondary" title="Сбросить">
+                            <i class="bx bx-reset me-1"></i>Сбросить
+                        </a>
                     </div>
+                    <a href="{% url 'tasks_app:task-discipline-export-excel' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}&division={{ selected_division_id|default:'' }}&employee={{ selected_employee_id|default:'' }}" class="btn btn-sm btn-success fw-semibold px-3">
+                        <i class="bx bx-file me-1"></i>Экспорт в Excel
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="hrdoc-kpi-grid mb-3">
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-task"></i>Всего за период</div>
+            <div class="hrdoc-kpi-value font-monospace">{{ total_count }}</div>
+            <div class="hrdoc-kpi-sub"><span>Все поставленные поручения</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-check-double"></i>В срок</div>
+            <div class="hrdoc-kpi-value font-monospace text-success">{{ completed_on_time_count }}</div>
+            <div class="hrdoc-kpi-sub"><span>Без нарушения дедлайна</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-alarm-exclamation"></i>С опозданием</div>
+            <div class="hrdoc-kpi-value font-monospace text-warning">{{ completed_overdue_count }}</div>
+            <div class="hrdoc-kpi-sub"><span>Закрыты с опозданием</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-error-alt"></i>Просрочено сейчас</div>
+            <div class="hrdoc-kpi-value font-monospace text-danger">{{ active_overdue_count }}</div>
+            <div class="hrdoc-kpi-sub"><span>В работе с истекшим сроком</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-target-lock"></i>Индекс дисциплины</div>
+            <div class="hrdoc-kpi-value font-monospace {% if discipline_rate >= 90 %}text-success{% elif discipline_rate >= 70 %}text-warning{% else %}text-danger{% endif %}">{{ discipline_rate }}%</div>
+            <div class="progress task-progress-sm mt-2">
+                <div class="progress-bar {% if discipline_rate >= 90 %}bg-success{% elif discipline_rate >= 70 %}bg-warning{% else %}bg-danger{% endif %}" role="progressbar" style="width: {{ discipline_rate }}%"></div>
+            </div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-time-five"></i>В процессе</div>
+            <div class="hrdoc-kpi-value font-monospace">{{ in_progress_count }}</div>
+            <div class="hrdoc-kpi-sub"><span>Исполняются по графику</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-certification"></i>С ЭЦП</div>
+            <div class="hrdoc-kpi-value font-monospace text-primary">{{ eds_signed_count }}</div>
+            <div class="hrdoc-kpi-sub"><span>Квалифицированная подпись</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="bx bx-timer"></i>Ср. время закрытия</div>
+            <div class="hrdoc-kpi-value font-monospace">{{ avg_completion_days }} дн.</div>
+            <div class="hrdoc-kpi-sub"><span>Длительность исполнения</span></div>
+        </div>
+    </div>
+
+    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-3">
+        <ul class="nav nav-tabs mb-3" id="reportTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active fw-semibold" id="divisions-tab" data-bs-toggle="tab" data-bs-target="#divisions" type="button" role="tab">
+                    <i class="bx bx-building me-1"></i><span class="d-none d-sm-inline">По подразделениям</span><span class="d-sm-none">Отделы</span> ({{ division_stats|length }})
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold" id="employees-tab" data-bs-toggle="tab" data-bs-target="#employees" type="button" role="tab">
+                    <i class="bx bx-user-check me-1"></i><span class="d-none d-sm-inline">Рейтинг сотрудников</span><span class="d-sm-none">Сотрудники</span> ({{ employee_stats|length }})
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-semibold" id="registry-tab" data-bs-toggle="tab" data-bs-target="#registry" type="button" role="tab">
+                    <i class="bx bx-list-ul me-1"></i><span class="d-none d-sm-inline">Реестр поручений</span><span class="d-sm-none">Реестр</span> ({{ detailed_tasks|length }})
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="reportTabsContent">
+            <div class="tab-pane fade show active" id="divisions" role="tabpanel">
+                <div class="hrdoc-table-wrap">
+                    <table class="table table-hover align-middle hrdoc-table mb-0">
+                        <thead class="hrdoc-thead">
+                            <tr>
+                                <th class="text-center" style="width: 50px;">№</th>
+                                <th>Подразделение</th>
+                                <th class="text-center">Всего</th>
+                                <th class="text-center">В срок</th>
+                                <th class="text-center">С опозданием</th>
+                                <th class="text-center">В работе</th>
+                                <th class="text-center">Просрочено</th>
+                                <th class="text-center">С ЭЦП</th>
+                                <th class="text-center" style="width: 170px;">Индекс дисциплины</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for div in division_stats %}
+                                <tr>
+                                    <td class="text-center text-muted font-monospace">{{ forloop.counter }}</td>
+                                    <td class="fw-semibold">
+                                        <i class="bx bx-folder me-1 text-primary"></i>{{ div.name }}
+                                    </td>
+                                    <td class="text-center fw-bold font-monospace">{{ div.total }}</td>
+                                    <td class="text-center text-success fw-bold font-monospace">{{ div.completed_on_time }}</td>
+                                    <td class="text-center text-warning fw-bold font-monospace">{{ div.completed_overdue }}</td>
+                                    <td class="text-center text-muted font-monospace">{{ div.in_progress }}</td>
+                                    <td class="text-center text-danger fw-bold font-monospace">{{ div.active_overdue }}</td>
+                                    <td class="text-center text-primary font-monospace">{{ div.eds_count }}</td>
+                                    <td>
+                                        <div class="d-flex align-items-center justify-content-between mb-1">
+                                            <span class="small fw-bold font-monospace {% if div.discipline_rate >= 90 %}text-success{% elif div.discipline_rate >= 70 %}text-warning{% else %}text-danger{% endif %}">
+                                                {{ div.discipline_rate }}%
+                                            </span>
+                                        </div>
+                                        <div class="progress task-progress-sm">
+                                            <div class="progress-bar {% if div.discipline_rate >= 90 %}bg-success{% elif div.discipline_rate >= 70 %}bg-warning{% else %}bg-danger{% endif %}" role="progressbar" style="width: {{ div.discipline_rate }}%"></div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="9" class="text-center text-muted py-4">Данные по подразделениям отсутствуют за указанный период.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
             </div>
 
-            <!-- KPI Cards Summary (Collapsible Accordion on mobile) -->
-            <div class="card card-modern shadow-sm border-0 mb-2">
-                <header class="card-header bg-light py-1.5 px-3 d-flex justify-content-between align-items-center">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold" style="font-size: 0.88rem;">
-                        <i class="bx bx-pie-chart-alt-2 text-primary me-2"></i><span class="d-none d-sm-inline">Сводные показатели за период</span><span class="d-sm-none">Показатели (KPI)</span>
-                    </h5>
-                    <button class="btn btn-sm btn-outline-primary d-md-none py-0 px-2" type="button" data-bs-toggle="collapse" data-bs-target="#disciplineKpiCollapse" aria-expanded="false" aria-controls="disciplineKpiCollapse">
-                        <i class="bx bx-show me-1.5"></i>Показатели
-                    </button>
-                </header>
-                <div class="collapse d-md-block" id="disciplineKpiCollapse">
-                    <div class="card-body p-2 p-md-3">
-                        <div class="row g-1.5 g-md-2">
-                            <div class="col-6 col-md-4 col-lg-3">
-                                <div class="kpi-card shadow-sm h-100 p-2 p-md-3">
-                                    <div class="d-flex align-items-center justify-content-between mb-1">
-                                        <span class="text-muted small fw-bold text-uppercase" style="font-size: 0.7rem;">Всего за период</span>
-                                        <div class="kpi-icon-box bg-primary-subtle text-primary" style="width: 32px; height: 32px; font-size: 1.1rem;">
-                                            <i class="bx bx-task"></i>
+            <div class="tab-pane fade" id="employees" role="tabpanel">
+                <div class="hrdoc-table-wrap">
+                    <table class="table table-hover align-middle hrdoc-table mb-0">
+                        <thead class="hrdoc-thead">
+                            <tr>
+                                <th class="text-center" style="width: 50px;">№</th>
+                                <th>Сотрудник</th>
+                                <th>Должность / Подразделение</th>
+                                <th class="text-center">Всего</th>
+                                <th class="text-center">В срок</th>
+                                <th class="text-center">С опозд.</th>
+                                <th class="text-center">В работе</th>
+                                <th class="text-center">Просрочено</th>
+                                <th class="text-center" style="width: 160px;">% Дисциплины</th>
+                                <th class="text-center">Оценка</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for emp in employee_stats %}
+                                <tr>
+                                    <td class="text-center text-muted font-monospace">{{ forloop.counter }}</td>
+                                    <td class="fw-semibold">{{ emp.full_name }}</td>
+                                    <td>
+                                        <div class="small">{{ emp.job_title }}</div>
+                                        <div class="small text-muted">{{ emp.division_name }}</div>
+                                    </td>
+                                    <td class="text-center fw-bold font-monospace">{{ emp.total }}</td>
+                                    <td class="text-center text-success fw-bold font-monospace">{{ emp.completed_on_time }}</td>
+                                    <td class="text-center text-warning fw-bold font-monospace">{{ emp.completed_overdue }}</td>
+                                    <td class="text-center text-muted font-monospace">{{ emp.in_progress }}</td>
+                                    <td class="text-center text-danger fw-bold font-monospace">{{ emp.active_overdue }}</td>
+                                    <td>
+                                        <div class="d-flex align-items-center justify-content-between mb-1">
+                                            <span class="small fw-bold font-monospace {% if emp.discipline_rate >= 90 %}text-success{% elif emp.discipline_rate >= 70 %}text-warning{% else %}text-danger{% endif %}">
+                                                {{ emp.discipline_rate }}%
+                                            </span>
                                         </div>
-                                    </div>
-                                    <div class="kpi-num text-dark" style="font-size: 1.35rem;">{{ total_count }}</div>
-                                    <div class="text-muted small mt-0.5 d-none d-sm-block">Все поставленные поручения</div>
-                                </div>
-                            </div>
-
-                            <div class="col-6 col-md-4 col-lg-3">
-                                <div class="kpi-card shadow-sm h-100 p-2 p-md-3">
-                                    <div class="d-flex align-items-center justify-content-between mb-1">
-                                        <span class="text-muted small fw-bold text-uppercase" style="font-size: 0.7rem;">В срок</span>
-                                        <div class="kpi-icon-box bg-success-subtle text-success" style="width: 32px; height: 32px; font-size: 1.1rem;">
-                                            <i class="bx bx-check-double"></i>
+                                        <div class="progress task-progress-sm">
+                                            <div class="progress-bar {% if emp.discipline_rate >= 90 %}bg-success{% elif emp.discipline_rate >= 70 %}bg-warning{% else %}bg-danger{% endif %}" role="progressbar" style="width: {{ emp.discipline_rate }}%"></div>
                                         </div>
-                                    </div>
-                                    <div class="kpi-num text-success" style="font-size: 1.35rem;">{{ completed_on_time_count }}</div>
-                                    <div class="text-muted small mt-0.5 d-none d-sm-block">Без нарушения дедлайна</div>
-                                </div>
-                            </div>
-
-                            <div class="col-6 col-md-4 col-lg-3">
-                                <div class="kpi-card shadow-sm h-100 p-2 p-md-3">
-                                    <div class="d-flex align-items-center justify-content-between mb-1">
-                                        <span class="text-muted small fw-bold text-uppercase" style="font-size: 0.7rem;">С опозданием</span>
-                                        <div class="kpi-icon-box bg-warning-subtle text-warning" style="width: 32px; height: 32px; font-size: 1.1rem;">
-                                            <i class="bx bx-alarm-exclamation"></i>
-                                        </div>
-                                    </div>
-                                    <div class="kpi-num text-warning" style="font-size: 1.35rem;">{{ completed_overdue_count }}</div>
-                                    <div class="text-muted small mt-0.5 d-none d-sm-block">Закрыты с опозданием</div>
-                                </div>
-                            </div>
-
-                            <div class="col-6 col-md-4 col-lg-3">
-                                <div class="kpi-card shadow-sm h-100 p-2 p-md-3">
-                                    <div class="d-flex align-items-center justify-content-between mb-1">
-                                        <span class="text-muted small fw-bold text-uppercase" style="font-size: 0.7rem;">Просрочено</span>
-                                        <div class="kpi-icon-box bg-danger-subtle text-danger" style="width: 32px; height: 32px; font-size: 1.1rem;">
-                                            <i class="bx bx-error-alt"></i>
-                                        </div>
-                                    </div>
-                                    <div class="kpi-num text-danger" style="font-size: 1.35rem;">{{ active_overdue_count }}</div>
-                                    <div class="text-muted small mt-0.5 d-none d-sm-block">В работе с истекшим сроком</div>
-                                </div>
-                            </div>
-
-                            <div class="col-6 col-md-4 col-lg-3">
-                                <div class="kpi-card shadow-sm h-100 p-2 p-md-3">
-                                    <div class="d-flex align-items-center justify-content-between mb-1">
-                                        <span class="text-muted small fw-bold text-uppercase" style="font-size: 0.7rem;">Индекс дисциплины</span>
-                                        <div class="kpi-icon-box bg-info-subtle text-info" style="width: 32px; height: 32px; font-size: 1.1rem;">
-                                            <i class="bx bx-target-lock"></i>
-                                        </div>
-                                    </div>
-                                    <div class="kpi-num {% if discipline_rate >= 90 %}text-success{% elif discipline_rate >= 70 %}text-warning{% else %}text-danger{% endif %}" style="font-size: 1.35rem;">
-                                        {{ discipline_rate }}%
-                                    </div>
-                                    <div class="progress progress-slim mt-1">
-                                        <div class="progress-bar {% if discipline_rate >= 90 %}bg-success{% elif discipline_rate >= 70 %}bg-warning{% else %}bg-danger{% endif %}" role="progressbar" style="width: {{ discipline_rate }}%"></div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="col-6 col-md-4 col-lg-3">
-                                <div class="kpi-card shadow-sm h-100 p-2 p-md-3">
-                                    <div class="d-flex align-items-center justify-content-between mb-1">
-                                        <span class="text-muted small fw-bold text-uppercase" style="font-size: 0.7rem;">В процессе</span>
-                                        <div class="kpi-icon-box bg-secondary-subtle text-secondary" style="width: 32px; height: 32px; font-size: 1.1rem;">
-                                            <i class="bx bx-time-five"></i>
-                                        </div>
-                                    </div>
-                                    <div class="kpi-num text-dark" style="font-size: 1.35rem;">{{ in_progress_count }}</div>
-                                    <div class="text-muted small mt-0.5 d-none d-sm-block">Исполняются по графику</div>
-                                </div>
-                            </div>
-
-                            <div class="col-6 col-md-4 col-lg-3">
-                                <div class="kpi-card shadow-sm h-100 p-2 p-md-3">
-                                    <div class="d-flex align-items-center justify-content-between mb-1">
-                                        <span class="text-muted small fw-bold text-uppercase" style="font-size: 0.7rem;">С ЭЦП</span>
-                                        <div class="kpi-icon-box bg-primary-subtle text-primary" style="width: 32px; height: 32px; font-size: 1.1rem;">
-                                            <i class="bx bx-certification"></i>
-                                        </div>
-                                    </div>
-                                    <div class="kpi-num text-primary" style="font-size: 1.35rem;">{{ eds_signed_count }}</div>
-                                    <div class="text-muted small mt-0.5 d-none d-sm-block">Квалифицированная подпись</div>
-                                </div>
-                            </div>
-
-                            <div class="col-6 col-md-4 col-lg-3">
-                                <div class="kpi-card shadow-sm h-100 p-2 p-md-3">
-                                    <div class="d-flex align-items-center justify-content-between mb-1">
-                                        <span class="text-muted small fw-bold text-uppercase" style="font-size: 0.7rem;">Ср. время закрытия</span>
-                                        <div class="kpi-icon-box bg-light text-dark" style="width: 32px; height: 32px; font-size: 1.1rem;">
-                                            <i class="bx bx-timer"></i>
-                                        </div>
-                                    </div>
-                                    <div class="kpi-num text-dark" style="font-size: 1.35rem;">{{ avg_completion_days }} дн.</div>
-                                    <div class="text-muted small mt-0.5 d-none d-sm-block">Длительность исполнения</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-{{ emp.badge_class }} px-2 py-1">{{ emp.grade }}</span>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="10" class="text-center text-muted py-4">Данные по сотрудникам отсутствуют за указанный период.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
             </div>
 
-            <!-- Tabbed Analytical Tables -->
-            <div class="card card-modern shadow-sm border-0 mb-2 mb-md-3">
-                <div class="card-header bg-light border-0 py-2 px-3">
-                    <ul class="nav nav-tabs card-header-tabs" id="reportTabs" role="tablist">
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link active font-weight-bold" id="divisions-tab" data-bs-toggle="tab" data-bs-target="#divisions" type="button" role="tab">
-                                <i class="bx bx-building me-1.5"></i><span class="d-none d-sm-inline">По подразделениям</span><span class="d-sm-none">Отделы</span> ({{ division_stats|length }})
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link font-weight-bold" id="employees-tab" data-bs-toggle="tab" data-bs-target="#employees" type="button" role="tab">
-                                <i class="bx bx-user-check me-1.5"></i><span class="d-none d-sm-inline">Рейтинг сотрудников</span><span class="d-sm-none">Сотрудники</span> ({{ employee_stats|length }})
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link font-weight-bold" id="registry-tab" data-bs-toggle="tab" data-bs-target="#registry" type="button" role="tab">
-                                <i class="bx bx-list-ul me-1.5"></i><span class="d-none d-sm-inline">Реестр поручений</span><span class="d-sm-none">Реестр</span> ({{ detailed_tasks|length }})
-                            </button>
-                        </li>
-                    </ul>
-                </div>
-                <div class="card-body p-0">
-                    <div class="tab-content" id="reportTabsContent">
-                        <!-- Tab 1: Divisions Breakdown -->
-                        <div class="tab-pane fade show active p-2 p-md-3" id="divisions" role="tabpanel">
-                            <div class="table-responsive">
-                                <table class="table table-bordered table-hover table-custom align-middle mb-0">
-                                    <thead>
-                                        <tr>
-                                            <th class="text-center" style="width: 50px;">№</th>
-                                            <th>Подразделение</th>
-                                            <th class="text-center">Всего задач</th>
-                                            <th class="text-center">В срок</th>
-                                            <th class="text-center">С опозданием</th>
-                                            <th class="text-center">В работе</th>
-                                            <th class="text-center">Просрочено сейчас</th>
-                                            <th class="text-center">С ЭЦП</th>
-                                            <th class="text-center" style="width: 170px;">Индекс дисциплины</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for div in division_stats %}
-                                            <tr>
-                                                <td class="text-center text-muted fw-bold">{{ forloop.counter }}</td>
-                                                <td class="fw-bold text-dark">
-                                                    <i class="bx bx-folder me-1 text-primary"></i>{{ div.name }}
-                                                </td>
-                                                <td class="text-center fw-bold">{{ div.total }}</td>
-                                                <td class="text-center text-success fw-bold">{{ div.completed_on_time }}</td>
-                                                <td class="text-center text-warning fw-bold">{{ div.completed_overdue }}</td>
-                                                <td class="text-center text-muted">{{ div.in_progress }}</td>
-                                                <td class="text-center text-danger fw-bold">{{ div.active_overdue }}</td>
-                                                <td class="text-center text-primary">{{ div.eds_count }}</td>
-                                                <td>
-                                                    <div class="d-flex align-items-center justify-content-between mb-1">
-                                                        <span class="small fw-bold {% if div.discipline_rate >= 90 %}text-success{% elif div.discipline_rate >= 70 %}text-warning{% else %}text-danger{% endif %}">
-                                                            {{ div.discipline_rate }}%
-                                                        </span>
-                                                    </div>
-                                                    <div class="progress progress-slim">
-                                                        <div class="progress-bar {% if div.discipline_rate >= 90 %}bg-success{% elif div.discipline_rate >= 70 %}bg-warning{% else %}bg-danger{% endif %}" role="progressbar" style="width: {{ div.discipline_rate }}%"></div>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        {% empty %}
-                                            <tr>
-                                                <td colspan="9" class="text-center text-muted py-4">Данные по подразделениям отсутствуют за указанный период.</td>
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <!-- Tab 2: Employee Breakdown -->
-                        <div class="tab-pane fade p-3" id="employees" role="tabpanel">
-                            <div class="table-responsive">
-                                <table class="table table-bordered table-hover table-custom align-middle mb-0">
-                                    <thead>
-                                        <tr>
-                                            <th class="text-center" style="width: 50px;">№</th>
-                                            <th>Сотрудник</th>
-                                            <th>Должность / Подразделение</th>
-                                            <th class="text-center">Всего задач</th>
-                                            <th class="text-center">В срок</th>
-                                            <th class="text-center">С просрочкой</th>
-                                            <th class="text-center">В работе</th>
-                                            <th class="text-center">Текущие просрочки</th>
-                                            <th class="text-center" style="width: 160px;">% Дисциплины</th>
-                                            <th class="text-center">Оценка</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for emp in employee_stats %}
-                                            <tr>
-                                                <td class="text-center text-muted fw-bold">{{ forloop.counter }}</td>
-                                                <td>
-                                                    <div class="fw-bold text-dark">{{ emp.full_name }}</div>
-                                                </td>
-                                                <td>
-                                                    <div class="small text-dark">{{ emp.job_title }}</div>
-                                                    <div class="small text-muted">{{ emp.division_name }}</div>
-                                                </td>
-                                                <td class="text-center fw-bold">{{ emp.total }}</td>
-                                                <td class="text-center text-success fw-bold">{{ emp.completed_on_time }}</td>
-                                                <td class="text-center text-warning fw-bold">{{ emp.completed_overdue }}</td>
-                                                <td class="text-center text-muted">{{ emp.in_progress }}</td>
-                                                <td class="text-center text-danger fw-bold">{{ emp.active_overdue }}</td>
-                                                <td>
-                                                    <div class="d-flex align-items-center justify-content-between mb-1">
-                                                        <span class="small fw-bold {% if emp.discipline_rate >= 90 %}text-success{% elif emp.discipline_rate >= 70 %}text-warning{% else %}text-danger{% endif %}">
-                                                            {{ emp.discipline_rate }}%
-                                                        </span>
-                                                    </div>
-                                                    <div class="progress progress-slim">
-                                                        <div class="progress-bar {% if emp.discipline_rate >= 90 %}bg-success{% elif emp.discipline_rate >= 70 %}bg-warning{% else %}bg-danger{% endif %}" role="progressbar" style="width: {{ emp.discipline_rate }}%"></div>
-                                                    </div>
-                                                </td>
-                                                <td class="text-center">
-                                                    <span class="badge bg-{{ emp.badge_class }} px-2 py-1">
-                                                        {{ emp.grade }}
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                        {% empty %}
-                                            <tr>
-                                                <td colspan="10" class="text-center text-muted py-4">Данные по сотрудникам отсутствуют за указанный период.</td>
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <!-- Tab 3: Detailed Tasks Registry -->
-                        <div class="tab-pane fade p-3" id="registry" role="tabpanel">
-                            <div class="table-responsive">
-                                <table class="table table-bordered table-hover table-custom align-middle mb-0">
-                                    <thead>
-                                        <tr>
-                                            <th class="text-center" style="width: 50px;">ID</th>
-                                            <th>Наименование поручения</th>
-                                            <th>Постановщик</th>
-                                            <th>Ответственный</th>
-                                            <th class="text-center">Приоритет</th>
-                                            <th class="text-center">Статус</th>
-                                            <th class="text-center">Срок (Дедлайн)</th>
-                                            <th class="text-center">Закрыто</th>
-                                            <th class="text-center">ЭЦП</th>
-                                            <th>Результат исполнения</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for item in detailed_tasks %}
-                                            <tr>
-                                                <td class="text-center fw-bold text-muted">#{{ item.task.pk }}</td>
-                                                <td>
-                                                    <a href="{% url 'tasks_app:task-detail' item.task.pk %}" class="fw-bold text-dark text-decoration-none">
-                                                        {{ item.task.title }}
-                                                    </a>
-                                                    {% if item.task.category %}
-                                                        <div class="small text-muted">{{ item.task.category.name }}</div>
-                                                    {% endif %}
-                                                </td>
-                                                <td class="small">{{ item.task.user.title|default:item.task.user.get_full_name|default:item.task.user.username }}</td>
-                                                <td class="small fw-bold text-dark">{{ item.task.responsible.title|default:item.task.responsible.get_full_name|default:item.task.responsible.username|default:"Не назначен" }}</td>
-                                                <td class="text-center">
-                                                    <span class="badge bg-{{ item.task.priority }}">{{ item.task.get_priority_display }}</span>
-                                                </td>
-                                                <td class="text-center">
-                                                    <span class="badge {% if item.task.status == 'completed' %}bg-success{% elif item.is_overdue %}bg-danger{% elif item.task.status == 'on_review' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">
-                                                        {{ item.task.get_status_display }}
-                                                    </span>
-                                                </td>
-                                                <td class="text-center font-monospace small">
-                                                    {{ item.task.end_date|date:"d.m.Y H:i"|default:"—" }}
-                                                </td>
-                                                <td class="text-center font-monospace small">
-                                                    {{ item.task.completed_at|date:"d.m.Y H:i"|default:"—" }}
-                                                </td>
-                                                <td class="text-center">
-                                                    {% if item.has_eds %}
-                                                        <i class="bx bxs-badge-check text-success fs-5" title="Подписано КЭП"></i>
-                                                    {% elif item.task.requires_eds %}
-                                                        <i class="bx bx-shield text-warning fs-5" title="Требуется ЭЦП"></i>
-                                                    {% else %}
-                                                        <span class="text-muted">—</span>
-                                                    {% endif %}
-                                                </td>
-                                                <td>
-                                                    {% if item.is_completed %}
-                                                        {% if item.is_overdue %}
-                                                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">
-                                                                <i class="bx bx-time me-1"></i>{{ item.timeliness_status }}
-                                                            </span>
-                                                        {% else %}
-                                                            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
-                                                                <i class="bx bx-check-circle me-1"></i>{{ item.timeliness_status }}
-                                                            </span>
-                                                        {% endif %}
-                                                    {% else %}
-                                                        {% if item.is_overdue %}
-                                                            <span class="badge bg-danger text-white px-2 py-1">
-                                                                <i class="bx bx-alarm-exclamation me-1"></i>{{ item.timeliness_status }}
-                                                            </span>
-                                                        {% else %}
-                                                            <span class="badge bg-light text-muted border px-2 py-1">
-                                                                <i class="bx bx-time-five me-1"></i>{{ item.timeliness_status }}
-                                                            </span>
-                                                        {% endif %}
-                                                    {% endif %}
-                                                </td>
-                                            </tr>
-                                        {% empty %}
-                                            <tr>
-                                                <td colspan="10" class="text-center text-muted py-4">Поручений по заданным критериям не найдено.</td>
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
+            <div class="tab-pane fade" id="registry" role="tabpanel">
+                <div class="hrdoc-table-wrap">
+                    <table class="table table-hover align-middle hrdoc-table mb-0">
+                        <thead class="hrdoc-thead">
+                            <tr>
+                                <th class="text-center" style="width: 55px;">ID</th>
+                                <th>Наименование поручения</th>
+                                <th>Постановщик</th>
+                                <th>Ответственный</th>
+                                <th class="text-center">Приоритет</th>
+                                <th class="text-center">Статус</th>
+                                <th class="text-center">Срок</th>
+                                <th class="text-center">Закрыто</th>
+                                <th class="text-center">ЭЦП</th>
+                                <th>Результат исполнения</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in detailed_tasks %}
+                                <tr>
+                                    <td class="text-center font-monospace text-muted">#{{ item.task.pk }}</td>
+                                    <td>
+                                        <a href="{% url 'tasks_app:task-detail' item.task.pk %}" class="fw-semibold text-decoration-none">
+                                            {{ item.task.title }}
+                                        </a>
+                                        {% if item.task.category %}
+                                            <div class="small text-muted">{{ item.task.category.name }}</div>
+                                        {% endif %}
+                                    </td>
+                                    <td class="small">{{ item.task.user.title|default:item.task.user.get_full_name|default:item.task.user.username }}</td>
+                                    <td class="small fw-semibold">{{ item.task.responsible.title|default:item.task.responsible.get_full_name|default:item.task.responsible.username|default:"Не назначен" }}</td>
+                                    <td class="text-center">
+                                        <span class="badge bg-{{ item.task.priority }}">{{ item.task.get_priority_display }}</span>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="hrdoc-status-badge {% if item.task.status == 'completed' %}is-success{% elif item.is_overdue %}is-danger{% elif item.task.status == 'on_review' %}is-warning{% else %}is-info{% endif %}">
+                                            {{ item.task.get_status_display }}
+                                        </span>
+                                    </td>
+                                    <td class="text-center font-monospace small">{{ item.task.end_date|date:"d.m.Y H:i"|default:"—" }}</td>
+                                    <td class="text-center font-monospace small">{{ item.task.completed_at|date:"d.m.Y H:i"|default:"—" }}</td>
+                                    <td class="text-center">
+                                        {% if item.has_eds %}
+                                            <i class="bx bxs-badge-check text-success fs-5" title="Подписано КЭП"></i>
+                                        {% elif item.task.requires_eds %}
+                                            <i class="bx bx-shield text-warning fs-5" title="Требуется ЭЦП"></i>
+                                        {% else %}
+                                            <span class="text-muted">—</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if item.is_completed %}
+                                            {% if item.is_overdue %}
+                                                <span class="hrdoc-status-badge is-danger"><i class="bx bx-time me-1"></i>{{ item.timeliness_status }}</span>
+                                            {% else %}
+                                                <span class="hrdoc-status-badge is-success"><i class="bx bx-check-circle me-1"></i>{{ item.timeliness_status }}</span>
+                                            {% endif %}
+                                        {% else %}
+                                            {% if item.is_overdue %}
+                                                <span class="hrdoc-status-badge is-danger"><i class="bx bx-alarm-exclamation me-1"></i>{{ item.timeliness_status }}</span>
+                                            {% else %}
+                                                <span class="hrdoc-status-badge is-muted"><i class="bx bx-time-five me-1"></i>{{ item.timeliness_status }}</span>
+                                            {% endif %}
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="10" class="text-center text-muted py-4">Поручений по заданным критериям не найдено.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
     </div>
+</div>
 {% endblock %}

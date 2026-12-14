@@ -8,71 +8,61 @@
 {% endblock %}
 
 {% block custom_css %}
-    <link rel="stylesheet" href="{% static_version 'tasks_app/css/tasks_responsive.css' %}">
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+    <link rel="stylesheet" href="{% static_version 'tasks_app/css/tasks_responsive.css' %}"/>
     <style>
-        :root {
-            --touch-target-size: 44px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 16px;
-            font-weight: 600;
-        }
         .attr-box {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
+            background: var(--portal-surface-subtle, #f8fafc);
+            border: 1px solid var(--portal-border, #e6ecf2);
+            border-radius: 10px;
             padding: 12px 16px;
             margin-bottom: 12px;
         }
         .attr-label {
-            font-size: 0.78rem;
+            font-size: 0.76rem;
             text-transform: uppercase;
-            color: #64748b;
+            color: var(--portal-text-muted, #64748b);
             font-weight: 600;
             margin-bottom: 4px;
         }
         .file-item {
             transition: all 0.2s ease;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            background-color: #fff;
+            border: 1px solid var(--portal-border, #e6ecf2);
+            border-radius: 10px;
+            background-color: var(--portal-surface, #ffffff);
             margin-bottom: 8px;
         }
         .file-item:hover {
-            background-color: #f8fafc;
-            border-color: #cbd5e1;
+            background-color: var(--portal-row-hover, #f0f7ff);
+            border-color: var(--portal-input-border, #cbd5e1);
             transform: translateX(2px);
         }
         .description-text {
             white-space: pre-wrap;
             word-break: break-word;
             line-height: 1.6;
-            color: #1e293b;
+            color: var(--portal-text, #0f172a);
         }
         .subtask-item {
-            background: #fff;
-            border: 1px solid #e2e8f0;
-            border-radius: 6px;
+            background: var(--portal-surface, #ffffff);
+            border: 1px solid var(--portal-border, #e6ecf2);
+            border-radius: 8px;
             padding: 10px 14px;
             margin-bottom: 6px;
             transition: background-color 0.2s;
         }
         .subtask-item:hover {
-            background: #f8fafc;
+            background: var(--portal-surface-subtle, #f8fafc);
         }
         .subtask-completed-text {
             text-decoration: line-through;
-            color: #94a3b8;
+            color: var(--portal-text-muted, #94a3b8);
         }
         .timeline-item {
             position: relative;
             padding-left: 28px;
             margin-bottom: 16px;
-            border-left: 2px solid #cbd5e1;
+            border-left: 2px solid var(--portal-border, #cbd5e1);
         }
         .timeline-dot {
             position: absolute;
@@ -81,13 +71,13 @@
             width: 12px;
             height: 12px;
             border-radius: 50%;
-            background: #0d6efd;
-            border: 2px solid #fff;
+            background: var(--barkol-sky, #0d5c91);
+            border: 2px solid var(--portal-surface, #ffffff);
         }
         .eds-badge-box {
-            background: #ecfdf5;
-            border: 1px solid #a7f3d0;
-            border-radius: 8px;
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            border-radius: 12px;
             padding: 12px 16px;
         }
         /* Гарантированное отображение модальных окон поверх backdrop */
@@ -112,77 +102,72 @@
 {% endblock %}
 
 {% block content %}
-    <div class="row" id="taskDetailContainer" data-task-id="{{ task.pk }}">
-        <div class="col-12">
-            <!-- Messages -->
-            {% if messages %}
-                {% for message in messages %}
-                    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show mb-3 shadow-sm border-0" role="alert">
-                        <i class="bx bx-info-circle me-2 fs-5"></i>
-                        {{ message }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                {% endfor %}
-            {% endif %}
+<div class="container-fluid px-0 hrdoc-page" id="taskDetailContainer" data-task-id="{{ task.pk }}">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show mb-3 shadow-sm border-0" role="alert">
+                <i class="bx bx-info-circle me-2 fs-5"></i>
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
 
-            <!-- Header with Responsive Switcher & Edit Button -->
-            <div class="task-header-wrapper">
-                <div class="task-header-info">
-                    <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
-                        <span class="badge bg-{{ task.priority }} {% if task.priority == 'warning' or task.priority == 'info' %}text-dark{% else %}text-white{% endif %} px-2 py-1 fs-7">
+    <div class="portal-hero-banner">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+                        <span class="badge bg-{{ task.priority }} {% if task.priority == 'warning' or task.priority == 'info' %}text-dark{% else %}text-white{% endif %} px-2 py-1">
                             <i class="bx bx-flag me-1"></i>{{ task.get_priority_display }}
                         </span>
-                        <span class="badge {% if task.status == 'completed' %}bg-success text-white{% elif task.is_overdue %}bg-danger text-white{% elif task.status == 'on_review' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %} px-2 py-1 fs-7">
+                        <span class="badge {% if task.status == 'completed' %}bg-success text-white{% elif task.is_overdue %}bg-danger text-white{% elif task.status == 'on_review' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %} px-2 py-1">
                             <i class="bx {% if task.status == 'completed' %}bx-check-circle{% elif task.is_overdue %}bx-alarm-exclamation{% elif task.status == 'on_review' %}bx-search-alt{% else %}bx-time{% endif %} me-1"></i>{{ task.get_status_display }}
                         </span>
                         {% if task.requires_eds %}
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 fs-7">
-                                <i class="bx bx-certification me-1"></i>Требуется ЭЦП
+                            <span class="badge bg-light text-dark px-2 py-1">
+                                <i class="bx bx-certification me-1 text-primary"></i>Требуется ЭЦП
                             </span>
                         {% endif %}
                     </div>
-                    <h4 class="task-page-title mb-1 font-weight-bold text-dark d-flex align-items-center flex-wrap">
-                        <i class="bx bx-task text-primary me-2 flex-shrink-0"></i><span>{{ task.title }}</span>
-                    </h4>
-                    <p class="text-muted small mb-0 d-none d-md-block">
-                        Поручение № {{ task.pk }} &bull; Постановщик: <strong class="text-dark">{{ task.user.title|default:task.user.get_full_name|default:task.user.username }}</strong>
-                        &bull; Ответственный: <strong class="text-dark">{{ task.responsible.title|default:task.responsible.get_full_name|default:task.responsible.username|default:"Не назначен" }}</strong>
-                    </p>
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-task me-2"></i>{{ task.title }}
+                    </h3>
+                    <div class="text-white-50 small d-none d-md-block">
+                        Поручение № {{ task.pk }} &bull; Постановщик: <strong class="text-white">{{ task.user.title|default:task.user.get_full_name|default:task.user.username }}</strong>
+                        &bull; Ответственный: <strong class="text-white">{{ task.responsible.title|default:task.responsible.get_full_name|default:task.responsible.username|default:"Не назначен" }}</strong>
+                    </div>
                 </div>
-                <div class="task-view-switcher-group">
-                    <div class="task-segmented-nav" role="navigation" aria-label="Переключение видов задач">
+                <div class="col-12 col-xl-auto d-flex flex-wrap align-items-center gap-2 justify-content-xl-end">
+                    <div class="task-hero-nav" role="navigation" aria-label="Переключение видов задач">
                         <a href="{% url 'tasks_app:task-dashboard' %}" class="nav-item-btn" title="Дашборд">
-                            <i class="bx bx-tachometer"></i>
-                            <span>Дашборд</span>
+                            <i class="bx bx-tachometer"></i><span>Дашборд</span>
                         </a>
                         <a href="{% url 'tasks_app:task-kanban' %}" class="nav-item-btn" title="Канбан">
-                            <i class="bx bx-columns"></i>
-                            <span>Канбан</span>
+                            <i class="bx bx-columns"></i><span>Канбан</span>
                         </a>
                         <a href="{% url 'tasks_app:task-list' %}" class="nav-item-btn" title="Календарь">
-                            <i class="bx bx-calendar"></i>
-                            <span>Календарь</span>
+                            <i class="bx bx-calendar"></i><span>Календарь</span>
                         </a>
                         <a href="{% url 'tasks_app:task-discipline-report' %}" class="nav-item-btn" title="Дисциплина">
-                            <i class="bx bx-bar-chart-square"></i>
-                            <span>Дисциплина</span>
+                            <i class="bx bx-bar-chart-square"></i><span>Дисциплина</span>
                         </a>
                     </div>
                     {% if can_edit %}
-                        <a href="{% url 'tasks_app:task-update' task.pk %}" class="btn btn-primary task-create-btn">
-                            <i class="bx bx-edit me-1"></i>
-                            <span>Редактировать</span>
+                        <a href="{% url 'tasks_app:task-update' task.pk %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                            <i class="bx bx-edit me-1"></i><span>Редактировать</span>
                         </a>
                     {% endif %}
                 </div>
             </div>
+        </div>
+    </div>
 
-            <!-- Workflow Action Bar -->
-            <div class="card card-modern shadow-sm border-0 mb-4 bg-light">
-                <div class="card-body p-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="bx bx-git-branch fs-4 text-primary"></i>
-                        <div>
+    <div class="portal-panel hrdoc-panel p-3 mb-3">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bx bx-git-branch fs-4 text-primary"></i>
+                <div>
                             <div class="fw-bold text-dark small">Управление статусом поручения</div>
                             <div class="text-muted small">Текущее состояние: <strong>{{ task.get_status_display }}</strong></div>
                         </div>
@@ -251,14 +236,13 @@
             <div class="row g-4">
                 <!-- Left Column -->
                 <div class="col-12 col-lg-8">
-                    <!-- Task Details Card -->
-                    <div class="card card-modern shadow-sm border-0 mb-4">
-                        <header class="card-header bg-light py-3 d-flex justify-content-between align-items-center">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="bx bx-info-circle text-primary me-2"></i>Параметры и описание
+                    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-3">
+                        <div class="task-panel-header">
+                            <h5 class="task-panel-title">
+                                <i class="bx bx-info-circle"></i>Параметры и описание
                             </h5>
-                        </header>
-                        <div class="card-body p-4">
+                        </div>
+                        <div>
                             <div class="attr-box mb-4">
                                 <div class="attr-label">Описание поручения</div>
                                 <div class="description-text fs-6">
@@ -318,18 +302,17 @@
                         </div>
                     </div>
 
-                    <!-- Subtasks / Checklist Card -->
-                    <div class="card card-modern shadow-sm border-0 mb-4">
-                        <header class="card-header bg-light py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="bx bx-check-square text-primary me-2"></i>Чек-лист и подзадачи
+                    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-3">
+                        <div class="task-panel-header">
+                            <h5 class="task-panel-title">
+                                <i class="bx bx-check-square"></i>Чек-лист и подзадачи
                             </h5>
                             <div class="d-flex align-items-center gap-2">
                                 <span class="text-muted small">Прогресс:</span>
                                 <strong id="taskProgressText" class="text-primary">{{ task.progress_percent }}%</strong>
                             </div>
-                        </header>
-                        <div class="card-body p-4">
+                        </div>
+                        <div>
                             <!-- Progress Bar -->
                             <div class="progress mb-3" style="height: 8px;">
                                 <div id="taskProgressBar" class="progress-bar bg-success" role="progressbar" style="width: {{ task.progress_percent }}%;" aria-valuenow="{{ task.progress_percent }}" aria-valuemin="0" aria-valuemax="100"></div>
@@ -373,14 +356,13 @@
                         </div>
                     </div>
 
-                    <!-- Discussion / Comments Card -->
-                    <div class="card card-modern shadow-sm border-0 mb-4">
-                        <header class="card-header bg-light py-3">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="bx bx-message-square-dots text-primary me-2"></i>Обсуждение и комментарии ({{ task.comments.count }})
+                    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-3">
+                        <div class="task-panel-header">
+                            <h5 class="task-panel-title">
+                                <i class="bx bx-message-square-dots"></i>Обсуждение и комментарии ({{ task.comments.count }})
                             </h5>
-                        </header>
-                        <div class="card-body p-4">
+                        </div>
+                        <div>
                             <div class="comments-list mb-4">
                                 {% for comment in task.comments.all %}
                                     <div class="d-flex gap-3 mb-3 p-3 bg-light rounded">
@@ -412,14 +394,13 @@
                         </div>
                     </div>
 
-                    <!-- Audit Log / History Card -->
-                    <div class="card card-modern shadow-sm border-0 mb-4">
-                        <header class="card-header bg-light py-3">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="bx bx-history text-primary me-2"></i>История изменений (Аудит)
+                    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-3">
+                        <div class="task-panel-header">
+                            <h5 class="task-panel-title">
+                                <i class="bx bx-history"></i>История изменений (Аудит)
                             </h5>
-                        </header>
-                        <div class="card-body p-4">
+                        </div>
+                        <div>
                             <div class="timeline">
                                 {% for record in task.history.all %}
                                     <div class="timeline-item">
@@ -443,14 +424,13 @@
 
                 <!-- Right Column: People, Files, Notifications -->
                 <div class="col-12 col-lg-4">
-                    <!-- Participants Card -->
-                    <div class="card card-modern shadow-sm border-0 mb-4">
-                        <header class="card-header bg-light py-3">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="bx bx-group text-primary me-2"></i>Участники поручения
+                    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-3">
+                        <div class="task-panel-header">
+                            <h5 class="task-panel-title">
+                                <i class="bx bx-group"></i>Участники поручения
                             </h5>
-                        </header>
-                        <div class="card-body p-3">
+                        </div>
+                        <div>
                             <!-- Creator -->
                             <div class="mb-3">
                                 <div class="attr-label">Постановщик (Автор)</div>
@@ -506,14 +486,13 @@
                         </div>
                     </div>
 
-                    <!-- Files Manager Card -->
-                    <div class="card card-modern shadow-sm border-0 mb-4">
-                        <header class="card-header bg-light py-3 d-flex justify-content-between align-items-center">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="bx bx-paperclip text-primary me-2"></i>Вложения ({{ task.files.count }})
+                    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-3">
+                        <div class="task-panel-header">
+                            <h5 class="task-panel-title">
+                                <i class="bx bx-paperclip"></i>Вложения ({{ task.files.count }})
                             </h5>
-                        </header>
-                        <div class="card-body p-3">
+                        </div>
+                        <div>
                             <div id="taskFilesList" class="mb-3">
                                 {% for file in task.files.all %}
                                     <div class="file-item p-2 d-flex justify-content-between align-items-center" id="file-item-{{ file.id }}">
@@ -552,8 +531,7 @@
                     </div>
                 </div>
             </div>
-        </div>
-    </div>
+</div>
 
     <!-- Модальное окно делегирования / назначения поручения -->
     <div class="modal fade" id="delegateModal" tabindex="-1" aria-labelledby="delegateModalLabel" aria-hidden="true">

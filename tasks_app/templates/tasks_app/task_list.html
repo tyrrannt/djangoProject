@@ -9,308 +9,165 @@
 {% endblock %}
 
 {% block custom_css %}
-    <link rel="stylesheet" href="{% static_version 'tasks_app/css/tasks_responsive.css' %}">
-    <style>
-        :root {
-            --touch-target-size: 44px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 16px;
-            font-weight: 600;
-        }
-        .external-event {
-            cursor: grab;
-            transition: all 0.2s ease;
-            font-size: 0.88rem;
-            display: flex;
-            align-items: center;
-            justify-content: flex-start;
-            text-align: left;
-            border-radius: 6px;
-            padding: 8px 12px;
-        }
-        .external-event:active {
-            cursor: grabbing;
-        }
-        .external-event:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-            filter: brightness(0.97);
-        }
-        /* Цвета событий */
-        .fc-event-primary {
-            background-color: #0088cc !important;
-            border-color: #0088cc !important;
-        }
-        .fc-event-warning {
-            background-color: #ffc107 !important;
-            border-color: #ffc107 !important;
-            color: #000 !important;
-        }
-        .fc-event-info {
-            background-color: #0dcaf0 !important;
-            border-color: #0dcaf0 !important;
-            color: #000 !important;
-        }
-        .fc-event-danger {
-            background-color: #dc3545 !important;
-            border-color: #dc3545 !important;
-        }
-        .fc-event-dark {
-            background-color: #212529 !important;
-            border-color: #212529 !important;
-        }
-        .fc-event-title {
-            white-space: normal;
-            word-break: break-word;
-            padding: 2px 4px;
-            font-size: 0.85rem;
-        }
-        .fc-daygrid-day-frame {
-            min-height: 85px;
-        }
-        .calendar-container {
-            min-height: 650px;
-        }
-        /* Гарантированное отображение модальных окон календаря поверх backdrop */
-        #eventTitleModal,
-        #notificationModal {
-            z-index: 10550 !important;
-        }
-        @media (max-width: 768px) {
-            #eventTitleModal .modal-dialog,
-            #notificationModal .modal-dialog {
-                margin: 0.75rem auto;
-                max-width: calc(100% - 1.5rem);
-            }
-            #eventTitleModal input,
-            #eventTitleModal select {
-                font-size: 16px !important;
-            }
-        }
-    </style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+    <link rel="stylesheet" href="{% static_version 'tasks_app/css/tasks_responsive.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <!-- Header with Responsive Switcher -->
-            {% include 'tasks_app/partials/_task_header_nav.html' with active_view='calendar' header_title='Календарь задач и поручений' header_title_mobile='Календарь задач' header_subtitle='Планирование, контроль исполнения и распределение задач' header_icon='bx bx-calendar-event' %}
+<div class="container-fluid px-0 hrdoc-page">
+    {% include 'tasks_app/partials/_task_header_nav.html' with active_view='calendar' header_title='Календарь задач и поручений' header_title_mobile='Календарь задач' header_subtitle='Планирование, контроль исполнения и распределение задач' header_icon='bx bx-calendar-event' %}
 
-            <!-- Stats KPI Cards Row (Collapsible Accordion on mobile) -->
-            <div class="card card-modern shadow-sm border-0 mb-2">
-                <header class="card-header bg-light py-1.5 px-3 d-flex justify-content-between align-items-center">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold" style="font-size: 0.88rem;">
-                        <i class="bx bx-pie-chart-alt-2 text-primary me-2"></i><span class="d-none d-sm-inline">Сводные показатели задач</span><span class="d-sm-none">Сводка задач</span>
-                    </h5>
-                    <button class="btn btn-sm btn-outline-primary d-md-none py-0 px-2" type="button" data-bs-toggle="collapse" data-bs-target="#calendarKpiCollapse" aria-expanded="false" aria-controls="calendarKpiCollapse">
-                        <i class="bx bx-show me-1.5"></i>Сводка
-                    </button>
-                </header>
-                <div class="collapse d-md-block" id="calendarKpiCollapse">
-                    <div class="card-body p-2 p-md-3">
-                        <div class="row g-1.5 g-md-2">
-                            <div class="col-6 col-md-4 col-xl">
-                                <a href="?tab=all" class="text-decoration-none">
-                                    <div class="card card-modern shadow-sm border-0 h-100 {% if request.GET.tab == 'all' or not request.GET.tab %}border-start border-4 border-primary{% endif %}">
-                                        <div class="card-body p-2 p-md-3">
-                                            <div class="text-muted small text-uppercase fw-bold" style="font-size: 0.72rem;">Всего задач</div>
-                                            <h4 class="fw-bold text-dark mb-0 mt-0.5">{{ total_count }}</h4>
-                                        </div>
-                                    </div>
-                                </a>
-                            </div>
-                            <div class="col-6 col-md-4 col-xl">
-                                <a href="?tab=my" class="text-decoration-none">
-                                    <div class="card card-modern shadow-sm border-0 h-100 {% if request.GET.tab == 'my' %}border-start border-4 border-info{% endif %}">
-                                        <div class="card-body p-2 p-md-3">
-                                            <div class="text-muted small text-uppercase fw-bold" style="font-size: 0.72rem;">Я автор</div>
-                                            <h4 class="fw-bold text-info-contrast mb-0 mt-0.5">{{ my_created_count }}</h4>
-                                        </div>
-                                    </div>
-                                </a>
-                            </div>
-                            <div class="col-6 col-md-4 col-xl">
-                                <a href="?tab=assigned" class="text-decoration-none">
-                                    <div class="card card-modern shadow-sm border-0 h-100 {% if request.GET.tab == 'assigned' %}border-start border-4 border-primary{% endif %}">
-                                        <div class="card-body p-2 p-md-3">
-                                            <div class="text-muted small text-uppercase fw-bold" style="font-size: 0.72rem;">Мне поручено</div>
-                                            <h4 class="fw-bold text-primary mb-0 mt-0.5">{{ assigned_count }}</h4>
-                                        </div>
-                                    </div>
-                                </a>
-                            </div>
-                            <div class="col-6 col-md-4 col-xl">
-                                <a href="?tab=review" class="text-decoration-none">
-                                    <div class="card card-modern shadow-sm border-0 h-100 {% if request.GET.tab == 'review' %}border-start border-4 border-warning{% endif %}">
-                                        <div class="card-body p-2 p-md-3">
-                                            <div class="text-muted small text-uppercase fw-bold" style="font-size: 0.72rem;">На проверке</div>
-                                            <h4 class="fw-bold text-warning-contrast mb-0 mt-0.5">{{ on_review_count }}</h4>
-                                        </div>
-                                    </div>
-                                </a>
-                            </div>
-                            <div class="col-12 col-md-4 col-xl">
-                                <a href="?tab=overdue" class="text-decoration-none">
-                                    <div class="card card-modern shadow-sm border-0 h-100 {% if request.GET.tab == 'overdue' %}border-start border-4 border-danger{% endif %}">
-                                        <div class="card-body p-2 p-md-3">
-                                            <div class="text-muted small text-uppercase fw-bold" style="font-size: 0.72rem;">Просрочено</div>
-                                            <h4 class="fw-bold text-danger mb-0 mt-0.5">{{ overdue_count }}</h4>
-                                        </div>
-                                    </div>
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+    <div class="hrdoc-kpi-grid mb-3">
+        <a href="?tab=all" class="text-decoration-none">
+            <div class="hrdoc-kpi-card h-100 {% if request.GET.tab == 'all' or not request.GET.tab %}border-primary{% endif %}">
+                <div class="hrdoc-kpi-label"><i class="bx bx-task"></i>Всего задач</div>
+                <div class="hrdoc-kpi-value font-monospace">{{ total_count }}</div>
             </div>
-
-            <!-- Filters Card -->
-            <div class="card card-modern shadow-sm border-0 mb-2 mb-md-3">
-                <header class="card-header bg-light py-1.5 px-3 d-flex justify-content-between align-items-center">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold" style="font-size: 0.88rem;">
-                        <i class="bx bx-filter-alt text-primary me-2"></i><span class="d-none d-sm-inline">Фильтры отображения</span><span class="d-sm-none">Фильтры</span>
-                    </h5>
-                    <button class="btn btn-sm btn-outline-primary d-md-none py-0 px-2" type="button" data-bs-toggle="collapse" data-bs-target="#calendarFiltersCollapse" aria-expanded="false" aria-controls="calendarFiltersCollapse">
-                        <i class="bx bx-slider me-1.5"></i>Параметры
-                    </button>
-                </header>
-                <div class="collapse d-md-block" id="calendarFiltersCollapse">
-                    <div class="card-body p-2 p-md-3">
-                        <form method="get" class="m-0">
-                            <input type="hidden" name="tab" value="{{ request.GET.tab|default:'all' }}">
-                            <div class="row g-1.5 g-md-2">
-                                <div class="col-12 col-md-3">
-                                    <label for="division" class="form-label font-weight-bold text-dark mb-0.5" style="font-size: 0.75rem;">Подразделение</label>
-                                    <select name="division" id="division" class="form-control form-control-modern">
-                                        <option value="">Все подразделения</option>
-                                        {% for div in divisions %}
-                                            <option value="{{ div.id }}" {% if selected_division == div.id|stringformat:"s" %}selected{% endif %}>
-                                                {{ div.name }}
-                                            </option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <div class="col-6 col-md-3">
-                                    <label for="category" class="form-label font-weight-bold text-dark mb-0.5" style="font-size: 0.75rem;">Категория</label>
-                                    <select name="category" id="category" class="form-control form-control-modern">
-                                        <option value="">Все категории</option>
-                                        {% for category in categories %}
-                                            <option value="{{ category.name }}" {% if category.name == request.GET.category %}selected{% endif %}>
-                                                {{ category.name }}
-                                            </option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <div class="col-6 col-md-2">
-                                    <label for="priority" class="form-label font-weight-bold text-dark mb-0.5" style="font-size: 0.75rem;">Приоритет</label>
-                                    <select name="priority" id="priority" class="form-control form-control-modern">
-                                        <option value="">Все приоритеты</option>
-                                        {% for code, name in priorities %}
-                                            <option value="{{ code }}" {% if code == request.GET.priority %}selected{% endif %}>
-                                                {{ name }}
-                                            </option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <div class="col-6 col-md-2">
-                                    <label for="status" class="form-label font-weight-bold text-dark mb-0.5" style="font-size: 0.75rem;">Статус</label>
-                                    <select name="status" id="status" class="form-control form-control-modern">
-                                        <option value="">Все статусы</option>
-                                        {% for code, name in statuses %}
-                                            <option value="{{ code }}" {% if code == request.GET.status %}selected{% endif %}>
-                                                {{ name }}
-                                            </option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <div class="col-6 col-md-2 d-flex align-items-end gap-1">
-                                    <button type="submit" class="btn btn-primary btn-touch w-100 font-weight-bold">
-                                        <i class="bx bx-check me-1"></i> Применить
-                                    </button>
-                                </div>
-                            </div>
-                        </form>
-                    </div>
-                </div>
+        </a>
+        <a href="?tab=my" class="text-decoration-none">
+            <div class="hrdoc-kpi-card h-100 {% if request.GET.tab == 'my' %}border-info{% endif %}">
+                <div class="hrdoc-kpi-label"><i class="bx bx-user-pin"></i>Я автор</div>
+                <div class="hrdoc-kpi-value font-monospace text-info">{{ my_created_count }}</div>
             </div>
+        </a>
+        <a href="?tab=assigned" class="text-decoration-none">
+            <div class="hrdoc-kpi-card h-100 {% if request.GET.tab == 'assigned' %}border-primary{% endif %}">
+                <div class="hrdoc-kpi-label"><i class="bx bx-user-check"></i>Мне поручено</div>
+                <div class="hrdoc-kpi-value font-monospace text-primary">{{ assigned_count }}</div>
+            </div>
+        </a>
+        <a href="?tab=review" class="text-decoration-none">
+            <div class="hrdoc-kpi-card h-100 {% if request.GET.tab == 'review' %}border-warning{% endif %}">
+                <div class="hrdoc-kpi-label"><i class="bx bx-search-alt"></i>На проверке</div>
+                <div class="hrdoc-kpi-value font-monospace text-warning">{{ on_review_count }}</div>
+            </div>
+        </a>
+        <a href="?tab=overdue" class="text-decoration-none">
+            <div class="hrdoc-kpi-card h-100 {% if request.GET.tab == 'overdue' %}border-danger{% endif %}">
+                <div class="hrdoc-kpi-label"><i class="bx bx-alarm-exclamation"></i>Просрочено</div>
+                <div class="hrdoc-kpi-value font-monospace text-danger">{{ overdue_count }}</div>
+            </div>
+        </a>
+    </div>
 
-            <!-- Calendar & Sidebar Grid -->
-            <div class="row g-2 g-md-3">
-                <!-- Main Calendar -->
-                <div class="col-12 col-xl-9">
-                    <div class="card card-modern shadow-sm border-0 mb-2 mb-md-3">
-                        <div class="card-body p-2 p-md-3">
-                            <div id="calendar" class="calendar-container"></div>
-                        </div>
+    <div class="portal-panel hrdoc-panel p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2 d-md-none">
+            <span class="fw-bold small"><i class="bx bx-filter-alt text-primary me-1"></i>Фильтры отображения</span>
+            <button class="btn btn-sm btn-outline-primary py-0 px-2" type="button" data-bs-toggle="collapse" data-bs-target="#calendarFiltersCollapse" aria-expanded="false" aria-controls="calendarFiltersCollapse">
+                <i class="bx bx-slider me-1"></i>Параметры
+            </button>
+        </div>
+        <div class="collapse d-md-block" id="calendarFiltersCollapse">
+            <form method="get" class="m-0">
+                <input type="hidden" name="tab" value="{{ request.GET.tab|default:'all' }}">
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-md-3">
+                        <label for="division" class="form-label small fw-semibold mb-1">Подразделение</label>
+                        <select name="division" id="division" class="form-select form-select-sm">
+                            <option value="">Все подразделения</option>
+                            {% for div in divisions %}
+                                <option value="{{ div.id }}" {% if selected_division == div.id|stringformat:"s" %}selected{% endif %}>{{ div.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label for="category" class="form-label small fw-semibold mb-1">Категория</label>
+                        <select name="category" id="category" class="form-select form-select-sm">
+                            <option value="">Все категории</option>
+                            {% for category in categories %}
+                                <option value="{{ category.name }}" {% if category.name == request.GET.category %}selected{% endif %}>{{ category.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label for="priority" class="form-label small fw-semibold mb-1">Приоритет</label>
+                        <select name="priority" id="priority" class="form-select form-select-sm">
+                            <option value="">Все приоритеты</option>
+                            {% for code, name in priorities %}
+                                <option value="{{ code }}" {% if code == request.GET.priority %}selected{% endif %}>{{ name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label for="status" class="form-label small fw-semibold mb-1">Статус</label>
+                        <select name="status" id="status" class="form-select form-select-sm">
+                            <option value="">Все статусы</option>
+                            {% for code, name in statuses %}
+                                <option value="{{ code }}" {% if code == request.GET.status %}selected{% endif %}>{{ name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2 d-flex gap-2">
+                        <button type="submit" class="btn btn-sm btn-primary w-100">
+                            <i class="bx bx-check me-1"></i>Применить
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-xl-9">
+            <div class="portal-panel hrdoc-panel p-2 p-md-3 mb-3">
+                <div id="calendar" class="calendar-container"></div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-3 d-none d-xl-block">
+            <div class="portal-panel hrdoc-panel p-3 mb-3">
+                <div class="task-panel-header">
+                    <h5 class="task-panel-title">
+                        <i class="bx bx-move"></i>Быстрые события
+                    </h5>
+                </div>
+                <p class="text-muted small mb-3">Перетащите событие на нужный день календаря для мгновенного создания задачи:</p>
+                <div id="external-events" class="mb-3">
+                    <div class="external-event badge bg-primary text-white w-100 mb-2"
+                         data-event='{"title": "Основная задача", "priority": "primary"}'>
+                        <i class="bx bx-star me-2 fs-6"></i>Основная задача
+                    </div>
+                    <div class="external-event badge bg-warning text-dark w-100 mb-2"
+                         data-event='{"title": "Контрольный срок", "priority": "warning"}'>
+                        <i class="bx bx-error-circle me-2 fs-6"></i>Контрольный срок
+                    </div>
+                    <div class="external-event badge bg-info text-dark w-100 mb-2"
+                         data-event='{"title": "Информационное событие", "priority": "info"}'>
+                        <i class="bx bx-info-circle me-2 fs-6"></i>Информация
+                    </div>
+                    <div class="external-event badge bg-danger text-white w-100 mb-2"
+                         data-event='{"title": "Срочное поручение", "priority": "danger"}'>
+                        <i class="bx bx-alarm-exclamation me-2 fs-6"></i>Срочно
+                    </div>
+                    <div class="external-event badge bg-dark text-white w-100 mb-2"
+                         data-event='{"title": "Совещание / Встреча", "priority": "dark"}'>
+                        <i class="bx bx-briefcase me-2 fs-6"></i>Совещание
                     </div>
                 </div>
 
-                <!-- Sidebar Palette (Desktop only) -->
-                <div class="col-12 col-xl-3 d-none d-xl-block">
-                    <div class="card card-modern shadow-sm border-0 mb-4">
-                        <header class="card-header bg-light py-3">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="bx bx-move text-primary me-2"></i>Быстрые события
-                            </h5>
-                        </header>
-                        <div class="card-body p-3">
-                            <p class="text-muted small mb-3">Перетащите событие на нужный день календаря для мгновенного создания задачи:</p>
-                            
-                            <div id="external-events" class="mb-4">
-                                <div class="external-event badge bg-primary text-white w-100 mb-2"
-                                     data-event='{"title": "Основная задача", "priority": "primary"}'>
-                                    <i class="bx bx-star me-2 fs-6"></i>Основная задача
-                                </div>
-                                <div class="external-event badge bg-warning text-dark w-100 mb-2"
-                                     data-event='{"title": "Контрольный срок", "priority": "warning"}'>
-                                    <i class="bx bx-error-circle me-2 fs-6"></i>Контрольный срок
-                                </div>
-                                <div class="external-event badge bg-info text-dark w-100 mb-2"
-                                     data-event='{"title": "Информационное событие", "priority": "info"}'>
-                                    <i class="bx bx-info-circle me-2 fs-6"></i>Информация
-                                </div>
-                                <div class="external-event badge bg-danger text-white w-100 mb-2"
-                                     data-event='{"title": "Срочное поручение", "priority": "danger"}'>
-                                    <i class="bx bx-alarm-exclamation me-2 fs-6"></i>Срочно
-                                </div>
-                                <div class="external-event badge bg-dark text-white w-100 mb-2"
-                                     data-event='{"title": "Совещание / Встреча", "priority": "dark"}'>
-                                    <i class="bx bx-briefcase me-2 fs-6"></i>Совещание
-                                </div>
-                            </div>
+                <hr class="my-3">
 
-                            <hr class="my-3">
+                <div class="mb-3">
+                    <label for="shared_with" class="form-label fw-semibold small">
+                        <i class="bx bx-group text-primary me-1"></i>Назначить доступ для
+                    </label>
+                    <select name="shared_with" id="shared_with" class="form-control" multiple="multiple" data-plugin-multiselect data-plugin-options='{ "maxHeight": 200, "enableCaseInsensitiveFiltering": true }'>
+                        {% for user in users %}
+                            <option value="{{ user.id }}">{{ user.title|default:user.get_full_name|default:user.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
 
-                            <!-- Shared Access Target -->
-                            <div class="mb-3">
-                                <label for="shared_with" class="form-label font-weight-bold text-dark small">
-                                    <i class="bx bx-group text-primary me-1"></i>Назначить доступ для
-                                </label>
-                                <select name="shared_with" id="shared_with" class="form-control" multiple="multiple" data-plugin-multiselect data-plugin-options='{ "maxHeight": 200, "enableCaseInsensitiveFiltering": true }'>
-                                    {% for user in users %}
-                                        <option value="{{ user.id }}">{{ user.title|default:user.get_full_name|default:user.username }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-
-                            <div class="form-check mt-3">
-                                <input type="checkbox" class="form-check-input" id="RemoveAfterDrop">
-                                <label class="form-check-label small text-muted" for="RemoveAfterDrop">
-                                    Удалять плашку после переноса
-                                </label>
-                            </div>
-                        </div>
-                    </div>
+                <div class="form-check mt-3">
+                    <input type="checkbox" class="form-check-input" id="RemoveAfterDrop">
+                    <label class="form-check-label small text-muted" for="RemoveAfterDrop">
+                        Удалять плашку после переноса
+                    </label>
                 </div>
             </div>
         </div>
     </div>
+</div>
 
     <!-- Модальное окно для создания быстрого события -->
     <div class="modal fade" id="eventTitleModal" tabindex="-1" aria-hidden="true">
