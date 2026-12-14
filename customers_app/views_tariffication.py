@@ -267,9 +267,16 @@ def tariff_line_update(request: HttpRequest, pk: int, line_id: int) -> HttpRespo
         line.employee = None
         line.employee_name = ""
         line.is_combination = False
+        line.hourly_rate = None
     else:
         line.employee_name = (request.POST.get("employee_name") or "").strip()[:255]
         line.is_combination = request.POST.get("is_combination") == "1"
+        raw_hourly = (request.POST.get("hourly_rate") or "").strip()
+        if raw_hourly:
+            parsed_hourly = _parse_decimal_input(raw_hourly, "0.00")
+            line.hourly_rate = parsed_hourly if parsed_hourly > Decimal("0.00") else None
+        else:
+            line.hourly_rate = None
 
     line.base_salary = _parse_decimal_input(request.POST.get("base_salary", ""))
     line.harmful_allowance = _parse_decimal_input(request.POST.get("harmful_allowance", ""))

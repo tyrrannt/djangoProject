@@ -121,7 +121,20 @@
                                         {{ ln.employee_name }}
                                     {% endif %}
                                 </td>
-                                <td class="text-end font-monospace">{{ ln.base_salary|floatformat:2 }}</td>
+                                <td class="text-end font-monospace">
+                                    {% if ln.hourly_rate %}
+                                        <div class="d-flex flex-column align-items-end gap-1">
+                                            <span class="badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle fw-semibold text-nowrap"
+                                                  style="font-size: 0.72rem;"
+                                                  title="Часовая тарифная ставка (расчёт итогового ФОТ ведётся от месячного оклада)">
+                                                <i class="bx bx-time-five me-1"></i>Час. ставка: {{ ln.hourly_rate|floatformat:2 }} ₽/ч
+                                            </span>
+                                            <span>{{ ln.base_salary|floatformat:2 }}</span>
+                                        </div>
+                                    {% else %}
+                                        {{ ln.base_salary|floatformat:2 }}
+                                    {% endif %}
+                                </td>
                                 <td class="text-end font-monospace">{{ ln.harmful_allowance|floatformat:2 }}</td>
                                 <td class="text-end font-monospace">{{ ln.volume_allowance|floatformat:2 }}</td>
                                 <td class="text-end font-monospace">{{ ln.qualification_allowance|floatformat:2 }}</td>
@@ -141,6 +154,7 @@
                                             data-vacant="{% if ln.is_vacant %}1{% else %}0{% endif %}"
                                             data-combination="{% if ln.is_combination %}1{% else %}0{% endif %}"
                                             data-base="{{ ln.base_salary }}"
+                                            data-hourly-rate="{{ ln.hourly_rate|default_if_none:'' }}"
                                             data-harmful="{{ ln.harmful_allowance }}"
                                             data-volume="{{ ln.volume_allowance }}"
                                             data-qual="{{ ln.qualification_allowance }}"
@@ -229,8 +243,12 @@
                     </div>
 
                     <div class="col-6 col-md-4">
-                        <label class="form-label small fw-semibold">Оклад (тариф)</label>
+                        <label class="form-label small fw-semibold">Оклад (месячный ФОТ)</label>
                         <input type="text" name="base_salary" id="tlBase" class="form-control form-control-sm font-monospace js-tl-sum">
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label class="form-label small fw-semibold">Час. ставка (₽/ч, справочно)</label>
+                        <input type="text" name="hourly_rate" id="tlHourlyRate" class="form-control form-control-sm font-monospace" placeholder="Не задана">
                     </div>
                     <div class="col-6 col-md-4">
                         <label class="form-label small fw-semibold">Вредность 4%</label>
@@ -286,6 +304,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const fComb = document.getElementById("tlCombination");
     const fVac = document.getElementById("tlVacant");
     const fBase = document.getElementById("tlBase");
+    const fHourlyRate = document.getElementById("tlHourlyRate");
     const fHarmful = document.getElementById("tlHarmful");
     const fVolume = document.getElementById("tlVolume");
     const fQual = document.getElementById("tlQual");
@@ -327,6 +346,9 @@ document.addEventListener("DOMContentLoaded", function () {
             fVac.checked = btn.dataset.vacant === "1";
             fComb.checked = btn.dataset.combination === "1";
             fBase.value = (btn.dataset.base || "0.00").replace(",", ".");
+            if (fHourlyRate) {
+                fHourlyRate.value = (btn.dataset.hourlyRate || "").replace(",", ".");
+            }
             fHarmful.value = (btn.dataset.harmful || "0.00").replace(",", ".");
             fVolume.value = (btn.dataset.volume || "0.00").replace(",", ".");
             fQual.value = (btn.dataset.qual || "0.00").replace(",", ".");

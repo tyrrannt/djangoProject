@@ -320,10 +320,17 @@ def generate_tariff_snapshot_from_1c(
             latest_fot[key] = rec
 
     # Карта настройки колонок тарификации
-    mapping_by_key = {
-        m.calculation_type_key: m.column_code
-        for m in TariffCalculationMapping.objects.filter(is_active=True)
-        if m.column_code != TariffCalculationMapping.COL_IGNORE
+    active_mappings = list(
+        TariffCalculationMapping.objects.filter(is_active=True).exclude(
+            column_code=TariffCalculationMapping.COL_IGNORE
+        )
+    )
+    mapping_by_key = {m.calculation_type_key: m.column_code for m in active_mappings}
+    hourly_calc_keys = {
+        m.calculation_type_key
+        for m in active_mappings
+        if m.column_code == TariffCalculationMapping.COL_BASE_SALARY
+        and "часовому тарифу" in (m.calculation_type_name or "").lower()
     }
 
     # Агрегируем плановый ФОТ по Сотрудник_Key
@@ -337,6 +344,7 @@ def generate_tariff_snapshot_from_1c(
             TariffCalculationMapping.COL_OTHER: Decimal("0.00"),
         }
     )
+    emp_has_hourly_calc = set()
     for (emp_key, calc_key), rec in latest_fot.items():
         if not emp_key or not _is_active_on_date(rec.get("ДатаОкончания"), report_date):
             continue
@@ -345,6 +353,55 @@ def generate_tariff_snapshot_from_1c(
             continue
         amt = _parse_decimal(rec.get("ВкладВФОТ", 0))
         emp_fot[emp_key][col_code] += amt
+        if calc_key in hourly_calc_keys and amt > Decimal("0.00"):
+            emp_has_hourly_calc.add(emp_key)
+
+    # 5.1. Часовые тарифные ставки сотрудников из периодических показателей расчёта зарплаты (read-only)
+    emp_hourly_rate: Dict[str, Decimal] = {}
+    if emp_has_hourly_calc:
+        try:
+            ind_rows = _odata_get_all_readonly(
+                f"{base_url}/Catalog_ПоказателиРасчетаЗарплаты",
+                auth=auth,
+                params={"$select": "Ref_Key,Идентификатор"},
+            )
+            hourly_ind_keys = {
+                r.get("Ref_Key", "")
+                for r in ind_rows
+                if r.get("Ref_Key")
+                and r.get("Идентификатор") in ("ТарифнаяСтавкаЧасовая", "ЧасовойТарифПоДолжности")
+            }
+            if hourly_ind_keys:
+                ind_sets = _odata_get_all_readonly(
+                    f"{base_url}/InformationRegister_ЗначенияПериодическихПоказателейРасчетаЗарплатыСотрудников",
+                    auth=auth,
+                )
+                latest_hourly_rec: Dict[str, Tuple[Tuple[str, int], Dict[str, Any]]] = {}
+                for entry in ind_sets:
+                    for rec in entry.get("RecordSet") or []:
+                        if not rec or not rec.get("Active", True):
+                            continue
+                        if rec.get("Показатель_Key", "") not in hourly_ind_keys:
+                            continue
+                        ek = rec.get("Сотрудник_Key", "")
+                        if ek not in emp_has_hourly_calc:
+                            continue
+                        p_str = str(rec.get("Period", ""))
+                        if p_str > period_end_iso:
+                            continue
+                        cur_k = (p_str, int(rec.get("LineNumber", 0) or 0))
+                        prev = latest_hourly_rec.get(ek)
+                        if prev is None or cur_k >= prev[0]:
+                            latest_hourly_rec[ek] = (cur_k, rec)
+
+                for ek, (_, rec) in latest_hourly_rec.items():
+                    if not _is_active_on_date(rec.get("ДействуетДо"), report_date):
+                        continue
+                    val = _parse_decimal(rec.get("Значение", 0))
+                    if val > Decimal("0.00"):
+                        emp_hourly_rate[ek] = val.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        except requests.HTTPError:
+            pass
 
     # Локальные справочники портала
     divisions_by_ref = {d.ref_key: d for d in Division.objects.exclude(ref_key="")}
@@ -520,9 +577,11 @@ def generate_tariff_snapshot_from_1c(
             # поэтому для строки Совмещена по той же учётной записи суммы оставляем 0.00
             if emp_key and not is_sovm_status and emp_key not in allocated_fot_employees:
                 sums = emp_fot.get(emp_key, {})
+                line_hourly_rate = emp_hourly_rate.get(emp_key)
                 allocated_fot_employees.add(emp_key)
             else:
                 sums = {}
+                line_hourly_rate = None
 
             b_sal = sums.get(TariffCalculationMapping.COL_BASE_SALARY, Decimal("0.00"))
             h_amt = sums.get(TariffCalculationMapping.COL_HARMFUL, Decimal("0.00"))
@@ -557,6 +616,7 @@ def generate_tariff_snapshot_from_1c(
                 is_vacant=False,
                 staff_units=units,
                 base_salary=b_sal,
+                hourly_rate=line_hourly_rate,
                 harmful_allowance=h_amt,
                 volume_allowance=v_amt,
                 qualification_allowance=q_amt,
@@ -702,7 +762,7 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
     vac_font = Font(name="Calibri", size=10, italic=True, color="64748B")
 
     # Заголовок
-    ws.merge_cells("A1:M1")
+    ws.merge_cells("A1:N1")
     ws["A1"] = f"Тарификационный список на {snapshot.report_date:%d.%m.%Y}"
     ws["A1"].font = title_font
     ws["A1"].alignment = Alignment(horizontal="center", vertical="center")
@@ -722,6 +782,7 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
         "Премия 15% от оклада, руб.",
         "Прочие доплаты, руб.",
         "Всего начислено, руб.",
+        "Часовая ставка, руб./час",
     ]
     for col_i, h in enumerate(headers, start=1):
         c = ws.cell(row=3, column=col_i, value=h)
@@ -731,7 +792,7 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
         c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
     ws.row_dimensions[3].height = 36
 
-    for col_i in range(1, 14):
+    for col_i in range(1, 15):
         c = ws.cell(row=4, column=col_i, value=col_i)
         c.font = bold_font
         c.fill = sub_fill
@@ -760,7 +821,7 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
         # Заголовок подразделения
         ws.cell(row=row, column=1, value=div_code).font = div_font
         ws.cell(row=row, column=2, value=div_name).font = div_font
-        for col_i in range(1, 14):
+        for col_i in range(1, 15):
             cell = ws.cell(row=row, column=col_i)
             cell.fill = div_fill
             cell.border = border
@@ -784,6 +845,7 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
                 bonus_val: Any = f"=ROUND(G{row}*0.15,2)"
             else:
                 bonus_val = float(ln.bonus_amount)
+            hourly_val: Any = float(ln.hourly_rate) if (not ln.is_vacant and ln.hourly_rate is not None) else ""
             vals = [
                 "",
                 "",
@@ -798,6 +860,7 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
                 bonus_val,
                 float(ln.other_amount),
                 f"=SUM(G{row}:L{row})",
+                hourly_val,
             ]
             for col_i, val in enumerate(vals, start=1):
                 c = ws.cell(row=row, column=col_i, value=val)
@@ -806,7 +869,7 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
                 if col_i == 5:
                     c.number_format = "0.00"
                     c.alignment = Alignment(horizontal="center")
-                elif col_i in money_cols:
+                elif col_i in money_cols or col_i == 14:
                     c.number_format = num_fmt
                     c.alignment = Alignment(horizontal="right")
                 elif col_i == 4:
@@ -816,7 +879,7 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
 
         # Итого по подразделению
         ws.cell(row=row, column=2, value="Итого").font = bold_font
-        for col_i in range(1, 14):
+        for col_i in range(1, 15):
             c = ws.cell(row=row, column=col_i)
             c.fill = sub_fill
             c.border = border
@@ -835,7 +898,7 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
 
     # Общий итог ВСЕГО
     ws.cell(row=row, column=2, value="ВСЕГО по авиакомпании").font = div_font
-    for col_i in range(1, 14):
+    for col_i in range(1, 15):
         c = ws.cell(row=row, column=col_i)
         c.fill = total_fill
         c.border = border
@@ -863,7 +926,7 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
 
     widths = {
         1: 15, 2: 34, 3: 42, 4: 14, 5: 15, 6: 32,
-        7: 18, 8: 16, 9: 16, 10: 18, 11: 16, 12: 15, 13: 18,
+        7: 18, 8: 16, 9: 16, 10: 18, 11: 16, 12: 15, 13: 18, 14: 16,
     }
     for col_i, w in widths.items():
         ws.column_dimensions[get_column_letter(col_i)].width = w

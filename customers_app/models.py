@@ -2774,6 +2774,14 @@ class TariffSnapshotLine(models.Model):
         verbose_name="Занятых штатных единиц", max_digits=8, decimal_places=2, default=0
     )
     base_salary = models.DecimalField(verbose_name="Тарифная ставка (оклад)", max_digits=14, decimal_places=2, default=0)
+    hourly_rate = models.DecimalField(
+        verbose_name="Часовая тарифная ставка, руб./час",
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        default=None,
+    )
     harmful_allowance = models.DecimalField(verbose_name="За вредные условия труда 4%", max_digits=14, decimal_places=2, default=0)
     volume_allowance = models.DecimalField(verbose_name="Увеличение объема работ", max_digits=14, decimal_places=2, default=0)
     qualification_allowance = models.DecimalField(verbose_name="За высокую проф. квалификацию", max_digits=14, decimal_places=2, default=0)
