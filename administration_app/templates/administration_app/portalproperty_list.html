@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,6 +8,7 @@
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <style>
         /* Высококонтрастные стили для бейджей прав доступа (WCAG AAA) */
         .perm-badge-personal {
@@ -79,14 +81,23 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="fas fa-sliders-h me-2"></i>Свойства и параметры портала
+                    </h3>
+                    <div class="text-white-50 small">Управление конфигурацией системы, глобальными правами и сервисными операциями</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="row">
         <div class="col-12">
-            <div class="card card-modern">
-                <header class="card-header">
-                    <h2 class="card-title text-primary"><i class="fas fa-sliders-h me-2"></i>Свойства и параметры портала</h2>
-                    <p class="card-subtitle text-muted">Управление конфигурацией системы, глобальными правами и сервисными операциями</p>
-                </header>
+            <div class="portal-panel hrdoc-panel p-0 overflow-hidden">
                 <div class="card-body p-4">
                     {% if user.is_superuser %}
                         <!-- Панель фильтров и параметров -->
@@ -494,6 +505,7 @@
             </div>
         </div>
     </div>
+</div>
 {% endblock %}
 
 {% block custom_script %}

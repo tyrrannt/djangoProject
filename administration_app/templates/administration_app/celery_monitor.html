@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,6 +8,7 @@
 {% endblock %}
 
 {% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 <style>
     :root {
         --touch-target-size: 44px;
@@ -234,62 +236,55 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid p-0">
-    <!-- Header -->
-    <header class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-        <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <a href="{% url 'administration_app:monitoring' %}" class="btn btn-sm btn-outline-secondary" title="К мониторингу сервера">
-                    <i class="bx bx-arrow-back"></i>
-                </a>
-                <h2 class="h4 font-weight-bold text-dark mb-0">
-                    <i class="bx bx-task text-primary me-2"></i>{{ title|default:"Управление и мониторинг задач Celery" }}
-                </h2>
-            </div>
-            <p class="text-muted small mb-0 d-none d-md-block">Инспекция очередей Redis, периодических задач Beat, активных процессов и журнал выполнения в реальном времени</p>
-        </div>
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <span id="wsStatusBadge" class="badge bg-light text-dark border px-3 py-2 d-inline-flex align-items-center">
-                <span class="live-dot connecting"></span> Подключение...
-            </span>
-
-            <button type="button" class="btn btn-primary btn-touch shadow-sm" onclick="openTaskRunModal()">
-                <i class="bx bx-play-circle me-1"></i>
-                <span>Запустить задачу</span>
-            </button>
-
-            <button type="button" class="btn btn-outline-secondary btn-touch" onclick="pingWorkers()" title="Проверить отклик воркеров (Ping)">
-                <i class="bx bx-radar me-1"></i>
-                <span class="d-none d-sm-inline">Пинг воркеров</span>
-            </button>
-
-            <div class="dropdown">
-                <button class="btn btn-outline-secondary btn-touch dropdown-toggle" type="button" id="adminMoreActions" data-bs-toggle="dropdown" aria-expanded="false">
-                    <i class="bx bx-dots-vertical-rounded"></i>
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="adminMoreActions">
-                    <li>
-                        <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'administration_app:monitoring' %}">
-                            <i class="bx bx-pulse text-primary"></i> Мониторинг сервера
-                        </a>
-                    </li>
-                    {% if user.is_superuser %}
-                        <li>
-                            <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'administration_app:web_terminal' %}">
-                                <i class="bx bx-terminal text-dark"></i> Веб-терминал сервера
-                            </a>
-                        </li>
-                        <li><hr class="dropdown-divider"></li>
-                        <li>
-                            <button class="dropdown-item text-danger d-flex align-items-center gap-2" onclick="openPurgeModal()">
-                                <i class="bx bx-trash"></i> Очистить очередь брокера
-                            </button>
-                        </li>
-                    {% endif %}
-                </ul>
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-3">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-task me-2"></i>{{ title|default:"Управление и мониторинг задач Celery" }}
+                    </h3>
+                    <div class="text-white-50 small d-none d-md-block">Инспекция очередей Redis, периодических задач Beat, активных процессов и журнал выполнения в реальном времени</div>
+                </div>
+                <div class="col-auto d-flex flex-wrap align-items-center gap-2">
+                    <span id="wsStatusBadge" class="badge bg-light text-dark px-3 py-2 d-inline-flex align-items-center">
+                        <span class="live-dot connecting"></span> Подключение...
+                    </span>
+                    <button type="button" class="btn btn-light btn-sm fw-semibold px-3 py-2" onclick="openTaskRunModal()">
+                        <i class="bx bx-play-circle me-1"></i>Запустить задачу
+                    </button>
+                    <button type="button" class="btn portal-btn-glass btn-sm px-3 py-2" onclick="pingWorkers()" title="Проверить отклик воркеров (Ping)">
+                        <i class="bx bx-radar me-1"></i><span class="d-none d-sm-inline">Пинг</span>
+                    </button>
+                    <div class="dropdown">
+                        <button class="btn portal-btn-glass btn-sm dropdown-toggle py-2" type="button" id="adminMoreActions" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bx bx-dots-vertical-rounded"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="adminMoreActions">
+                            <li>
+                                <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'administration_app:monitoring' %}">
+                                    <i class="bx bx-pulse text-primary"></i> Мониторинг сервера
+                                </a>
+                            </li>
+                            {% if user.is_superuser %}
+                                <li>
+                                    <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'administration_app:web_terminal' %}">
+                                        <i class="bx bx-terminal text-dark"></i> Веб-терминал сервера
+                                    </a>
+                                </li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <button class="dropdown-item text-danger d-flex align-items-center gap-2" onclick="openPurgeModal()">
+                                        <i class="bx bx-trash"></i> Очистить очередь брокера
+                                    </button>
+                                </li>
+                            {% endif %}
+                        </ul>
+                    </div>
+                </div>
             </div>
         </div>
-    </header>
+    </div>
 
     <!-- 4 KPI Summary Cards -->
     <div class="row g-3 mb-4">

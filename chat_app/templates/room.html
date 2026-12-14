@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,13 +8,15 @@
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <script type="module" src="https://cdn.jsdelivr.net/npm/emoji-picker-element@^1/index.js"></script>
     <style>
         .message {
             padding: 8px 15px;
             margin-bottom: 8px;
-            border-radius: 15px;
-            background-color: #e9ecef;
+            border-radius: 14px;
+            background-color: var(--portal-surface-subtle, #e9ecef);
+            color: var(--portal-text, #0f172a);
             display: inline-block;
             max-width: 85%;
             word-break: break-word;
@@ -116,72 +119,86 @@
 {% endblock %}
 
 {% block content %}
-    <div class="container-fluid p-0 p-md-3">
-        <div class="card shadow-sm border-0 overflow-hidden mx-auto" style="max-width: 1000px;">
-            <div class="card-header bg-white border-bottom-0 p-0">
-                <div class="d-flex align-items-center pr-3">
-                    <ul class="nav nav-tabs nav-fill flex-grow-1" id="chatTabs" role="tablist">
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link active py-3" id="video-tab" data-bs-toggle="tab" data-bs-target="#video-pane" type="button" role="tab" aria-controls="video-pane" aria-selected="true">
-                                <i class="fas fa-video me-2"></i>Видео
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link py-3" id="chat-tab" data-bs-toggle="tab" data-bs-target="#chat-pane" type="button" role="tab" aria-controls="chat-pane" aria-selected="false">
-                                <i class="fas fa-comments me-2"></i>Чат
-                            </button>
-                        </li>
-                    </ul>
-                    <button class="btn btn-light border-start rounded-0 py-3 px-4" data-bs-toggle="modal" data-bs-target="#inviteModal" title="Пригласить участников">
-                        <i class="fas fa-user-plus text-primary"></i>
-                    </button>
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-3">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="fas fa-comments me-2"></i>{{ title|default:"Комната общения" }}
+                    </h3>
+                    <div class="text-white-50 small">Видеосвязь и обмен сообщениями в реальном времени</div>
                 </div>
-            </div>
-            
-            <div class="card-body p-0">
-                <div class="tab-content" id="chatTabsContent">
-                    <!-- Видео Панель -->
-                    <div class="tab-pane fade show active p-3" id="video-pane" role="tabpanel" aria-labelledby="video-tab">
-                        <div id="video-container">
-                            <div class="video-wrapper">
-                                <label>Вы</label>
-                                <video id="localVideo" class="local-video" autoplay playsinline muted></video>
-                            </div>
-                            <div id="remote-videos-container"></div>
-                        </div>
-
-                        <div class="d-flex justify-content-center gap-2 mb-3">
-                            <button id="start-video" class="btn btn-outline-success rounded-pill px-4" title="Включить видео"><i class="fas fa-video"></i></button>
-                            <button id="start-audio" class="btn btn-outline-info rounded-pill px-4 text-dark" title="Включить аудио"><i class="fas fa-microphone"></i></button>
-                            <button id="stop-call" class="btn btn-danger rounded-pill px-4" disabled title="Завершить вызов"><i class="fas fa-phone-slash"></i></button>
-                        </div>
-                    </div>
-
-                    <!-- Чат Панель -->
-                    <div class="tab-pane fade p-3" id="chat-pane" role="tabpanel" aria-labelledby="chat-tab">
-                        <div id="chat-log" class="border rounded p-3 mb-3 bg-light shadow-sm"
-                             style="height: 400px; overflow-y: auto;"></div>
-
-                        <div class="input-group mb-3 shadow-sm">
-                            <input id="chat-message-input" type="text" class="form-control border-end-0" placeholder="Напишите сообщение...">
-                            <button id="chat-message-submit" class="btn btn-primary px-4" type="button">
-                                <i class="fas fa-paper-plane"></i>
-                            </button>
-                        </div>
-
-                        <div class="collapse" id="emojiCollapse">
-                            <div class="d-flex justify-content-center mb-3">
-                                <emoji-picker id="emoji-picker" class="light shadow-sm"></emoji-picker>
-                            </div>
-                        </div>
-                        <button class="btn btn-sm btn-outline-secondary w-100 mb-2" type="button" data-bs-toggle="collapse" data-bs-target="#emojiCollapse">
-                            <i class="far fa-smile"></i> Смайлы
-                        </button>
-                    </div>
+                <div class="col-auto d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-light btn-sm fw-semibold px-3 py-2" data-bs-toggle="modal" data-bs-target="#inviteModal" title="Пригласить участников">
+                        <i class="fas fa-user-plus me-1"></i>Пригласить
+                    </button>
+                    <a href="{% url 'chat_app:index' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i>Комнаты
+                    </a>
                 </div>
             </div>
         </div>
     </div>
+
+    <div class="portal-panel hrdoc-panel overflow-hidden mx-auto" style="max-width: 1040px;">
+        <div class="border-bottom">
+            <ul class="nav nav-tabs nav-fill border-0" id="chatTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active py-3 fw-semibold" id="video-tab" data-bs-toggle="tab" data-bs-target="#video-pane" type="button" role="tab" aria-controls="video-pane" aria-selected="true">
+                        <i class="fas fa-video me-2"></i>Видео
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link py-3 fw-semibold" id="chat-tab" data-bs-toggle="tab" data-bs-target="#chat-pane" type="button" role="tab" aria-controls="chat-pane" aria-selected="false">
+                        <i class="fas fa-comments me-2"></i>Чат
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <div class="tab-content" id="chatTabsContent">
+            <!-- Видео Панель -->
+            <div class="tab-pane fade show active p-3 p-md-4" id="video-pane" role="tabpanel" aria-labelledby="video-tab">
+                <div id="video-container">
+                    <div class="video-wrapper">
+                        <label>Вы</label>
+                        <video id="localVideo" class="local-video" autoplay playsinline muted></video>
+                    </div>
+                    <div id="remote-videos-container"></div>
+                </div>
+
+                <div class="d-flex justify-content-center gap-2 mb-2">
+                    <button id="start-video" class="btn btn-outline-success rounded-pill px-4" title="Включить видео"><i class="fas fa-video"></i></button>
+                    <button id="start-audio" class="btn btn-outline-info rounded-pill px-4" title="Включить аудио"><i class="fas fa-microphone"></i></button>
+                    <button id="stop-call" class="btn btn-danger rounded-pill px-4" disabled title="Завершить вызов"><i class="fas fa-phone-slash"></i></button>
+                </div>
+            </div>
+
+            <!-- Чат Панель -->
+            <div class="tab-pane fade p-3 p-md-4" id="chat-pane" role="tabpanel" aria-labelledby="chat-tab">
+                <div id="chat-log" class="border rounded p-3 mb-3 bg-body-tertiary shadow-sm"
+                     style="height: 400px; overflow-y: auto;"></div>
+
+                <div class="input-group mb-3 shadow-sm">
+                    <input id="chat-message-input" type="text" class="form-control border-end-0" placeholder="Напишите сообщение...">
+                    <button id="chat-message-submit" class="btn btn-primary px-4" type="button">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+
+                <div class="collapse" id="emojiCollapse">
+                    <div class="d-flex justify-content-center mb-3">
+                        <emoji-picker id="emoji-picker" class="light shadow-sm"></emoji-picker>
+                    </div>
+                </div>
+                <button class="btn btn-sm btn-outline-secondary w-100 mb-2" type="button" data-bs-toggle="collapse" data-bs-target="#emojiCollapse">
+                    <i class="far fa-smile"></i> Смайлы
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 
     <!-- Модальное окно приглашения -->
     <div class="modal fade" id="inviteModal" tabindex="-1" aria-labelledby="inviteModalLabel" aria-hidden="true">

@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,6 +8,7 @@
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <style>
         /* Локальная поддержка EasyPieChart без внешних CDN для надежной работы в интранете */
         .easyPieChart {
@@ -147,47 +149,49 @@
 {% endblock %}
 
 {% block content %}
-    <!-- Заголовок страницы и панель управления -->
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                        <h3 class="fw-bold text-white mb-0">
+                            <i class="fas fa-server me-2"></i>Мониторинг параметров сервера
+                        </h3>
+                        <span id="ws-badge" class="badge bg-light text-success d-inline-flex align-items-center gap-1 py-1 px-2">
+                            <span class="live-pulse bg-success"></span> Live WebSocket
+                        </span>
+                    </div>
+                    <div class="text-white-50 small">Анализ производительности аппаратных ресурсов, диагностика и интеллектуальные рекомендации в реальном времени</div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex align-items-center gap-2 flex-wrap justify-content-xl-end">
+                    <div id="health-badge-container">
+                        <span id="overall-health-badge" class="badge bg-success text-white px-3 py-2 shadow-sm d-inline-flex align-items-center gap-1">
+                            <i class="bx bx-check-shield fs-5"></i> Все системы стабильны
+                        </span>
+                    </div>
+                    <button id="pause-btn" class="btn portal-btn-glass btn-sm d-inline-flex align-items-center gap-1" title="Приостановить обновление данных на экране">
+                        <i class="bx bx-pause fs-5"></i> <span id="pause-btn-text">Пауза</span>
+                    </button>
+                    <button id="refresh-now-btn" class="btn btn-light btn-sm fw-semibold d-inline-flex align-items-center gap-1" title="Запросить свежие параметры немедленно">
+                        <i class="bx bx-refresh fs-5"></i> Обновить
+                    </button>
+                    {% if user.is_superuser %}
+                    <a href="{% url 'administration_app:celery_monitor' %}" class="btn portal-btn-glass btn-sm d-inline-flex align-items-center gap-1" title="Открыть мониторинг и управление задачами Celery">
+                        <i class="bx bx-task fs-5"></i> Задачи Celery
+                    </a>
+                    <a href="{% url 'administration_app:web_terminal' %}" class="btn portal-btn-glass btn-sm d-inline-flex align-items-center gap-1" title="Открыть интерактивный веб-терминал сервера">
+                        <i class="bx bx-terminal fs-5 text-info"></i> Терминал
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="row mb-4">
         <div class="col-12">
-            <section class="card card-modern shadow-sm border-0">
-                <header class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-3 flex-wrap gap-3">
-                    <div>
-                        <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
-                            <h2 class="card-title text-primary mb-0 fs-4 font-weight-bold">
-                                <i class="fas fa-server me-2"></i>Мониторинг параметров сервера
-                            </h2>
-                            <span id="ws-badge" class="badge bg-success-subtle text-success border border-success-subtle d-inline-flex align-items-center gap-1 py-1 px-2">
-                                <span class="live-pulse bg-success"></span> Live WebSocket
-                            </span>
-                        </div>
-                        <p class="card-subtitle text-muted small mb-0">
-                            Анализ производительности аппаратных ресурсов, диагностика и интеллектуальные рекомендации в реальном времени
-                        </p>
-                    </div>
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <div id="health-badge-container">
-                            <span id="overall-health-badge" class="badge bg-success text-white px-3 py-2 fs-6 shadow-sm d-inline-flex align-items-center gap-1">
-                                <i class="bx bx-check-shield fs-5"></i> Все системы стабильны
-                            </span>
-                        </div>
-                        <button id="pause-btn" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 shadow-sm flex-grow-1 flex-sm-grow-0" title="Приостановить обновление данных на экране">
-                            <i class="bx bx-pause fs-5"></i> <span id="pause-btn-text">Пауза</span>
-                        </button>
-                        <button id="refresh-now-btn" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 shadow-sm flex-grow-1 flex-sm-grow-0" title="Запросить свежие параметры немедленно">
-                            <i class="bx bx-refresh fs-5"></i> Обновить
-                        </button>
-                        {% if user.is_superuser %}
-                        <a href="{% url 'administration_app:celery_monitor' %}" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 shadow-sm flex-grow-1 flex-sm-grow-0" title="Открыть мониторинг и управление задачами Celery">
-                            <i class="bx bx-task fs-5"></i> Задачи Celery
-                        </a>
-                        <a href="{% url 'administration_app:web_terminal' %}" class="btn btn-sm btn-dark d-inline-flex align-items-center gap-1 shadow-sm flex-grow-1 flex-sm-grow-0" title="Открыть интерактивный веб-терминал сервера">
-                            <i class="bx bx-terminal fs-5 text-info"></i> Терминал
-                        </a>
-                        {% endif %}
-                    </div>
-                </header>
-
+            <section class="portal-panel hrdoc-panel p-0 overflow-hidden">
                 <div class="card-body p-3 p-md-4">
                     <!-- Сводные KPI карточки сервера -->
                     <div class="row g-3 mb-4">
@@ -689,6 +693,7 @@
             </section>
         </div>
     </div>
+</div>
 {% endblock %}
 
 {% block custom_script %}

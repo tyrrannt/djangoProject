@@ -1,30 +1,51 @@
 {% extends 'customers_app/main.html' %}
+{% load static_version %}
 
-{% block title %}Приглашения отправлены{% endblock %}
+{% block title %}Приглашения отправлены // Чат{% endblock %}
+
+{% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+{% endblock %}
 
 {% block content %}
-<div class="container mt-4 text-center">
-    <div class="card shadow-sm border-0 mx-auto" style="max-width: 600px;">
-        <div class="card-body p-5">
-            <div class="mb-4">
-                <i class="fas fa-check-circle text-success fa-5x"></i>
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="fas fa-check-circle me-2"></i>Комната «{{ room_name }}» создана
+                    </h3>
+                    <div class="text-white-50 small">Уведомления о приглашении отправлены выбранным коллегам</div>
+                </div>
+                <div class="col-auto">
+                    <a href="{% url 'chat_app:index' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i>К созданию комнат
+                    </a>
+                </div>
             </div>
-            <h3>Комната "{{ room_name }}" создана!</h3>
-            <p class="text-muted">Приглашения отправлены следующим участникам:</p>
-            <ul class="list-unstyled mb-4">
-                {% for user in invited_users %}
-                    <li><span class="badge bg-light text-dark border p-2 mb-1">{{ user.get_full_name|default:user.username }}</span></li>
-                {% endfor %}
-            </ul>
-            
-            <div class="alert alert-info py-3 mb-4">
-                Участники получат уведомление в системе со ссылкой на вход.
-            </div>
-
-            <a href="{% url 'chat_app:room' room_name %}" class="btn btn-primary btn-lg px-5 rounded-pill">
-                Войти в комнату <i class="fas fa-arrow-right ms-2"></i>
-            </a>
         </div>
+    </div>
+
+    <div class="portal-panel hrdoc-panel p-4 p-md-5 text-center mx-auto" style="max-width: 640px;">
+        <div class="mb-3">
+            <i class="fas fa-check-circle text-success fa-4x"></i>
+        </div>
+        <h4 class="fw-bold mb-2">Комната «{{ room_name }}» готова!</h4>
+        <p class="text-muted small mb-3">Приглашения отправлены следующим участникам:</p>
+        <ul class="list-unstyled mb-4 d-flex flex-wrap justify-content-center gap-2">
+            {% for user in invited_users %}
+                <li><span class="hrdoc-status-badge is-info">{{ user.get_full_name|default:user.username }}</span></li>
+            {% endfor %}
+        </ul>
+
+        <div class="alert alert-info py-2 px-3 mb-4 small">
+            Участники получат уведомление в системе со ссылкой на вход.
+        </div>
+
+        <a href="{% url 'chat_app:room' room_name %}" class="btn btn-primary px-5 rounded-pill fw-semibold">
+            Войти в комнату <i class="fas fa-arrow-right ms-2"></i>
+        </a>
     </div>
 </div>
 

@@ -1,21 +1,35 @@
 {% extends 'customers_app/main.html' %}
+{% load static_version %}
 
 {% block title %}{{ title }}{% endblock %}
 
-{% block content %}
-<div class="row justify-content-center">
-    <div class="col-12 col-xl-9">
-        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-            <h3 class="fw-bold text-dark mb-0">
-                <i class="bx bx-file-blank text-primary me-2"></i>{{ title }}
-            </h3>
-            <a href="{% url 'administration_app:template_list' %}" class="btn btn-outline-secondary">
-                <i class="bx bx-arrow-back me-1"></i> К списку шаблонов
-            </a>
-        </div>
+{% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+{% endblock %}
 
-        <div class="card card-modern shadow-sm border-0">
-            <div class="card-body p-4">
+{% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-file-blank me-2"></i>{{ title }}
+                    </h3>
+                    <div class="text-white-50 small">Настройка печатной формы и параметров шаблона документа</div>
+                </div>
+                <div class="col-auto">
+                    <a href="{% url 'administration_app:template_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i>К списку шаблонов
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-xl-9">
+            <div class="portal-panel hrdoc-panel p-3 p-md-4">
                 <form method="post" enctype="multipart/form-data">
                     {% csrf_token %}
 
@@ -27,46 +41,46 @@
 
                     <div class="row g-3">
                         <div class="col-md-7">
-                            <label class="form-label fw-semibold" for="{{ form.name.id_for_label }}">Наименование шаблона *</label>
+                            <label class="form-label fw-semibold small" for="{{ form.name.id_for_label }}">Наименование шаблона *</label>
                             {{ form.name }}
                         </div>
                         <div class="col-md-5">
-                            <label class="form-label fw-semibold" for="{{ form.unique_code.id_for_label }}">Уникальный код (unique_code) *</label>
+                            <label class="form-label fw-semibold small" for="{{ form.unique_code.id_for_label }}">Уникальный код (unique_code) *</label>
                             {{ form.unique_code }}
                             <div class="form-text">Для приказа о квартальной премии укажите <code>quarterly_bonus_order</code>.</div>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label fw-semibold" for="{{ form.template_type.id_for_label }}">Тип шаблона</label>
+                            <label class="form-label fw-semibold small" for="{{ form.template_type.id_for_label }}">Тип шаблона</label>
                             {{ form.template_type }}
                         </div>
                         <div class="col-md-8">
-                            <label class="form-label fw-semibold" for="{{ form.template_file.id_for_label }}">Файл шаблона (.docx, .xlsx) *</label>
+                            <label class="form-label fw-semibold small" for="{{ form.template_file.id_for_label }}">Файл шаблона (.docx, .xlsx) *</label>
                             {{ form.template_file }}
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label fw-semibold" for="{{ form.start_date.id_for_label }}">Дата начала действия</label>
+                            <label class="form-label fw-semibold small" for="{{ form.start_date.id_for_label }}">Дата начала действия</label>
                             {{ form.start_date }}
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label fw-semibold" for="{{ form.end_date.id_for_label }}">Дата окончания (опционально)</label>
+                            <label class="form-label fw-semibold small" for="{{ form.end_date.id_for_label }}">Дата окончания (опционально)</label>
                             {{ form.end_date }}
                         </div>
                         <div class="col-md-4 d-flex align-items-end pb-2">
                             <div class="form-check">
                                 {{ form.is_active }}
-                                <label class="form-check-label fw-semibold" for="{{ form.is_active.id_for_label }}">Активен</label>
+                                <label class="form-check-label fw-semibold small" for="{{ form.is_active.id_for_label }}">Активен</label>
                             </div>
                         </div>
                         <div class="col-12">
-                            <label class="form-label fw-semibold" for="{{ form.description.id_for_label }}">Описание</label>
+                            <label class="form-label fw-semibold small" for="{{ form.description.id_for_label }}">Описание</label>
                             {{ form.description }}
                         </div>
                     </div>
 
-                    <div class="mt-4 d-flex justify-content-end gap-2">
+                    <div class="mt-4 pt-3 border-top d-flex justify-content-end gap-2">
                         <a href="{% url 'administration_app:template_list' %}" class="btn btn-outline-secondary">Отмена</a>
-                        <button type="submit" class="btn btn-success px-4">
-                            <i class="bx bx-save me-1"></i> Сохранить шаблон
+                        <button type="submit" class="btn btn-success px-4 fw-semibold">
+                            <i class="bx bx-save me-1"></i>Сохранить шаблон
                         </button>
                     </div>
                 </form>

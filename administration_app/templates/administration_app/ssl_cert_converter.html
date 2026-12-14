@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,6 +8,7 @@
 {% endblock %}
 
 {% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 <style>
     /* Стилистика технической страницы SSL-конвертера в палитре Баркол */
     .ssl-card {
@@ -147,32 +149,25 @@
 {% endblock %}
 
 {% block content %}
-<div class="ssl-converter-page">
-    <!-- Заголовок и вводное описание -->
-    <div class="row mb-3">
-        <div class="col-12">
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
-                <div>
-                    <h1 class="h3 font-weight-bold text-dark mb-1">
-                        <i class="bx bx-certification text-primary me-2"></i>Конвертер SSL-сертификатов
-                    </h1>
-                    <p class="text-muted small mb-0">
-                        Технический конвертер сертификатов, ключей и цепочек CA в форматы PEM, DER, PKCS#7 (P7B), PKCS#12 (PFX) и пакетный ZIP.
-                    </p>
+<div class="container-fluid px-0 hrdoc-page ssl-converter-page">
+    <div class="portal-hero-banner mb-3">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-certification me-2"></i>Конвертер SSL-сертификатов
+                    </h3>
+                    <div class="text-white-50 small">Технический конвертер сертификатов, ключей и цепочек CA в форматы PEM, DER, PKCS#7 (P7B), PKCS#12 (PFX) и пакетный ZIP.</div>
                 </div>
-                <!-- Верхние быстрые действия -->
-                <div class="d-flex flex-wrap gap-2">
-                    <button type="button" id="btnDemo" class="btn btn-sm btn-outline-info btn-touch flex-grow-1 flex-sm-grow-0" title="Заполнить форму тестовыми сертификатами">
-                        <i class="bx bx-magic-wand me-1"></i>
-                        <span>Пример данных</span>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <button type="button" id="btnDemo" class="btn portal-btn-glass btn-sm px-3 py-2" title="Заполнить форму тестовыми сертификатами">
+                        <i class="bx bx-magic-wand me-1"></i>Пример данных
                     </button>
-                    <button type="button" id="btnInspectManual" class="btn btn-sm btn-outline-primary btn-touch flex-grow-1 flex-sm-grow-0" title="Проанализировать введенные компоненты">
-                        <i class="bx bx-analyse me-1"></i>
-                        <span>Анализ данных</span>
+                    <button type="button" id="btnInspectManual" class="btn btn-light btn-sm fw-semibold px-3 py-2" title="Проанализировать введенные компоненты">
+                        <i class="bx bx-analyse me-1"></i>Анализ данных
                     </button>
-                    <button type="button" id="btnClearAll" class="btn btn-sm btn-outline-secondary btn-touch flex-grow-1 flex-sm-grow-0" title="Очистить все текстовые поля">
-                        <i class="bx bx-trash me-1"></i>
-                        <span>Очистить всё</span>
+                    <button type="button" id="btnClearAll" class="btn portal-btn-glass btn-sm px-3 py-2" title="Очистить все текстовые поля">
+                        <i class="bx bx-trash me-1"></i>Очистить всё
                     </button>
                 </div>
             </div>

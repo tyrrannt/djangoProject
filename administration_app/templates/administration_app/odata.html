@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,7 +8,14 @@
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <style>
+        .card-modern {
+            border-radius: var(--portal-radius-md, 14px) !important;
+            border: 1px solid var(--portal-border, #e6ecf2) !important;
+            box-shadow: var(--portal-shadow-panel, 0 4px 16px rgba(15, 23, 42, 0.04)) !important;
+            background: var(--portal-surface, #ffffff) !important;
+        }
         .odata-section-title {
             font-size: 0.95rem;
             font-weight: 600;
@@ -119,29 +127,33 @@
 {% endblock %}
 
 {% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="fas fa-code-branch me-2"></i>Генератор и тестер OData-запросов к 1С
+                    </h3>
+                    <div class="text-white-50 small">Конструктор запросов по стандарту OData v3 (1С:Предприятие 8.3–8.5)</div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 align-items-center">
+                    <label for="presetSelect" class="form-label mb-0 text-white-50 small">Быстрый шаблон:</label>
+                    <select id="presetSelect" class="form-select form-select-sm" style="width: auto; min-width: 240px;">
+                        <option value="">— Выберите готовый пример —</option>
+                        <option value="persons">ЗУП: Физические лица (поиск)</option>
+                        <option value="hr_history">ЗУП: Кадровая история сотрудников</option>
+                        <option value="accruals">ЗУП: Начисления и удержания (RecordType)</option>
+                        <option value="vacation_slice">ЗУП: Срез последних (Виртуальная таблица)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="row">
         <div class="col-12">
-            <div class="card card-modern shadow-sm">
-                <header class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <div>
-                        <h2 class="card-title text-primary mb-1">
-                            <i class="fas fa-code-branch me-2"></i>Генератор и тестер OData-запросов к 1С
-                        </h2>
-                        <p class="card-subtitle text-muted mb-0">
-                            Конструктор запросов по стандарту OData v3 (1С:Предприятие 8.3–8.5)
-                        </p>
-                    </div>
-                    <div class="d-flex flex-wrap gap-2 align-items-center">
-                        <label for="presetSelect" class="form-label mb-0 text-muted small">Быстрый шаблон:</label>
-                        <select id="presetSelect" class="form-select form-select-sm" style="width: auto; min-width: 240px;">
-                            <option value="">— Выберите готовый пример —</option>
-                            <option value="persons">ЗУП: Физические лица (поиск)</option>
-                            <option value="hr_history">ЗУП: Кадровая история сотрудников</option>
-                            <option value="accruals">ЗУП: Начисления и удержания (RecordType)</option>
-                            <option value="vacation_slice">ЗУП: Срез последних (Виртуальная таблица)</option>
-                        </select>
-                    </div>
-                </header>
+            <div class="portal-panel hrdoc-panel p-0 overflow-hidden">
 
                 <div class="card-body p-4">
                     <form id="odataForm">
@@ -473,6 +485,7 @@
             </div>
         </div>
     </div>
+</div>
 {% endblock %}
 
 {% block custom_script %}
