@@ -1,86 +1,82 @@
 {% extends "customers_app/main.html" %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}{{ title|default:"Кредитный договор" }} // ФИНАНСЫ{% endblock %}
 
 {% block custom_css %}
-<style>
-    :root {
-        --touch-target-size: 44px;
-    }
-
-    .btn-touch {
-        min-height: var(--touch-target-size);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 8px 20px;
-        font-weight: 600;
-    }
-</style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row justify-content-center">
-        <div class="col-12 col-md-8 col-lg-6">
-            {% include "finance_app/includes/finance_nav.html" %}
+<div class="container-fluid px-0 hrdoc-page">
+    {% include "finance_app/includes/finance_nav.html" %}
 
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3">
-                    <h5 class="card-title text-primary mb-0 font-weight-bold">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
                         <i class="fas fa-hand-holding-usd me-2"></i>{{ title|default:"Параметры кредитного договора" }}
-                    </h5>
-                    <p class="card-subtitle text-muted mb-0 small">Укажите банк, номер, лимит и процентную ставку договора</p>
-                </header>
-                <div class="card-body p-4">
-                    {% if form.errors %}
-                        <div class="alert alert-danger mb-4">
-                            <h6 class="alert-heading font-weight-bold mb-2">Пожалуйста, исправьте ошибки:</h6>
-                            <ul class="mb-0 ps-3 small">
-                                {% for field in form %}
-                                    {% for error in field.errors %}
-                                        <li><strong>{{ field.label }}:</strong> {{ error }}</li>
-                                    {% endfor %}
-                                {% endfor %}
-                                {% for error in form.non_field_errors %}
-                                    <li>{{ error }}</li>
-                                {% endfor %}
-                            </ul>
-                        </div>
-                    {% endif %}
-
-                    <form method="post">
-                        {% csrf_token %}
-                        <div class="row g-3">
-                            {% for field in form %}
-                                <div class="col-12">
-                                    <label class="form-label font-weight-semibold" for="{{ field.id_for_label }}">
-                                        {{ field.label }} {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
-                                    </label>
-                                    {{ field }}
-                                    {% if field.help_text %}
-                                        <div class="form-text small text-muted">{{ field.help_text }}</div>
-                                    {% endif %}
-                                </div>
-                            {% endfor %}
-                        </div>
-
-                        <hr class="my-4">
-
-                        <div class="d-flex justify-content-between align-items-center">
-                            <button type="submit" class="btn btn-primary btn-touch">
-                                <i class="bx bx-save me-1"></i> Сохранить
-                            </button>
-                            <a href="{% url 'finance:overdraft_list' %}" class="btn btn-outline-secondary btn-touch">
-                                <i class="bx bx-arrow-back me-1"></i> Отмена
-                            </a>
-                        </div>
-                    </form>
+                    </h3>
+                    <div class="text-white-50 small">Укажите банк, номер, лимит и процентную ставку договора</div>
+                </div>
+                <div class="col-auto">
+                    <a href="{% url 'finance:overdraft_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i>К списку
+                    </a>
                 </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+            <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+                {% if form.errors %}
+                    <div class="alert alert-danger mb-4">
+                        <h6 class="alert-heading fw-bold mb-2">Пожалуйста, исправьте ошибки:</h6>
+                        <ul class="mb-0 ps-3 small">
+                            {% for field in form %}
+                                {% for error in field.errors %}
+                                    <li><strong>{{ field.label }}:</strong> {{ error }}</li>
+                                {% endfor %}
+                            {% endfor %}
+                            {% for error in form.non_field_errors %}
+                                <li>{{ error }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endif %}
+
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="row g-3">
+                        {% for field in form %}
+                            <div class="col-12">
+                                <label class="form-label fw-semibold small" for="{{ field.id_for_label }}">
+                                    {{ field.label }} {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
+                                </label>
+                                {{ field }}
+                                {% if field.help_text %}
+                                    <div class="form-text small text-muted">{{ field.help_text }}</div>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+                        <button type="submit" class="btn btn-primary px-4">
+                            <i class="bx bx-save me-1"></i>Сохранить
+                        </button>
+                        <a href="{% url 'finance:overdraft_list' %}" class="btn btn-outline-secondary">
+                            <i class="bx bx-arrow-back me-1"></i>Отмена
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}

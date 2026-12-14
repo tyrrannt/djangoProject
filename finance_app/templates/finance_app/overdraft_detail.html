@@ -1,121 +1,90 @@
 {% extends "customers_app/main.html" %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}Расчет овердрафта // Договор №{{ agreement.contract_number }}{% endblock %}
 
 {% block custom_css %}
-<style>
-    :root {
-        --touch-target-size: 44px;
-    }
-
-    .btn-touch {
-        min-height: var(--touch-target-size);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 8px 16px;
-        font-weight: 600;
-    }
-
-    .stat-card-finance {
-        background: #ffffff;
-        border-radius: 12px;
-        padding: 16px;
-        border: 1px solid #e2e8f0;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-        height: 100%;
-    }
-
-    .table-fixed-header th {
-        position: sticky;
-        top: 0;
-        background-color: #f8fafc;
-        z-index: 2;
-    }
-</style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+    <style>
+        .table-fixed-header th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+    </style>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            {% include "finance_app/includes/finance_nav.html" %}
+<div class="container-fluid px-0 hrdoc-page">
+    {% include "finance_app/includes/finance_nav.html" %}
 
-            <!-- Сообщения системы -->
-            {% if messages %}
-                <div class="mb-4">
-                    {% for message in messages %}
-                        <div class="alert {% if message.tags == 'error' %}alert-danger{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %} alert-dismissible fade show shadow-sm border-0" role="alert">
-                            <i class="fas {% if message.tags == 'error' %}fa-exclamation-circle{% elif message.tags == 'success' %}fa-check-circle{% else %}fa-info-circle{% endif %} me-2"></i>
-                            {{ message }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
-                        </div>
-                    {% endfor %}
+    {% if messages %}
+        <div class="mb-3">
+            {% for message in messages %}
+                <div class="alert {% if message.tags == 'error' %}alert-danger{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %} alert-dismissible fade show shadow-sm border-0" role="alert">
+                    <i class="fas {% if message.tags == 'error' %}fa-exclamation-circle{% elif message.tags == 'success' %}fa-check-circle{% else %}fa-info-circle{% endif %} me-2"></i>
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
                 </div>
-            {% endif %}
+            {% endfor %}
+        </div>
+    {% endif %}
 
-            <!-- Заголовок и быстрый переход -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="fas fa-calculator me-2"></i>Расчет: Договор №{{ agreement.contract_number }}
+                    </h3>
+                    <div class="text-white-50 small">Контрагент / Банк: <strong class="text-white">{{ agreement.bank.short_name }}</strong> от {{ agreement.contract_date|date:"d.m.Y" }}</div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'finance:overdraft_analytics' agreement.pk %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                        <i class="fas fa-chart-pie me-1"></i>Аналитика
+                    </a>
+                    <a href="{% url 'finance:overdraft_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i>К списку договоров
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="hrdoc-kpi-grid mb-4">
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label">Лимит овердрафта</div>
+            <div class="hrdoc-kpi-value font-monospace">{{ agreement.amount|floatformat:2 }} ₽</div>
+            <div class="hrdoc-kpi-sub"><span>Ставка: {{ agreement.interest_rate|floatformat:2 }}%</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label">Текущий долг (ОД)</div>
+            <div class="hrdoc-kpi-value font-monospace text-danger">{{ calc_result.total_principal|floatformat:2 }} ₽</div>
+            <div class="hrdoc-kpi-sub"><span>Основной долг</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label">Неиспользованный лимит</div>
+            <div class="hrdoc-kpi-value font-monospace text-success">{{ calc_result.current_unused_limit|floatformat:2 }} ₽</div>
+            <div class="hrdoc-kpi-sub"><span>Доступно к выборке</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label">Остаток к уплате %</div>
+            <div class="hrdoc-kpi-value font-monospace text-warning">{{ calc_result.unpaid_interest|floatformat:2 }} ₽</div>
+            <div class="hrdoc-kpi-sub"><span>Начислено: {{ calc_result.total_interest|floatformat:2 }} ₽</span></div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-12 col-lg-6">
+            <div class="portal-panel hrdoc-panel p-3 p-md-4 h-100">
+                <div class="pb-3 mb-3 border-bottom">
+                    <h6 class="fw-bold text-primary mb-0">
+                        <i class="fas fa-plus-circle me-2"></i>Добавить транш (Выдача)
+                    </h6>
+                </div>
                 <div>
-                    <h4 class="font-weight-bold text-dark mb-0">
-                        <i class="fas fa-calculator text-primary me-2"></i>Расчет: Договор №{{ agreement.contract_number }}
-                    </h4>
-                    <p class="text-muted small mb-0 d-none d-md-block">Контрагент / Банк: <strong class="text-dark">{{ agreement.bank.short_name }}</strong> от {{ agreement.contract_date|date:"d.m.Y" }}</p>
-                </div>
-                <div class="d-flex flex-wrap gap-2">
-                    <a href="{% url 'finance:overdraft_analytics' agreement.pk %}" class="btn btn-info btn-touch text-white">
-                        <i class="fas fa-chart-pie me-1"></i> Аналитика
-                    </a>
-                    <a href="{% url 'finance:overdraft_list' %}" class="btn btn-outline-secondary btn-touch">
-                        <i class="bx bx-arrow-back me-1"></i> К списку договоров
-                    </a>
-                </div>
-            </div>
-
-            <!-- Сводные финансовые KPI -->
-            <div class="row g-3 mb-4">
-                <div class="col-12 col-sm-6 col-lg-3">
-                    <div class="stat-card-finance border-start border-primary border-4">
-                        <span class="text-muted text-uppercase small font-weight-bold d-block mb-1">Лимит овердрафта</span>
-                        <h4 class="font-weight-bold text-dark mb-0 font-monospace">{{ agreement.amount|floatformat:2 }} ₽</h4>
-                        <small class="text-muted">Ставка: {{ agreement.interest_rate|floatformat:2 }}%</small>
-                    </div>
-                </div>
-                <div class="col-12 col-sm-6 col-lg-3">
-                    <div class="stat-card-finance border-start border-danger border-4">
-                        <span class="text-muted text-uppercase small font-weight-bold d-block mb-1">Текущий долг (ОД)</span>
-                        <h4 class="font-weight-bold text-danger mb-0 font-monospace">{{ calc_result.total_principal|floatformat:2 }} ₽</h4>
-                        <small class="text-muted">Основной долг</small>
-                    </div>
-                </div>
-                <div class="col-12 col-sm-6 col-lg-3">
-                    <div class="stat-card-finance border-start border-success border-4">
-                        <span class="text-muted text-uppercase small font-weight-bold d-block mb-1">Неиспользованный лимит</span>
-                        <h4 class="font-weight-bold text-success mb-0 font-monospace">{{ calc_result.current_unused_limit|floatformat:2 }} ₽</h4>
-                        <small class="text-muted">Доступно к выборке</small>
-                    </div>
-                </div>
-                <div class="col-12 col-sm-6 col-lg-3">
-                    <div class="stat-card-finance border-start border-warning border-4">
-                        <span class="text-muted text-uppercase small font-weight-bold d-block mb-1">Остаток к уплате %</span>
-                        <h4 class="font-weight-bold text-warning mb-0 font-monospace">{{ calc_result.unpaid_interest|floatformat:2 }} ₽</h4>
-                        <small class="text-muted">Начислено: {{ calc_result.total_interest|floatformat:2 }} ₽</small>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Формы быстрого добавления транша и погашения -->
-            <div class="row g-4 mb-4">
-                <div class="col-12 col-lg-6">
-                    <div class="card card-modern shadow-sm border-0 h-100">
-                        <header class="card-header bg-light py-3">
-                            <h6 class="card-title text-primary mb-0 font-weight-bold">
-                                <i class="fas fa-plus-circle me-2"></i>Добавить транш (Выдача)
-                            </h6>
-                        </header>
-                        <div class="card-body p-4">
                             <form method="post" autocomplete="off">
                                 {% csrf_token %}
                                 <input type="hidden" name="add_tranche" value="1">
@@ -140,13 +109,13 @@
                 </div>
 
                 <div class="col-12 col-lg-6">
-                    <div class="card card-modern shadow-sm border-0 h-100">
-                        <header class="card-header bg-light py-3">
-                            <h6 class="card-title text-success mb-0 font-weight-bold">
+                    <div class="portal-panel hrdoc-panel p-3 p-md-4 h-100">
+                        <div class="pb-3 mb-3 border-bottom">
+                            <h6 class="fw-bold text-success mb-0">
                                 <i class="fas fa-check-circle me-2"></i>Внести погашение
                             </h6>
-                        </header>
-                        <div class="card-body p-4">
+                        </div>
+                        <div>
                             <form method="post" autocomplete="off">
                                 {% csrf_token %}
                                 <input type="hidden" name="add_payment" value="1">
@@ -179,17 +148,15 @@
                 </div>
             </div>
 
-            <!-- Сводная детализация по траншам -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
+            <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+                <div class="pb-3 mb-3 border-bottom">
+                    <h5 class="fw-bold mb-0">
                         <i class="fas fa-layer-group text-primary me-2"></i>Сводная детализация по траншам
                     </h5>
-                </header>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light">
+                </div>
+                <div class="hrdoc-table-wrap">
+                        <table class="table table-hover align-middle hrdoc-table mb-0">
+                            <thead class="hrdoc-thead">
                                 <tr>
                                     <th>Дата выдачи</th>
                                     <th class="text-end">Сумма выдачи (ОД)</th>
@@ -229,20 +196,17 @@
                             </tbody>
                         </table>
                     </div>
-                </div>
             </div>
 
-            <!-- История погашений -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
+            <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+                <div class="pb-3 mb-3 border-bottom">
+                    <h5 class="fw-bold mb-0">
                         <i class="fas fa-history text-primary me-2"></i>История внесенных погашений
                     </h5>
-                </header>
-                <div class="card-body p-0">
-                    <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light">
+                </div>
+                <div class="hrdoc-table-wrap" style="max-height: 400px; overflow-y: auto;">
+                        <table class="table table-hover align-middle hrdoc-table mb-0">
+                            <thead class="hrdoc-thead">
                                 <tr>
                                     <th>Дата платежа</th>
                                     <th class="text-end">Сумма платежа</th>
@@ -282,13 +246,11 @@
                             </tbody>
                         </table>
                     </div>
-                </div>
             </div>
 
-            <!-- Детализация по дням -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
+            <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3 border-bottom">
+                    <h5 class="fw-bold mb-0">
                         <i class="fas fa-calendar-day text-primary me-2"></i>Детализация расчетов по дням
                     </h5>
                     <form method="get" autocomplete="off" class="d-flex align-items-center gap-2 mb-0">
@@ -296,11 +258,10 @@
                         <input type="date" name="end_date" class="form-control form-control-sm" value="{{ end_date|date:'Y-m-d' }}">
                         <button type="submit" class="btn btn-sm btn-primary text-nowrap">Применить</button>
                     </form>
-                </header>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-bordered table-hover align-middle mb-0 small">
-                            <thead class="table-light">
+                </div>
+                <div class="hrdoc-table-wrap">
+                        <table class="table table-bordered table-hover align-middle hrdoc-table mb-0 small">
+                            <thead class="hrdoc-thead">
                                 <tr>
                                     <th rowspan="2" class="align-middle">Дата</th>
                                     <th rowspan="2" class="align-middle text-end">Общий долг (ОД)</th>
@@ -354,9 +315,6 @@
                             </tbody>
                         </table>
                     </div>
-                </div>
             </div>
-        </div>
-    </div>
-    <!-- end: page -->
+</div>
 {% endblock %}

@@ -1,291 +1,233 @@
 {% extends "customers_app/main.html" %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}Финансовый дашборд // ФИНАНСЫ{% endblock %}
 
 {% block custom_css %}
-<style>
-    :root {
-        --touch-target-size: 44px;
-    }
-
-    .btn-touch {
-        min-height: var(--touch-target-size);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 8px 16px;
-        font-weight: 600;
-    }
-
-    .stat-card-finance {
-        background: #ffffff;
-        border-radius: 12px;
-        padding: 20px;
-        border: 1px solid #e2e8f0;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-        height: 100%;
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    .stat-card-finance:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
-    }
-</style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            {% include "finance_app/includes/finance_nav.html" %}
+<div class="container-fluid px-0 hrdoc-page">
+    {% include "finance_app/includes/finance_nav.html" %}
 
-            <!-- Заголовок и фильтр периода -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <div class="card-body p-3">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-                        <div>
-                            <h4 class="font-weight-bold text-dark mb-0">
-                                <i class="fas fa-chart-line text-primary me-2"></i>Финансовый дашборд
-                            </h4>
-                            <p class="text-muted small mb-0 d-none d-md-block">Сводная аналитика денежных потоков, обязательств и дебиторской задолженности</p>
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="fas fa-chart-line me-2"></i>Финансовый дашборд
+                    </h3>
+                    <div class="text-white-50 small d-none d-md-block">Сводная аналитика денежных потоков, обязательств и дебиторской задолженности</div>
+                </div>
+                <div class="col-12 col-xl-auto">
+                    <form method="get" class="d-flex flex-wrap align-items-center gap-2 mb-0" id="financeDashFilterForm">
+                        <div class="d-flex align-items-center gap-2">
+                            <label for="month_select" class="form-label small text-white-50 mb-0 fw-semibold">Месяц:</label>
+                            <select name="month" id="month_select" class="form-select form-select-sm js-finance-auto-submit" style="min-width: 140px;">
+                                <option value="">Все месяцы</option>
+                                {% for m_num, m_name in available_months %}
+                                    <option value="{{ m_num }}" {% if m_num == selected_month %}selected{% endif %}>{{ m_name }}</option>
+                                {% endfor %}
+                            </select>
                         </div>
-                        <form method="get" class="d-flex flex-wrap align-items-center gap-2 mb-0">
-                            <div class="d-flex align-items-center gap-2">
-                                <label for="month_select" class="form-label small text-muted mb-0 font-weight-bold">Месяц:</label>
-                                <select name="month" id="month_select" class="form-select form-select-sm" onchange="this.form.submit()" style="min-width: 140px;">
-                                    <option value="">Все месяцы</option>
-                                    {% for m_num, m_name in available_months %}
-                                        <option value="{{ m_num }}" {% if m_num == selected_month %}selected{% endif %}>{{ m_name }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="d-flex align-items-center gap-2">
-                                <label for="year_select" class="form-label small text-muted mb-0 font-weight-bold">Год:</label>
-                                <select name="year" id="year_select" class="form-select form-select-sm" onchange="this.form.submit()" style="min-width: 100px;">
-                                    {% for y in available_years %}
-                                        <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
-            <!-- KPI Сводка показателей -->
-            <div class="row g-3 mb-4">
-                <div class="col-12 col-sm-6 col-lg-4">
-                    <div class="stat-card-finance border-start border-primary border-4">
-                        <span class="text-muted text-uppercase small font-weight-bold d-block mb-1">
-                            <i class="fas fa-coins text-primary me-1"></i>Общая сумма обязательств
-                        </span>
-                        <h3 class="font-weight-bold text-dark mb-1 font-monospace">{{ total_sum|floatformat:2 }} ₽</h3>
-                        <small class="text-muted">Активные договоры и кредиты</small>
-                    </div>
-                </div>
-
-                <div class="col-12 col-sm-6 col-lg-4">
-                    <div class="stat-card-finance border-start border-danger border-4">
-                        <span class="text-muted text-uppercase small font-weight-bold d-block mb-1">
-                            <i class="fas fa-file-invoice text-danger me-1"></i>Кредиторская задолженность
-                        </span>
-                        <h3 class="font-weight-bold text-danger mb-1 font-monospace">{{ creditor_total_debt|floatformat:2 }} ₽</h3>
-                        <small class="text-muted">Обязательства перед банками и поставщиками</small>
-                    </div>
-                </div>
-
-                <div class="col-12 col-sm-6 col-lg-4">
-                    <div class="stat-card-finance border-start border-success border-4">
-                        <span class="text-muted text-uppercase small font-weight-bold d-block mb-1">
-                            <i class="fas fa-hand-holding-usd text-success me-1"></i>Дебиторская задолженность
-                        </span>
-                        <h3 class="font-weight-bold text-success mb-1 font-monospace">{{ debtor_total_debt|floatformat:2 }} ₽</h3>
-                        <small class="text-muted">Ожидаемые поступления от клиентов</small>
-                    </div>
-                </div>
-
-                <div class="col-12 col-sm-6 col-lg-4">
-                    <div class="stat-card-finance border-start {% if overdue_total > 0 %}border-danger{% else %}border-secondary{% endif %} border-4">
-                        <span class="text-muted text-uppercase small font-weight-bold d-block mb-1">
-                            <i class="fas fa-exclamation-triangle {% if overdue_total > 0 %}text-danger{% else %}text-muted{% endif %} me-1"></i>Просроченная задолженность
-                        </span>
-                        <h3 class="font-weight-bold {% if overdue_total > 0 %}text-danger{% else %}text-muted{% endif %} mb-1 font-monospace">{{ overdue_total|floatformat:2 }} ₽</h3>
-                        <small class="text-muted">Просроченные платежи</small>
-                    </div>
-                </div>
-
-                <div class="col-12 col-sm-6 col-lg-4">
-                    <div class="stat-card-finance border-start border-info border-4">
-                        <span class="text-muted text-uppercase small font-weight-bold d-block mb-1">
-                            <i class="fas fa-arrow-down text-info me-1"></i>Платежи ({% if selected_month %}выбранный период{% else %}{{ selected_year }} г.{% endif %})
-                        </span>
-                        <h3 class="font-weight-bold text-info mb-1 font-monospace">{{ current_month_obligations|floatformat:2 }} ₽</h3>
-                        <small class="text-muted">Фактические списания</small>
-                    </div>
-                </div>
-
-                <div class="col-12 col-sm-6 col-lg-4">
-                    <div class="stat-card-finance border-start border-success border-4">
-                        <span class="text-muted text-uppercase small font-weight-bold d-block mb-1">
-                            <i class="fas fa-arrow-up text-success me-1"></i>Поступления ({% if selected_month %}выбранный период{% else %}{{ selected_year }} г.{% endif %})
-                        </span>
-                        <h3 class="font-weight-bold text-success mb-1 font-monospace">{{ current_month_inflow|floatformat:2 }} ₽</h3>
-                        <small class="text-muted">Фактические поступления</small>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Раздел детальных таблиц -->
-            <div class="row g-4 mb-4">
-                <!-- Ближайшие платежи (Расходы) -->
-                <div class="col-12 col-lg-6">
-                    <div class="card card-modern shadow-sm border-0 h-100">
-                        <header class="card-header bg-light py-3 d-flex justify-content-between align-items-center">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="fas fa-arrow-circle-down text-danger me-2"></i>Ближайшие платежи (Расходы)
-                            </h5>
-                            <span class="badge bg-danger rounded-pill">{{ upcoming_payments|length }}</span>
-                        </header>
-                        <div class="card-body p-0">
-                            <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
-                                <table class="table table-hover align-middle mb-0 small">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Дата</th>
-                                            <th>Договор / Контрагент</th>
-                                            <th class="text-end">Сумма</th>
-                                            <th class="text-center">Срок</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for item in upcoming_payments %}
-                                            <tr>
-                                                <td><strong>{{ item.date|date:"d.m.Y" }}</strong></td>
-                                                <td>
-                                                    <div class="font-weight-bold text-dark">{{ item.contract }}</div>
-                                                    <div class="small text-muted">{{ item.counteragent }}</div>
-                                                </td>
-                                                <td class="text-end font-monospace fw-bold text-danger">{{ item.amount|floatformat:2 }} ₽</td>
-                                                <td class="text-center">
-                                                    {% if item.days_to == 0 %}
-                                                        <span class="badge bg-danger">Сегодня</span>
-                                                    {% elif item.days_to < 4 %}
-                                                        <span class="badge bg-warning text-dark">{{ item.days_to }} дн.</span>
-                                                    {% else %}
-                                                        <span class="badge bg-light text-dark border">{{ item.days_to }} дн.</span>
-                                                    {% endif %}
-                                                </td>
-                                            </tr>
-                                        {% empty %}
-                                            <tr>
-                                                <td colspan="4" class="text-center text-muted py-4">Нет предстоящих платежей</td>
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <label for="year_select" class="form-label small text-white-50 mb-0 fw-semibold">Год:</label>
+                            <select name="year" id="year_select" class="form-select form-select-sm js-finance-auto-submit" style="min-width: 100px;">
+                                {% for y in available_years %}
+                                    <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
+                                {% endfor %}
+                            </select>
                         </div>
-                    </div>
-                </div>
-
-                <!-- Ближайшие поступления (Доходы) -->
-                <div class="col-12 col-lg-6">
-                    <div class="card card-modern shadow-sm border-0 h-100">
-                        <header class="card-header bg-light py-3 d-flex justify-content-between align-items-center">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="fas fa-arrow-circle-up text-success me-2"></i>Ближайшие поступления (Доходы)
-                            </h5>
-                            <span class="badge bg-success rounded-pill">{{ upcoming_inflows|length }}</span>
-                        </header>
-                        <div class="card-body p-0">
-                            <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
-                                <table class="table table-hover align-middle mb-0 small">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Дата</th>
-                                            <th>Договор / Контрагент</th>
-                                            <th class="text-end">Сумма</th>
-                                            <th class="text-center">Срок</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for item in upcoming_inflows %}
-                                            <tr>
-                                                <td><strong>{{ item.date|date:"d.m.Y" }}</strong></td>
-                                                <td>
-                                                    <div class="font-weight-bold text-dark">{{ item.contract }}</div>
-                                                    <div class="small text-muted">{{ item.counteragent }}</div>
-                                                </td>
-                                                <td class="text-end font-monospace fw-bold text-success">{{ item.amount|floatformat:2 }} ₽</td>
-                                                <td class="text-center">
-                                                    {% if item.days_to == 0 %}
-                                                        <span class="badge bg-success">Сегодня</span>
-                                                    {% else %}
-                                                        <span class="badge bg-light text-dark border">{{ item.days_to }} дн.</span>
-                                                    {% endif %}
-                                                </td>
-                                            </tr>
-                                        {% empty %}
-                                            <tr>
-                                                <td colspan="4" class="text-center text-muted py-4">Нет ожидаемых поступлений</td>
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Просроченные обязательства -->
-                <div class="col-12">
-                    <div class="card card-modern shadow-sm border-0">
-                        <header class="card-header bg-light py-3 d-flex justify-content-between align-items-center">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="fas fa-exclamation-triangle text-danger me-2"></i>Просроченные обязательства
-                            </h5>
-                            <span class="badge bg-danger rounded-pill">{{ overdue_obligations|length }}</span>
-                        </header>
-                        <div class="card-body p-0">
-                            <div class="table-responsive">
-                                <table class="table table-hover align-middle mb-0 small">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Контрагент</th>
-                                            <th>Договор / Кредит</th>
-                                            <th>Тип просрочки</th>
-                                            <th class="text-end">Сумма просрочки</th>
-                                            <th class="text-center">Дней просрочки</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for item in overdue_obligations %}
-                                            <tr>
-                                                <td class="fw-semibold text-dark">{{ item.counteragent }}</td>
-                                                <td><strong>{{ item.contract }}</strong></td>
-                                                <td><span class="badge bg-danger bg-opacity-10 text-danger border border-danger">{{ item.type }}</span></td>
-                                                <td class="text-end font-monospace fw-bold text-danger">{{ item.amount|floatformat:2 }} ₽</td>
-                                                <td class="text-center font-weight-bold text-danger">{{ item.days_overdue }} дн.</td>
-                                            </tr>
-                                        {% empty %}
-                                            <tr>
-                                                <td colspan="5" class="text-center text-success py-4">
-                                                    <i class="fas fa-check-circle fa-2x mb-2 d-block"></i>
-                                                    <strong>Отлично! Просроченные обязательства отсутствуют.</strong>
-                                                </td>
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
+                    </form>
                 </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+
+    <div class="hrdoc-kpi-grid mb-4">
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="fas fa-coins"></i>Общая сумма обязательств</div>
+            <div class="hrdoc-kpi-value font-monospace">{{ total_sum|floatformat:2 }} ₽</div>
+            <div class="hrdoc-kpi-sub"><span>Активные договоры и кредиты</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="fas fa-file-invoice"></i>Кредиторская задолженность</div>
+            <div class="hrdoc-kpi-value font-monospace text-danger">{{ creditor_total_debt|floatformat:2 }} ₽</div>
+            <div class="hrdoc-kpi-sub"><span>Перед банками и поставщиками</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="fas fa-hand-holding-usd"></i>Дебиторская задолженность</div>
+            <div class="hrdoc-kpi-value font-monospace text-success">{{ debtor_total_debt|floatformat:2 }} ₽</div>
+            <div class="hrdoc-kpi-sub"><span>Ожидаемые поступления</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="fas fa-exclamation-triangle"></i>Просроченная задолженность</div>
+            <div class="hrdoc-kpi-value font-monospace {% if overdue_total > 0 %}text-danger{% else %}text-muted{% endif %}">{{ overdue_total|floatformat:2 }} ₽</div>
+            <div class="hrdoc-kpi-sub"><span>Просроченные платежи</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="fas fa-arrow-down"></i>Платежи ({% if selected_month %}период{% else %}{{ selected_year }} г.{% endif %})</div>
+            <div class="hrdoc-kpi-value font-monospace text-info">{{ current_month_obligations|floatformat:2 }} ₽</div>
+            <div class="hrdoc-kpi-sub"><span>Фактические списания</span></div>
+        </div>
+        <div class="hrdoc-kpi-card">
+            <div class="hrdoc-kpi-label"><i class="fas fa-arrow-up"></i>Поступления ({% if selected_month %}период{% else %}{{ selected_year }} г.{% endif %})</div>
+            <div class="hrdoc-kpi-value font-monospace text-success">{{ current_month_inflow|floatformat:2 }} ₽</div>
+            <div class="hrdoc-kpi-sub"><span>Фактические поступления</span></div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-12 col-lg-6">
+            <div class="portal-panel hrdoc-panel p-3 p-md-4 h-100">
+                <div class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
+                    <h5 class="fw-bold mb-0">
+                        <i class="fas fa-arrow-circle-down text-danger me-2"></i>Ближайшие платежи (Расходы)
+                    </h5>
+                    <span class="hrdoc-status-badge is-danger">{{ upcoming_payments|length }}</span>
+                </div>
+                <div class="hrdoc-table-wrap" style="max-height: 350px; overflow-y: auto;">
+                    <table class="table table-hover align-middle hrdoc-table mb-0 small">
+                        <thead class="hrdoc-thead">
+                            <tr>
+                                <th>Дата</th>
+                                <th>Договор / Контрагент</th>
+                                <th class="text-end">Сумма</th>
+                                <th class="text-center">Срок</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in upcoming_payments %}
+                                <tr>
+                                    <td class="fw-semibold font-monospace">{{ item.date|date:"d.m.Y" }}</td>
+                                    <td>
+                                        <div class="fw-semibold">{{ item.contract }}</div>
+                                        <div class="small text-muted">{{ item.counteragent }}</div>
+                                    </td>
+                                    <td class="text-end font-monospace fw-bold text-danger">{{ item.amount|floatformat:2 }} ₽</td>
+                                    <td class="text-center">
+                                        {% if item.days_to == 0 %}
+                                            <span class="hrdoc-status-badge is-danger">Сегодня</span>
+                                        {% elif item.days_to < 4 %}
+                                            <span class="hrdoc-status-badge is-warning">{{ item.days_to }} дн.</span>
+                                        {% else %}
+                                            <span class="hrdoc-status-badge is-muted">{{ item.days_to }} дн.</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted py-4">Нет предстоящих платежей</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-6">
+            <div class="portal-panel hrdoc-panel p-3 p-md-4 h-100">
+                <div class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
+                    <h5 class="fw-bold mb-0">
+                        <i class="fas fa-arrow-circle-up text-success me-2"></i>Ближайшие поступления (Доходы)
+                    </h5>
+                    <span class="hrdoc-status-badge is-success">{{ upcoming_inflows|length }}</span>
+                </div>
+                <div class="hrdoc-table-wrap" style="max-height: 350px; overflow-y: auto;">
+                    <table class="table table-hover align-middle hrdoc-table mb-0 small">
+                        <thead class="hrdoc-thead">
+                            <tr>
+                                <th>Дата</th>
+                                <th>Договор / Контрагент</th>
+                                <th class="text-end">Сумма</th>
+                                <th class="text-center">Срок</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in upcoming_inflows %}
+                                <tr>
+                                    <td class="fw-semibold font-monospace">{{ item.date|date:"d.m.Y" }}</td>
+                                    <td>
+                                        <div class="fw-semibold">{{ item.contract }}</div>
+                                        <div class="small text-muted">{{ item.counteragent }}</div>
+                                    </td>
+                                    <td class="text-end font-monospace fw-bold text-success">{{ item.amount|floatformat:2 }} ₽</td>
+                                    <td class="text-center">
+                                        {% if item.days_to == 0 %}
+                                            <span class="hrdoc-status-badge is-success">Сегодня</span>
+                                        {% else %}
+                                            <span class="hrdoc-status-badge is-muted">{{ item.days_to }} дн.</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted py-4">Нет ожидаемых поступлений</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="portal-panel hrdoc-panel p-3 p-md-4">
+                <div class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
+                    <h5 class="fw-bold mb-0">
+                        <i class="fas fa-exclamation-triangle text-danger me-2"></i>Просроченные обязательства
+                    </h5>
+                    <span class="hrdoc-status-badge is-danger">{{ overdue_obligations|length }}</span>
+                </div>
+                <div class="hrdoc-table-wrap">
+                    <table class="table table-hover align-middle hrdoc-table mb-0 small">
+                        <thead class="hrdoc-thead">
+                            <tr>
+                                <th>Контрагент</th>
+                                <th>Договор / Кредит</th>
+                                <th>Тип просрочки</th>
+                                <th class="text-end">Сумма просрочки</th>
+                                <th class="text-center">Дней просрочки</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in overdue_obligations %}
+                                <tr>
+                                    <td class="fw-semibold">{{ item.counteragent }}</td>
+                                    <td><strong>{{ item.contract }}</strong></td>
+                                    <td><span class="hrdoc-status-badge is-danger">{{ item.type }}</span></td>
+                                    <td class="text-end font-monospace fw-bold text-danger">{{ item.amount|floatformat:2 }} ₽</td>
+                                    <td class="text-center fw-bold text-danger font-monospace">{{ item.days_overdue }} дн.</td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center text-success py-4">
+                                        <i class="fas fa-check-circle fa-2x mb-2 d-block"></i>
+                                        <strong>Отлично! Просроченные обязательства отсутствуют.</strong>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block custom_script %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".js-finance-auto-submit").forEach(function (el) {
+        el.addEventListener("change", function () {
+            if (el.form) el.form.submit();
+        });
+    });
+});
+</script>
 {% endblock %}

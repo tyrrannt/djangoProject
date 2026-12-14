@@ -1,118 +1,100 @@
 {% extends "customers_app/main.html" %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}Платежный календарь // ФИНАНСЫ{% endblock %}
 
 {% block custom_css %}
-<!-- FullCalendar CSS -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css">
-<style>
-    :root {
-        --touch-target-size: 44px;
-    }
-
-    .btn-touch {
-        min-height: var(--touch-target-size);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 8px 16px;
-        font-weight: 600;
-    }
-
-    .fc-theme-standard td, .fc-theme-standard th {
-        border-color: #e2e8f0;
-    }
-
-    .fc-button-primary {
-        background-color: #1f497d !important;
-        border-color: #1f497d !important;
-        font-weight: 600 !important;
-        border-radius: 6px !important;
-    }
-
-    .fc-button-primary:hover {
-        background-color: #15345b !important;
-        border-color: #15345b !important;
-    }
-
-    .fc-daygrid-day-number {
-        font-weight: 600;
-        color: #475569;
-    }
-
-    .fc-event {
-        cursor: pointer;
-        padding: 2px 4px;
-        font-size: 12px;
-        font-weight: 500;
-        border-radius: 4px;
-    }
-</style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+    <style>
+        .fc-theme-standard td, .fc-theme-standard th {
+            border-color: var(--portal-border, #e2e8f0);
+        }
+        .fc-button-primary {
+            background-color: var(--barkol-sky, #0d5c91) !important;
+            border-color: var(--barkol-sky, #0d5c91) !important;
+            font-weight: 600 !important;
+            border-radius: 6px !important;
+        }
+        .fc-daygrid-day-number {
+            font-weight: 600;
+            color: var(--portal-text-muted, #475569);
+        }
+        .fc-event {
+            cursor: pointer;
+            padding: 2px 4px;
+            font-size: 12px;
+            font-weight: 500;
+            border-radius: 4px;
+        }
+    </style>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            {% include "finance_app/includes/finance_nav.html" %}
+<div class="container-fluid px-0 hrdoc-page">
+    {% include "finance_app/includes/finance_nav.html" %}
 
-            <!-- Заголовок и фильтры календаря -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3">
-                    <h5 class="card-title text-primary mb-0 font-weight-bold">
-                        <i class="fas fa-filter me-2"></i>Фильтры платежного календаря
-                    </h5>
-                </header>
-                <div class="card-body p-3">
-                    <form method="get" class="row g-3 align-items-end">
-                        <div class="col-12 col-sm-6 col-md-3">
-                            <label class="form-label small font-weight-semibold">Тип операции</label>
-                            <select name="type" class="form-select form-select-sm">
-                                <option value="">Все операции</option>
-                                <option value="income" {% if request.GET.type == 'income' %}selected{% endif %}>Поступления (Доходы)</option>
-                                <option value="expense" {% if request.GET.type == 'expense' %}selected{% endif %}>Платежи (Расходы)</option>
-                            </select>
-                        </div>
-                        <div class="col-12 col-sm-6 col-md-3">
-                            <label class="form-label small font-weight-semibold">Статус</label>
-                            <select name="status" class="form-select form-select-sm">
-                                <option value="">Все статусы</option>
-                                <option value="planned" {% if request.GET.status == 'planned' %}selected{% endif %}>Запланировано</option>
-                                <option value="fact" {% if request.GET.status == 'fact' %}selected{% endif %}>Оплачено (Факт)</option>
-                                <option value="overdue" {% if request.GET.status == 'overdue' %}selected{% endif %}>Просрочено</option>
-                            </select>
-                        </div>
-                        <div class="col-12 col-sm-6 col-md-3">
-                            <label class="form-label small font-weight-semibold">Вид обязательства</label>
-                            <select name="obligation_type" class="form-select form-select-sm">
-                                <option value="">Все виды</option>
-                                <option value="contract" {% if request.GET.obligation_type == 'contract' %}selected{% endif %}>Договорные обязательства</option>
-                                <option value="credit" {% if request.GET.obligation_type == 'credit' %}selected{% endif %}>Кредиты и овердрафты</option>
-                            </select>
-                        </div>
-                        <div class="col-12 col-sm-6 col-md-3 d-flex gap-2">
-                            <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
-                                <i class="fas fa-search me-1"></i> Применить
-                            </button>
-                            <a href="{% url 'finance:calendar' %}" class="btn btn-outline-secondary btn-sm" title="Сбросить фильтры">
-                                <i class="fas fa-undo"></i>
-                            </a>
-                        </div>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Календарь -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <div class="card-body p-3">
-                    <div id="calendar" style="min-height: 650px;"></div>
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="fas fa-calendar-alt me-2"></i>Платежный календарь
+                    </h3>
+                    <div class="text-white-50 small d-none d-md-block">Плановые и фактические поступления, платежи по договорам и кредитным обязательствам</div>
                 </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+
+    <div class="portal-panel hrdoc-panel p-3 mb-4">
+        <div class="pb-2 mb-3 border-bottom">
+            <h5 class="fw-bold mb-0">
+                <i class="fas fa-filter text-primary me-2"></i>Фильтры платежного календаря
+            </h5>
+        </div>
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label small fw-semibold">Тип операции</label>
+                <select name="type" class="form-select form-select-sm">
+                    <option value="">Все операции</option>
+                    <option value="income" {% if request.GET.type == 'income' %}selected{% endif %}>Поступления (Доходы)</option>
+                    <option value="expense" {% if request.GET.type == 'expense' %}selected{% endif %}>Платежи (Расходы)</option>
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label small fw-semibold">Статус</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">Все статусы</option>
+                    <option value="planned" {% if request.GET.status == 'planned' %}selected{% endif %}>Запланировано</option>
+                    <option value="fact" {% if request.GET.status == 'fact' %}selected{% endif %}>Оплачено (Факт)</option>
+                    <option value="overdue" {% if request.GET.status == 'overdue' %}selected{% endif %}>Просрочено</option>
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label small fw-semibold">Вид обязательства</label>
+                <select name="obligation_type" class="form-select form-select-sm">
+                    <option value="">Все виды</option>
+                    <option value="contract" {% if request.GET.obligation_type == 'contract' %}selected{% endif %}>Договорные обязательства</option>
+                    <option value="credit" {% if request.GET.obligation_type == 'credit' %}selected{% endif %}>Кредиты и овердрафты</option>
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+                    <i class="fas fa-search me-1"></i>Применить
+                </button>
+                <a href="{% url 'finance:calendar' %}" class="btn btn-outline-secondary btn-sm" title="Сбросить фильтры">
+                    <i class="fas fa-undo"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <div class="portal-panel hrdoc-panel p-3 mb-4">
+        <div id="calendar" style="min-height: 650px;"></div>
+    </div>
+</div>
 
     <!-- Bootstrap 5 Модальное окно деталей события -->
     <div class="modal fade" id="eventModal" tabindex="-1" aria-labelledby="eventModalLabel" aria-hidden="true">
@@ -159,9 +141,8 @@
 {% endblock %}
 
 {% block custom_script %}
-<!-- FullCalendar JS -->
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/ru.js"></script>
+<script src="{% static 'admin_templates/vendor/fullcalendar/index.global.min.js' %}"></script>
+<script src="{% static 'admin_templates/vendor/fullcalendar/locales-all.js' %}"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         var calendarEl = document.getElementById('calendar');

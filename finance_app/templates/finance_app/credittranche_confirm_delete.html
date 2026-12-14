@@ -1,70 +1,60 @@
 {% extends "customers_app/main.html" %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}Удаление кредитного транша // ФИНАНСЫ{% endblock %}
 
 {% block custom_css %}
-<style>
-    :root {
-        --touch-target-size: 44px;
-    }
-
-    .btn-touch {
-        min-height: var(--touch-target-size);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 8px 20px;
-        font-weight: 600;
-    }
-
-    .delete-card-wrapper {
-        max-width: 550px;
-        margin: 40px auto;
-    }
-</style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <div class="delete-card-wrapper">
-                <div class="card card-modern shadow-sm border-0">
-                    <div class="card-header bg-danger text-white py-3">
-                        <h5 class="card-title text-white mb-0">
-                            <i class="fas fa-exclamation-triangle me-2"></i>Подтверждение удаления транша
-                        </h5>
-                    </div>
-                    <div class="card-body p-4 text-center">
-                        <div class="mb-3">
-                            <i class="fas fa-receipt fa-3x text-danger opacity-75"></i>
-                        </div>
-                        <h4 class="font-weight-bold text-dark mb-2">Удалить выбранный кредитный транш?</h4>
-                        <p class="text-muted mb-4">
-                            Сумма транша: <strong class="font-monospace text-danger fs-5">{{ object.amount|floatformat:2 }} ₽</strong><br>
-                            Дата транша: <strong>{{ object.date|date:'d.m.Y' }}</strong><br>
-                            Договор: <strong>{{ object.credit_agreement.contract_number }}</strong> ({{ object.credit_agreement.bank.short_name }})
-                        </p>
-                        <div class="alert alert-warning text-start small mb-0">
-                            <i class="fas fa-info-circle me-1"></i> Данное действие приведет к пересчету задолженности и начисленных процентов.
-                        </div>
-                    </div>
-                    <div class="card-footer bg-light p-3">
-                        <form method="post" class="d-flex justify-content-center gap-3">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-danger btn-touch">
-                                <i class="fas fa-trash-alt me-1"></i> Да, удалить
-                            </button>
-                            <a href="{% url 'finance:overdraft_detail' object.credit_agreement.pk %}" class="btn btn-outline-secondary btn-touch">
-                                <i class="fas fa-times me-1"></i> Отмена
-                            </a>
-                        </form>
-                    </div>
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Подтверждение удаления транша
+                    </h3>
+                    <div class="text-white-50 small">Договор {{ object.credit_agreement.contract_number }} ({{ object.credit_agreement.bank.short_name }})</div>
+                </div>
+                <div class="col-auto">
+                    <a href="{% url 'finance:overdraft_detail' object.credit_agreement.pk %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i>Назад
+                    </a>
                 </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+            <div class="portal-panel hrdoc-panel p-4 text-center">
+                <div class="mb-3">
+                    <i class="fas fa-receipt fa-3x text-danger opacity-75"></i>
+                </div>
+                <h4 class="fw-bold mb-2">Удалить выбранный кредитный транш?</h4>
+                <p class="text-muted mb-4">
+                    Сумма транша: <strong class="font-monospace text-danger fs-5">{{ object.amount|floatformat:2 }} ₽</strong><br>
+                    Дата транша: <strong>{{ object.date|date:'d.m.Y' }}</strong><br>
+                    Договор: <strong>{{ object.credit_agreement.contract_number }}</strong> ({{ object.credit_agreement.bank.short_name }})
+                </p>
+                <div class="alert alert-warning text-start small mb-4">
+                    <i class="fas fa-info-circle me-1"></i> Данное действие приведет к пересчету задолженности и начисленных процентов.
+                </div>
+                <form method="post" class="d-flex justify-content-center gap-3 pt-3 border-top">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger px-4">
+                        <i class="fas fa-trash-alt me-1"></i>Да, удалить
+                    </button>
+                    <a href="{% url 'finance:overdraft_detail' object.credit_agreement.pk %}" class="btn btn-outline-secondary px-4">
+                        <i class="fas fa-times me-1"></i>Отмена
+                    </a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
