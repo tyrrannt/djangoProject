@@ -1,11 +1,29 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 
 {% block title %}
     Удаление записи табеля // Отдел кадров
 {% endblock %}
 
 {% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+<style>
+    .hrdoc-page .card-modern,
+    .hrdoc-page .card {
+        background: var(--portal-surface, #ffffff);
+        border: 1px solid var(--portal-border, #e2e8f0) !important;
+        border-radius: var(--portal-radius-lg, 16px);
+        box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06)) !important;
+    }
+    .hrdoc-page .card-modern > .card-header,
+    .hrdoc-page .card > .card-header {
+        background: var(--portal-surface-subtle, #f8fafc) !important;
+        border-bottom: 1px solid var(--portal-border, #e2e8f0) !important;
+        border-radius: var(--portal-radius-lg, 16px) var(--portal-radius-lg, 16px) 0 0;
+    }
+</style>
+
     <style>
         :root {
             --touch-target-size: 42px;
@@ -28,6 +46,19 @@
 {% endblock %}
 
 {% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1"><i class="bx bx-trash me-2"></i>Удаление записи табеля</h2>
+                <p class="text-white-50 small mb-0">Подтверждение безвозвратного удаления записи</p>
+            </div>
+            <a href="javascript:history.back()" class="btn btn-outline-light btn-sm">
+                <i class="bx bx-arrow-back me-1"></i> Назад
+            </a>
+        </div>
+    </div>
+
     <!-- start: page -->
     <div class="row justify-content-center">
         <div class="col-12 col-md-8 col-lg-6">
@@ -63,4 +94,6 @@
         </div>
     </div>
     <!-- end: page -->
+
+</div>
 {% endblock %}
