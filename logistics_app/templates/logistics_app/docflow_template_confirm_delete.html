@@ -1,41 +1,55 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
     Удаление шаблона маршрута // СЭД БАРКОЛ
 {% endblock %}
 
+{% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+{% endblock %}
+
 {% block content %}
-<div class="container-fluid p-0">
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-trash me-2"></i>Удаление шаблона маршрута
+                    </h3>
+                    <div class="text-white-50 small">Подтверждение безвозвратного удаления шаблона СЭД</div>
+                </div>
+                <div class="col-auto">
+                    <a href="{% url 'logistics_app:docflow_template_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i>К списку
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="row justify-content-center">
         <div class="col-12 col-md-8 col-lg-5">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-danger text-white py-3">
-                    <h5 class="mb-0 font-weight-bold h6">
-                        <i class="bx bx-trash me-2"></i>Подтверждение удаления шаблона
-                    </h5>
-                </div>
-                <div class="card-body p-4 text-center">
-                    <i class="bx bx-error-circle display-3 text-danger mb-3 d-block"></i>
-                    <h5 class="font-weight-bold text-dark mb-2">Вы действительно хотите удалить шаблон?</h5>
-                    <p class="text-muted mb-4">
-                        Шаблон: <strong>«{{ object.name }}»</strong><br>
-                        Вид документа: {{ object.doc_type.name|default:"Общий" }}
-                    </p>
+            <div class="portal-panel hrdoc-panel p-4 text-center">
+                <i class="bx bx-error-circle display-3 text-danger mb-3 d-block"></i>
+                <h5 class="fw-bold mb-2">Вы действительно хотите удалить шаблон?</h5>
+                <p class="text-muted mb-4">
+                    Шаблон: <strong>«{{ object.name }}»</strong><br>
+                    Вид документа: {{ object.doc_type.name|default:"Общий" }}
+                </p>
 
-                    <form method="POST">
-                        {% csrf_token %}
-                        <div class="d-flex justify-content-center gap-2">
-                            <a href="{% url 'logistics_app:docflow_template_list' %}" class="btn btn-outline-secondary px-4">
-                                Отмена
-                            </a>
-                            <button type="submit" class="btn btn-danger px-4 font-weight-bold">
-                                <i class="bx bx-trash me-1"></i>Удалить шаблон
-                            </button>
-                        </div>
-                    </form>
-                </div>
+                <form method="POST">
+                    {% csrf_token %}
+                    <div class="d-flex justify-content-center gap-2 pt-3 border-top">
+                        <a href="{% url 'logistics_app:docflow_template_list' %}" class="btn btn-outline-secondary px-4">Отмена</a>
+                        <button type="submit" class="btn btn-danger px-4 fw-semibold">
+                            <i class="bx bx-trash me-1"></i>Удалить шаблон
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

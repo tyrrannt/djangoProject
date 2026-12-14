@@ -1,20 +1,39 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load testing_tags %}
 
 {% block title %}Удаление лекционного материала — АТП ИАС{% endblock %}
 
-{% block content %}
-{% render_testing_nav active_tab='lectures' %}
+{% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+{% endblock %}
 
-<div class="row justify-content-center">
-    <div class="col-xl-6 col-lg-8 col-12">
-        <div class="card card-modern shadow-sm border-0 mb-4 border-top border-danger border-4">
-            <div class="card-body p-4 text-center">
+{% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    {% render_testing_nav active_tab='lectures' %}
+
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-trash me-2"></i>Удаление лекционного материала
+                </h2>
+                <p class="mb-0 small text-white-50">«{{ object.title }}»</p>
+            </div>
+            <a href="{% url 'testing_app:lecture_list' %}" class="btn btn-outline-light btn-sm">
+                <i class="bx bx-arrow-back me-1"></i>К списку лекций
+            </a>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-xl-6 col-lg-8 col-12">
+            <div class="portal-panel hrdoc-panel mb-4 border-top border-danger border-4 p-4 text-center">
                 <div class="mb-3 text-danger">
                     <i class="bx bx-trash display-3"></i>
                 </div>
-                <h4 class="font-weight-bold text-dark mb-2">Удаление лекционного материала</h4>
+                <h4 class="fw-bold text-dark mb-2">Удаление лекционного материала</h4>
                 <p class="text-muted mb-4">
                     Вы действительно уверены, что хотите удалить лекционный материал:<br>
                     <strong class="text-dark fs-5">«{{ object.title }}»</strong>?
@@ -40,5 +59,4 @@
         </div>
     </div>
 </div>
-
 {% endblock %}

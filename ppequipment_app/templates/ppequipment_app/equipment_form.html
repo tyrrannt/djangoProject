@@ -5,65 +5,65 @@
 {% block title %}{{ title|default:"Форма ПТД" }} // ПТД{% endblock %}
 
 {% block page_content %}
-    <!-- Header -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-        <div>
-            <h3 class="font-weight-bold text-dark mb-1">
-                <i class="bx bx-edit text-primary me-2"></i>{{ title|default:"Редактирование оборудования (ПТД)" }}
-            </h3>
-            <p class="text-muted small mb-0">Заполните учетные реквизиты технической документации</p>
+<div class="portal-hero-banner mb-4">
+    <div class="portal-hero-inner p-3 p-md-4">
+        <div class="row align-items-center g-3">
+            <div class="col">
+                <h3 class="fw-bold text-white mb-1">
+                    <i class="bx bx-edit me-2"></i>{{ title|default:"Редактирование оборудования (ПТД)" }}
+                </h3>
+                <div class="text-white-50 small">Заполните учетные реквизиты технической документации</div>
+            </div>
+            <div class="col-auto">
+                <a href="{% url 'ppequipment_app:equipment_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                    <i class="bx bx-arrow-back me-1"></i>К списку ПТД
+                </a>
+            </div>
         </div>
-        <div>
+    </div>
+</div>
+
+<div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+    <div class="pb-3 mb-3 border-bottom">
+        <h5 class="fw-bold mb-0">
+            <i class="bx bx-file-blank text-primary me-2"></i>Параметры ПТД
+        </h5>
+    </div>
+    <form method="post" novalidate class="ecommerce-form">
+        {% csrf_token %}
+
+        {% if form.errors %}
+            <div class="alert alert-danger mb-4">
+                <strong>Ошибка валидации:</strong> Пожалуйста, исправьте ошибки в форме.
+                {{ form.errors }}
+            </div>
+        {% endif %}
+
+        <div class="row g-3 mb-4">
+            {% for field in form %}
+                <div class="col-12 col-md-6">
+                    <label class="form-label fw-semibold small" for="{{ field.id_for_label }}">
+                        {{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}
+                    </label>
+                    {{ field|add_class:"form-control form-control-modern" }}
+                    {% if field.help_text %}
+                        <div class="form-text small text-muted">{{ field.help_text }}</div>
+                    {% endif %}
+                    {% if field.errors %}
+                        <div class="text-danger small mt-1">{{ field.errors.0 }}</div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-3 border-top">
             <a href="{% url 'ppequipment_app:equipment_list' %}" class="btn btn-outline-secondary btn-touch">
-                <i class="bx bx-arrow-back me-1"></i> К списку ПТД
+                <i class="bx bx-arrow-back me-1"></i>Отмена
             </a>
+            <button type="submit" class="btn btn-primary fw-semibold btn-touch">
+                <i class="bx bx-save me-1"></i>Сохранить ПТД
+            </button>
         </div>
-    </div>
-
-    <!-- Form Card -->
-    <div class="card card-modern shadow-sm border-0 mb-4">
-        <header class="card-header bg-light py-3">
-            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                <i class="bx bx-file-blank text-primary me-2"></i>Параметры ПТД
-            </h5>
-        </header>
-        <div class="card-body p-4">
-            <form method="post" novalidate class="ecommerce-form">
-                {% csrf_token %}
-
-                {% if form.errors %}
-                    <div class="alert alert-danger mb-4">
-                        <strong>Ошибка валидации:</strong> Пожалуйста, исправьте ошибки в форме.
-                        {{ form.errors }}
-                    </div>
-                {% endif %}
-
-                <div class="row g-3 mb-4">
-                    {% for field in form %}
-                        <div class="col-12 col-md-6">
-                            <label class="form-label font-weight-bold text-dark" for="{{ field.id_for_label }}">
-                                {{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}
-                            </label>
-                            {{ field|add_class:"form-control form-control-modern" }}
-                            {% if field.help_text %}
-                                <div class="form-text small text-muted">{{ field.help_text }}</div>
-                            {% endif %}
-                            {% if field.errors %}
-                                <div class="text-danger small mt-1">{{ field.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-                    {% endfor %}
-                </div>
-
-                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-3 border-top">
-                    <a href="{% url 'ppequipment_app:equipment_list' %}" class="btn btn-outline-secondary btn-touch">
-                        <i class="bx bx-arrow-back me-1"></i> Отмена
-                    </a>
-                    <button type="submit" class="btn btn-primary font-weight-bold btn-touch">
-                        <i class="bx bx-save me-1"></i> Сохранить ПТД
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
+    </form>
+</div>
 {% endblock %}

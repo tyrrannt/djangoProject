@@ -8,18 +8,18 @@
 <style>
     .equipment-row {
         transition: all 0.2s ease;
-        border: 1px solid #e2e8f0;
+        border: 1px solid var(--portal-border, #e6ecf2);
         border-radius: 8px;
         padding: 10px 14px;
         margin-bottom: 6px;
-        background: #ffffff;
+        background: var(--portal-surface, #ffffff);
         cursor: pointer;
         display: flex;
         align-items: center;
     }
     .equipment-row:hover {
-        background-color: #f1f5f9;
-        border-color: #cbd5e1;
+        background-color: var(--portal-row-hover, #f0f7ff);
+        border-color: var(--portal-input-border, #cbd5e1);
     }
     .equipment-row input[type="checkbox"] {
         transform: scale(1.2);
@@ -38,33 +38,35 @@
 {% endblock %}
 
 {% block page_content %}
-    <!-- Header -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-        <div>
-            <h3 class="font-weight-bold text-dark mb-1">
-                <i class="bx bx-transfer-alt text-primary me-2"></i>{{ title|default:"Массовое перемещение документации" }}
-            </h3>
-            <p class="text-muted small mb-0">Перемещение выбранных позиций ПТД в новое местоположение</p>
-        </div>
-        <div>
-            <a href="{% url 'ppequipment_app:location_list' %}" class="btn btn-outline-secondary btn-touch">
-                <i class="bx bx-arrow-back me-1"></i> К списку местоположений
-            </a>
+<div class="portal-hero-banner mb-4">
+    <div class="portal-hero-inner p-3 p-md-4">
+        <div class="row align-items-center g-3">
+            <div class="col">
+                <h3 class="fw-bold text-white mb-1">
+                    <i class="bx bx-transfer-alt me-2"></i>{{ title|default:"Массовое перемещение документации" }}
+                </h3>
+                <div class="text-white-50 small">Перемещение выбранных позиций ПТД в новое местоположение</div>
+            </div>
+            <div class="col-auto">
+                <a href="{% url 'ppequipment_app:location_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                    <i class="bx bx-arrow-back me-1"></i>К списку местоположений
+                </a>
+            </div>
         </div>
     </div>
+</div>
 
-    <form method="post" id="bulkMoveForm" class="ecommerce-form">
-        {% csrf_token %}
-        <div class="row g-4">
-            <!-- Left: Target Location Settings -->
-            <div class="col-12 col-lg-5">
-                <div class="card card-modern shadow-sm border-0 mb-4">
-                    <header class="card-header bg-light py-3">
-                        <h5 class="card-title text-dark mb-0 font-weight-bold">
-                            <i class="bx bx-map-pin text-primary me-2"></i>Параметры перемещения
-                        </h5>
-                    </header>
-                    <div class="card-body p-4">
+<form method="post" id="bulkMoveForm" class="ecommerce-form">
+    {% csrf_token %}
+    <div class="row g-4">
+        <div class="col-12 col-lg-5">
+            <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+                <div class="pb-3 mb-3 border-bottom">
+                    <h5 class="fw-bold mb-0">
+                        <i class="bx bx-map-pin text-primary me-2"></i>Параметры перемещения
+                    </h5>
+                </div>
+                <div>
                         <div class="mb-3">
                             <label class="form-label font-weight-bold text-dark" for="{{ form.new_location.id_for_label }}">
                                 Новое местоположение <span class="text-danger">*</span>
@@ -102,12 +104,11 @@
                 </div>
             </div>
 
-            <!-- Right: Equipment Selector -->
             <div class="col-12 col-lg-7">
-                <div class="card card-modern shadow-sm border-0 mb-4">
-                    <header class="card-header bg-light py-3">
+                <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+                    <div class="pb-3 mb-3 border-bottom">
                         <div class="d-flex justify-content-between align-items-center mb-3">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
+                            <h5 class="fw-bold mb-0">
                                 <i class="bx bx-select-multiple text-primary me-2"></i>Выберите ПТД
                             </h5>
                             <div class="btn-group">
@@ -120,15 +121,15 @@
                             </div>
                         </div>
                         <div class="input-group">
-                            <span class="input-group-text bg-white border-end-0"><i class="bx bx-search text-muted"></i></span>
+                            <span class="input-group-text border-end-0"><i class="bx bx-search text-muted"></i></span>
                             <input type="text" id="searchInput" class="form-control form-control-modern border-start-0"
                                    placeholder="Фильтр по номеру или названию ПТД...">
                         </div>
                         {% if form.equipment_ids.errors %}
                             <div class="text-danger small mt-2">{{ form.equipment_ids.errors }}</div>
                         {% endif %}
-                    </header>
-                    <div class="card-body p-3" style="max-height: 480px; overflow-y: auto;">
+                    </div>
+                    <div style="max-height: 480px; overflow-y: auto;">
                         <div id="equipmentList">
                             {{ form.equipment_ids }}
                         </div>

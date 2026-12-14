@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,11 +8,23 @@
 {% endblock %}
 
 {% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 <style>
     :root {
         --touch-target: 44px;
-        --brand-navy: #002b49;
-        --brand-sky: #0284c7;
+        --brand-navy: var(--portal-text, #0f172a);
+        --brand-sky: var(--portal-accent, #0284c7);
+    }
+    .hrdoc-page .card-modern {
+        background: var(--portal-surface, #ffffff);
+        border: 1px solid var(--portal-border, #e2e8f0) !important;
+        border-radius: var(--portal-radius-lg, 16px);
+        box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06)) !important;
+        overflow: hidden;
+    }
+    .hrdoc-page .card-modern .card-header {
+        background: var(--portal-surface-subtle, #f8fafc) !important;
+        border-bottom: 1px solid var(--portal-border, #e2e8f0) !important;
     }
     .btn-touch {
         min-height: var(--touch-target);
@@ -66,79 +79,81 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid p-0">
-    <!-- Header -->
-    <header class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-        <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <a href="{% url 'logistics_app:trip_list' %}" class="btn btn-sm btn-outline-secondary" title="Назад к реестру">
-                    <i class="bx bx-arrow-back"></i>
-                </a>
-                <h2 class="h4 font-weight-bold text-dark mb-0">
-                    <i class="bx bx-car text-primary me-2"></i>Рейс № {{ trip.trip_number }}
-                </h2>
-                <!-- Status Badge -->
+<div class="container-fluid px-0 hrdoc-page">
+    <!-- Hero Banner -->
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <a href="{% url 'logistics_app:trip_list' %}" class="btn btn-sm btn-outline-light" title="Назад к реестру">
+                        <i class="bx bx-arrow-back"></i>
+                    </a>
+                    <h2 class="h4 fw-bold text-white mb-0">
+                        <i class="bx bx-car me-2"></i>Рейс № {{ trip.trip_number }}
+                    </h2>
+                    <!-- Status Badge -->
+                    {% if trip.status == 'PLANNING' %}
+                        <span class="badge bg-warning text-dark px-3 py-2"><i class="bx bx-time me-1"></i>Планирование</span>
+                    {% elif trip.status == 'CONSOLIDATED' %}
+                        <span class="badge bg-info text-white px-3 py-2"><i class="bx bx-check-circle me-1"></i>Скомплектован</span>
+                    {% elif trip.status == 'IN_TRANSIT' %}
+                        <span class="badge bg-primary text-white px-3 py-2"><i class="bx bx-navigation me-1"></i>В пути на МПД</span>
+                    {% elif trip.status == 'ARRIVED' %}
+                        <span class="badge bg-secondary text-white px-3 py-2"><i class="bx bx-map-pin me-1"></i>Прибыл на точку</span>
+                    {% elif trip.status == 'COMPLETED' %}
+                        <span class="badge bg-success text-white px-3 py-2"><i class="bx bx-check-double me-1"></i>Рейс завершен</span>
+                    {% elif trip.status == 'CANCELLED' %}
+                        <span class="badge bg-danger text-white px-3 py-2"><i class="bx bx-x me-1"></i>Рейс отменен</span>
+                    {% endif %}
+                </div>
+                <p class="text-white-50 small mb-0 d-none d-md-block">
+                    Выезд: <strong class="text-white">{{ trip.planned_date|date:"d.m.Y" }}</strong> | Маршрут: <strong class="text-white">{{ trip.origin_display }} → {{ trip.stops.count }} МПД</strong> | Диспетчер: {{ trip.dispatcher.get_full_name|default:trip.dispatcher.username }}
+                </p>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="d-flex flex-wrap gap-2">
                 {% if trip.status == 'PLANNING' %}
-                    <span class="badge bg-warning text-dark px-3 py-2"><i class="bx bx-time me-1"></i>Планирование</span>
-                {% elif trip.status == 'CONSOLIDATED' %}
-                    <span class="badge bg-info text-white px-3 py-2"><i class="bx bx-check-circle me-1"></i>Скомплектован</span>
-                {% elif trip.status == 'IN_TRANSIT' %}
-                    <span class="badge bg-primary text-white px-3 py-2"><i class="bx bx-navigation me-1"></i>В пути на МПД</span>
-                {% elif trip.status == 'ARRIVED' %}
-                    <span class="badge bg-secondary text-white px-3 py-2"><i class="bx bx-map-pin me-1"></i>Прибыл на точку</span>
-                {% elif trip.status == 'COMPLETED' %}
-                    <span class="badge bg-success text-white px-3 py-2"><i class="bx bx-check-double me-1"></i>Рейс завершен</span>
-                {% elif trip.status == 'CANCELLED' %}
-                    <span class="badge bg-danger text-white px-3 py-2"><i class="bx bx-x me-1"></i>Рейс отменен</span>
+                    <form method="post" action="{% url 'logistics_app:trip_action' pk=trip.pk %}" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="consolidate">
+                        <button type="submit" class="btn btn-info text-white btn-touch" title="Зафиксировать комплектацию">
+                            <i class="bx bx-check-circle me-1"></i>Скомплектовать рейс
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if trip.status in 'PLANNING,CONSOLIDATED' %}
+                    <form method="post" action="{% url 'logistics_app:trip_action' pk=trip.pk %}" class="d-inline" onsubmit="return confirm('Отправить автомобиль в рейс? Все включенные посылки перейдут в статус «В пути».');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="start">
+                        <button type="submit" class="btn btn-light text-primary fw-semibold btn-touch shadow-sm" title="Выпустить машину со склада">
+                            <i class="bx bx-navigation me-1"></i>Отправить машину в путь
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if trip.status in 'IN_TRANSIT,ARRIVED' %}
+                    <form method="post" action="{% url 'logistics_app:trip_action' pk=trip.pk %}" class="d-inline" onsubmit="return confirm('Завершить рейс? Все незавершенные точки будут переведены в статус разгруженных.');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="complete">
+                        <button type="submit" class="btn btn-success btn-touch shadow-sm" title="Завершить рейс">
+                            <i class="bx bx-check-double me-1"></i>Завершить рейс
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if trip.status in 'PLANNING,CONSOLIDATED' %}
+                    <a href="{% url 'logistics_app:trip_update' pk=trip.pk %}" class="btn btn-outline-light btn-touch" title="Редактировать">
+                        <i class="bx bx-edit me-1"></i>Изменить
+                    </a>
+                    <button type="button" class="btn btn-outline-danger bg-white btn-touch" data-bs-toggle="modal" data-bs-target="#cancelTripModal" title="Отменить рейс">
+                        <i class="bx bx-x me-1"></i>Отмена
+                    </button>
                 {% endif %}
             </div>
-            <p class="text-muted small mb-0 d-none d-md-block">
-                Выезд: <strong>{{ trip.planned_date|date:"d.m.Y" }}</strong> | Маршрут: <strong>{{ trip.origin_display }} → {{ trip.stops.count }} МПД</strong> | Диспетчер: {{ trip.dispatcher.get_full_name|default:trip.dispatcher.username }}
-            </p>
         </div>
-
-        <!-- Action Buttons -->
-        <div class="d-flex flex-wrap gap-2">
-            {% if trip.status == 'PLANNING' %}
-                <form method="post" action="{% url 'logistics_app:trip_action' pk=trip.pk %}" class="d-inline">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="consolidate">
-                    <button type="submit" class="btn btn-info text-white btn-touch" title="Зафиксировать комплектацию">
-                        <i class="bx bx-check-circle me-1"></i>Скомплектовать рейс
-                    </button>
-                </form>
-            {% endif %}
-
-            {% if trip.status in 'PLANNING,CONSOLIDATED' %}
-                <form method="post" action="{% url 'logistics_app:trip_action' pk=trip.pk %}" class="d-inline" onsubmit="return confirm('Отправить автомобиль в рейс? Все включенные посылки перейдут в статус «В пути».');">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="start">
-                    <button type="submit" class="btn btn-primary btn-touch shadow-sm" title="Выпустить машину со склада">
-                        <i class="bx bx-navigation me-1"></i>Отправить машину в путь
-                    </button>
-                </form>
-            {% endif %}
-
-            {% if trip.status in 'IN_TRANSIT,ARRIVED' %}
-                <form method="post" action="{% url 'logistics_app:trip_action' pk=trip.pk %}" class="d-inline" onsubmit="return confirm('Завершить рейс? Все незавершенные точки будут переведены в статус разгруженных.');">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="complete">
-                    <button type="submit" class="btn btn-success btn-touch shadow-sm" title="Завершить рейс">
-                        <i class="bx bx-check-double me-1"></i>Завершить рейс
-                    </button>
-                </form>
-            {% endif %}
-
-            {% if trip.status in 'PLANNING,CONSOLIDATED' %}
-                <a href="{% url 'logistics_app:trip_update' pk=trip.pk %}" class="btn btn-outline-secondary btn-touch" title="Редактировать">
-                    <i class="bx bx-edit me-1"></i>Изменить
-                </a>
-                <button type="button" class="btn btn-outline-danger btn-touch" data-bs-toggle="modal" data-bs-target="#cancelTripModal" title="Отменить рейс">
-                    <i class="bx bx-x me-1"></i>Отмена
-                </button>
-            {% endif %}
-        </div>
-    </header>
+    </div>
 
     <!-- Metrics Bar -->
     <div class="row g-3 mb-4">

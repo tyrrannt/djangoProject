@@ -5,91 +5,88 @@
 {% block title %}{{ title|default:"Групповое обновление сверок" }} // ПТД{% endblock %}
 
 {% block page_content %}
-    <!-- Header -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-        <div>
-            <h3 class="font-weight-bold text-dark mb-1">
-                <i class="bx bx-sync text-primary me-2"></i>{{ title|default:"Групповое обновление дат сверок" }}
-            </h3>
-            <p class="text-muted small mb-0">Массовое назначение дат сверок для отфильтрованного оборудования</p>
-        </div>
-        <div>
-            <a href="{% url 'ppequipment_app:verification_list' %}" class="btn btn-outline-secondary btn-touch">
-                <i class="bx bx-arrow-back me-1"></i> К списку сверок
-            </a>
+<div class="portal-hero-banner mb-4">
+    <div class="portal-hero-inner p-3 p-md-4">
+        <div class="row align-items-center g-3">
+            <div class="col">
+                <h3 class="fw-bold text-white mb-1">
+                    <i class="bx bx-sync me-2"></i>{{ title|default:"Групповое обновление дат сверок" }}
+                </h3>
+                <div class="text-white-50 small">Массовое назначение дат сверок для отфильтрованного оборудования</div>
+            </div>
+            <div class="col-auto">
+                <a href="{% url 'ppequipment_app:verification_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                    <i class="bx bx-arrow-back me-1"></i>К списку сверок
+                </a>
+            </div>
         </div>
     </div>
+</div>
 
-    <form method="post" class="ecommerce-form">
-        {% csrf_token %}
-        <div class="row g-4">
-            <!-- Left: Filters -->
-            <div class="col-12 col-lg-7">
-                <div class="card card-modern shadow-sm border-0 mb-4">
-                    <header class="card-header bg-light py-3">
-                        <h5 class="card-title text-dark mb-0 font-weight-bold">
-                            <i class="bx bx-filter-alt text-primary me-2"></i>Критерии фильтрации оборудования
-                        </h5>
-                    </header>
-                    <div class="card-body p-4">
-                        <div class="row g-3">
-                            <div class="col-12 col-md-6">
-                                <label class="form-label font-weight-bold text-dark">{{ form.location_ref.label }}:</label>
-                                {{ form.location_ref|add_class:"form-control form-control-modern" }}
-                                <div class="form-text small text-muted">Удерживайте Ctrl для выбора нескольких мест</div>
-                            </div>
-                            <div class="col-12 col-md-6">
-                                <label class="form-label font-weight-bold text-dark">{{ form.contractor_status.label }}:</label>
-                                {{ form.contractor_status|add_class:"form-control form-control-modern" }}
-                                <div class="form-text small text-muted">Удерживайте Ctrl для выбора нескольких статусов</div>
-                            </div>
-                            <div class="col-12">
-                                <label class="form-label font-weight-bold text-dark">{{ form.current_verification_date.label }}:</label>
-                                {{ form.current_verification_date|add_class:"form-control form-control-modern" }}
-                                <div class="form-text small text-muted">Если выбрано, обновятся только записи с текущей датой</div>
-                            </div>
-                        </div>
-                    </div>
+<form method="post" class="ecommerce-form">
+    {% csrf_token %}
+    <div class="row g-4">
+        <div class="col-12 col-lg-7">
+            <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+                <div class="pb-3 mb-3 border-bottom">
+                    <h5 class="fw-bold mb-0">
+                        <i class="bx bx-filter-alt text-primary me-2"></i>Критерии фильтрации оборудования
+                    </h5>
                 </div>
-            </div>
-
-            <!-- Right: New Date and Actions -->
-            <div class="col-12 col-lg-5">
-                <div class="card card-modern shadow-sm border-0 mb-4">
-                    <header class="card-header bg-light py-3">
-                        <h5 class="card-title text-dark mb-0 font-weight-bold">
-                            <i class="bx bx-calendar-check text-success me-2"></i>Назначение новой даты
-                        </h5>
-                    </header>
-                    <div class="card-body p-4">
-                        <div class="mb-3">
-                            <label class="form-label font-weight-bold text-dark">{{ form.new_verification_date.label }}: <span class="text-danger">*</span></label>
-                            {{ form.new_verification_date|add_class:"form-control form-control-modern" }}
-                            {% if form.new_verification_date.errors %}
-                                <div class="text-danger small mt-1">{{ form.new_verification_date.errors }}</div>
-                            {% endif %}
-                            <div class="form-text small text-muted mt-2">
-                                Все соответствующие фильтрам записи получат эту дату в качестве даты последней сверки.
-                            </div>
-                        </div>
-
-                        <div class="alert alert-warning border-0 shadow-sm small my-3">
-                            <i class="bx bx-error-circle me-1"></i>
-                            <strong>Внимание:</strong> Действие затронет все записи, подходящие под заданные критерии.
-                        </div>
-
-                        <div class="d-flex flex-column gap-2 mt-4">
-                            <button type="submit" class="btn btn-success font-weight-bold btn-touch w-100" 
-                                    onclick="return confirm('Вы уверены, что хотите обновить все отфильтрованные записи?')">
-                                <i class="bx bx-sync me-1"></i> Применить обновление
-                            </button>
-                            <a href="{% url 'ppequipment_app:verification_list' %}" class="btn btn-outline-secondary btn-touch w-100">
-                                <i class="bx bx-x me-1"></i> Отмена
-                            </a>
-                        </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-semibold small">{{ form.location_ref.label }}:</label>
+                        {{ form.location_ref|add_class:"form-control form-control-modern" }}
+                        <div class="form-text small text-muted">Удерживайте Ctrl для выбора нескольких мест</div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label fw-semibold small">{{ form.contractor_status.label }}:</label>
+                        {{ form.contractor_status|add_class:"form-control form-control-modern" }}
+                        <div class="form-text small text-muted">Удерживайте Ctrl для выбора нескольких статусов</div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold small">{{ form.current_verification_date.label }}:</label>
+                        {{ form.current_verification_date|add_class:"form-control form-control-modern" }}
+                        <div class="form-text small text-muted">Если выбрано, обновятся только записи с текущей датой</div>
                     </div>
                 </div>
             </div>
         </div>
-    </form>
+
+        <div class="col-12 col-lg-5">
+            <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+                <div class="pb-3 mb-3 border-bottom">
+                    <h5 class="fw-bold mb-0">
+                        <i class="bx bx-calendar-check text-success me-2"></i>Назначение новой даты
+                    </h5>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">{{ form.new_verification_date.label }}: <span class="text-danger">*</span></label>
+                    {{ form.new_verification_date|add_class:"form-control form-control-modern" }}
+                    {% if form.new_verification_date.errors %}
+                        <div class="text-danger small mt-1">{{ form.new_verification_date.errors }}</div>
+                    {% endif %}
+                    <div class="form-text small text-muted mt-2">
+                        Все соответствующие фильтрам записи получат эту дату в качестве даты последней сверки.
+                    </div>
+                </div>
+
+                <div class="alert alert-warning border-0 shadow-sm small my-3">
+                    <i class="bx bx-error-circle me-1"></i>
+                    <strong>Внимание:</strong> Действие затронет все записи, подходящие под заданные критерии.
+                </div>
+
+                <div class="d-flex flex-column gap-2 mt-4">
+                    <button type="submit" class="btn btn-success fw-semibold btn-touch w-100"
+                            onclick="return confirm('Вы уверены, что хотите обновить все отфильтрованные записи?')">
+                        <i class="bx bx-sync me-1"></i>Применить обновление
+                    </button>
+                    <a href="{% url 'ppequipment_app:verification_list' %}" class="btn btn-outline-secondary btn-touch w-100">
+                        <i class="bx bx-x me-1"></i>Отмена
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
 {% endblock %}

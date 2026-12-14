@@ -1,29 +1,44 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 
 {% block title %}Результаты тестирования: {{ testing.title }}{% endblock %}
 
+{% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+<style>
+    .hrdoc-page .card-modern {
+        background: var(--portal-surface, #ffffff);
+        border: 1px solid var(--portal-border, #e2e8f0) !important;
+        border-radius: var(--portal-radius-lg, 16px);
+        box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06)) !important;
+        overflow: hidden;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="row mb-3">
-    <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div>
-            <h2 class="font-weight-bold text-dark mb-1">
-                <i class="bx bx-award text-primary me-1"></i> Протокол результатов тестирования
-            </h2>
-            <p class="text-muted mb-0">
-                {{ testing.title }} — Приказ №{{ testing.order_number }} от {{ testing.order_date|date:"d.m.Y" }}
-            </p>
-        </div>
-        <div class="d-flex gap-2 flex-wrap">
-            <a href="{% url 'testing_app:my_tests' %}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 shadow-sm">
-                <i class="bx bx-arrow-back fs-5"></i> К моим проверкам
-            </a>
-            <a href="{% url 'testing_app:attempt_test_sheet' attempt.id %}" class="btn btn-primary d-inline-flex align-items-center gap-1 shadow-sm">
-                <i class="bx bx-file fs-5"></i> Экзаменационный лист (А4)
-            </a>
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-award me-2"></i>Протокол результатов тестирования
+                </h2>
+                <p class="text-white-50 small mb-0">
+                    {{ testing.title }} — Приказ №{{ testing.order_number }} от {{ testing.order_date|date:"d.m.Y" }}
+                </p>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="{% url 'testing_app:my_tests' %}" class="btn btn-outline-light btn-sm d-inline-flex align-items-center gap-1">
+                    <i class="bx bx-arrow-back"></i> К моим проверкам
+                </a>
+                <a href="{% url 'testing_app:attempt_test_sheet' attempt.id %}" class="btn btn-light text-primary fw-semibold btn-sm d-inline-flex align-items-center gap-1">
+                    <i class="bx bx-file"></i> Экзаменационный лист (А4)
+                </a>
+            </div>
         </div>
     </div>
-</div>
 
 <!-- Главный баннер результата -->
 <div class="row mb-4">
@@ -259,4 +274,5 @@
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 </style>
+</div>
 {% endblock %}

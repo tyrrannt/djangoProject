@@ -1,15 +1,15 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 
 {% block title %}
     {% if not my_vote %}Голос принят!{% else %}Вы уже голосовали{% endif %} // Конкурс
 {% endblock %}
 
 {% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 <style>
-    :root {
-        --touch-target-size: 44px;
-    }
+    :root { --touch-target-size: 44px; }
     .btn-touch {
         min-height: var(--touch-target-size);
         display: inline-flex;
@@ -18,131 +18,86 @@
         padding: 8px 20px;
         font-weight: 600;
     }
-    .stat-badge-box {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        padding: 16px;
-        text-align: center;
-        height: 100%;
-    }
-    .stat-badge-number {
-        font-size: 1.8rem;
-        font-weight: 800;
-        color: #0088cc;
-        line-height: 1.2;
-    }
-    .stat-badge-label {
-        font-size: 0.78rem;
-        color: #64748b;
-        text-transform: uppercase;
-        font-weight: 600;
-        margin-top: 4px;
-    }
 </style>
 {% endblock %}
 
 {% block content %}
-    <div class="row justify-content-center">
-        <div class="col-12 col-lg-8">
-            {% if not my_vote %}
-                <div class="card card-modern shadow-sm border-0 mt-3">
-                    <header class="card-header bg-success text-white py-3">
-                        <h4 class="card-title text-white mb-0 font-weight-bold">
-                            <i class="bx bx-check-circle me-2"></i> Спасибо за ваш голос!
-                        </h4>
-                    </header>
-                    <div class="card-body p-4 p-md-5">
-                        <div class="text-center mb-4">
-                            <i class="bx bx-check-double text-success" style="font-size: 4.5rem;"></i>
-                            <h4 class="text-dark font-weight-bold mt-2">Ваш голос успешно учтен!</h4>
-                            <p class="text-muted">Спасибо за участие в творческом конкурсе нашей компании.</p>
-                        </div>
-
-                        <div class="row g-3 mb-4">
-                            <div class="col-12 col-sm-4">
-                                <div class="stat-badge-box">
-                                    <div class="stat-badge-number">{{ poem_count }}</div>
-                                    <div class="stat-badge-label">Участников</div>
-                                </div>
-                            </div>
-                            <div class="col-12 col-sm-4">
-                                <div class="stat-badge-box">
-                                    <div class="stat-badge-number">{{ vote_count }}</div>
-                                    <div class="stat-badge-label">Всего голосов</div>
-                                </div>
-                            </div>
-                            <div class="col-12 col-sm-4">
-                                <div class="stat-badge-box">
-                                    <div class="stat-badge-number">{{ vote_days }} дн.</div>
-                                    <div class="stat-badge-label">До окончания</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="alert alert-info border-0 shadow-sm d-flex align-items-center mb-4">
-                            <i class="bx bx-info-circle fs-3 me-3 text-info"></i>
-                            <div>
-                                Итоги голосования будут подведены и опубликованы после завершения срока голосования.
-                            </div>
-                        </div>
-
-                        <div class="d-flex justify-content-center gap-2">
-                            <a href="{% url 'library_app:results' %}" class="btn btn-primary btn-touch">
-                                <i class="bx bx-trophy me-1"></i> Текущие результаты
-                            </a>
-                            <a href="{% url 'library_app:index' %}" class="btn btn-outline-secondary btn-touch">
-                                <i class="bx bx-home me-1"></i> В библиотеку
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            {% else %}
-                <div class="card card-modern shadow-sm border-0 mt-3">
-                    <header class="card-header bg-warning text-dark py-3">
-                        <h4 class="card-title text-dark mb-0 font-weight-bold">
-                            <i class="bx bx-info-circle me-2"></i> Повторное голосование
-                        </h4>
-                    </header>
-                    <div class="card-body p-4 p-md-5">
-                        <div class="text-center mb-4">
-                            <i class="bx bx-user-check text-warning" style="font-size: 4.5rem;"></i>
-                            <h4 class="text-dark font-weight-bold mt-2">Вы уже отдали свой голос</h4>
-                            <p class="text-muted">Вы ранее проголосовали за стихотворение <strong class="text-dark">«{{ my_vote.poem }}»</strong>.</p>
-                        </div>
-
-                        <div class="row g-3 mb-4">
-                            <div class="col-12 col-sm-4">
-                                <div class="stat-badge-box">
-                                    <div class="stat-badge-number">{{ poem_count }}</div>
-                                    <div class="stat-badge-label">Участников</div>
-                                </div>
-                            </div>
-                            <div class="col-12 col-sm-4">
-                                <div class="stat-badge-box">
-                                    <div class="stat-badge-number">{{ vote_count }}</div>
-                                    <div class="stat-badge-label">Всего голосов</div>
-                                </div>
-                            </div>
-                            <div class="col-12 col-sm-4">
-                                <div class="stat-badge-box">
-                                    <div class="stat-badge-number">{{ vote_days }} дн.</div>
-                                    <div class="stat-badge-label">До окончания</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="d-flex justify-content-center gap-2">
-                            <a href="{% url 'library_app:vote' %}" class="btn btn-warning btn-touch font-weight-bold">
-                                <i class="bx bx-show me-1"></i> Список стихов
-                            </a>
-                            <a href="{% url 'library_app:results' %}" class="btn btn-primary btn-touch">
-                                <i class="bx bx-trophy me-1"></i> Результаты
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            {% endif %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    {% if not my_vote %}
+                        <i class="bx bx-check-circle me-2"></i>Спасибо за ваш голос!
+                    {% else %}
+                        <i class="bx bx-info-circle me-2"></i>Повторное голосование
+                    {% endif %}
+                </h2>
+                <p class="mb-0 small text-white-50">Творческий конкурс компании</p>
+            </div>
+            <a href="{% url 'library_app:results' %}" class="btn btn-light text-primary fw-semibold btn-sm">
+                <i class="bx bx-trophy me-1"></i>Результаты
+            </a>
         </div>
     </div>
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-8">
+            <div class="portal-panel hrdoc-panel p-4 p-md-5">
+                {% if not my_vote %}
+                    <div class="text-center mb-4">
+                        <i class="bx bx-check-double text-success" style="font-size: 4.5rem;"></i>
+                        <h4 class="text-dark fw-bold mt-2">Ваш голос успешно учтен!</h4>
+                        <p class="text-muted">Спасибо за участие в творческом конкурсе нашей компании.</p>
+                    </div>
+                {% else %}
+                    <div class="text-center mb-4">
+                        <i class="bx bx-user-check text-warning" style="font-size: 4.5rem;"></i>
+                        <h4 class="text-dark fw-bold mt-2">Вы уже отдали свой голос</h4>
+                        <p class="text-muted">Вы ранее проголосовали за стихотворение <strong class="text-dark">«{{ my_vote.poem }}»</strong>.</p>
+                    </div>
+                {% endif %}
+
+                <div class="hrdoc-kpi-grid mb-4">
+                    <div class="hrdoc-kpi-card">
+                        <span class="hrdoc-kpi-label">Участников</span>
+                        <span class="hrdoc-kpi-value">{{ poem_count }}</span>
+                    </div>
+                    <div class="hrdoc-kpi-card">
+                        <span class="hrdoc-kpi-label">Всего голосов</span>
+                        <span class="hrdoc-kpi-value">{{ vote_count }}</span>
+                    </div>
+                    <div class="hrdoc-kpi-card">
+                        <span class="hrdoc-kpi-label">До окончания</span>
+                        <span class="hrdoc-kpi-value">{{ vote_days }} дн.</span>
+                    </div>
+                </div>
+
+                {% if not my_vote %}
+                    <div class="alert alert-info border-0 shadow-sm d-flex align-items-center mb-4">
+                        <i class="bx bx-info-circle fs-3 me-3 text-info"></i>
+                        <div>Итоги голосования будут подведены и опубликованы после завершения срока голосования.</div>
+                    </div>
+                    <div class="d-flex justify-content-center flex-wrap gap-2">
+                        <a href="{% url 'library_app:results' %}" class="btn btn-primary btn-touch">
+                            <i class="bx bx-trophy me-1"></i> Текущие результаты
+                        </a>
+                        <a href="{% url 'library_app:index' %}" class="btn btn-outline-secondary btn-touch">
+                            <i class="bx bx-home me-1"></i> В библиотеку
+                        </a>
+                    </div>
+                {% else %}
+                    <div class="d-flex justify-content-center flex-wrap gap-2">
+                        <a href="{% url 'library_app:vote' %}" class="btn btn-warning btn-touch fw-bold">
+                            <i class="bx bx-show me-1"></i> Список стихов
+                        </a>
+                        <a href="{% url 'library_app:results' %}" class="btn btn-primary btn-touch">
+                            <i class="bx bx-trophy me-1"></i> Результаты
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}

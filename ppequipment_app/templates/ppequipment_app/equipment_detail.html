@@ -3,31 +3,20 @@
 
 {% block title %}{{ object.name }} (№ {{ object.number }}) // ПТД{% endblock %}
 
-{% block custom_css %}
+{% block extra_css %}
 <style>
-    :root {
-        --touch-target-size: 44px;
-    }
-    .btn-touch {
-        min-height: var(--touch-target-size);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 8px 16px;
-        font-weight: 600;
-    }
     .attr-box {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
+        background: var(--portal-surface-subtle, #f8fafc);
+        border: 1px solid var(--portal-border, #e6ecf2);
+        border-radius: 10px;
         padding: 12px 16px;
         margin-bottom: 12px;
         height: calc(100% - 12px);
     }
     .attr-label {
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         text-transform: uppercase;
-        color: #64748b;
+        color: var(--portal-text-muted, #64748b);
         font-weight: 600;
         margin-bottom: 4px;
     }
@@ -35,190 +24,176 @@
 {% endblock %}
 
 {% block page_content %}
-    <!-- Header -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-        <div>
-            <h3 class="font-weight-bold text-dark mb-1">
-                <i class="bx bx-package text-primary me-2"></i>{{ object.name }}
-            </h3>
-            <p class="text-muted small mb-0">Карточка ПТД: <strong class="font-monospace text-dark">№ {{ object.number }}</strong></p>
-        </div>
-        <div class="d-flex gap-2">
-            <a href="{% url 'ppequipment_app:equipment_update' object.pk %}" class="btn btn-primary btn-touch">
-                <i class="bx bx-edit me-1"></i> Редактировать
-            </a>
-            <a href="{% url 'ppequipment_app:equipment_list' %}" class="btn btn-outline-secondary btn-touch">
-                <i class="bx bx-arrow-back me-1"></i> К списку ПТД
-            </a>
+<div class="portal-hero-banner mb-4">
+    <div class="portal-hero-inner p-3 p-md-4">
+        <div class="row align-items-center g-3">
+            <div class="col">
+                <h3 class="fw-bold text-white mb-1">
+                    <i class="bx bx-package me-2"></i>{{ object.name }}
+                </h3>
+                <div class="text-white-50 small">Карточка ПТД: <strong class="font-monospace text-white">№ {{ object.number }}</strong></div>
+            </div>
+            <div class="col-auto d-flex flex-wrap gap-2">
+                <a href="{% url 'ppequipment_app:equipment_update' object.pk %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                    <i class="bx bx-edit me-1"></i>Редактировать
+                </a>
+                <a href="{% url 'ppequipment_app:equipment_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                    <i class="bx bx-arrow-back me-1"></i>К списку ПТД
+                </a>
+            </div>
         </div>
     </div>
+</div>
 
-    <!-- Main Info Card -->
-    <div class="card card-modern shadow-sm border-0 mb-4">
-        <header class="card-header bg-light py-3">
-            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                <i class="bx bx-info-circle text-primary me-2"></i>Основная информация
-            </h5>
-        </header>
-        <div class="card-body p-4">
-            <div class="row g-3">
-                <div class="col-12 col-md-6">
-                    <div class="attr-box">
-                        <div class="attr-label">Наименование ПТД</div>
-                        <div class="fw-bold text-dark fs-6">{{ object.name }}</div>
-                    </div>
+<div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+    <div class="pb-3 mb-3 border-bottom">
+        <h5 class="fw-bold mb-0">
+            <i class="bx bx-info-circle text-primary me-2"></i>Основная информация
+        </h5>
+    </div>
+    <div class="row g-3">
+        <div class="col-12 col-md-6">
+            <div class="attr-box">
+                <div class="attr-label">Наименование ПТД</div>
+                <div class="fw-bold fs-6">{{ object.name }}</div>
+            </div>
+        </div>
+        <div class="col-12 col-md-6">
+            <div class="attr-box">
+                <div class="attr-label">Тип воздушного судна (ВС)</div>
+                <div>
+                    {% if object.aircraft_type %}
+                        <span class="hrdoc-status-badge is-info">{{ object.aircraft_type }}</span>
+                    {% else %}
+                        <span class="text-muted">—</span>
+                    {% endif %}
                 </div>
-
-                <div class="col-12 col-md-6">
-                    <div class="attr-box">
-                        <div class="attr-label">Тип воздушного судна (ВС)</div>
-                        <div>
-                            {% if object.aircraft_type %}
-                                <span class="badge bg-light text-primary border border-primary-subtle fs-6">{{ object.aircraft_type }}</span>
-                            {% else %}
-                                <span class="text-muted">—</span>
-                            {% endif %}
-                        </div>
-                    </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-3">
+            <div class="attr-box">
+                <div class="attr-label">Издание</div>
+                <div class="fw-bold">{{ object.edition|default:"—" }}</div>
+            </div>
+        </div>
+        <div class="col-12 col-md-3">
+            <div class="attr-box">
+                <div class="attr-label">Выпуск</div>
+                <div class="fw-bold">{{ object.issue|default:"—" }}</div>
+            </div>
+        </div>
+        <div class="col-12 col-md-3">
+            <div class="attr-box">
+                <div class="attr-label">Кем утверждён</div>
+                <div class="fw-bold">{{ object.approved_by|default:"—" }}</div>
+            </div>
+        </div>
+        <div class="col-12 col-md-3">
+            <div class="attr-box">
+                <div class="attr-label">Дата утверждения</div>
+                <div class="fw-bold font-monospace">{{ object.approval_date|date:"d.m.Y"|default:"—" }}</div>
+            </div>
+        </div>
+        <div class="col-12 col-md-6">
+            <div class="attr-box">
+                <div class="attr-label">Приоритет</div>
+                <div>
+                    {% if object.priority %}
+                        <span class="hrdoc-status-badge {% if object.priority > 5 %}is-danger{% elif object.priority > 3 %}is-warning{% else %}is-success{% endif %}">
+                            Приоритет {{ object.priority }}
+                        </span>
+                    {% else %}
+                        <span class="text-muted">—</span>
+                    {% endif %}
                 </div>
-
-                <div class="col-12 col-md-3">
-                    <div class="attr-box">
-                        <div class="attr-label">Издание</div>
-                        <div class="fw-bold text-dark">{{ object.edition|default:"—" }}</div>
-                    </div>
-                </div>
-
-                <div class="col-12 col-md-3">
-                    <div class="attr-box">
-                        <div class="attr-label">Выпуск</div>
-                        <div class="fw-bold text-dark">{{ object.issue|default:"—" }}</div>
-                    </div>
-                </div>
-
-                <div class="col-12 col-md-3">
-                    <div class="attr-box">
-                        <div class="attr-label">Кем утверждён</div>
-                        <div class="fw-bold text-dark">{{ object.approved_by|default:"—" }}</div>
-                    </div>
-                </div>
-
-                <div class="col-12 col-md-3">
-                    <div class="attr-box">
-                        <div class="attr-label">Дата утверждения</div>
-                        <div class="fw-bold text-dark font-monospace">{{ object.approval_date|date:"d.m.Y"|default:"—" }}</div>
-                    </div>
-                </div>
-
-                <div class="col-12 col-md-6">
-                    <div class="attr-box">
-                        <div class="attr-label">Приоритет</div>
-                        <div>
-                            {% if object.priority %}
-                                <span class="badge {% if object.priority > 5 %}bg-danger{% elif object.priority > 3 %}bg-warning text-dark{% else %}bg-success{% endif %}">
-                                    Приоритет {{ object.priority }}
-                                </span>
-                            {% else %}
-                                <span class="text-muted">—</span>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-12 col-md-6">
-                    <div class="attr-box">
-                        <div class="attr-label">Назн-лит (Назначение)</div>
-                        <div>
-                            {% if object.dest_lit %}
-                                <span class="badge bg-light text-dark border">{{ object.dest_lit }}</span>
-                            {% else %}
-                                <span class="text-muted">—</span>
-                            {% endif %}
-                        </div>
-                    </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-6">
+            <div class="attr-box">
+                <div class="attr-label">Назн-лит (Назначение)</div>
+                <div>
+                    {% if object.dest_lit %}
+                        <span class="hrdoc-status-badge is-muted">{{ object.dest_lit }}</span>
+                    {% else %}
+                        <span class="text-muted">—</span>
+                    {% endif %}
                 </div>
             </div>
         </div>
     </div>
+</div>
 
-    <!-- Locations & Verifications Grid -->
-    <div class="row g-4 mb-4">
-        <!-- Locations -->
-        <div class="col-12 col-lg-5">
-            <div class="card card-modern shadow-sm border-0 h-100">
-                <header class="card-header bg-light py-3 d-flex justify-content-between align-items-center">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
-                        <i class="bx bx-map-pin text-primary me-2"></i>Местоположения ({{ object.locations.count }})
-                    </h5>
-                </header>
-                <div class="card-body p-0">
-                    {% if object.locations.all %}
-                        <ul class="list-group list-group-flush">
-                            {% for loc in object.locations.all %}
-                                <li class="list-group-item p-3 d-flex align-items-center">
-                                    <i class="bx bx-building text-primary me-2 fs-5"></i>
-                                    <span class="fw-bold text-dark">{{ loc.location_ref }}</span>
-                                </li>
+<div class="row g-4 mb-4">
+    <div class="col-12 col-lg-5">
+        <div class="portal-panel hrdoc-panel p-3 p-md-4 h-100">
+            <div class="pb-3 mb-3 border-bottom">
+                <h5 class="fw-bold mb-0">
+                    <i class="bx bx-map-pin text-primary me-2"></i>Местоположения ({{ object.locations.count }})
+                </h5>
+            </div>
+            {% if object.locations.all %}
+                <ul class="list-group list-group-flush">
+                    {% for loc in object.locations.all %}
+                        <li class="list-group-item px-0 py-2 d-flex align-items-center bg-transparent">
+                            <i class="bx bx-building text-primary me-2 fs-5"></i>
+                            <span class="fw-semibold">{{ loc.location_ref }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="bx bx-map-alt fs-1 d-block mb-1"></i>
+                    Местоположения не привязаны
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-7">
+        <div class="portal-panel hrdoc-panel p-3 p-md-4 h-100">
+            <div class="pb-3 mb-3 border-bottom">
+                <h5 class="fw-bold mb-0">
+                    <i class="bx bx-check-shield text-success me-2"></i>Сверки ({{ object.verifications.count }})
+                </h5>
+            </div>
+            {% if object.verifications.all %}
+                <div class="hrdoc-table-wrap">
+                    <table class="table table-hover align-middle hrdoc-table mb-0">
+                        <thead class="hrdoc-thead">
+                            <tr>
+                                <th>Инв. №</th>
+                                <th>Где</th>
+                                <th>Контр-раб</th>
+                                <th>Последняя сверка</th>
+                                <th class="text-center">Уничтожен</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for v in object.verifications.all %}
+                                <tr>
+                                    <td><strong class="font-monospace text-primary">{{ v.inventory_number }}</strong></td>
+                                    <td>{{ v.location_ref|default:"—" }}</td>
+                                    <td><span class="hrdoc-status-badge is-muted">{{ v.contractor_status|default:"—" }}</span></td>
+                                    <td class="font-monospace">{{ v.last_verification_date|date:"d.m.Y"|default:"—" }}</td>
+                                    <td class="text-center">
+                                        {% if v.is_destroyed %}
+                                            <span class="hrdoc-status-badge is-danger">Да</span>
+                                        {% else %}
+                                            <span class="hrdoc-status-badge is-success">Нет</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
                             {% endfor %}
-                        </ul>
-                    {% else %}
-                        <div class="text-center py-4 text-muted">
-                            <i class="bx bx-map-alt fs-1 d-block mb-1"></i>
-                            Местоположения не привязаны
-                        </div>
-                    {% endif %}
+                        </tbody>
+                    </table>
                 </div>
-            </div>
-        </div>
-
-        <!-- Verifications -->
-        <div class="col-12 col-lg-7">
-            <div class="card card-modern shadow-sm border-0 h-100">
-                <header class="card-header bg-light py-3 d-flex justify-content-between align-items-center">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
-                        <i class="bx bx-check-shield text-success me-2"></i>Сверки ({{ object.verifications.count }})
-                    </h5>
-                </header>
-                <div class="card-body p-0">
-                    {% if object.verifications.all %}
-                        <div class="table-responsive">
-                            <table class="table table-hover align-middle mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>Инв. №</th>
-                                        <th>Где</th>
-                                        <th>Контр-раб</th>
-                                        <th>Последняя сверка</th>
-                                        <th class="text-center">Уничтожен</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for v in object.verifications.all %}
-                                        <tr>
-                                            <td><strong class="font-monospace text-primary">{{ v.inventory_number }}</strong></td>
-                                            <td>{{ v.location_ref|default:"—" }}</td>
-                                            <td><span class="badge bg-light text-dark border">{{ v.contractor_status|default:"—" }}</span></td>
-                                            <td class="font-monospace">{{ v.last_verification_date|date:"d.m.Y"|default:"—" }}</td>
-                                            <td class="text-center">
-                                                {% if v.is_destroyed %}
-                                                    <span class="badge bg-danger">Да</span>
-                                                {% else %}
-                                                    <span class="badge bg-success">Нет</span>
-                                                {% endif %}
-                                            </td>
-                                        </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    {% else %}
-                        <div class="text-center py-4 text-muted">
-                            <i class="bx bx-shield-x fs-1 d-block mb-1"></i>
-                            Сверок пока не проводилось
-                        </div>
-                    {% endif %}
+            {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="bx bx-shield-x fs-1 d-block mb-1"></i>
+                    Сверок пока не проводилось
                 </div>
-            </div>
+            {% endif %}
         </div>
     </div>
+</div>
 {% endblock %}

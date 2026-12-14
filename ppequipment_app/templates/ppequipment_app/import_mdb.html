@@ -4,121 +4,111 @@
 {% block title %}Импорт из базы данных MDB // ПТД{% endblock %}
 
 {% block page_content %}
-    <!-- Header -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-        <div>
-            <h3 class="font-weight-bold text-dark mb-1">
-                <i class="bx bx-cloud-upload text-primary me-2"></i>Импорт данных из MS Access MDB
-            </h3>
-            <p class="text-muted small mb-0">Синхронизация и загрузка исходных данных инвентаризации ПТД</p>
-        </div>
-        <div>
-            <a href="{% url 'ppequipment_app:equipment_list' %}" class="btn btn-outline-secondary btn-touch">
-                <i class="bx bx-arrow-back me-1"></i> К списку ПТД
-            </a>
-        </div>
-    </div>
-
-    <!-- Info Banner -->
-    <div class="alert alert-info border-0 shadow-sm d-flex align-items-center mb-4 p-3">
-        <i class="bx bx-info-circle fs-2 text-info me-3"></i>
-        <div class="small">
-            Данные извлекаются из локального файла <code class="bg-light px-2 py-1 rounded text-primary fw-bold">inventory.mdb</code>, парсятся и нормализуются с автоматической генерацией внешних ключей классификаторов и таблиц связей.
-        </div>
-    </div>
-
-    {% if imported %}
-        <div class="card card-modern shadow-sm border-0 mb-4">
-            <header class="card-header bg-success text-white py-3">
-                <h5 class="card-title text-white mb-0 font-weight-bold">
-                    <i class="bx bx-check-circle me-2"></i>Результаты выполнения импорта
-                </h5>
-            </header>
-            <div class="card-body p-4">
-                <div class="row g-4">
-                    <div class="col-12 col-md-6">
-                        <h6 class="font-weight-bold text-dark mb-3"><i class="bx bx-book-content text-primary me-2"></i>Справочники:</h6>
-                        <ul class="list-group list-group-flush border rounded">
-                            <li class="list-group-item d-flex justify-content-between align-items-center p-3">
-                                <span><i class="bx bx-tag-alt me-2 text-primary"></i>Назн-лит (Назначения)</span>
-                                <span class="badge bg-primary rounded-pill">{{ imported.dest_lit }}</span>
-                            </li>
-                            <li class="list-group-item d-flex justify-content-between align-items-center p-3">
-                                <span><i class="bx bx-paper-plane me-2 text-primary"></i>Типы ВС</span>
-                                <span class="badge bg-primary rounded-pill">{{ imported.aircraft_types }}</span>
-                            </li>
-                            <li class="list-group-item d-flex justify-content-between align-items-center p-3">
-                                <span><i class="bx bx-building me-2 text-primary"></i>Места хранения</span>
-                                <span class="badge bg-primary rounded-pill">{{ imported.locations }}</span>
-                            </li>
-                            <li class="list-group-item d-flex justify-content-between align-items-center p-3">
-                                <span><i class="bx bx-task me-2 text-primary"></i>Статусы контр-раб</span>
-                                <span class="badge bg-primary rounded-pill">{{ imported.contractor_statuses }}</span>
-                            </li>
-                        </ul>
-                    </div>
-                    <div class="col-12 col-md-6">
-                        <h6 class="font-weight-bold text-dark mb-3"><i class="bx bx-data text-success me-2"></i>Записи данных:</h6>
-                        <ul class="list-group list-group-flush border rounded">
-                            <li class="list-group-item d-flex justify-content-between align-items-center p-3">
-                                <span><i class="bx bx-package me-2 text-success"></i>Оборудование и ПТД</span>
-                                <span class="badge bg-success rounded-pill">{{ imported.equipment }}</span>
-                            </li>
-                            <li class="list-group-item d-flex justify-content-between align-items-center p-3">
-                                <span><i class="bx bx-map-pin me-2 text-success"></i>Записи местоположений</span>
-                                <span class="badge bg-success rounded-pill">{{ imported.location_entries }}</span>
-                            </li>
-                            <li class="list-group-item d-flex justify-content-between align-items-center p-3">
-                                <span><i class="bx bx-check-shield me-2 text-success"></i>Журнал сверок</span>
-                                <span class="badge bg-success rounded-pill">{{ imported.verifications }}</span>
-                            </li>
-                            <li class="list-group-item d-flex justify-content-between align-items-center p-3">
-                                <span><i class="bx bx-calendar me-2 text-success"></i>Даты сверок</span>
-                                <span class="badge bg-success rounded-pill">{{ imported.dates }}</span>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
+<div class="portal-hero-banner mb-4">
+    <div class="portal-hero-inner p-3 p-md-4">
+        <div class="row align-items-center g-3">
+            <div class="col">
+                <h3 class="fw-bold text-white mb-1">
+                    <i class="bx bx-cloud-upload me-2"></i>Импорт данных из MS Access MDB
+                </h3>
+                <div class="text-white-50 small">Синхронизация и загрузка исходных данных инвентаризации ПТД</div>
+            </div>
+            <div class="col-auto">
+                <a href="{% url 'ppequipment_app:equipment_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                    <i class="bx bx-arrow-back me-1"></i>К списку ПТД
+                </a>
             </div>
         </div>
-    {% endif %}
+    </div>
+</div>
 
-    {% if errors %}
-        <div class="card card-modern shadow-sm border-0 mb-4 border-danger">
-            <header class="card-header bg-danger text-white py-3">
-                <h5 class="card-title text-white mb-0 font-weight-bold">
-                    <i class="bx bx-error-circle me-2"></i>Ошибки при импорте
-                </h5>
-            </header>
-            <div class="card-body p-4">
-                <ul class="text-danger mb-0">
-                    {% for error in errors %}
-                        <li>{{ error }}</li>
-                    {% endfor %}
+<div class="alert alert-info border-0 shadow-sm d-flex align-items-center mb-4 p-3">
+    <i class="bx bx-info-circle fs-2 text-info me-3"></i>
+    <div class="small">
+        Данные извлекаются из локального файла <code class="px-2 py-1 rounded text-primary fw-bold">inventory.mdb</code>, парсятся и нормализуются с автоматической генерацией внешних ключей классификаторов и таблиц связей.
+    </div>
+</div>
+
+{% if imported %}
+    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+        <div class="pb-3 mb-3 border-bottom">
+            <h5 class="fw-bold text-success mb-0">
+                <i class="bx bx-check-circle me-2"></i>Результаты выполнения импорта
+            </h5>
+        </div>
+        <div class="row g-4">
+            <div class="col-12 col-md-6">
+                <h6 class="fw-bold mb-3"><i class="bx bx-book-content text-primary me-2"></i>Справочники:</h6>
+                <ul class="list-group list-group-flush border rounded">
+                    <li class="list-group-item d-flex justify-content-between align-items-center p-3">
+                        <span><i class="bx bx-tag-alt me-2 text-primary"></i>Назн-лит (Назначения)</span>
+                        <span class="hrdoc-status-badge is-info">{{ imported.dest_lit }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center p-3">
+                        <span><i class="bx bx-paper-plane me-2 text-primary"></i>Типы ВС</span>
+                        <span class="hrdoc-status-badge is-info">{{ imported.aircraft_types }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center p-3">
+                        <span><i class="bx bx-building me-2 text-primary"></i>Места хранения</span>
+                        <span class="hrdoc-status-badge is-info">{{ imported.locations }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center p-3">
+                        <span><i class="bx bx-task me-2 text-primary"></i>Статусы контр-раб</span>
+                        <span class="hrdoc-status-badge is-info">{{ imported.contractor_statuses }}</span>
+                    </li>
+                </ul>
+            </div>
+            <div class="col-12 col-md-6">
+                <h6 class="fw-bold mb-3"><i class="bx bx-data text-success me-2"></i>Записи данных:</h6>
+                <ul class="list-group list-group-flush border rounded">
+                    <li class="list-group-item d-flex justify-content-between align-items-center p-3">
+                        <span><i class="bx bx-package me-2 text-success"></i>Оборудование и ПТД</span>
+                        <span class="hrdoc-status-badge is-success">{{ imported.equipment }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center p-3">
+                        <span><i class="bx bx-map-pin me-2 text-success"></i>Записи местоположений</span>
+                        <span class="hrdoc-status-badge is-success">{{ imported.location_entries }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center p-3">
+                        <span><i class="bx bx-check-shield me-2 text-success"></i>Журнал сверок</span>
+                        <span class="hrdoc-status-badge is-success">{{ imported.verifications }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center p-3">
+                        <span><i class="bx bx-calendar me-2 text-success"></i>Даты сверок</span>
+                        <span class="hrdoc-status-badge is-success">{{ imported.dates }}</span>
+                    </li>
                 </ul>
             </div>
         </div>
-    {% endif %}
-
-    <!-- Action Card -->
-    <div class="card card-modern shadow-sm border-0 mb-4">
-        <header class="card-header bg-light py-3">
-            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                <i class="bx bx-play-circle text-primary me-2"></i>Запуск процесса синхронизации
-            </h5>
-        </header>
-        <div class="card-body p-5 text-center">
-            <div class="my-2">
-                <i class="bx bx-data text-primary" style="font-size: 4rem;"></i>
-            </div>
-            <h5 class="font-weight-bold text-dark mb-2">Готовность к импорту</h5>
-            <p class="text-muted small mb-4">При выполнении импорта записи будут актуализированы. Процесс может занять несколько секунд.</p>
-            <form method="post" class="d-inline-block">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-primary btn-touch font-weight-bold px-4">
-                    <i class="bx bx-cloud-download me-2 fs-5"></i> Начать импорт из MDB
-                </button>
-            </form>
-        </div>
     </div>
+{% endif %}
+
+{% if errors %}
+    <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4 border-danger">
+        <div class="pb-3 mb-3 border-bottom">
+            <h5 class="fw-bold text-danger mb-0">
+                <i class="bx bx-error-circle me-2"></i>Ошибки при импорте
+            </h5>
+        </div>
+        <ul class="text-danger mb-0">
+            {% for error in errors %}
+                <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endif %}
+
+<div class="portal-panel hrdoc-panel p-4 p-md-5 text-center mb-4">
+    <div class="my-2">
+        <i class="bx bx-data text-primary display-3"></i>
+    </div>
+    <h5 class="fw-bold mb-2">Готовность к импорту</h5>
+    <p class="text-muted small mb-4">При выполнении импорта записи будут актуализированы. Процесс может занять несколько секунд.</p>
+    <form method="post" class="d-inline-block">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary btn-touch fw-semibold px-4">
+            <i class="bx bx-cloud-download me-2 fs-5"></i>Начать импорт из MDB
+        </button>
+    </form>
+</div>
 {% endblock %}

@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,10 +8,9 @@
 {% endblock %}
 
 {% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 <style>
-    :root {
-        --touch-target-size: 44px;
-    }
+    :root { --touch-target-size: 44px; }
     .btn-touch {
         min-height: var(--touch-target-size);
         display: inline-flex;
@@ -22,49 +22,43 @@
     .lesson-content-box {
         font-size: 1.05rem;
         line-height: 1.7;
-        color: #1e293b;
+        color: var(--portal-text, #1e293b);
     }
 </style>
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <!-- Header -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                <div>
-                    <h3 class="font-weight-bold text-dark mb-1">
-                        <i class="bx bx-graduation text-primary me-2"></i>{{ object.title }}
-                    </h3>
-                    <p class="text-muted small mb-0">Интерактивный обучающий материал</p>
-                </div>
-                <div>
-                    <a href="{% url 'library_app:help_list' %}" class="btn btn-outline-secondary btn-touch">
-                        <i class="bx bx-arrow-back me-1"></i> К списку материалов
-                    </a>
-                </div>
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-graduation me-2"></i>{{ object.title }}
+                </h2>
+                <p class="text-white-50 small mb-0">Интерактивный обучающий материал</p>
             </div>
-
-            <!-- Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <div class="card-body p-4 p-md-5">
-                    <div class="lesson-content-box ck-content">
-                        {{ object.text|safe }}
-                    </div>
-                </div>
-                <div class="card-footer bg-light p-3 d-flex justify-content-between align-items-center">
-                    <a href="{% url 'library_app:help_list' %}" class="btn btn-secondary btn-touch">
-                        <i class="bx bx-arrow-back me-1"></i> Вернуться к списку
-                    </a>
-                    {% if user.is_superuser %}
-                        <a href="{% url 'library_app:help_update' object.pk %}" class="btn btn-outline-primary btn-touch">
-                            <i class="bx bx-pencil me-1"></i> Редактировать
-                        </a>
-                    {% endif %}
-                </div>
-            </div>
+            <a href="{% url 'library_app:help_list' %}" class="btn btn-outline-light btn-touch">
+                <i class="bx bx-arrow-back me-1"></i> К списку материалов
+            </a>
         </div>
     </div>
-    <!-- end: page -->
+
+    <div class="portal-panel hrdoc-panel mb-4 overflow-hidden">
+        <div class="p-4 p-md-5">
+            <div class="lesson-content-box ck-content">
+                {{ object.text|safe }}
+            </div>
+        </div>
+        <div class="bg-light border-top p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <a href="{% url 'library_app:help_list' %}" class="btn btn-secondary btn-touch">
+                <i class="bx bx-arrow-back me-1"></i> Вернуться к списку
+            </a>
+            {% if user.is_superuser %}
+                <a href="{% url 'library_app:help_update' object.pk %}" class="btn btn-outline-primary btn-touch">
+                    <i class="bx bx-pencil me-1"></i> Редактировать
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
 {% endblock %}

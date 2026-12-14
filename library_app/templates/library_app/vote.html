@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,6 +8,7 @@
 {% endblock %}
 
 {% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 <style>
     :root {
         --touch-target-size: 44px;
@@ -53,33 +55,35 @@
 {% endblock %}
 
 {% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-award me-2"></i>Голосование за лучший стих
+                </h2>
+                <p class="text-white-50 small mb-0">Выберите понравившееся произведение и подтвердите свой голос</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'library_app:results' %}" class="btn btn-light text-primary fw-semibold btn-touch">
+                    <i class="bx bx-trophy me-1"></i> Результаты
+                </a>
+            </div>
+        </div>
+    </div>
+
     <div class="row">
         <div class="col-12 col-xl-10 mx-auto">
-            <!-- Заголовок -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                <div>
-                    <h3 class="font-weight-bold text-dark mb-1">
-                        <i class="bx bx-award text-primary me-2"></i>Голосование за лучший стих
-                    </h3>
-                    <p class="text-muted small mb-0">Выберите понравившееся произведение и подтвердите свой голос</p>
-                </div>
-                <div class="d-flex gap-2">
-                    <a href="{% url 'library_app:results' %}" class="btn btn-outline-primary btn-touch">
-                        <i class="bx bx-trophy me-1"></i> Результаты
-                    </a>
-                </div>
-            </div>
-
             <!-- Инструкция -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#rulesCollapse">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold d-flex justify-content-between align-items-center">
+            <div class="portal-panel hrdoc-panel mb-4 overflow-hidden">
+                <div class="p-3 bg-light border-bottom" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#rulesCollapse">
+                    <h5 class="text-dark mb-0 fw-bold h6 d-flex justify-content-between align-items-center">
                         <span><i class="bx bx-info-circle text-primary me-2"></i>Правила и инструкция для голосования</span>
                         <i class="bx bx-chevron-down text-muted"></i>
                     </h5>
-                </header>
+                </div>
                 <div id="rulesCollapse" class="collapse">
-                    <div class="card-body p-4">
+                    <div class="p-4">
                         <ol class="mb-0 ps-3">
                             <li class="mb-2"><strong>Ознакомление:</strong> Нажмите на заголовок стихотворения, чтобы развернуть и прочитать его текст.</li>
                             <li class="mb-2"><strong>Выбор:</strong> Выберите радиокнопку «Я голосую за этот стих» под понравившимся произведением.</li>
@@ -127,7 +131,7 @@
                             </div>
                         </div>
                     {% empty %}
-                        <div class="card card-modern p-5 text-center text-muted">
+                        <div class="portal-panel hrdoc-panel p-5 text-center text-muted">
                             <i class="bx bx-folder-open mb-2" style="font-size: 3rem;"></i>
                             <p class="mb-0">Стихотворения для голосования пока не добавлены.</p>
                         </div>
@@ -135,10 +139,10 @@
                 </div>
 
                 {% if poems %}
-                    <div class="card card-modern p-3 shadow-sm border-0 sticky-bottom" style="z-index: 10;">
+                    <div class="portal-panel hrdoc-panel p-3 sticky-bottom" style="z-index: 10;">
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <span class="text-muted small">Выберите один стих выше и нажмите «Отправить голос»</span>
-                            <button type="submit" class="btn btn-primary font-weight-bold btn-touch">
+                            <button type="submit" class="btn btn-primary fw-bold btn-touch">
                                 <i class="bx bx-check-double me-1"></i> Отправить голос
                             </button>
                         </div>
@@ -147,4 +151,5 @@
             </form>
         </div>
     </div>
+</div>
 {% endblock %}

@@ -1,56 +1,67 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load testing_tags %}
 
 {% block title %}{{ video.title }} — Видеолекция{% endblock %}
 
-{% block content %}
-{% render_testing_nav active_tab='videos' %}
+{% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+<style>
+    .hrdoc-page .card-modern {
+        background: var(--portal-surface, #ffffff);
+        border: 1px solid var(--portal-border, #e2e8f0) !important;
+        border-radius: var(--portal-radius-lg, 16px);
+        box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06)) !important;
+        overflow: hidden;
+    }
+</style>
+{% endblock %}
 
-<!-- Верхняя панель: Навигация и заголовок -->
-<div class="card card-modern shadow-sm border-0 mb-4">
-    <div class="card-body p-4">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+{% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    {% render_testing_nav active_tab='videos' %}
+
+    <!-- Hero Banner -->
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div class="d-flex align-items-center gap-3">
-                <a href="{% url 'testing_app:video_lecture_list' %}" class="btn btn-outline-secondary d-inline-flex align-items-center" title="К списку видеолекций">
+                <a href="{% url 'testing_app:video_lecture_list' %}" class="btn btn-sm btn-outline-light" title="К списку видеолекций">
                     <i class="bx bx-arrow-back fs-5"></i>
                 </a>
                 <div>
                     <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Видеолекция</span>
+                        <span class="badge bg-light text-danger">Видеолекция</span>
                         {% if video.is_actual %}
-                            <span class="badge bg-success-subtle text-success border border-success-subtle">Актуально</span>
+                            <span class="badge bg-success">Актуально</span>
                         {% else %}
-                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Архивный материал</span>
+                            <span class="badge bg-secondary">Архивный материал</span>
                         {% endif %}
-                        <span class="text-muted small"><i class="bx bx-calendar me-1"></i>Опубликовано: {{ video.created_at|date:"d.m.Y H:i" }}</span>
+                        <span class="text-white-50 small"><i class="bx bx-calendar me-1"></i>Опубликовано: {{ video.created_at|date:"d.m.Y H:i" }}</span>
                     </div>
-                    <h3 class="font-weight-bold text-dark mb-0">{{ video.title }}</h3>
+                    <h2 class="h4 fw-bold text-white mb-0">{{ video.title }}</h2>
                 </div>
             </div>
 
             <!-- Кнопки действий -->
             <div class="d-flex flex-wrap gap-2 align-items-center">
                 {% if video.video_file %}
-                    <a href="{{ video.video_file.url }}" download class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 shadow-sm" title="Скачать видеофайл">
-                        <i class="bx bx-download fs-5"></i> Скачать MP4
+                    <a href="{{ video.video_file.url }}" download class="btn btn-outline-light btn-sm d-inline-flex align-items-center gap-1" title="Скачать видеофайл">
+                        <i class="bx bx-download"></i> Скачать MP4
                     </a>
                 {% endif %}
 
                 {% if is_manager %}
-                    <div class="btn-group shadow-sm">
-                        <a href="{% url 'testing_app:video_lecture_update' video.pk %}" class="btn btn-primary d-inline-flex align-items-center gap-1">
-                            <i class="bx bx-edit fs-5"></i> Изменить
-                        </a>
-                        <a href="{% url 'testing_app:video_lecture_delete' video.pk %}" class="btn btn-outline-danger d-inline-flex align-items-center gap-1" title="Удалить видео">
-                            <i class="bx bx-trash fs-5"></i>
-                        </a>
-                    </div>
+                    <a href="{% url 'testing_app:video_lecture_update' video.pk %}" class="btn btn-light text-primary fw-semibold btn-sm d-inline-flex align-items-center gap-1">
+                        <i class="bx bx-edit"></i> Изменить
+                    </a>
+                    <a href="{% url 'testing_app:video_lecture_delete' video.pk %}" class="btn btn-danger btn-sm d-inline-flex align-items-center gap-1" title="Удалить видео">
+                        <i class="bx bx-trash"></i>
+                    </a>
                 {% endif %}
             </div>
         </div>
     </div>
-</div>
 
 <!-- Основная область: встроенный HTML5 видеоплеер -->
 <div class="row mb-4">
@@ -163,5 +174,5 @@
         </div>
     </div>
 {% endif %}
-
+</div>
 {% endblock %}

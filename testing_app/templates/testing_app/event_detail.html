@@ -1,129 +1,144 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load testing_tags %}
 
 {% block title %}{{ event.title }} — Тестирование сотрудников{% endblock %}
 
+{% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+<style>
+    .hrdoc-page .card-modern {
+        background: var(--portal-surface, #ffffff);
+        border: 1px solid var(--portal-border, #e2e8f0) !important;
+        border-radius: var(--portal-radius-lg, 16px);
+        box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06)) !important;
+        overflow: hidden;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-{% render_testing_nav active_tab='events' %}
+<div class="container-fluid px-0 hrdoc-page">
+    {% render_testing_nav active_tab='events' %}
 
-<!-- Шапка карточки мероприятия -->
-<div class="row mb-3">
-    <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div>
-            <div class="d-flex align-items-center gap-2">
-                <h2 class="font-weight-bold text-dark mb-0">{{ event.title }}</h2>
-                {% if event.status == 'active' %}
-                    <span class="badge bg-success font-size-13">Активно</span>
-                {% elif event.status == 'scheduled' %}
-                    <span class="badge bg-info text-white font-size-13">Запланировано</span>
-                {% elif event.status == 'preparing' %}
-                    <span class="badge bg-warning text-dark font-size-13">Подготовка</span>
-                {% elif event.status == 'completed' %}
-                    <span class="badge bg-secondary font-size-13">Завершено</span>
-                {% elif event.status == 'archived' %}
-                    <span class="badge bg-dark font-size-13">Архив</span>
-                {% else %}
-                    <span class="badge bg-light text-dark border font-size-13">Черновик</span>
-                {% endif %}
+    <!-- Шапка карточки мероприятия -->
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                    <h2 class="h4 fw-bold text-white mb-0">{{ event.title }}</h2>
+                    {% if event.status == 'active' %}
+                        <span class="badge bg-success font-size-13">Активно</span>
+                    {% elif event.status == 'scheduled' %}
+                        <span class="badge bg-info text-white font-size-13">Запланировано</span>
+                    {% elif event.status == 'preparing' %}
+                        <span class="badge bg-warning text-dark font-size-13">Подготовка</span>
+                    {% elif event.status == 'completed' %}
+                        <span class="badge bg-secondary font-size-13">Завершено</span>
+                    {% elif event.status == 'archived' %}
+                        <span class="badge bg-dark font-size-13">Архив</span>
+                    {% else %}
+                        <span class="badge bg-light text-dark border font-size-13">Черновик</span>
+                    {% endif %}
+                </div>
+                <p class="text-white-50 small mb-0 mt-1">
+                    <i class="bx bx-news me-1"></i>Приказ №{{ event.order_number }} от {{ event.order_date|date:"d.m.Y" }}
+                    {% if event.order_name %}— «{{ event.order_name }}»{% endif %}
+                </p>
             </div>
-            <p class="text-muted mb-0 mt-1">
-                <i class="bx bx-news me-1"></i>Приказ №{{ event.order_number }} от {{ event.order_date|date:"d.m.Y" }}
-                {% if event.order_name %}— «{{ event.order_name }}»{% endif %}
-            </p>
-        </div>
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-            <a href="{% url 'testing_app:event_list' %}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 shadow-sm">
-                <i class="bx bx-arrow-back fs-5"></i> К списку
-            </a>
-            <a href="{% url 'testing_app:event_update' event.id %}" class="btn btn-outline-primary d-inline-flex align-items-center gap-1 shadow-sm">
-                <i class="bx bx-edit fs-5"></i> Изменить параметры
-            </a>
-            <a href="{% url 'testing_app:event_export_excel' event.id %}" class="btn btn-outline-success d-inline-flex align-items-center gap-1 shadow-sm" title="Выгрузить официальный протокол в Excel">
-                <i class="bx bx-download fs-5"></i> Протокол Excel
-            </a>
-            <a href="{% url 'testing_app:event_export_csv' event.id %}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 shadow-sm" title="Выгрузить в CSV">
-                <i class="bx bx-file fs-5"></i> CSV
-            </a>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <a href="{% url 'testing_app:event_list' %}" class="btn btn-outline-light btn-sm d-inline-flex align-items-center gap-1">
+                    <i class="bx bx-arrow-back"></i> К списку
+                </a>
+                <a href="{% url 'testing_app:event_update' event.id %}" class="btn btn-outline-light btn-sm d-inline-flex align-items-center gap-1">
+                    <i class="bx bx-edit"></i> Параметры
+                </a>
+                <a href="{% url 'testing_app:event_export_excel' event.id %}" class="btn btn-outline-light btn-sm d-inline-flex align-items-center gap-1" title="Выгрузить официальный протокол в Excel">
+                    <i class="bx bx-download"></i> Excel
+                </a>
+                <a href="{% url 'testing_app:event_export_csv' event.id %}" class="btn btn-outline-light btn-sm d-inline-flex align-items-center gap-1" title="Выгрузить в CSV">
+                    <i class="bx bx-file"></i> CSV
+                </a>
 
-            <!-- Дропдаун бланков Word (.docx) -->
-            <div class="dropdown">
-                <button class="btn btn-outline-info dropdown-toggle d-inline-flex align-items-center gap-1 shadow-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Печатные бланки в формате Word">
-                    <i class="bx bxs-file-doc fs-5"></i> Бланк теста (Word)
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow">
-                    <li><h6 class="dropdown-header">Печатный бланк (для сотрудников)</h6></li>
-                    {% for grp in event.groups.all %}
+                <!-- Дропдаун бланков Word (.docx) -->
+                <div class="dropdown">
+                    <button class="btn btn-light text-primary fw-semibold btn-sm dropdown-toggle d-inline-flex align-items-center gap-1" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Печатные бланки в формате Word">
+                        <i class="bx bxs-file-doc"></i> Бланк (Word)
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow">
+                        <li><h6 class="dropdown-header">Печатный бланк (для сотрудников)</h6></li>
+                        {% for grp in event.groups.all %}
+                            <li>
+                                <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'testing_app:event_blank_download' event.id %}?group_id={{ grp.id }}">
+                                    <i class="bx bx-file text-primary"></i> Бланк: {{ grp.name }}
+                                </a>
+                            </li>
+                        {% empty %}
+                            <li>
+                                <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'testing_app:event_blank_download' event.id %}">
+                                    <i class="bx bx-file text-primary"></i> Скачать общий бланк теста
+                                </a>
+                            </li>
+                        {% endfor %}
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header">Для экзаменационной комиссии</h6></li>
                         <li>
-                            <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'testing_app:event_blank_download' event.id %}?group_id={{ grp.id }}">
-                                <i class="bx bx-file text-primary"></i> Бланк: {{ grp.name }}
+                            <a class="dropdown-item d-flex align-items-center gap-2 text-danger font-weight-semibold" href="{% url 'testing_app:event_blank_download' event.id %}?with_answers=1">
+                                <i class="bx bx-check-shield text-danger"></i> Ключ к тесту (с ответами)
                             </a>
                         </li>
-                    {% empty %}
-                        <li>
-                            <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'testing_app:event_blank_download' event.id %}">
-                                <i class="bx bx-file text-primary"></i> Скачать общий бланк теста
-                            </a>
-                        </li>
-                    {% endfor %}
-                    <li><hr class="dropdown-divider"></li>
-                    <li><h6 class="dropdown-header">Для экзаменационной комиссии</h6></li>
-                    <li>
-                        <a class="dropdown-item d-flex align-items-center gap-2 text-danger font-weight-semibold" href="{% url 'testing_app:event_blank_download' event.id %}?with_answers=1">
-                            <i class="bx bx-check-shield text-danger"></i> Ключ к тесту (с ответами)
-                        </a>
-                    </li>
-                </ul>
-            </div>
+                    </ul>
+                </div>
 
-            <!-- Дропдаун смены статуса -->
-            <div class="dropdown">
-                <button class="btn btn-dark dropdown-toggle d-inline-flex align-items-center gap-1 shadow-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                    <i class="bx bx-transfer fs-5"></i> Статус мероприятия
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow">
-                    <li>
-                        <form method="post" action="{% url 'testing_app:event_status_change' event.id %}">
-                            {% csrf_token %}
-                            <input type="hidden" name="status" value="active">
-                            <button type="submit" class="dropdown-item text-success font-weight-semibold">
-                                <i class="bx bx-play-circle me-1"></i> Перевести в «Активно»
-                            </button>
-                        </form>
-                    </li>
-                    <li>
-                        <form method="post" action="{% url 'testing_app:event_status_change' event.id %}">
-                            {% csrf_token %}
-                            <input type="hidden" name="status" value="scheduled">
-                            <button type="submit" class="dropdown-item text-info font-weight-semibold">
-                                <i class="bx bx-calendar-check me-1"></i> Перевести в «Запланировано»
-                            </button>
-                        </form>
-                    </li>
-                    <li>
-                        <form method="post" action="{% url 'testing_app:event_status_change' event.id %}">
-                            {% csrf_token %}
-                            <input type="hidden" name="status" value="preparing">
-                            <button type="submit" class="dropdown-item text-warning font-weight-semibold">
-                                <i class="bx bx-time me-1"></i> Перевести в «Подготовка»
-                            </button>
-                        </form>
-                    </li>
-                    <li><hr class="dropdown-divider"></li>
-                    <li>
-                        <form method="post" action="{% url 'testing_app:event_status_change' event.id %}" onsubmit="return confirm('Завершить тестирование? Новые попытки будут заблокированы.');">
-                            {% csrf_token %}
-                            <input type="hidden" name="status" value="completed">
-                            <button type="submit" class="dropdown-item text-secondary">
-                                <i class="bx bx-check-double me-1"></i> Завершить тестирование
-                            </button>
-                        </form>
-                    </li>
-                </ul>
+                <!-- Дропдаун смены статуса -->
+                <div class="dropdown">
+                    <button class="btn btn-dark btn-sm dropdown-toggle d-inline-flex align-items-center gap-1" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bx bx-transfer"></i> Статус
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow">
+                        <li>
+                            <form method="post" action="{% url 'testing_app:event_status_change' event.id %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="status" value="active">
+                                <button type="submit" class="dropdown-item text-success font-weight-semibold">
+                                    <i class="bx bx-play-circle me-1"></i> Перевести в «Активно»
+                                </button>
+                            </form>
+                        </li>
+                        <li>
+                            <form method="post" action="{% url 'testing_app:event_status_change' event.id %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="status" value="scheduled">
+                                <button type="submit" class="dropdown-item text-info font-weight-semibold">
+                                    <i class="bx bx-calendar-check me-1"></i> Перевести в «Запланировано»
+                                </button>
+                            </form>
+                        </li>
+                        <li>
+                            <form method="post" action="{% url 'testing_app:event_status_change' event.id %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="status" value="preparing">
+                                <button type="submit" class="dropdown-item text-warning font-weight-semibold">
+                                    <i class="bx bx-time me-1"></i> Перевести в «Подготовка»
+                                </button>
+                            </form>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <form method="post" action="{% url 'testing_app:event_status_change' event.id %}" onsubmit="return confirm('Завершить тестирование? Новые попытки будут заблокированы.');">
+                                {% csrf_token %}
+                                <input type="hidden" name="status" value="completed">
+                                <button type="submit" class="dropdown-item text-secondary">
+                                    <i class="bx bx-check-double me-1"></i> Завершить тестирование
+                                </button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
             </div>
         </div>
     </div>
-</div>
 
 <!-- Вкладки управления мероприятием -->
 <ul class="nav nav-tabs nav-tabs-modern mb-4" id="eventTabs" role="tablist">
@@ -1064,4 +1079,5 @@ document.addEventListener("DOMContentLoaded", function() {
     border-radius: 4px;
 }
 </style>
+</div>
 {% endblock %}

@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,34 +8,54 @@
 {% endblock %}
 
 {% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 <style>
-    .video-error-box {
-        max-width: 680px;
-        margin: 40px auto;
-        padding: 30px;
-        background: #ffffff;
-        border-radius: 12px;
-        border: 1px solid #e2e8f0;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+    .btn-touch {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 20px;
+        font-weight: 600;
     }
 </style>
 {% endblock %}
 
 {% block content %}
-    <div class="video-error-box text-center">
-        <div class="mb-3">
-            <i class="bx bx-video-recording text-primary" style="font-size: 4rem;"></i>
-        </div>
-        <h4 class="font-weight-bold text-dark mb-2">{{ title|default:"Видеоматериалы" }}</h4>
-        <p class="text-muted mb-4">Раздел находится в разработке либо у вашей учетной записи отсутствуют права доступа к трансляциям.</p>
-        
-        <div class="d-flex justify-content-center gap-2">
-            <a href="javascript:history.back()" class="btn btn-outline-secondary btn-touch">
-                <i class="bx bx-arrow-back me-1"></i> Назад
-            </a>
-            <a href="{% url 'library_app:index' %}" class="btn btn-primary btn-touch">
-                <i class="bx bx-home me-1"></i> В библиотеку
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-video-recording me-2"></i>{{ title|default:"Видеоматериалы" }}
+                </h2>
+                <p class="mb-0 small text-white-50">Библиотека видеоматериалов и трансляций</p>
+            </div>
+            <a href="{% url 'library_app:index' %}" class="btn btn-outline-light btn-sm">
+                <i class="bx bx-home me-1"></i>В библиотеку
             </a>
         </div>
     </div>
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+            <div class="portal-panel hrdoc-panel p-5 text-center">
+                <div class="mb-3">
+                    <i class="bx bx-video-recording text-primary" style="font-size: 4rem;"></i>
+                </div>
+                <h4 class="fw-bold text-dark mb-2">{{ title|default:"Видеоматериалы" }}</h4>
+                <p class="text-muted mb-4">Раздел находится в разработке либо у вашей учетной записи отсутствуют права доступа к трансляциям.</p>
+
+                <div class="d-flex justify-content-center flex-wrap gap-2">
+                    <a href="javascript:history.back()" class="btn btn-outline-secondary btn-touch">
+                        <i class="bx bx-arrow-back me-1"></i> Назад
+                    </a>
+                    <a href="{% url 'library_app:index' %}" class="btn btn-primary btn-touch">
+                        <i class="bx bx-home me-1"></i> В библиотеку
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}

@@ -5,38 +5,38 @@
 {% block title %}{{ title|default:"Сверочные этикетки" }} // ПТД{% endblock %}
 
 {% block page_content %}
-    <!-- Header -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-        <div>
-            <h3 class="font-weight-bold text-dark mb-1">
-                <i class="bx bx-barcode text-primary me-2"></i>Генератор сверочных этикеток
-            </h3>
-            <p class="text-muted small mb-0">Формирование печатных этикеток с QR-кодами на основе условий отбора</p>
-        </div>
-        <div>
-            <a href="{% url 'ppequipment_app:verification_list' %}" class="btn btn-outline-secondary btn-touch">
-                <i class="bx bx-arrow-back me-1"></i> К журналу сверок
-            </a>
-        </div>
-    </div>
-
-    <!-- Info Banner -->
-    <div class="alert alert-info border-0 shadow-sm d-flex align-items-center mb-4 p-3">
-        <i class="bx bx-info-circle fs-3 text-info me-3"></i>
-        <div class="small">
-            <strong>Формат печати:</strong> Выберите критерии отбора оборудования. Сформированные этикетки будут подготовлены для печати на формате А4 (книжная ориентация, парный блок: QR-код + текст акта сверки).
+<div class="portal-hero-banner mb-4">
+    <div class="portal-hero-inner p-3 p-md-4">
+        <div class="row align-items-center g-3">
+            <div class="col">
+                <h3 class="fw-bold text-white mb-1">
+                    <i class="bx bx-barcode me-2"></i>Генератор сверочных этикеток
+                </h3>
+                <div class="text-white-50 small">Формирование печатных этикеток с QR-кодами на основе условий отбора</div>
+            </div>
+            <div class="col-auto">
+                <a href="{% url 'ppequipment_app:verification_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2">
+                    <i class="bx bx-arrow-back me-1"></i>К журналу сверок
+                </a>
+            </div>
         </div>
     </div>
+</div>
 
-    <!-- Filter Form Card -->
-    <div class="card card-modern shadow-sm border-0 mb-4">
-        <header class="card-header bg-light py-3">
-            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                <i class="bx bx-filter-alt text-primary me-2"></i>Критерии отбора для генерации
-            </h5>
-        </header>
-        <div class="card-body p-4">
-            <form method="post" class="ecommerce-form">
+<div class="alert alert-info border-0 shadow-sm d-flex align-items-center mb-4 p-3">
+    <i class="bx bx-info-circle fs-3 text-info me-3"></i>
+    <div class="small">
+        <strong>Формат печати:</strong> Выберите критерии отбора оборудования. Сформированные этикетки будут подготовлены для печати на формате А4 (книжная ориентация, парный блок: QR-код + текст акта сверки).
+    </div>
+</div>
+
+<div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+    <div class="pb-3 mb-3 border-bottom">
+        <h5 class="fw-bold mb-0">
+            <i class="bx bx-filter-alt text-primary me-2"></i>Критерии отбора для генерации
+        </h5>
+    </div>
+    <form method="post" class="ecommerce-form">
                 {% csrf_token %}
 
                 {% if form.non_field_errors %}
@@ -162,6 +162,5 @@
                     </button>
                 </div>
             </form>
-        </div>
-    </div>
+</div>
 {% endblock %}

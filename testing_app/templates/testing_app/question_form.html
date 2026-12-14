@@ -1,33 +1,40 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
+{% load testing_tags %}
 
 {% block title %}
     {% if object %}Редактирование вопроса #{{ object.id }}{% else %}Создание вопроса{% endif %} — Тестирование сотрудников
 {% endblock %}
 
+{% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+{% endblock %}
+
 {% block content %}
-<div class="row mb-3">
-    <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div>
-            <h2 class="font-weight-bold text-dark mb-1">
-                <i class="bx bx-edit text-primary me-1"></i>
-                {% if object %}Редактирование вопроса #{{ object.id }}{% else %}Создание вопроса вручную{% endif %}
-            </h2>
-            <p class="text-muted mb-0">Заполнение параметров вопроса и 4 вариантов ответов с указанием правильного</p>
-        </div>
-        <div>
-            <a href="{% url 'testing_app:questions_bank' %}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 shadow-sm">
-                <i class="bx bx-arrow-back fs-5"></i> Назад в банк вопросов
+<div class="container-fluid px-0 hrdoc-page">
+    {% render_testing_nav active_tab='questions' %}
+
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-edit me-2"></i>
+                    {% if object %}Редактирование вопроса #{{ object.id }}{% else %}Создание вопроса вручную{% endif %}
+                </h2>
+                <p class="text-white-50 small mb-0">Заполнение параметров вопроса и 4 вариантов ответов с указанием правильного</p>
+            </div>
+            <a href="{% url 'testing_app:questions_bank' %}" class="btn btn-outline-light btn-sm d-inline-flex align-items-center gap-1">
+                <i class="bx bx-arrow-back"></i> Назад в банк вопросов
             </a>
         </div>
     </div>
-</div>
 
-<div class="row justify-content-center">
-    <div class="col-lg-10 col-12">
-        <form method="post" class="card card-modern shadow-sm">
-            {% csrf_token %}
-            <div class="card-body p-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10 col-12">
+            <form method="post" class="portal-panel hrdoc-panel overflow-hidden">
+                {% csrf_token %}
+                <div class="p-4">
                 {% if form.non_field_errors %}
                     <div class="alert alert-danger">
                         {% for err in form.non_field_errors %}
@@ -132,5 +139,6 @@
             </div>
         </form>
     </div>
+</div>
 </div>
 {% endblock %}

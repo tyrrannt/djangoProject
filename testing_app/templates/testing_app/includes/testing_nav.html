@@ -1,8 +1,8 @@
 {% load static %}
 
 <!-- Сквозная навигационная панель модуля тестирования -->
-<div class="card card-modern shadow-sm border-0 mb-4 no-print testing-nav-bar">
-    <div class="card-body p-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+<div class="portal-panel p-2 mb-3 no-print testing-nav-bar">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div class="testing-nav-scroll-wrapper">
             <ul class="nav nav-pills gap-1 flex-nowrap flex-md-wrap">
                 <li class="nav-item">
@@ -78,11 +78,11 @@
 .testing-nav-bar .nav-link {
     font-size: 13.5px;
     padding: 7px 14px;
-    border-radius: 6px;
+    border-radius: var(--portal-radius-sm, 8px);
     white-space: nowrap;
     transition: all 0.15s ease-in-out;
 }
 .testing-nav-bar .nav-link:hover:not(.active) {
-    background-color: #F1F5F9;
+    background-color: var(--portal-surface-subtle, #f1f5f9);
 }
 </style>

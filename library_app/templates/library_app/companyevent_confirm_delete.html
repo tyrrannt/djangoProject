@@ -1,15 +1,15 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 
 {% block title %}
     Удаление события: {{ object.title }} // События компании
 {% endblock %}
 
 {% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 <style>
-    :root {
-        --touch-target-size: 44px;
-    }
+    :root { --touch-target-size: 44px; }
     .btn-touch {
         min-height: var(--touch-target-size);
         display: inline-flex;
@@ -22,19 +22,29 @@
 {% endblock %}
 
 {% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-trash me-2"></i>Подтверждение удаления события
+                </h2>
+                <p class="mb-0 small text-white-50">{{ object.title }}</p>
+            </div>
+            <a href="{% url 'library_app:event_list' %}" class="btn btn-outline-light btn-sm">
+                <i class="bx bx-arrow-back me-1"></i>К списку событий
+            </a>
+        </div>
+    </div>
+
     <div class="row justify-content-center">
         <div class="col-12 col-md-8 col-lg-6">
-            <div class="card card-modern shadow-sm border-0 mt-4">
-                <header class="card-header bg-danger text-white py-3">
-                    <h4 class="card-title text-white mb-0 font-weight-bold">
-                        <i class="bx bx-trash me-2"></i> Подтверждение удаления
-                    </h4>
-                </header>
-                <div class="card-body p-4 text-center">
+            <div class="portal-panel hrdoc-panel overflow-hidden">
+                <div class="p-4 text-center">
                     <div class="my-3">
                         <i class="bx bx-error-circle text-danger" style="font-size: 4rem;"></i>
                     </div>
-                    <h5 class="text-dark font-weight-bold mb-3">Вы действительно хотите удалить это событие?</h5>
+                    <h5 class="text-dark fw-bold mb-3">Вы действительно хотите удалить это событие?</h5>
                     <div class="p-3 bg-light rounded text-start mb-3 border">
                         <div class="small text-muted mb-1">Наименование события:</div>
                         <div class="fw-bold text-dark fs-6">{{ object.title }}</div>
@@ -42,15 +52,15 @@
                             <div class="small text-muted mt-2">Дата: {{ object.event_date|date:"d.m.Y" }}</div>
                         {% endif %}
                     </div>
-                    <p class="text-muted small">Это действие необратимо. Запись будет удалена из базы данных.</p>
+                    <p class="text-muted small mb-0">Это действие необратимо. Запись будет удалена из базы данных.</p>
                 </div>
-                <div class="card-footer bg-light p-3 d-flex justify-content-between align-items-center">
+                <div class="p-3 bg-light border-top d-flex justify-content-between align-items-center">
                     <a href="{% url 'library_app:event_list' %}" class="btn btn-outline-secondary btn-touch">
                         <i class="bx bx-arrow-back me-1"></i> Отмена
                     </a>
                     <form method="post" class="m-0">
                         {% csrf_token %}
-                        <button type="submit" class="btn btn-danger btn-touch font-weight-bold">
+                        <button type="submit" class="btn btn-danger btn-touch fw-bold">
                             <i class="bx bx-trash me-1"></i> Да, удалить
                         </button>
                     </form>
@@ -58,4 +68,5 @@
             </div>
         </div>
     </div>
+</div>
 {% endblock %}

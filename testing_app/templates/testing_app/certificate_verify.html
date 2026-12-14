@@ -1,15 +1,35 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 
 {% block title %}Проверка подлинности уведомления — Корпоративный портал БАРКОЛ{% endblock %}
 
+{% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+{% endblock %}
+
 {% block content %}
-<div class="row justify-content-center my-4">
-    <div class="col-lg-8 col-12">
-        {% if cert_data and cert_data.is_valid %}
-            <!-- Успешная верификация -->
-            <div class="card card-modern shadow border-0 overflow-hidden">
-                <div class="card-header bg-success text-white text-center py-4">
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-check-shield me-2"></i>Проверка подлинности уведомления
+                </h2>
+                <p class="mb-0 small text-white-50">Официальный реестр периодических проверок знаний ООО «Авиакомпания «БАРКОЛ»</p>
+            </div>
+            <a href="{% url 'testing_app:my_tests' %}" class="btn btn-outline-light btn-sm">
+                <i class="bx bx-home me-1"></i>В личный кабинет
+            </a>
+        </div>
+    </div>
+
+    <div class="row justify-content-center my-2">
+        <div class="col-lg-8 col-12">
+            {% if cert_data and cert_data.is_valid %}
+                <!-- Успешная верификация -->
+                <div class="portal-panel hrdoc-panel overflow-hidden">
+                    <div class="bg-success text-white text-center py-4 px-3">
                     <i class="bx bx-check-shield display-3 mb-2 d-block"></i>
                     <h3 class="font-weight-bold mb-1 text-white">УВЕДОМЛЕНИЕ ПОДЛИННОЕ</h3>
                     <p class="mb-0 opacity-75 fs-6">
@@ -96,8 +116,8 @@
             </div>
         {% else %}
             <!-- Ошибка верификации -->
-            <div class="card card-modern shadow border-0 overflow-hidden">
-                <div class="card-header bg-danger text-white text-center py-4">
+            <div class="portal-panel hrdoc-panel overflow-hidden">
+                <div class="bg-danger text-white text-center py-4 px-3">
                     <i class="bx bx-shield-x display-3 mb-2 d-block"></i>
                     <h3 class="font-weight-bold mb-1 text-white">УВЕДОМЛЕНИЕ НЕ НАЙДЕНО</h3>
                     <p class="mb-0 opacity-75 fs-6">
@@ -125,6 +145,7 @@
                 </div>
             </div>
         {% endif %}
+        </div>
     </div>
 </div>
 {% endblock %}

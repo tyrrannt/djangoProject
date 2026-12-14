@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,11 +8,23 @@
 {% endblock %}
 
 {% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 <style>
     :root {
         --touch-target: 44px;
-        --brand-navy: #002b49;
-        --brand-sky: #0284c7;
+        --brand-navy: var(--portal-text, #0f172a);
+        --brand-sky: var(--portal-accent, #0284c7);
+    }
+    .hrdoc-page .card-modern {
+        background: var(--portal-surface, #ffffff);
+        border: 1px solid var(--portal-border, #e2e8f0) !important;
+        border-radius: var(--portal-radius-lg, 16px);
+        box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06)) !important;
+        overflow: hidden;
+    }
+    .hrdoc-page .card-modern .card-header {
+        background: var(--portal-surface-subtle, #f8fafc) !important;
+        border-bottom: 1px solid var(--portal-border, #e2e8f0) !important;
     }
     .btn-touch {
         min-height: var(--touch-target);
@@ -98,71 +111,73 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid p-0">
-    <!-- Header -->
-    <header class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-        <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <a href="{% url 'logistics_app:package_list' %}" class="btn btn-sm btn-outline-secondary" title="Назад к реестру">
-                    <i class="bx bx-arrow-back"></i>
-                </a>
-                <h2 class="h4 font-weight-bold text-dark mb-0">
-                    <i class="bx bx-package text-primary me-2"></i>Посылка № {{ package.track_number }}
-                </h2>
+<div class="container-fluid px-0 hrdoc-page">
+    <!-- Hero Banner -->
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <a href="{% url 'logistics_app:package_list' %}" class="btn btn-sm btn-outline-light" title="Назад к реестру">
+                        <i class="bx bx-arrow-back"></i>
+                    </a>
+                    <h2 class="h4 fw-bold text-white mb-0">
+                        <i class="bx bx-package me-2"></i>Посылка № {{ package.track_number }}
+                    </h2>
 
-                <!-- Status Badge -->
-                {% if package.status == 'DRAFT' %}
-                    <span class="badge bg-secondary px-3 py-2">Черновик</span>
-                {% elif package.status == 'AWAITING_SHIPMENT' %}
-                    <span class="badge bg-warning text-dark px-3 py-2"><i class="bx bx-time me-1"></i>В очереди на отправку</span>
-                {% elif package.status == 'ASSIGNED_TO_TRIP' %}
-                    <span class="badge bg-info text-white px-3 py-2"><i class="bx bx-car me-1"></i>Включена в рейс</span>
-                {% elif package.status == 'IN_TRANSIT' %}
-                    <span class="badge bg-primary text-white px-3 py-2"><i class="bx bx-navigation me-1"></i>В пути</span>
-                {% elif package.status == 'DELIVERED_AT_MPD' %}
-                    <span class="badge bg-warning text-dark px-3 py-2"><i class="bx bx-map-pin me-1"></i>Ожидает приемки на МПД</span>
-                {% elif package.status == 'RECEIVED_FULL' %}
-                    <span class="badge bg-success text-white px-3 py-2"><i class="bx bx-check-double me-1"></i>Принята полностью</span>
-                {% elif package.status == 'RECEIVED_WITH_DISCREPANCY' %}
-                    <span class="badge bg-danger text-white px-3 py-2"><i class="bx bx-error me-1"></i>Принята с расхождениями</span>
+                    <!-- Status Badge -->
+                    {% if package.status == 'DRAFT' %}
+                        <span class="badge bg-secondary px-3 py-2">Черновик</span>
+                    {% elif package.status == 'AWAITING_SHIPMENT' %}
+                        <span class="badge bg-warning text-dark px-3 py-2"><i class="bx bx-time me-1"></i>В очереди на отправку</span>
+                    {% elif package.status == 'ASSIGNED_TO_TRIP' %}
+                        <span class="badge bg-info text-white px-3 py-2"><i class="bx bx-car me-1"></i>Включена в рейс</span>
+                    {% elif package.status == 'IN_TRANSIT' %}
+                        <span class="badge bg-primary text-white px-3 py-2"><i class="bx bx-navigation me-1"></i>В пути</span>
+                    {% elif package.status == 'DELIVERED_AT_MPD' %}
+                        <span class="badge bg-warning text-dark px-3 py-2"><i class="bx bx-map-pin me-1"></i>Ожидает приемки на МПД</span>
+                    {% elif package.status == 'RECEIVED_FULL' %}
+                        <span class="badge bg-success text-white px-3 py-2"><i class="bx bx-check-double me-1"></i>Принята полностью</span>
+                    {% elif package.status == 'RECEIVED_WITH_DISCREPANCY' %}
+                        <span class="badge bg-danger text-white px-3 py-2"><i class="bx bx-error me-1"></i>Принята с расхождениями</span>
+                    {% endif %}
+
+                    <!-- Urgency Badge -->
+                    {% if package.urgency == 'CRITICAL' %}
+                        <span class="badge bg-danger px-2 py-1">КРИТИЧЕСКИ СРОЧНО (AOG)</span>
+                    {% elif package.urgency == 'URGENT' %}
+                        <span class="badge bg-warning text-dark px-2 py-1">Срочно</span>
+                    {% endif %}
+                </div>
+                <p class="text-white-50 small mb-0 d-none d-md-block">
+                    Маршрут: <strong class="text-white">{{ package.origin_display }} → {{ package.destination_display }}</strong> |
+                    Отправитель: <strong class="text-white">{{ package.sender_display }}</strong> |
+                    Создана: {{ package.created_at|date:"d.m.Y H:i" }}
+                </p>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'logistics_app:package_sheet_pdf' pk=package.pk %}" class="btn btn-outline-light btn-touch" target="_blank" title="Распечатать опись вложения с QR-кодом">
+                    <i class="bx bx-printer me-1"></i>
+                    <span class="d-none d-sm-inline">Опись вложения (PDF)</span>
+                    <span class="d-inline d-sm-none">PDF</span>
+                </a>
+
+                {% if can_receive %}
+                    <a href="{% url 'logistics_app:package_receive' pk=package.pk %}" class="btn btn-success btn-touch shadow-sm" title="Принять посылку на МПД">
+                        <i class="bx bx-check-double me-1"></i>
+                        <span>Принять груз на МПД</span>
+                    </a>
                 {% endif %}
 
-                <!-- Urgency Badge -->
-                {% if package.urgency == 'CRITICAL' %}
-                    <span class="badge bg-danger px-2 py-1">КРИТИЧЕСКИ СРОЧНО (AOG)</span>
-                {% elif package.urgency == 'URGENT' %}
-                    <span class="badge bg-warning text-dark px-2 py-1">Срочно</span>
+                {% if package.status in 'DRAFT,AWAITING_SHIPMENT,ASSIGNED_TO_TRIP' %}
+                    <a href="{% url 'logistics_app:package_update' pk=package.pk %}" class="btn btn-light text-primary fw-semibold btn-touch" title="Редактировать">
+                        <i class="bx bx-edit me-1"></i>Изменить
+                    </a>
                 {% endif %}
             </div>
-            <p class="text-muted small mb-0 d-none d-md-block">
-                Маршрут: <strong>{{ package.origin_display }} → {{ package.destination_display }}</strong> |
-                Отправитель: <strong>{{ package.sender_display }}</strong> |
-                Создана: {{ package.created_at|date:"d.m.Y H:i" }}
-            </p>
         </div>
-
-        <!-- Action Buttons -->
-        <div class="d-flex flex-wrap gap-2">
-            <a href="{% url 'logistics_app:package_sheet_pdf' pk=package.pk %}" class="btn btn-outline-secondary btn-touch" target="_blank" title="Распечатать опись вложения с QR-кодом">
-                <i class="bx bx-printer me-1"></i>
-                <span class="d-none d-sm-inline">Опись вложения (PDF)</span>
-                <span class="d-inline d-sm-none">PDF</span>
-            </a>
-
-            {% if can_receive %}
-                <a href="{% url 'logistics_app:package_receive' pk=package.pk %}" class="btn btn-success btn-touch shadow-sm" title="Принять посылку на МПД">
-                    <i class="bx bx-check-double me-1"></i>
-                    <span>Принять груз на МПД</span>
-                </a>
-            {% endif %}
-
-            {% if package.status in 'DRAFT,AWAITING_SHIPMENT,ASSIGNED_TO_TRIP' %}
-                <a href="{% url 'logistics_app:package_update' pk=package.pk %}" class="btn btn-outline-primary btn-touch" title="Редактировать">
-                    <i class="bx bx-edit me-1"></i>Изменить
-                </a>
-            {% endif %}
-        </div>
-    </header>
+    </div>
 
     <!-- Metrics Bar -->
     <div class="row g-3 mb-4">

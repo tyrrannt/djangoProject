@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 {% load widget_tweaks %}
 
@@ -8,6 +9,7 @@
 {% endblock %}
 
 {% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 <style>
     :root {
         --touch-target-size: 44px;
@@ -24,37 +26,35 @@
 {% endblock %}
 
 {% block content %}
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <!-- Header -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                <div>
-                    <h3 class="font-weight-bold text-dark mb-1">
-                        <i class="bx bx-calendar-event text-primary me-2"></i>{{ object.title }}
-                    </h3>
-                    <p class="text-muted small mb-0">Дата проведения: <strong class="text-dark">{{ object.event_date|date:"d.m.Y"|default:"Не указана" }}</strong></p>
-                </div>
-                <div class="d-flex gap-2">
-                    {% if user.is_superuser %}
-                        <a href="{% url 'library_app:event_update' object.pk %}" class="btn btn-primary btn-touch">
-                            <i class="bx bx-pencil me-1"></i> Редактировать
-                        </a>
-                    {% endif %}
-                    <a href="{% url 'library_app:event_list' %}" class="btn btn-outline-secondary btn-touch">
-                        <i class="bx bx-arrow-back me-1"></i> К списку событий
-                    </a>
-                </div>
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-calendar-event me-2"></i>{{ object.title }}
+                </h2>
+                <p class="text-white-50 small mb-0">Дата проведения: <strong class="text-white">{{ object.event_date|date:"d.m.Y"|default:"Не указана" }}</strong></p>
             </div>
+            <div class="d-flex flex-wrap gap-2">
+                {% if user.is_superuser %}
+                    <a href="{% url 'library_app:event_update' object.pk %}" class="btn btn-light text-primary fw-semibold btn-touch">
+                        <i class="bx bx-pencil me-1"></i> Редактировать
+                    </a>
+                {% endif %}
+                <a href="{% url 'library_app:event_list' %}" class="btn btn-outline-light btn-touch">
+                    <i class="bx bx-arrow-back me-1"></i> К списку событий
+                </a>
+            </div>
+        </div>
+    </div>
 
-            <!-- Main Info Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
-                        <i class="bx bx-info-circle text-primary me-2"></i>Материалы и итоги события
-                    </h5>
-                </header>
-                <div class="card-body p-4">
+    <div class="portal-panel hrdoc-panel mb-4 overflow-hidden">
+        <div class="p-3 bg-light border-bottom">
+            <h5 class="text-dark mb-0 fw-bold h6">
+                <i class="bx bx-info-circle text-primary me-2"></i>Материалы и итоги события
+            </h5>
+        </div>
+        <div class="p-4">
                     {% if user.is_superuser and object.decoding %}
                         <div class="mb-4 pb-3 border-bottom">
                             <h6 class="font-weight-bold text-dark mb-2"><i class="bx bx-text text-primary me-1"></i>Расшифровка события:</h6>
@@ -185,7 +185,7 @@
                 </div>
 
                 <!-- Footer / Action Bar -->
-                <div class="card-footer bg-light p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="bg-light border-top p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <form id="acknowledgment-form" class="m-0 d-flex align-items-center gap-2">
                         {% csrf_token %}
                         <input type="hidden" id="content-type-id" value="{{ object|content_type_id }}">
@@ -209,10 +209,8 @@
                         {% endif %}
                     </div>
                 </div>
-            </div>
-        </div>
     </div>
-    <!-- end: page -->
+</div>
 {% endblock %}
 
 {% block custom_script %}

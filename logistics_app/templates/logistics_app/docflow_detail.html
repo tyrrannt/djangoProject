@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,11 +8,23 @@
 {% endblock %}
 
 {% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 <style>
     :root {
-        --sed-brand: #002b49;
-        --sed-accent: #0284c7;
+        --sed-brand: var(--portal-text, #0f172a);
+        --sed-accent: var(--portal-accent, #0284c7);
         --touch-target: 44px;
+    }
+    .hrdoc-page .meta-card,
+    .hrdoc-page .card {
+        background: var(--portal-surface, #ffffff);
+        border: 1px solid var(--portal-border, #e2e8f0) !important;
+        border-radius: var(--portal-radius-lg, 16px);
+        box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06));
+    }
+    .hrdoc-page .card-header {
+        background: var(--portal-surface-subtle, #f8fafc) !important;
+        border-bottom: 1px solid var(--portal-border, #e2e8f0) !important;
     }
     .btn-touch {
         min-height: var(--touch-target);
@@ -194,102 +207,104 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid p-0">
-    <!-- Action Bar & Header -->
-    <header class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-        <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <a href="{% url 'logistics_app:docflow_list' %}" class="btn btn-sm btn-outline-secondary" title="Назад к реестру">
-                    <i class="bx bx-arrow-back"></i>
-                </a>
-                <h2 class="h4 font-weight-bold text-dark mb-0">
-                    {{ document.reg_number|default:"Черновик документа" }}
-                </h2>
-                <!-- Статус -->
-                {% if document.status == 'DRAFT' %}
-                    <span class="badge bg-light text-dark border"><i class="bx bx-edit me-1"></i>Черновик</span>
-                {% elif document.status == 'ON_APPROVAL' %}
-                    <span class="badge bg-primary"><i class="bx bx-time me-1"></i>На согласовании</span>
-                {% elif document.status == 'ON_REWORK' %}
-                    <span class="badge bg-warning text-dark"><i class="bx bx-revision me-1"></i>На доработке</span>
-                {% elif document.status == 'APPROVED' %}
-                    <span class="badge bg-success"><i class="bx bx-check-circle me-1"></i>Согласован</span>
-                {% elif document.status == 'SIGNED' %}
-                    <span class="badge bg-info text-dark"><i class="bx bx-pen me-1"></i>Подписан</span>
-                {% elif document.status == 'EXECUTED' %}
-                    <span class="badge bg-success"><i class="bx bx-check-double me-1"></i>Исполнен</span>
-                {% elif document.status == 'REJECTED' %}
-                    <span class="badge bg-danger"><i class="bx bx-x-circle me-1"></i>Отклонен</span>
-                {% elif document.status == 'ARCHIVED' %}
-                    <span class="badge bg-secondary"><i class="bx bx-archive me-1"></i>В архиве</span>
+<div class="container-fluid px-0 hrdoc-page">
+    <!-- Hero Banner -->
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <a href="{% url 'logistics_app:docflow_list' %}" class="btn btn-sm btn-outline-light" title="Назад к реестру">
+                        <i class="bx bx-arrow-back"></i>
+                    </a>
+                    <h2 class="h4 fw-bold text-white mb-0">
+                        {{ document.reg_number|default:"Черновик документа" }}
+                    </h2>
+                    <!-- Статус -->
+                    {% if document.status == 'DRAFT' %}
+                        <span class="badge bg-light text-dark border"><i class="bx bx-edit me-1"></i>Черновик</span>
+                    {% elif document.status == 'ON_APPROVAL' %}
+                        <span class="badge bg-primary"><i class="bx bx-time me-1"></i>На согласовании</span>
+                    {% elif document.status == 'ON_REWORK' %}
+                        <span class="badge bg-warning text-dark"><i class="bx bx-revision me-1"></i>На доработке</span>
+                    {% elif document.status == 'APPROVED' %}
+                        <span class="badge bg-success"><i class="bx bx-check-circle me-1"></i>Согласован</span>
+                    {% elif document.status == 'SIGNED' %}
+                        <span class="badge bg-info text-dark"><i class="bx bx-pen me-1"></i>Подписан</span>
+                    {% elif document.status == 'EXECUTED' %}
+                        <span class="badge bg-success"><i class="bx bx-check-double me-1"></i>Исполнен</span>
+                    {% elif document.status == 'REJECTED' %}
+                        <span class="badge bg-danger"><i class="bx bx-x-circle me-1"></i>Отклонен</span>
+                    {% elif document.status == 'ARCHIVED' %}
+                        <span class="badge bg-secondary"><i class="bx bx-archive me-1"></i>В архиве</span>
+                    {% endif %}
+
+                    {% if document.urgency != 'NORMAL' %}
+                        <span class="badge {% if document.urgency == 'CRITICAL' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                            <i class="bx bx-error me-1"></i>{{ document.get_urgency_display }}
+                        </span>
+                    {% endif %}
+                </div>
+                <p class="text-white-50 small mb-0 d-none d-md-block">
+                    {{ document.doc_type.name }} • Создан {{ document.created_at|date:"d.m.Y H:i" }} пользователем {{ document.initiator.title|default:document.initiator.get_full_name|default:document.initiator.username }}
+                </p>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="d-flex flex-wrap gap-2">
+                <!-- 1. Действия согласующего (если can_approve) -->
+                {% if can_approve and document.status == 'ON_APPROVAL' %}
+                    <button type="button" class="btn btn-success btn-touch" data-bs-toggle="modal" data-bs-target="#approveModal">
+                        <i class="bx bx-check-shield me-1"></i>
+                        <span>Согласовать (ПЭП)</span>
+                    </button>
+                    <button type="button" class="btn btn-warning btn-touch text-dark" data-bs-toggle="modal" data-bs-target="#reworkModal">
+                        <i class="bx bx-undo me-1"></i>
+                        <span class="d-none d-sm-inline">На доработку</span>
+                    </button>
+                    {% if can_rollback %}
+                        <button type="button" class="btn btn-outline-warning btn-touch" data-bs-toggle="modal" data-bs-target="#rollbackModal">
+                            <i class="bx bx-rewind me-1"></i>
+                            <span class="d-none d-sm-inline">Откат назад</span>
+                        </button>
+                    {% endif %}
+                    <button type="button" class="btn btn-outline-danger bg-white btn-touch" data-bs-toggle="modal" data-bs-target="#rejectModal">
+                        <i class="bx bx-x me-1"></i>
+                        <span class="d-none d-sm-inline">Отклонить</span>
+                    </button>
                 {% endif %}
 
-                {% if document.urgency != 'NORMAL' %}
-                    <span class="badge {% if document.urgency == 'CRITICAL' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
-                        <i class="bx bx-error me-1"></i>{{ document.get_urgency_display }}
-                    </span>
+                <!-- 2. Действия автора (редактирование, запуск / возобновление) -->
+                {% if can_author_edit %}
+                    <a href="{% url 'logistics_app:docflow_update' document.pk %}" class="btn btn-outline-light btn-touch">
+                        <i class="bx bx-edit me-1"></i>
+                        <span>Редактировать</span>
+                    </a>
+                    {% if document.status == 'DRAFT' %}
+                        <form method="POST" action="{% url 'logistics_app:docflow_start' document.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-light text-primary fw-semibold btn-touch" onclick="return confirm('Запустить маршрут согласования документа?');">
+                                <i class="bx bx-paper-plane me-1"></i>
+                                <span>Запустить согласование</span>
+                            </button>
+                        </form>
+                    {% elif document.status == 'ON_REWORK' %}
+                        <button type="button" class="btn btn-light text-primary fw-semibold btn-touch" data-bs-toggle="modal" data-bs-target="#resumeRouteModal">
+                            <i class="bx bx-send me-1"></i>
+                            <span>Отправить повторно после доработки</span>
+                        </button>
+                    {% endif %}
+                {% endif %}
+
+                <!-- 3. Печать листа согласования -->
+                {% if document.status in 'APPROVED,SIGNED,EXECUTED' or active_step %}
+                    <a href="{% url 'logistics_app:docflow_detail' document.pk %}?export=pdf" class="btn btn-outline-light btn-touch" target="_blank" title="Печать листа согласования (PDF)">
+                        <i class="bx bx-printer me-1"></i>
+                        <span class="d-none d-md-inline">Лист согласования</span>
+                    </a>
                 {% endif %}
             </div>
-            <p class="text-muted small mb-0 d-none d-md-block">
-                {{ document.doc_type.name }} • Создан {{ document.created_at|date:"d.m.Y H:i" }} пользователем {{ document.initiator.title|default:document.initiator.get_full_name|default:document.initiator.username }}
-            </p>
         </div>
-
-        <!-- Action Buttons -->
-        <div class="d-flex flex-wrap gap-2">
-            <!-- 1. Действия согласующего (если can_approve) -->
-            {% if can_approve and document.status == 'ON_APPROVAL' %}
-                <button type="button" class="btn btn-success btn-touch" data-bs-toggle="modal" data-bs-target="#approveModal">
-                    <i class="bx bx-check-shield me-1"></i>
-                    <span>Согласовать (ПЭП)</span>
-                </button>
-                <button type="button" class="btn btn-warning btn-touch text-dark" data-bs-toggle="modal" data-bs-target="#reworkModal">
-                    <i class="bx bx-undo me-1"></i>
-                    <span class="d-none d-sm-inline">На доработку</span>
-                </button>
-                {% if can_rollback %}
-                    <button type="button" class="btn btn-outline-warning btn-touch" data-bs-toggle="modal" data-bs-target="#rollbackModal">
-                        <i class="bx bx-rewind me-1"></i>
-                        <span class="d-none d-sm-inline">Откат назад</span>
-                    </button>
-                {% endif %}
-                <button type="button" class="btn btn-outline-danger btn-touch" data-bs-toggle="modal" data-bs-target="#rejectModal">
-                    <i class="bx bx-x me-1"></i>
-                    <span class="d-none d-sm-inline">Отклонить</span>
-                </button>
-            {% endif %}
-
-            <!-- 2. Действия автора (редактирование, запуск / возобновление) -->
-            {% if can_author_edit %}
-                <a href="{% url 'logistics_app:docflow_update' document.pk %}" class="btn btn-outline-primary btn-touch">
-                    <i class="bx bx-edit me-1"></i>
-                    <span>Редактировать</span>
-                </a>
-                {% if document.status == 'DRAFT' %}
-                    <form method="POST" action="{% url 'logistics_app:docflow_start' document.pk %}" class="d-inline">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-primary btn-touch" onclick="return confirm('Запустить маршрут согласования документа?');">
-                            <i class="bx bx-paper-plane me-1"></i>
-                            <span>Запустить согласование</span>
-                        </button>
-                    </form>
-                {% elif document.status == 'ON_REWORK' %}
-                    <button type="button" class="btn btn-primary btn-touch" data-bs-toggle="modal" data-bs-target="#resumeRouteModal">
-                        <i class="bx bx-send me-1"></i>
-                        <span>Отправить повторно после доработки</span>
-                    </button>
-                {% endif %}
-            {% endif %}
-
-            <!-- 3. Печать листа согласования -->
-            {% if document.status in 'APPROVED,SIGNED,EXECUTED' or active_step %}
-                <a href="{% url 'logistics_app:docflow_detail' document.pk %}?export=pdf" class="btn btn-outline-secondary btn-touch" target="_blank" title="Печать листа согласования (PDF)">
-                    <i class="bx bx-printer me-1"></i>
-                    <span class="d-none d-md-inline">Лист согласования</span>
-                </a>
-            {% endif %}
-        </div>
-    </header>
+    </div>
 
     <!-- Visual Route Stepper -->
     <div class="mb-4">
