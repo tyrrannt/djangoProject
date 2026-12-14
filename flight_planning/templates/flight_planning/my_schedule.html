@@ -1,9 +1,11 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 {% load planning_extras %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <link rel="stylesheet" href="{% static_version 'admin_templates/css/flight_planning.css' %}"/>
     <style>
         .my-schedule-card {
@@ -116,19 +118,28 @@
 {% endblock %}
 
 {% block content %}
-    <div class="planning-container">
-        <div class="my-schedule-card">
-            <div class="schedule-nav-header">
-                <a href="?year={{ prev_year }}&month={{ prev_month }}" class="nav-btn btn-touch" aria-label="Предыдущий месяц">
-                    <i class='bx bx-chevron-left me-1'></i> Предыдущий месяц
-                </a>
-                <h2 class="schedule-title">
-                    <i class='bx bx-calendar-event text-primary me-2'></i>Мой график: {{ month_name|default:month }} {{ year }}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class='bx bx-calendar-event me-2'></i>Мой график: {{ month_name|default:month }} {{ year }}
                 </h2>
-                <a href="?year={{ next_year }}&month={{ next_month }}" class="nav-btn btn-touch" aria-label="Следующий месяц">
-                    Следующий месяц <i class='bx bx-chevron-right ms-1'></i>
+                <p class="text-white-50 small mb-0">Персональный график расстановки по местам производственной деятельности</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="?year={{ prev_year }}&month={{ prev_month }}" class="btn btn-outline-light btn-sm btn-touch" aria-label="Предыдущий месяц">
+                    <i class='bx bx-chevron-left me-1'></i> Предыдущий
+                </a>
+                <a href="?year={{ next_year }}&month={{ next_month }}" class="btn btn-outline-light btn-sm btn-touch" aria-label="Следующий месяц">
+                    Следующий <i class='bx bx-chevron-right ms-1'></i>
                 </a>
             </div>
+        </div>
+    </div>
+
+    <div class="planning-container">
+        <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
 
             {% if latest_approved_doc %}
                 <div class="alert alert-success d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 py-2 px-3 border border-success">
@@ -197,4 +208,5 @@
             {% endif %}
         </div>
     </div>
+</div>
 {% endblock %}

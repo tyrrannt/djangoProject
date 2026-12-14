@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 {% load tz %}
 
@@ -8,6 +9,7 @@
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <link rel="stylesheet" href="{% static 'vendor/maplibre/maplibre-gl.css' %}">
     <style>
         :root {
@@ -29,8 +31,8 @@
         .aviation-map-wrapper {
             position: relative;
             width: 100%;
-            height: calc(100vh - 130px);
-            min-height: 600px;
+            height: calc(100vh - 205px);
+            min-height: 540px;
             border-radius: 12px;
             overflow: hidden;
             box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
@@ -826,7 +828,26 @@
 {% endblock %}
 
 {% block content %}
-    <div class="container-fluid px-1 py-1">
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-2">
+        <div class="portal-hero-inner px-3 py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h2 class="h5 fw-bold text-white mb-0">
+                    <i class="bx bx-compass me-2"></i>Интерактивная метеокарта базирования ВС «Баркол»
+                </h2>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'flight_planning:weather_hub' %}" class="btn btn-light text-primary fw-semibold btn-sm">
+                    <i class="bx bx-cloud-sun me-1"></i> Метеоцентр
+                </a>
+                <a href="{% url 'flight_planning:planning_table' %}" class="btn btn-outline-light btn-sm">
+                    <i class="bx bx-calendar me-1"></i> График
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="container-fluid px-0">
         <div class="aviation-map-wrapper" id="mapWrapper">
             <!-- КАРТА MAPLIBRE GL -->
             <div id="aviation-map"></div>
@@ -1064,6 +1085,7 @@
 
     <!-- Встроенные JSON-данные для мгновенного первого рендера -->
     <script id="initial-map-data" type="application/json">{{ map_data_json|safe }}</script>
+</div>
 {% endblock %}
 
 {% block custom_script %}

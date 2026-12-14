@@ -1,30 +1,21 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 {% load widget_tweaks %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <link rel="stylesheet" href="{% static 'admin_templates/vendor/leaflet/leaflet.css' %}"/>
     <style>
         #map {
-            height: 90vh;
+            height: 78vh;
+            min-height: 500px;
             width: 100%;
             background: #ccd;
-        }
-
-        body {
-            margin: 0;
-            padding: 0;
-        }
-
-        .header {
-            padding: 10px;
-            background: #fff;
-            font-family: sans-serif;
-            border-bottom: 1px solid #ccc;
+            border-radius: 10px;
         }
     </style>
-
 {% endblock %}
 
 {% block custom_top_script %}
@@ -36,9 +27,22 @@
 {% endblock %}
 
 {% block content %}
-    <div class="col-lg-12">
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-3">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-map-alt me-2"></i>Интерактивная карта
+                </h2>
+                <p class="text-white-50 small mb-0">Просмотр картографических слоёв и схем</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="portal-panel hrdoc-panel p-2">
         <div id="map"></div>
     </div>
+</div>
     <script>
         // Переключаем Leaflet в режим простых координат
         const map = L.map('map', {

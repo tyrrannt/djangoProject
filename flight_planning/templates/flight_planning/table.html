@@ -1,11 +1,13 @@
 <!-- flight_planning/templates/flight_planning/table.html -->
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 {% load widget_tweaks %}
 {% load planning_extras %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <link rel="stylesheet" href="{% static_version 'admin_templates/css/flight_planning.css' %}"/>
 {% endblock %}
 
@@ -14,6 +16,25 @@
 {% endblock %}
 
 {% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-3">
+        <div class="portal-hero-inner px-3 py-2 py-md-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h2 class="h5 fw-bold text-white mb-0">
+                    <i class='bx bx-calendar-event me-2'></i>Планирование пилотов и экипажей ВС — {{ month_name|default:month }} {{ year }}
+                </h2>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'flight_planning:document_list' %}" class="btn btn-outline-light btn-sm">
+                    <i class='bx bx-file me-1'></i> Документы
+                </a>
+                <a href="{% url 'flight_planning:aircraft_basing_report' %}" class="btn btn-outline-light btn-sm">
+                    <i class='bx bxs-plane-alt me-1'></i> Базирование ВС
+                </a>
+            </div>
+        </div>
+    </div>
+
     <div class="planning-container">
         <!-- Навигация по месяцам и панель действий -->
         <div class="month-nav">
@@ -680,6 +701,7 @@
             <button type="button" class="btn btn-secondary" id="closeQuickWeatherBtn" onclick="closeQuickWeatherModal()">Закрыть</button>
         </div>
     </div>
+</div>
 {% endblock %}
 
 {% block custom_script %}

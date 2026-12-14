@@ -1,10 +1,18 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 {% load planning_extras %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <style>
+        .hrdoc-page .card-modern {
+            background: var(--portal-surface, #ffffff);
+            border: 1px solid var(--portal-border, #e2e8f0) !important;
+            border-radius: var(--portal-radius-lg, 16px);
+            box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06)) !important;
+        }
         @media (max-width: 768px) {
             .card-big-info .card-body {
                 padding: 16px !important;
@@ -24,19 +32,20 @@
 {% endblock %}
 
 {% block content %}
-    <div class="row mb-3">
-        <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2">
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
-                <h2 class="font-weight-bold text-dark mb-1 h3">{{ title }}</h2>
-                <p class="text-muted mb-0 small">Фиксация перемещения и базирования воздушного судна</p>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-transfer-alt me-2"></i>{{ title }}
+                </h2>
+                <p class="text-white-50 mb-0 small">Фиксация перемещения и базирования воздушного судна</p>
             </div>
-            <div>
-                <a href="{% url 'flight_planning:aircraft_movement_list' %}"
-                   class="btn btn-outline-dark btn-touch py-2 px-3 d-flex align-items-center"
-                   aria-label="Вернуться в журнал" title="Вернуться в журнал">
-                    <i class='bx bx-arrow-back text-4 me-1'></i> <span class="d-none d-sm-inline">Вернуться в журнал</span><span class="d-sm-none">Назад</span>
-                </a>
-            </div>
+            <a href="{% url 'flight_planning:aircraft_movement_list' %}"
+               class="btn btn-outline-light btn-touch py-2 px-3 d-flex align-items-center"
+               aria-label="Вернуться в журнал" title="Вернуться в журнал">
+                <i class='bx bx-arrow-back text-4 me-1'></i> <span class="d-none d-sm-inline">Вернуться в журнал</span><span class="d-sm-none">Назад</span>
+            </a>
         </div>
     </div>
 
@@ -142,7 +151,7 @@
             </div>
         </div>
     </form>
-    <!-- end: page form -->
+</div>
 {% endblock %}
 
 {% block custom_script %}

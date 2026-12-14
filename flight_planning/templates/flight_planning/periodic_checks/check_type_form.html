@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 {% load planning_extras %}
 
@@ -8,6 +9,7 @@
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <style>
         .form-card {
             background: #ffffff;
@@ -33,16 +35,25 @@
 {% endblock %}
 
 {% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class='bx bx-cog me-2'></i>{{ title }}
+                </h2>
+                <p class="text-white-50 small mb-0">Справочник видов периодических проверок и сроков действия</p>
+            </div>
+            <a href="{% url 'flight_planning:periodic_check_list' %}?tab=types" class="btn btn-outline-light btn-sm">
+                <i class='bx bx-arrow-back me-1'></i> К справочнику
+            </a>
+        </div>
+    </div>
+
     <div class="row justify-content-center">
         <div class="col-12 col-lg-8">
-            <div class="card form-card border-0 shadow-sm">
-                <div class="card-header bg-white border-bottom py-3 px-4">
-                    <h5 class="card-title m-0 font-weight-bold h5">
-                        <i class='bx bx-cog text-primary me-2'></i>
-                        {{ title }}
-                    </h5>
-                </div>
-                <div class="card-body p-4">
+            <div class="portal-panel hrdoc-panel overflow-hidden">
+                <div class="p-4">
                     <form method="post">
                         {% csrf_token %}
                         {% if form.errors %}
@@ -109,4 +120,5 @@
             </div>
         </div>
     </div>
+</div>
 {% endblock %}

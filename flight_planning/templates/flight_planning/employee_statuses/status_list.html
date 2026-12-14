@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 {% load planning_extras %}
 
@@ -8,6 +9,7 @@
 {% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <style>
         .kpi-card {
             border-radius: 8px;
@@ -294,6 +296,28 @@
 {% endblock %}
 
 {% block content %}
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class='bx bx-user-pin me-2'></i>Состояния персонала
+                </h2>
+                <p class="text-white-50 small mb-0">Журнал и сводная сетка занятости: отпуска, больничные, резерв, КПК, ВЛЭК</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'flight_planning:planning_table' %}" class="btn btn-outline-light btn-sm">
+                    <i class='bx bx-calendar me-1'></i> К графику
+                </a>
+                {% if can_edit_statuses %}
+                    <a href="{% url 'flight_planning:employee_status_create' %}" class="btn btn-light text-primary fw-semibold btn-sm">
+                        <i class='bx bx-plus me-1'></i> Добавить состояние
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
     <!-- KPI карточки -->
     <div class="row g-2 g-md-3 mb-4">
         <div class="col-6 col-md-4 col-xl">
@@ -806,6 +830,7 @@
             <button type="submit" class="btn btn-primary btn-sm btn-touch px-3">Сохранить</button>
         </div>
     </form>
+</div>
 </div>
 {% endblock %}
 

@@ -1,9 +1,11 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 {% load planning_extras %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <link rel="stylesheet" href="{% static_version 'admin_templates/css/flight_planning.css' %}"/>
     <style>
         .doc-detail-card {
@@ -128,12 +130,13 @@
 {% endblock %}
 
 {% block content %}
-    <!-- Верхняя панель и карточка реквизитов документа -->
-    <div class="doc-detail-card">
-        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 pb-3 border-bottom mb-3">
+<div class="container-fluid px-0 hrdoc-page">
+    <!-- Hero Banner -->
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
             <div>
                 <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                    <span class="badge bg-primary">Документ расстановки</span>
+                    <span class="badge bg-light text-primary">Документ расстановки</span>
                     {% if document.status == 'approved' %}
                         <span class="badge bg-success status-badge-lg">
                             <i class='bx bx-check-circle me-1'></i> Утвержден
@@ -152,38 +155,42 @@
                         </span>
                     {% endif %}
                 </div>
-                <h1 class="h3 font-weight-bold text-dark mb-1">
+                <h1 class="h4 fw-bold text-white mb-1">
                     Документ расстановки экипажей № {{ document.number }}
                 </h1>
-                <p class="text-muted mb-0 small">
-                    Период: <strong>{{ snapshot.month_name }} {{ document.year }} года</strong> • Редакция: <strong>v.{{ document.version }}</strong>
+                <p class="text-white-50 mb-0 small">
+                    Период: <strong class="text-white">{{ snapshot.month_name }} {{ document.year }} года</strong> • Редакция: <strong class="text-white">v.{{ document.version }}</strong>
                 </p>
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <a href="{% url 'flight_planning:document_print' document.id %}" target="_blank"
-                   class="btn btn-dark btn-touch d-flex align-items-center shadow-sm"
+                   class="btn btn-light text-primary fw-semibold btn-sm btn-touch d-flex align-items-center"
                    aria-label="Печатная форма А4" title="Печатная форма А4">
-                    <i class='bx bx-printer text-4 me-1'></i> <span class="d-none d-md-inline">Печатная форма А4</span><span class="d-md-none">Печать</span>
+                    <i class='bx bx-printer me-1'></i> <span class="d-none d-md-inline">Печатная форма А4</span><span class="d-md-none">Печать</span>
                 </a>
                 {% if can_approve and document.is_pending %}
-                    <button type="button" class="btn btn-success btn-touch d-flex align-items-center shadow-sm"
+                    <button type="button" class="btn btn-success btn-sm btn-touch d-flex align-items-center"
                             data-bs-toggle="modal" data-bs-target="#approveModal"
                             aria-label="Утвердить документ" title="Утвердить документ">
-                        <i class='bx bx-check-shield text-4 me-1'></i> <span class="d-none d-md-inline">Утвердить документ</span><span class="d-md-none">Утвердить</span>
+                        <i class='bx bx-check-shield me-1'></i> <span class="d-none d-md-inline">Утвердить документ</span><span class="d-md-none">Утвердить</span>
                     </button>
                 {% endif %}
                 <a href="{% url 'flight_planning:document_list' %}"
-                   class="btn btn-outline-secondary btn-touch d-flex align-items-center"
+                   class="btn btn-outline-light btn-sm btn-touch d-flex align-items-center"
                    aria-label="К журналу документов" title="К журналу документов">
                     <i class='bx bx-arrow-back me-1'></i> <span class="d-none d-sm-inline">К журналу</span>
                 </a>
                 <a href="{% url 'flight_planning:planning_table' %}?year={{ document.year }}&month={{ document.month }}"
-                   class="btn btn-outline-primary btn-touch d-flex align-items-center"
+                   class="btn btn-outline-light btn-sm btn-touch d-flex align-items-center"
                    aria-label="Сетка планирования" title="Сетка планирования">
                     <i class='bx bx-calendar me-1'></i> <span class="d-none d-md-inline">Сетка планирования</span><span class="d-md-none">Сетка</span>
                 </a>
             </div>
         </div>
+    </div>
+
+    <!-- Карточка реквизитов документа -->
+    <div class="doc-detail-card">
 
         <div class="row g-2 g-md-3">
             <div class="col-6 col-md-3">
@@ -370,4 +377,5 @@
             </div>
         </div>
     {% endif %}
+</div>
 {% endblock %}

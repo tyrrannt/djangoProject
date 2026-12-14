@@ -1,9 +1,11 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 {% load planning_extras %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <style>
         /* Базовые экранные стили отчета */
         .report-page-container {
@@ -358,34 +360,34 @@
 {% endblock %}
 
 {% block content %}
+<div class="container-fluid px-0 hrdoc-page">
     <div class="report-page-container">
         <!-- Шапка отчета и кнопки действий -->
-        <div class="report-header-card">
-            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div class="portal-hero-banner mb-4">
+            <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
                 <div>
-                    <div class="report-org-title">{{ company_name }}</div>
-                    <div class="report-dept-title">{{ user_division }}</div>
-                    <h1 class="report-main-title">БАЗИРОВАНИЕ ВС НА {{ target_date_formatted }} год</h1>
-                    <p class="report-subtitle mb-0">
+                    <div class="small text-uppercase text-white-50 fw-semibold mb-1">{{ company_name }} • {{ user_division }}</div>
+                    <h1 class="h4 fw-bold text-white mb-1">БАЗИРОВАНИЕ ВС НА {{ target_date_formatted }} год</h1>
+                    <p class="text-white-50 small mb-0">
                         Официальный отчет о дислокации и распределении воздушных судов авиакомпании по местам производственной деятельности (МПД)
                     </p>
                 </div>
                 <div class="d-flex flex-wrap gap-2 no-print nav-actions">
-                    <button type="button" onclick="window.print()" class="btn btn-dark btn-px-3 py-2 d-flex align-items-center shadow-sm">
-                        <i class='bx bx-printer text-4 me-2'></i> Печать отчета
+                    <button type="button" onclick="window.print()" class="btn btn-light text-primary fw-semibold btn-sm d-flex align-items-center">
+                        <i class='bx bx-printer me-1'></i> Печать отчета
                     </button>
                     <a href="{% url 'flight_planning:aircraft_basing_report' %}?date={{ target_date_str }}{% if selected_mpd_id %}&mpd={{ selected_mpd_id }}{% endif %}{% if selected_type_id %}&type={{ selected_type_id }}{% endif %}&export=excel"
-                       class="btn btn-success btn-px-3 py-2 d-flex align-items-center shadow-sm"
+                       class="btn btn-success btn-sm d-flex align-items-center"
                        title="Выгрузить отчет в формате Microsoft Excel">
-                        <i class='bx bx-download text-4 me-2'></i> Экспорт в Excel
+                        <i class='bx bx-download me-1'></i> Экспорт в Excel
                     </a>
                     <a href="{% url 'flight_planning:aircraft_movement_list' %}"
-                       class="btn btn-outline-primary btn-px-3 py-2 d-flex align-items-center">
-                        <i class='bx bx-transfer text-4 me-2'></i> Журнал перемещений ВС
+                       class="btn btn-outline-light btn-sm d-flex align-items-center">
+                        <i class='bx bx-transfer me-1'></i> Журнал перемещений ВС
                     </a>
                     <a href="{% url 'flight_planning:planning_table' %}"
-                       class="btn btn-outline-secondary btn-px-3 py-2 d-flex align-items-center">
-                        <i class='bx bx-calendar text-4 me-2'></i> Сетка планирования
+                       class="btn btn-outline-light btn-sm d-flex align-items-center">
+                        <i class='bx bx-calendar me-1'></i> Сетка планирования
                     </a>
                 </div>
             </div>
@@ -618,4 +620,5 @@
             </div>
         </div>
     </div>
+</div>
 {% endblock %}

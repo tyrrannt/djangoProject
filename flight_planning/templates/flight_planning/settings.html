@@ -1,11 +1,13 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 {% load planning_extras %}
 
 {% block title %}Настройки и интеграция // Планирование полетов{% endblock %}
 
 {% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <link rel="stylesheet" href="{% static_version 'admin_templates/css/flight_planning.css' %}"/>
     <style>
         :root {
@@ -479,29 +481,30 @@
 {% endblock %}
 
 {% block content %}
+<div class="container-fluid px-0 hrdoc-page">
     <!-- Верхний баннер раздела -->
-    <div class="settings-header-banner">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
             <div>
                 <div class="d-flex align-items-center gap-2 mb-1">
-                    <span class="badge bg-primary bg-opacity-75 text-white px-2 py-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">
+                    <span class="badge bg-light text-primary px-2 py-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">
                         СЛУЖЕБНЫЙ РАЗДЕЛ
                     </span>
                     <span class="text-white-50 small">•</span>
                     <span class="text-white-50 small">Интеграция и справочники</span>
                 </div>
-                <h1 class="h3 font-weight-bold text-white mb-1">
-                    <i class='bx bx-slider-alt text-primary me-2'></i> Настройки и загрузка данных
+                <h1 class="h4 fw-bold text-white mb-1">
+                    <i class='bx bx-slider-alt me-2'></i> Настройки и загрузка данных
                 </h1>
                 <p class="text-white-50 small mb-0 d-none d-md-block">
                     Автоматизированный синтаксический анализ, интеллектуальное сопоставление летного состава и пакетный импорт отчетов
                 </p>
             </div>
             <div class="d-flex flex-wrap gap-2">
-                <a href="{% url 'flight_planning:planning_table' %}" class="btn btn-outline-light btn-sm btn-touch px-3 font-weight-semibold">
+                <a href="{% url 'flight_planning:planning_table' %}" class="btn btn-outline-light btn-sm btn-touch px-3 fw-semibold">
                     <i class='bx bx-calendar me-1'></i> К графику
                 </a>
-                <a href="{% url 'flight_planning:periodic_check_list' %}" class="btn btn-primary btn-sm btn-touch px-3 font-weight-semibold">
+                <a href="{% url 'flight_planning:periodic_check_list' %}" class="btn btn-light text-primary btn-sm btn-touch px-3 fw-semibold">
                     <i class='bx bx-check-shield me-1'></i> Журнал мероприятий
                 </a>
             </div>
@@ -1043,6 +1046,7 @@
         </div>
     </div>
     {% endif %}
+</div>
 {% endblock %}
 
 {% block custom_script %}

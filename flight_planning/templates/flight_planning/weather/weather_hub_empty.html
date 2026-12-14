@@ -1,15 +1,35 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
     Метеоцентр // Планирование полетов
 {% endblock %}
 
+{% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+{% endblock %}
+
 {% block content %}
-    <div class="row justify-content-center p-3">
+<div class="container-fluid px-0 hrdoc-page">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-cloud-sun me-2"></i>Авиационный метеоцентр
+                </h2>
+                <p class="text-white-50 small mb-0">Настройка 4-буквенных кодов ICAO для мониторинга METAR / TAF</p>
+            </div>
+            <a href="{% url 'flight_planning:planning_table' %}" class="btn btn-outline-light btn-sm">
+                <i class="bx bx-arrow-back me-1"></i> К шахматке
+            </a>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
         <div class="col-12 col-xl-8">
-            <div class="card card-modern shadow-sm border-0 text-center p-5">
+            <div class="portal-panel hrdoc-panel text-center p-4 p-md-5">
                 <div class="mb-3">
                     <div class="bg-primary-subtle text-primary d-inline-flex p-3 rounded-circle">
                         <i class="bx bx-cloud-sun fs-1"></i>
@@ -94,6 +114,7 @@
             </div>
         </div>
     </div>
+</div>
 {% endblock %}
 
 {% block custom_script %}
