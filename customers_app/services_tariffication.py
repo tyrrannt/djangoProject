@@ -214,6 +214,10 @@ def generate_tariff_snapshot_from_1c(
                     dismissed = str(r.get("Period", ""))[:10] < report_iso
                     latest_ev = r
                 elif ev_type in ("Прием", "Перемещение"):
+                    # Временный перевод с истёкшим ДействуетДо на report_date уже завершён —
+                    # в 1С обратная запись не создаётся, сотрудник вернулся на прежнюю позицию
+                    if ev_type == "Перемещение" and not _is_active_on_date(r.get("ДействуетДо"), report_date):
+                        continue
                     dismissed = False
                     latest_ev = r
             if latest_ev is not None:
