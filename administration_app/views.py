@@ -2168,6 +2168,48 @@ def portal_manage_personal_group_api(request: HttpRequest) -> JsonResponse:
     })
 
 
+@login_required
+@require_POST
+def portal_ui_style_default_api(request):
+    """Сохраняет стиль интерфейса портала по умолчанию (только для суперпользователя)."""
+    if not request.user.is_superuser:
+        return JsonResponse(
+            {"ok": False, "error": "Недостаточно прав для изменения стиля портала по умолчанию."},
+            status=403,
+        )
+
+    ui_style = None
+    if request.body:
+        try:
+            payload = json.loads(request.body.decode("utf-8"))
+            if isinstance(payload, dict):
+                ui_style = payload.get("ui_style")
+        except (ValueError, UnicodeDecodeError):
+            ui_style = None
+    if not ui_style:
+        ui_style = request.POST.get("ui_style")
+
+    valid_styles = (PortalProperty.UI_STYLE_STANDARD, PortalProperty.UI_STYLE_GLASS)
+    if ui_style not in valid_styles:
+        return JsonResponse(
+            {"ok": False, "error": "Некорректный стиль интерфейса."},
+            status=400,
+        )
+
+    prop = PortalProperty.objects.first()
+    if prop is None:
+        prop = PortalProperty.objects.create(ui_style=ui_style)
+    else:
+        prop.ui_style = ui_style
+        prop.save(update_fields=["ui_style"])
+
+    return JsonResponse({
+        "ok": True,
+        "ui_style": prop.ui_style,
+        "label": prop.get_ui_style_display(),
+    })
+
+
 
 
 

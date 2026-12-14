@@ -4,6 +4,7 @@ import pathlib
 import uuid
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db import models
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -15,6 +16,13 @@ import os
 # Create your models here.
 
 class PortalProperty(models.Model):
+    UI_STYLE_STANDARD = 'standard'
+    UI_STYLE_GLASS = 'glass'
+    UI_STYLE_CHOICES = [
+        (UI_STYLE_STANDARD, 'Стандарт 2026'),
+        (UI_STYLE_GLASS, 'Стекло 2026 (Enterprise Glass)'),
+    ]
+
     class Meta:
         verbose_name = 'Настройка'
         verbose_name_plural = 'Настройки'
@@ -24,9 +32,19 @@ class PortalProperty(models.Model):
     portal_paginator = models.IntegerField(verbose_name='Пагинация по умолчанию', default=10)
     portal_session = models.BigIntegerField(verbose_name='Длительность сессии', default=3600)
     mobile_app_version = models.CharField(verbose_name='Версия мобильного приложения', max_length=20, blank=True, default='1.0.0')
+    ui_style = models.CharField(
+        verbose_name='Стиль интерфейса по умолчанию',
+        max_length=20,
+        choices=UI_STYLE_CHOICES,
+        default=UI_STYLE_STANDARD,
+    )
 
     def __str__(self):
         return str(self.pk)
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        cache.delete('portal_default_ui_style')
 
     def get_data(self):
         return {
@@ -34,6 +52,7 @@ class PortalProperty(models.Model):
             'portal_paginator': self.portal_paginator,
             'portal_session': self.portal_session,
             'mobile_app_version': self.mobile_app_version,
+            'ui_style': self.ui_style,
         }
 
 

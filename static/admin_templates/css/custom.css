@@ -65,6 +65,34 @@
     --touch-target-size: 44px;
 }
 
+[data-bs-theme="dark"] {
+    --barkol-bg-page: #0b1220;
+    --barkol-bg-card: #111b2e;
+    --barkol-bg-muted: #17233a;
+    --barkol-bg-hover: #1b2a44;
+
+    --barkol-border: #24334d;
+    --barkol-border-subtle: #1e2d47;
+    --barkol-border-strong: #334766;
+
+    --barkol-accent: #38bdf8;
+    --barkol-accent-hover: #7dd3fc;
+    --barkol-accent-light: rgba(56, 189, 248, 0.14);
+    --barkol-accent-glow: rgba(56, 189, 248, 0.22);
+
+    --barkol-text-primary: #e2e8f0;
+    --barkol-text-secondary: #94a3b8;
+    --barkol-text-muted: #64748b;
+
+    --barkol-success-bg: rgba(16, 185, 129, 0.15);
+    --barkol-danger-bg: rgba(239, 68, 68, 0.16);
+    --barkol-warning-bg: rgba(245, 158, 11, 0.16);
+
+    --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.25);
+    --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.30);
+    --shadow-dropdown: 0 14px 36px rgba(0, 0, 0, 0.50);
+}
+
 /* ==========================================================================
    1. Глобальная типографика и фон
    ========================================================================== */
@@ -1279,4 +1307,220 @@ body.auth-page {
     .btn.py-0 {
         min-height: auto;
     }
+}
+
+/* ==========================================================================
+   12. Единая адаптация custom.css под Dark Mode ([data-bs-theme="dark"])
+   ========================================================================== */
+[data-bs-theme="dark"] h1,
+[data-bs-theme="dark"] h2,
+[data-bs-theme="dark"] h3,
+[data-bs-theme="dark"] h4,
+[data-bs-theme="dark"] h5,
+[data-bs-theme="dark"] h6,
+[data-bs-theme="dark"] .h1,
+[data-bs-theme="dark"] .h2,
+[data-bs-theme="dark"] .h3,
+[data-bs-theme="dark"] .h4,
+[data-bs-theme="dark"] .h5,
+[data-bs-theme="dark"] .h6,
+[data-bs-theme="dark"] .card-title,
+[data-bs-theme="dark"] .modal-title,
+[data-bs-theme="dark"] .form-label {
+    color: var(--portal-text, #e2e8f0) !important;
+}
+
+[data-bs-theme="dark"] .header,
+[data-bs-theme="dark"] .header .logo-container {
+    background-color: var(--portal-header-bg, rgba(17, 27, 46, 0.88)) !important;
+}
+
+[data-bs-theme="dark"] .page-header,
+[data-bs-theme="dark"] .card,
+[data-bs-theme="dark"] .auth-card,
+[data-bs-theme="dark"] .toast-soft,
+[data-bs-theme="dark"] .breadcrumbs-content {
+    background-color: var(--portal-surface, #111b2e) !important;
+    border-color: var(--portal-border, #24334d) !important;
+    color: var(--portal-text, #e2e8f0) !important;
+}
+
+[data-bs-theme="dark"] .card-header,
+[data-bs-theme="dark"] .toast-soft .toast-header {
+    background-color: var(--portal-surface-subtle, #17233a) !important;
+    border-color: var(--portal-border, #24334d) !important;
+    color: var(--portal-text, #e2e8f0) !important;
+}
+
+[data-bs-theme="dark"] .breadcrumbs-title,
+[data-bs-theme="dark"] .page-header h2 {
+    color: var(--portal-text, #e2e8f0) !important;
+}
+
+/* Виджеты в сайдбаре (QR-код и онлайн-пользователи) */
+[data-bs-theme="dark"] .sidebar-stat-card {
+    background-color: var(--portal-surface, #111b2e) !important;
+    border-color: var(--portal-border, #24334d) !important;
+}
+
+[data-bs-theme="dark"] .sidebar-stat-card .stat-card-header {
+    background-color: var(--portal-surface-subtle, #17233a) !important;
+    border-bottom-color: var(--portal-border, #24334d) !important;
+}
+
+[data-bs-theme="dark"] .sidebar-stat-card .stat-card-title {
+    color: var(--portal-text, #e2e8f0) !important;
+}
+
+[data-bs-theme="dark"] .sidebar-stat-card .stat-card-body {
+    background-color: var(--portal-surface, #111b2e) !important;
+    color: var(--portal-text, #e2e8f0) !important;
+}
+
+[data-bs-theme="dark"] .sidebar-stat-card #qr-code-image {
+    background: #ffffff !important;
+    padding: 4px !important;
+}
+
+/* Кнопки */
+[data-bs-theme="dark"] .btn-secondary,
+[data-bs-theme="dark"] .btn-default {
+    background-color: var(--portal-control-bg, #17233a) !important;
+    border-color: var(--portal-input-border, #334766) !important;
+    color: var(--portal-text, #e2e8f0) !important;
+}
+
+[data-bs-theme="dark"] .btn-secondary:hover,
+[data-bs-theme="dark"] .btn-default:hover {
+    background-color: var(--portal-control-hover, #223352) !important;
+    color: #ffffff !important;
+}
+
+[data-bs-theme="dark"] .btn-outline-primary {
+    color: var(--barkol-accent, #38bdf8) !important;
+    border-color: var(--barkol-accent, #38bdf8) !important;
+    background-color: transparent !important;
+}
+
+[data-bs-theme="dark"] .btn-outline-primary:hover {
+    background-color: var(--barkol-sky, #0d5c91) !important;
+    border-color: var(--barkol-sky, #0d5c91) !important;
+    color: #ffffff !important;
+}
+
+/* Поля ввода */
+[data-bs-theme="dark"] .form-control,
+[data-bs-theme="dark"] .form-select,
+[data-bs-theme="dark"] .dataTables_wrapper .dataTables_length select,
+[data-bs-theme="dark"] .dataTables_wrapper .dataTables_filter input {
+    background-color: var(--portal-surface-subtle, #17233a) !important;
+    border-color: var(--portal-input-border, #334766) !important;
+    color: var(--portal-text, #e2e8f0) !important;
+}
+
+/* Фильтры колонок в шапках DataTables (включая #datatable-ecommerce-list) */
+[data-bs-theme="dark"] #datatable-ecommerce-list thead input:not([type="checkbox"]):not([type="radio"]),
+[data-bs-theme="dark"] .dataTables_wrapper thead input:not([type="checkbox"]):not([type="radio"]),
+[data-bs-theme="dark"] .dataTables_wrapper thead th input:not([type="checkbox"]):not([type="radio"]),
+[data-bs-theme="dark"] table.dataTable thead input:not([type="checkbox"]):not([type="radio"]),
+[data-bs-theme="dark"] table.dataTable thead th input:not([type="checkbox"]):not([type="radio"]),
+[data-bs-theme="dark"] .table thead input:not([type="checkbox"]):not([type="radio"]),
+[data-bs-theme="dark"] thead input:not([type="checkbox"]):not([type="radio"]) {
+    background-color: var(--portal-surface-subtle, #17233a) !important;
+    border-color: var(--portal-input-border, #334766) !important;
+    color: var(--portal-text, #e2e8f0) !important;
+    box-shadow: none !important;
+}
+
+[data-bs-theme="dark"] #datatable-ecommerce-list thead input:not([type="checkbox"]):not([type="radio"]):focus,
+[data-bs-theme="dark"] .dataTables_wrapper thead input:not([type="checkbox"]):not([type="radio"]):focus,
+[data-bs-theme="dark"] .dataTables_wrapper thead th input:not([type="checkbox"]):not([type="radio"]):focus,
+[data-bs-theme="dark"] table.dataTable thead input:not([type="checkbox"]):not([type="radio"]):focus,
+[data-bs-theme="dark"] table.dataTable thead th input:not([type="checkbox"]):not([type="radio"]):focus,
+[data-bs-theme="dark"] .table thead input:not([type="checkbox"]):not([type="radio"]):focus,
+[data-bs-theme="dark"] thead input:not([type="checkbox"]):not([type="radio"]):focus {
+    background-color: var(--portal-surface, #111b2e) !important;
+    border-color: var(--barkol-accent, #38bdf8) !important;
+}
+
+/* Экспортные кнопки DataTables */
+[data-bs-theme="dark"] .dataTables_wrapper .dt-buttons .dt-button,
+[data-bs-theme="dark"] .dataTables_wrapper .dt-buttons .btn,
+[data-bs-theme="dark"] .dataTables_wrapper .DTTT_container .btn,
+[data-bs-theme="dark"] .dt-buttons .dt-button,
+[data-bs-theme="dark"] .dt-button {
+    background-color: var(--portal-control-bg, #17233a) !important;
+    border-color: var(--portal-input-border, #334766) !important;
+    color: var(--portal-text, #e2e8f0) !important;
+}
+
+[data-bs-theme="dark"] .dataTables_wrapper .dt-buttons .dt-button:hover,
+[data-bs-theme="dark"] .dataTables_wrapper .dt-buttons .btn:hover,
+[data-bs-theme="dark"] .dataTables_wrapper .DTTT_container .btn:hover,
+[data-bs-theme="dark"] .dt-buttons .dt-button:hover,
+[data-bs-theme="dark"] .dt-button:hover {
+    background-color: var(--portal-control-hover, #223352) !important;
+    border-color: var(--barkol-accent, #38bdf8) !important;
+    color: #ffffff !important;
+}
+
+/* Таблицы и строки DataTables (устранение белой зебры и тёмного текста) */
+[data-bs-theme="dark"] .table thead th,
+[data-bs-theme="dark"] table.dataTable thead th,
+[data-bs-theme="dark"] table.table-ecommerce-simple thead th {
+    background-color: var(--portal-surface-subtle, #17233a) !important;
+    color: var(--portal-text, #e2e8f0) !important;
+    border-bottom-color: var(--portal-border, #24334d) !important;
+}
+
+[data-bs-theme="dark"] .table tbody td,
+[data-bs-theme="dark"] table.dataTable tbody td,
+[data-bs-theme="dark"] table.table-ecommerce-simple tbody td {
+    background-color: transparent !important;
+    color: var(--portal-text, #e2e8f0) !important;
+    border-bottom-color: var(--portal-border, #24334d) !important;
+}
+
+[data-bs-theme="dark"] .table-striped > tbody > tr:nth-of-type(odd) > *,
+[data-bs-theme="dark"] .table.table-ecommerce-simple.table-striped > tbody > tr:nth-child(2n+1) > td,
+[data-bs-theme="dark"] .table.table-ecommerce-simple.table-striped > tbody > tr:nth-child(2n+1) > th {
+    background-color: rgba(255, 255, 255, 0.025) !important;
+    color: var(--portal-text, #e2e8f0) !important;
+    box-shadow: none !important;
+}
+
+[data-bs-theme="dark"] .table tbody tr:hover td,
+[data-bs-theme="dark"] table.dataTable tbody tr:hover td,
+[data-bs-theme="dark"] table.table-ecommerce-simple tbody tr:hover td {
+    background-color: var(--portal-row-hover, #1b2a44) !important;
+    color: #ffffff !important;
+}
+
+/* Пагинация DataTables и Bootstrap */
+[data-bs-theme="dark"] .dataTables_wrapper .dataTables_paginate .page-link,
+[data-bs-theme="dark"] .datatable-footer .pagination-wrapper .page-link,
+[data-bs-theme="dark"] .dataTables_wrapper .dataTables_paginate a.paginate_button,
+[data-bs-theme="dark"] .pagination .page-link {
+    background-color: var(--portal-control-bg, #17233a) !important;
+    border-color: var(--portal-border, #24334d) !important;
+    color: var(--portal-text, #e2e8f0) !important;
+}
+
+[data-bs-theme="dark"] .dataTables_wrapper .dataTables_paginate .page-item.active .page-link,
+[data-bs-theme="dark"] .dataTables_wrapper .dataTables_paginate li.active > a,
+[data-bs-theme="dark"] .datatable-footer .pagination-wrapper .page-item.active .page-link,
+[data-bs-theme="dark"] .dataTables_wrapper .dataTables_paginate a.paginate_button.current,
+[data-bs-theme="dark"] .pagination .page-item.active .page-link {
+    background-color: var(--barkol-sky, #0d5c91) !important;
+    border-color: var(--barkol-sky, #0d5c91) !important;
+    color: #ffffff !important;
+}
+
+[data-bs-theme="dark"] .dataTables_wrapper .dataTables_paginate .page-item:not(.active):not(.disabled) .page-link:hover,
+[data-bs-theme="dark"] .datatable-footer .pagination-wrapper .page-item:not(.active):not(.disabled) .page-link:hover,
+[data-bs-theme="dark"] .dataTables_wrapper .dataTables_paginate a.paginate_button:not(.current):not(.disabled):hover,
+[data-bs-theme="dark"] .pagination .page-item:not(.active):not(.disabled) .page-link:hover {
+    background-color: var(--portal-control-hover, #223352) !important;
+    border-color: var(--barkol-accent, #38bdf8) !important;
+    color: #ffffff !important;
 }

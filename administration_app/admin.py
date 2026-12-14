@@ -10,7 +10,7 @@ from unfold.decorators import display
 
 @admin.register(PortalProperty)
 class PortalPropertyAdmin(ModelAdmin):
-    pass
+    list_display = ['portal_name', 'ui_style', 'portal_paginator', 'mobile_app_version']
 
 
 @admin.register(MainMenu)

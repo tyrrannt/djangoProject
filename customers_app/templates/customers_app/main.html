@@ -4,7 +4,7 @@
 {% load static_version %}
 {% load custom %}
 
-<html class="fixed" lang="ru">
+<html class="fixed" lang="ru" data-portal-default-style="{{ portal_default_ui_style|default:'standard' }}">
 <head>
     <!-- Basic -->
     <meta charset="UTF-8">
@@ -83,6 +83,10 @@
     {% block custom_css %}
     {% endblock %}
 
+    <!-- Единая нормализация тёмной темы и Enterprise Glass (после custom_css шаблонов) -->
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/portal_dark.css' %}"/>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/portal_glass.css' %}"/>
+
     {% block custom_top_script %}
     {% endblock %}
 </head>
@@ -101,6 +105,12 @@
                     <button type="button" class="mobile-header-icon-btn"
                             data-portal-cmd-trigger aria-label="Быстрый поиск">
                         <i class="bx bx-search" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="mobile-header-icon-btn"
+                            data-portal-style-quick-toggle
+                            title="Переключить стиль интерфейса (Стандарт / Enterprise Glass)"
+                            aria-label="Переключить стиль интерфейса">
+                        <i class="bx bx-layer" aria-hidden="true"></i>
                     </button>
                     <button type="button" class="mobile-header-icon-btn"
                             data-portal-theme-toggle aria-label="Переключить тему оформления">
@@ -137,6 +147,50 @@
                                 title="Переключить тему оформления" aria-label="Переключить тему оформления">
                             <i class="bx bx-sun" aria-hidden="true"></i>
                         </button>
+                        <div class="dropdown portal-style-dropdown" id="portal-style-dropdown">
+                            <button type="button" id="btn-style-toggle" class="portal-theme-btn portal-style-btn"
+                                    data-bs-toggle="dropdown" data-bs-auto-close="true" aria-expanded="false"
+                                    title="Стиль интерфейса (Стандарт 2026 / Enterprise Glass)"
+                                    aria-label="Выбрать стиль интерфейса">
+                                <i class="bx bx-layer" aria-hidden="true"></i>
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-end portal-style-menu" id="portal-style-menu" aria-labelledby="btn-style-toggle">
+                                <div class="portal-style-menu-header">Стиль интерфейса</div>
+                                <button type="button" class="portal-style-option" data-portal-style-set="standard">
+                                    <span class="portal-style-option-main">
+                                        <span class="portal-style-option-icon"><i class="bx bx-layer" aria-hidden="true"></i></span>
+                                        <span class="portal-style-option-text">
+                                            <span class="portal-style-option-title">Стандарт 2026</span>
+                                            <span class="portal-style-option-desc">Чистый корпоративный стиль</span>
+                                        </span>
+                                    </span>
+                                    <i class="bx bx-check portal-style-check" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="portal-style-option" data-portal-style-set="glass">
+                                    <span class="portal-style-option-main">
+                                        <span class="portal-style-option-icon"><i class="bx bx-diamond" aria-hidden="true"></i></span>
+                                        <span class="portal-style-option-text">
+                                            <span class="portal-style-option-title">Стекло 2026</span>
+                                            <span class="portal-style-option-desc">Enterprise Glass (матовое стекло)</span>
+                                        </span>
+                                    </span>
+                                    <i class="bx bx-check portal-style-check" aria-hidden="true"></i>
+                                </button>
+                                <hr class="dropdown-divider my-2">
+                                <button type="button" class="portal-style-action-btn" data-portal-style-reset>
+                                    <i class="bx bx-reset" aria-hidden="true"></i>
+                                    <span>По умолчанию портала (<span data-portal-default-label>{% if portal_default_ui_style == 'glass' %}Стекло{% else %}Стандарт{% endif %}</span>)</span>
+                                </button>
+                                {% if user.is_superuser %}
+                                <button type="button" class="portal-style-action-btn is-primary-action"
+                                        data-portal-style-save-default
+                                        data-api-url="{% url 'administration_app:ui_style_default_api' %}">
+                                    <i class="bx bx-bookmark-heart" aria-hidden="true"></i>
+                                    <span>Сделать по умолчанию для всех</span>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </div>
                     </div>
                     <span class="separator"></span>
                     <div id="header-notifications-box" class="d-inline-flex align-items-center">

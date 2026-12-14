@@ -460,6 +460,26 @@ def device_context(request) -> dict:
         }
 
 
+PORTAL_UI_STYLE_CACHE_KEY = "portal_default_ui_style"
+_VALID_PORTAL_UI_STYLES = ("standard", "glass")
+
+
+def portal_ui_context(request) -> dict:
+    """Возвращает глобальный стиль интерфейса портала по умолчанию ('standard' | 'glass')."""
+    style = cache.get(PORTAL_UI_STYLE_CACHE_KEY)
+    if style not in _VALID_PORTAL_UI_STYLES:
+        try:
+            from administration_app.models import PortalProperty
+
+            db_style = PortalProperty.objects.values_list("ui_style", flat=True).first()
+            style = db_style if db_style in _VALID_PORTAL_UI_STYLES else "standard"
+        except Exception as ex:
+            logger.error(f"portal_ui_context error: {ex}")
+            style = "standard"
+        cache.set(PORTAL_UI_STYLE_CACHE_KEY, style, 300)
+    return {"portal_default_ui_style": style}
+
+
 # скрипт до изменения
 # def get_approval_oficial_memo_process(request):
 #     notifications = []

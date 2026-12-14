@@ -169,8 +169,9 @@
         box-sizing: border-box !important;
         border-radius: 12px !important;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15) !important;
-        border: 1px solid #e2e8f0 !important;
-        background-color: #ffffff !important;
+        border: 1px solid var(--portal-border, #e2e8f0) !important;
+        background-color: var(--portal-surface, #ffffff) !important;
+        color: var(--portal-text, #1e293b) !important;
         z-index: 1050 !important;
         animation: fadeInDown 0.2s ease-out;
     }
@@ -191,26 +192,26 @@
         display: flex;
         align-items: center;
         transition: all 0.2s ease;
-        color: #1e293b;
+        color: var(--portal-text, #1e293b);
         font-size: 0.9rem;
         text-decoration: none;
     }
 
     .userbox .dropdown-menu li a:hover {
-        background-color: #f1f5f9;
+        background-color: var(--portal-row-hover, #f1f5f9);
         padding-left: 1.4rem;
-        color: #0088cc;
+        color: var(--barkol-accent, #0088cc);
     }
 
     .userbox .dropdown-menu li a i {
         font-size: 1.2rem;
         width: 1.5rem;
-        color: #64748b;
+        color: var(--portal-text-muted, #64748b);
         transition: all 0.2s ease;
     }
 
     .userbox .dropdown-menu li a:hover i {
-        color: #0088cc;
+        color: var(--barkol-accent, #0088cc);
         transform: scale(1.08);
     }
 
@@ -219,23 +220,23 @@
     }
 
     .userbox .dropdown-menu li a.text-danger:hover {
-        background-color: #fef2f2;
-        color: #b91c1c !important;
+        background-color: var(--barkol-danger-bg, #fef2f2);
+        color: #ef4444 !important;
     }
 
     .userbox .dropdown-menu li a.text-danger:hover i {
-        color: #b91c1c !important;
+        color: #ef4444 !important;
     }
 
     .userbox .dropdown-menu .divider {
         height: 1px;
         margin: 0.4rem 0;
-        background: #e2e8f0;
+        background: var(--portal-border, #e2e8f0);
     }
 
     .dropdown-header {
         padding: 0.75rem 1rem;
-        background-color: #f8fafc;
+        background-color: var(--portal-surface-subtle, #f8fafc);
     }
 
     .userbox .dropdown-menu .badge {
@@ -244,11 +245,12 @@
     }
 
     .dropdown-footer {
-        border-top: 1px solid #e2e8f0;
+        border-top: 1px solid var(--portal-border, #e2e8f0);
         border-bottom-left-radius: 12px;
         border-bottom-right-radius: 12px;
         font-size: 0.75rem;
-        background-color: #f8fafc !important;
+        background-color: var(--portal-surface-subtle, #f8fafc) !important;
+        color: var(--portal-text-muted, #64748b) !important;
     }
 
     .custom-caret {
