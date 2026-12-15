@@ -101,6 +101,54 @@
         border-width: 0 7px 7px 0;
         border-color: transparent #dc2626 transparent transparent;
     }
+    .cell-expire-icon {
+        position: absolute;
+        top: 1px;
+        left: 2px;
+        font-size: 0.68rem;
+        line-height: 1;
+        pointer-events: none;
+    }
+    .cell-expire-icon.expire-expired {
+        color: #dc2626;
+    }
+    .cell-expire-icon.expire-warning {
+        color: #d97706;
+    }
+    .cell-expire-icon.expire-ok {
+        color: #ea580c;
+    }
+    .checks-indicator {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        font-size: 0.72rem;
+        padding: 1px 5px;
+        border-radius: 999px;
+        cursor: pointer;
+        line-height: 1.1;
+    }
+    .checks-indicator.checks-expired {
+        background: rgba(220, 38, 38, 0.14);
+        color: #dc2626;
+        border: 1px solid rgba(220, 38, 38, 0.35);
+    }
+    .checks-indicator.checks-warning {
+        background: rgba(217, 119, 6, 0.14);
+        color: #b45309;
+        border: 1px solid rgba(217, 119, 6, 0.35);
+    }
+    .checks-indicator.checks-ok {
+        background: rgba(22, 163, 74, 0.12);
+        color: #15803d;
+        border: 1px solid rgba(22, 163, 74, 0.3);
+    }
+    [data-bs-theme="dark"] .checks-indicator.checks-warning {
+        color: #fbbf24;
+    }
+    [data-bs-theme="dark"] .checks-indicator.checks-ok {
+        color: #4ade80;
+    }
 </style>
 {% endblock %}
 
@@ -186,6 +234,7 @@
                 <span><code>Пр.</code> — проверяющий</span>
                 <span><code>ТРН</code> — тренажёр</span>
                 <span><code>НАС</code> — 1 модуль КПК 2 часа</span>
+                <span class="text-warning-emphasis"><i class="bx bxs-alarm-exclamation"></i> — день окончания срока действия проверки («Действует до»)</span>
             </div>
         </div>
     </div>
@@ -226,7 +275,21 @@
                             <td class="sticky-col sc-4">
                                 <div class="d-flex justify-content-between align-items-center gap-1">
                                     <span>{{ item.fio_full }}</span>
-                                    <span class="d-inline-flex gap-1">
+                                    <span class="d-inline-flex align-items-center gap-1">
+                                        {% if item.checks_summary %}
+                                            <span class="checks-indicator checks-{{ item.checks_badge_status }}"
+                                                  tabindex="0"
+                                                  data-bs-toggle="popover"
+                                                  data-bs-trigger="hover focus"
+                                                  data-bs-placement="right"
+                                                  data-bs-html="true"
+                                                  data-bs-title="Сроки периодических мероприятий"
+                                                  data-bs-content="{{ item.checks_popover_html }}"
+                                                  title="{{ item.checks_tooltip }}">
+                                                <i class="bx {% if item.checks_badge_status == 'expired' %}bxs-shield-x{% elif item.checks_badge_status == 'warning' %}bxs-time-five{% else %}bx-shield-check{% endif %}"></i>
+                                                {% if item.checks_badge_status != 'ok' %}<span>{{ item.checks_badge_count }}</span>{% endif %}
+                                            </span>
+                                        {% endif %}
                                         <button type="button" class="btn btn-link btn-sm p-0 text-primary btn-edit-row"
                                                 data-pilot-id="{{ item.pilot.pk }}"
                                                 data-mpd-id="{{ item.row.mpd_id|default:'' }}"
@@ -258,7 +321,8 @@
                                     data-comment="{{ d.comment }}"
                                     data-flight-hhmm="{{ d.flight_hhmm }}"
                                     {% if d.color %}data-colored="1" style="background-color: {{ d.color }};{% if d.code == 'ОТ' %} color: #dc2626;{% endif %}"{% elif d.code == 'ОТ' %}style="color: #dc2626;"{% endif %}
-                                    {% if d.comment or d.flight_hhmm %}title="{% if d.flight_hhmm %}Налёт: {{ d.flight_hhmm }}{% endif %}{% if d.flight_hhmm and d.comment %} | {% endif %}{{ d.comment }}"{% endif %}>
+                                    {% if d.comment or d.flight_hhmm or d.expiring_title %}title="{% if d.expiring_title %}{{ d.expiring_title }}{% endif %}{% if d.expiring_title and d.flight_hhmm %} | {% endif %}{% if d.flight_hhmm %}Налёт: {{ d.flight_hhmm }}{% endif %}{% if d.comment %}{% if d.expiring_title or d.flight_hhmm %} | {% endif %}{{ d.comment }}{% endif %}"{% endif %}>
+                                    {% if d.expiring_status %}<span class="cell-expire-icon expire-{{ d.expiring_status }}"><i class="bx bxs-alarm-exclamation"></i></span>{% endif %}
                                     {{ d.code }}
                                     {% if d.flight_hhmm %}<div style="font-size:0.62rem; line-height:1; opacity:0.8;">{{ d.flight_hhmm }}</div>{% endif %}
                                     {% if d.comment %}<span class="cell-comment-dot"></span>{% endif %}
@@ -917,6 +981,12 @@
             btn.disabled = false;
         }
     });
+
+    if (window.bootstrap && bootstrap.Popover) {
+        document.querySelectorAll('.checks-indicator[data-bs-toggle="popover"]').forEach((el) => {
+            new bootstrap.Popover(el, { container: 'body', sanitize: false });
+        });
+    }
 })();
 </script>
 {% endblock %}

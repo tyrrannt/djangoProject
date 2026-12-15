@@ -11,6 +11,7 @@ from django.db.models import Q, Sum
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
+from django.utils.html import escape
 from django.views.decorators.http import require_POST
 
 from customers_app.models import DataBaseUser
@@ -256,6 +257,47 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
             "source": "check",
         }
 
+    # 2.1. Актуальные сроки действия («Действует до») периодических мероприятий
+    latest_checks_by_key: Dict[Tuple[int, int, int], PeriodicCheckRecord] = {}
+    all_checks = (
+        PeriodicCheckRecord.objects.select_related("check_type", "aircraft_type")
+        .filter(employee_id__in=pilot_ids)
+        .order_by("employee_id", "check_type_id", "aircraft_type_id", "-end_date", "-start_date")
+    )
+    for rec in all_checks:
+        key = (rec.employee_id, rec.check_type_id, rec.aircraft_type_id or 0)
+        if key not in latest_checks_by_key:
+            latest_checks_by_key[key] = rec
+
+    checks_summary_by_pilot: Dict[int, List[Dict[str, Any]]] = {}
+    expiring_map: Dict[int, Dict[datetime.date, List[Dict[str, Any]]]] = {}
+    for rec in latest_checks_by_key.values():
+        ct_code = (getattr(rec.check_type, "code", "") or rec.check_type.name[:6]).strip()
+        ct_name = rec.check_type.name
+        ac_suffix = f" ({rec.aircraft_type.name})" if rec.aircraft_type else ""
+        days_left = (rec.end_date - today).days
+        if days_left < 0:
+            st = "expired"
+            left_text = f"просрочено {abs(days_left)} дн."
+        elif days_left <= 30:
+            st = "warning"
+            left_text = f"ост. {days_left} дн."
+        else:
+            st = "ok"
+            left_text = f"ост. {days_left} дн."
+        item_info = {
+            "code": ct_code,
+            "name": f"{ct_name}{ac_suffix}",
+            "end_date": rec.end_date,
+            "end_date_str": rec.end_date.strftime("%d.%m.%Y"),
+            "days_left": days_left,
+            "status": st,
+            "left_text": left_text,
+        }
+        checks_summary_by_pilot.setdefault(rec.employee_id, []).append(item_info)
+        if start_date <= rec.end_date <= end_date:
+            expiring_map.setdefault(rec.employee_id, {}).setdefault(rec.end_date, []).append(item_info)
+
     # 2.5. Экипажи и назначения, созданные напрямую в /flight/
     pilot_id_set = set(pilot_ids)
     for cm in cm_in_range:
@@ -338,27 +380,78 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
         added_mins = flight_mins_by_pilot.get(p.pk, 0)
         total_hours_str = format_minutes_to_hhmm(start_mins + added_mins) if (start_mins or added_mins) else ""
         p_cells = cells_map.get(p.pk, {})
-        day_items = [
-            {
-                "date_iso": d.isoformat(),
-                "is_weekend": d.weekday() >= 5,
-                "is_today": d == today,
-                **(
-                    p_cells.get(d)
-                    or {
-                        "code": "",
-                        "color": "",
-                        "comment": "",
-                        "mpd_id": None,
-                        "psr_id": None,
-                        "flight_minutes": 0,
-                        "flight_hhmm": "",
-                        "source": "",
-                    }
-                ),
+        p_expiring = expiring_map.get(p.pk, {})
+        day_items = []
+        for d in dates_list:
+            base_cell = p_cells.get(d) or {
+                "code": "",
+                "color": "",
+                "comment": "",
+                "mpd_id": None,
+                "psr_id": None,
+                "flight_minutes": 0,
+                "flight_hhmm": "",
+                "source": "",
             }
-            for d in dates_list
-        ]
+            exp_list = p_expiring.get(d) or []
+            exp_status = ""
+            exp_title = ""
+            if exp_list:
+                if any(x["status"] == "expired" for x in exp_list):
+                    exp_status = "expired"
+                elif any(x["status"] == "warning" for x in exp_list):
+                    exp_status = "warning"
+                else:
+                    exp_status = "ok"
+                exp_title = "Истекает срок: " + ", ".join(
+                    f"{x['code']} ({x['name']}, до {x['end_date_str']})" for x in exp_list
+                )
+            day_items.append(
+                {
+                    "date_iso": d.isoformat(),
+                    "is_weekend": d.weekday() >= 5,
+                    "is_today": d == today,
+                    "expiring_status": exp_status,
+                    "expiring_title": exp_title,
+                    **base_cell,
+                }
+            )
+
+        p_checks = sorted(checks_summary_by_pilot.get(p.pk, []), key=lambda x: x["end_date"])
+        exp_cnt = sum(1 for x in p_checks if x["status"] == "expired")
+        warn_cnt = sum(1 for x in p_checks if x["status"] == "warning")
+        if exp_cnt:
+            checks_badge_status = "expired"
+            checks_badge_count = exp_cnt
+        elif warn_cnt:
+            checks_badge_status = "warning"
+            checks_badge_count = warn_cnt
+        elif p_checks:
+            checks_badge_status = "ok"
+            checks_badge_count = len(p_checks)
+        else:
+            checks_badge_status = ""
+            checks_badge_count = 0
+
+        checks_tooltip = "\n".join(
+            f"{c['code']} ({c['name']}): до {c['end_date_str']} ({c['left_text']})"
+            for c in p_checks
+        )
+        checks_popover_rows = []
+        for c in p_checks:
+            cls = (
+                "text-danger fw-semibold"
+                if c["status"] == "expired"
+                else ("text-warning fw-semibold" if c["status"] == "warning" else "text-success")
+            )
+            checks_popover_rows.append(
+                f"<div class='d-flex justify-content-between gap-2 small mb-1'>"
+                f"<span><b>{escape(c['code'])}</b> {escape(c['name'])}</span>"
+                f"<span class='{cls} text-nowrap'>до {escape(c['end_date_str'])} ({escape(c['left_text'])})</span>"
+                f"</div>"
+            )
+        checks_popover_html = "".join(checks_popover_rows)
+
         matrix_rows.append(
             {
                 "row": row,
@@ -372,6 +465,11 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
                 "total_hours_str": total_hours_str,
                 "start_hours_str": row.flight_hours or "0:00",
                 "added_hours_str": format_minutes_to_hhmm(added_mins),
+                "checks_summary": p_checks,
+                "checks_badge_status": checks_badge_status,
+                "checks_badge_count": checks_badge_count,
+                "checks_tooltip": checks_tooltip,
+                "checks_popover_html": checks_popover_html,
                 "days": day_items,
             }
         )
