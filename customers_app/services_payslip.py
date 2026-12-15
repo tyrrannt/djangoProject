@@ -255,7 +255,7 @@ def _fetch_ytd_taxable_and_debt(
 
     # Общий облагаемый доход с начала налогового года (из регистра СведенияОДоходахНДФЛ, с фоллбэком на НачисленияУдержания)
     ndfl_res = _safe_odata_get(
-        f"AccumulationRegister_СведенияОДоходахНДФЛ_RecordType?$filter=ФизическоеЛицо_Key eq guid'{person_uuid}' and ДатаПолученияДохода ge datetime'{start_ytd}' and Period le datetime'{end_cur_full}'&$select=Active,СуммаДохода&$format=json"
+        f"AccumulationRegister_СведенияОДоходахНДФЛ_RecordType?$filter=ФизическоеЛицо_Key eq guid'{person_uuid}' and ДатаПолученияДохода ge datetime'{start_ytd}' and ДатаПолученияДохода le datetime'{end_cur_full}'&$select=Active,СуммаДохода&$format=json"
     )
     taxable_ytd = Decimal("0.00")
     ndfl_rows = [it for it in (ndfl_res.get("value") or []) if it.get("Active")]
