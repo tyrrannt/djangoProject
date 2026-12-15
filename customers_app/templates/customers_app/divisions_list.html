@@ -45,12 +45,20 @@
                         Иерархическая структура отделов и филиалов компании
                     </div>
                 </div>
-                {% if user.is_staff %}
+                {% if user.is_staff or perms.customers_app.change_division %}
                     <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
-                        <a href="{% url 'customers_app:divisions_list' %}?update=0"
-                           class="btn btn-light btn-sm fw-semibold px-3 py-2">
-                            <i class='bx bx-sync me-1'></i> Синхронизация с 1С
-                        </a>
+                        {% if perms.customers_app.change_division %}
+                            <a href="{% url 'customers_app:division_structure_editor' %}"
+                               class="btn btn-outline-light btn-sm fw-semibold px-3 py-2">
+                                <i class='bx bx-git-branch me-1'></i> Структура подразделений
+                            </a>
+                        {% endif %}
+                        {% if user.is_staff %}
+                            <a href="{% url 'customers_app:divisions_list' %}?update=0"
+                               class="btn btn-light btn-sm fw-semibold px-3 py-2">
+                                <i class='bx bx-sync me-1'></i> Синхронизация с 1С
+                            </a>
+                        {% endif %}
                     </div>
                 {% endif %}
             </div>

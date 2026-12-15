@@ -1,0 +1,590 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+
+{% block title %}{{ title|default:"Структура подразделений" }}{% endblock %}
+
+{% block custom_css %}
+<style>
+    .struct-tree-node {
+        border: 1px solid var(--bs-border-color, rgba(148, 163, 184, 0.25));
+        border-radius: 10px;
+        padding: 8px 12px;
+        margin-bottom: 6px;
+        background: var(--bs-tertiary-bg, rgba(148, 163, 184, 0.06));
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: grab;
+        transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+        user-select: none;
+        position: relative;
+    }
+    .struct-tree-node:active {
+        cursor: grabbing;
+    }
+    .struct-tree-node.dragging {
+        opacity: 0.45;
+    }
+    .struct-tree-node.drop-before {
+        border-top: 3px solid #0d6efd;
+    }
+    .struct-tree-node.drop-after {
+        border-bottom: 3px solid #0d6efd;
+    }
+    .struct-tree-node.drop-inside {
+        border: 2px dashed #0d6efd;
+        background: rgba(13, 110, 253, 0.12);
+    }
+    .struct-children {
+        margin-left: 26px;
+        padding-left: 12px;
+        border-left: 2px dashed rgba(148, 163, 184, 0.35);
+    }
+    .struct-gcode {
+        font-family: var(--bs-font-monospace, monospace);
+        font-size: 0.82rem;
+        font-weight: 700;
+        min-width: 92px;
+        text-align: center;
+    }
+    .struct-1c-code {
+        font-family: var(--bs-font-monospace, monospace);
+        font-size: 0.78rem;
+        opacity: 0.75;
+    }
+    .struct-actions {
+        margin-left: auto;
+        display: flex;
+        gap: 4px;
+        flex-wrap: nowrap;
+    }
+    .struct-actions .btn {
+        padding: 2px 7px;
+        font-size: 0.78rem;
+        line-height: 1.3;
+    }
+    .unassigned-dropzone {
+        min-height: 240px;
+        border: 2px dashed rgba(148, 163, 184, 0.35);
+        border-radius: 12px;
+        padding: 10px;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .unassigned-dropzone.drop-over {
+        border-color: #f59e0b;
+        background: rgba(245, 158, 11, 0.08);
+    }
+    .struct-drag-handle {
+        opacity: 0.55;
+        font-size: 1.1rem;
+        flex-shrink: 0;
+    }
+    @media (max-width: 768px) {
+        .struct-tree-node {
+            flex-wrap: wrap;
+        }
+        .struct-actions {
+            width: 100%;
+            justify-content: flex-end;
+            margin-top: 4px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-git-branch me-2"></i>{{ title }}
+                    </h3>
+                    <div class="text-white-50">
+                        Перетаскивайте подразделения мышкой или используйте стрелки для настройки 4-уровневой группировки (<code>X.XX.XX.XX</code>). В отчётах и Excel при этом всегда отображается код 1С.
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'customers_app:divisions_list' %}" class="btn btn-outline-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i> К списку подразделений
+                    </a>
+                    <a href="{% url 'customers_app:tariff_dashboard' %}" class="btn btn-outline-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-spreadsheet me-1"></i> К тарификации
+                    </a>
+                    <button type="button" id="btnReset1c" class="btn btn-outline-warning btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-reset me-1"></i> Сбросить по иерархии 1С
+                    </button>
+                    <button type="button" id="btnSaveStructure" class="btn btn-light btn-sm fw-bold px-3 py-2 text-primary">
+                        <i class="bx bx-save me-1"></i> Сохранить структуру
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="structAlertBox" class="d-none mb-3"></div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="portal-panel p-4 h-100">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-0">Иерархия группировки (до 4 уровней)</h5>
+                        <small class="text-muted">Перетащите строку на верхнюю/нижнюю часть другой строки для изменения порядка или в центр — для вложения внутрь.</small>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="search" id="treeSearchInput" class="form-control form-control-sm" placeholder="Поиск в дереве..." style="width: 210px;">
+                        <span class="badge bg-primary" id="placedCountBadge">0</span>
+                    </div>
+                </div>
+                <div id="treeContainer"></div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="portal-panel p-4 h-100">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div>
+                        <h5 class="fw-bold mb-0">Неразмещённые (в конце отчёта)</h5>
+                        <small class="text-muted">Новые из 1С или убранные из дерева</small>
+                    </div>
+                    <span class="badge bg-warning text-dark" id="unassignedCountBadge">0</span>
+                </div>
+                <div class="d-flex gap-2 mb-3">
+                    <input type="search" id="unassignedSearchInput" class="form-control form-control-sm" placeholder="Поиск...">
+                    <button type="button" id="btnAddAllUnassigned" class="btn btn-outline-primary btn-sm text-nowrap" title="Добавить все в корень дерева">
+                        <i class="bx bx-plus"></i> Все в дерево
+                    </button>
+                </div>
+                <div id="unassignedContainer" class="unassigned-dropzone"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block custom_script %}
+<script>
+(function () {
+    const MAX_DEPTH = 3; // 0..3 => 4 уровня (X.XX.XX.XX)
+    const saveUrl = "{% url 'customers_app:division_structure_save' %}";
+    const csrfToken = "{{ csrf_token }}";
+
+    let treeData = {{ initial_tree_json|safe }};
+    let unassignedData = {{ unassigned_json|safe }};
+    const onecTreeTemplate = {{ onec_tree_json|safe }};
+
+    let dragState = null; // { source: 'tree'|'unassigned', id: number }
+
+    function pad2(n) {
+        return String(n).padStart(2, "0");
+    }
+
+    function deepClone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+    }
+
+    function showNotice(type, text) {
+        if (window.showToast) {
+            window.showToast(text, type);
+            return;
+        }
+        const box = document.getElementById("structAlertBox");
+        const cls = type === "success" ? "alert-success" : (type === "warning" ? "alert-warning" : "alert-danger");
+        box.className = `alert ${cls} alert-dismissible fade show mb-3`;
+        box.innerHTML = `${escapeHtml(text)}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+    }
+
+    function escapeHtml(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function assignCodes(nodes, prefixParts, depth) {
+        nodes.forEach((node, idx) => {
+            const num = idx + 1;
+            const parts = [...prefixParts, num];
+            const segs = [
+                String(parts[0] || 0),
+                pad2(parts[1] || 0),
+                pad2(parts[2] || 0),
+                pad2(parts[3] || 0),
+            ];
+            node.group_code = segs.join(".");
+            node.depth = depth;
+            if (!Array.isArray(node.children)) {
+                node.children = [];
+            }
+            assignCodes(node.children, parts, depth + 1);
+        });
+    }
+
+    function getMaxSubtreeDepth(node) {
+        if (!node.children || node.children.length === 0) return 0;
+        let maxC = 0;
+        node.children.forEach((ch) => {
+            maxC = Math.max(maxC, 1 + getMaxSubtreeDepth(ch));
+        });
+        return maxC;
+    }
+
+    function findNodeContext(nodes, id, parentNode = null) {
+        for (let i = 0; i < nodes.length; i++) {
+            if (nodes[i].id === id) {
+                return { list: nodes, index: i, node: nodes[i], parent: parentNode };
+            }
+            if (nodes[i].children && nodes[i].children.length > 0) {
+                const res = findNodeContext(nodes[i].children, id, nodes[i]);
+                if (res) return res;
+            }
+        }
+        return null;
+    }
+
+    function containsId(node, targetId) {
+        if (node.id === targetId) return true;
+        return (node.children || []).some((ch) => containsId(ch, targetId));
+    }
+
+    function removeNodeById(id) {
+        const ctx = findNodeContext(treeData, id);
+        if (ctx) {
+            ctx.list.splice(ctx.index, 1);
+            return ctx.node;
+        }
+        const uIdx = unassignedData.findIndex((u) => u.id === id);
+        if (uIdx !== -1) {
+            const [item] = unassignedData.splice(uIdx, 1);
+            return { id: item.id, code: item.code, name: item.name, children: [] };
+        }
+        return null;
+    }
+
+    function countTreeNodes(nodes) {
+        return nodes.reduce((acc, n) => acc + 1 + countTreeNodes(n.children || []), 0);
+    }
+
+    function render() {
+        assignCodes(treeData, [], 0);
+        const treeFilter = (document.getElementById("treeSearchInput").value || "").trim().toLowerCase();
+        const unFilter = (document.getElementById("unassignedSearchInput").value || "").trim().toLowerCase();
+
+        document.getElementById("placedCountBadge").textContent = countTreeNodes(treeData);
+        document.getElementById("unassignedCountBadge").textContent = unassignedData.length;
+
+        const treeContainer = document.getElementById("treeContainer");
+        treeContainer.innerHTML = "";
+        if (treeData.length === 0) {
+            treeContainer.innerHTML = '<div class="text-muted text-center py-4">Дерево пусто. Перетащите подразделения из правой панели.</div>';
+        } else {
+            treeContainer.appendChild(buildTreeDom(treeData, treeFilter, 0));
+        }
+
+        const unContainer = document.getElementById("unassignedContainer");
+        unContainer.innerHTML = "";
+        const filteredUn = unassignedData.filter((u) => {
+            if (!unFilter) return true;
+            return `${u.code} ${u.name}`.toLowerCase().includes(unFilter);
+        });
+        if (filteredUn.length === 0) {
+            unContainer.innerHTML = '<div class="text-muted text-center py-4 small">Все активные подразделения размещены в структуре.</div>';
+        } else {
+            filteredUn.forEach((u) => {
+                const row = document.createElement("div");
+                row.className = "struct-tree-node";
+                row.draggable = true;
+                row.dataset.id = u.id;
+                row.dataset.source = "unassigned";
+                row.innerHTML = `
+                    <i class="bx bx-grid-vertical struct-drag-handle"></i>
+                    <span class="badge bg-secondary struct-1c-code">${escapeHtml(u.code || "—")}</span>
+                    <span class="fw-semibold flex-grow-1">${escapeHtml(u.name)}</span>
+                    <div class="struct-actions">
+                        <button type="button" class="btn btn-outline-primary btn-add-to-tree" title="Добавить в структуру">
+                            <i class="bx bx-plus"></i>
+                        </button>
+                    </div>
+                `;
+                row.querySelector(".btn-add-to-tree").addEventListener("click", () => {
+                    const node = removeNodeById(u.id);
+                    if (node) {
+                        treeData.push(node);
+                        render();
+                    }
+                });
+                attachDragSource(row, "unassigned", u.id);
+                unContainer.appendChild(row);
+            });
+        }
+    }
+
+    function nodeMatchesFilter(node, q) {
+        if (!q) return true;
+        if (`${node.code} ${node.name} ${node.group_code}`.toLowerCase().includes(q)) return true;
+        return (node.children || []).some((ch) => nodeMatchesFilter(ch, q));
+    }
+
+    function buildTreeDom(nodes, filterQ, depth) {
+        const wrapper = document.createElement("div");
+        if (depth > 0) wrapper.className = "struct-children";
+
+        nodes.forEach((node, idx) => {
+            if (!nodeMatchesFilter(node, filterQ)) return;
+
+            const itemEl = document.createElement("div");
+            const row = document.createElement("div");
+            row.className = "struct-tree-node";
+            row.draggable = true;
+            row.dataset.id = node.id;
+            row.dataset.source = "tree";
+
+            const badgeColor = depth === 0 ? "bg-primary" : (depth === 1 ? "bg-info text-dark" : (depth === 2 ? "bg-success" : "bg-dark"));
+            row.innerHTML = `
+                <i class="bx bx-grid-vertical struct-drag-handle"></i>
+                <span class="badge ${badgeColor} struct-gcode">${escapeHtml(node.group_code)}</span>
+                <span class="badge bg-secondary-subtle text-body struct-1c-code" title="Код 1С">${escapeHtml(node.code || "—")}</span>
+                <span class="fw-semibold flex-grow-1">${escapeHtml(node.name)}</span>
+                <div class="struct-actions">
+                    <button type="button" class="btn btn-outline-secondary btn-up" title="Выше" ${idx === 0 ? "disabled" : ""}><i class="bx bx-up-arrow-alt"></i></button>
+                    <button type="button" class="btn btn-outline-secondary btn-down" title="Ниже" ${idx === nodes.length - 1 ? "disabled" : ""}><i class="bx bx-down-arrow-alt"></i></button>
+                    <button type="button" class="btn btn-outline-secondary btn-outdent" title="На уровень выше" ${depth === 0 ? "disabled" : ""}><i class="bx bx-left-arrow-alt"></i></button>
+                    <button type="button" class="btn btn-outline-secondary btn-indent" title="Вложить в предыдущее" ${idx === 0 || depth >= MAX_DEPTH ? "disabled" : ""}><i class="bx bx-right-arrow-alt"></i></button>
+                    <button type="button" class="btn btn-outline-danger btn-remove" title="Убрать в неразмещённые"><i class="bx bx-x"></i></button>
+                </div>
+            `;
+
+            row.querySelector(".btn-up").addEventListener("click", () => {
+                const ctx = findNodeContext(treeData, node.id);
+                if (ctx && ctx.index > 0) {
+                    const [m] = ctx.list.splice(ctx.index, 1);
+                    ctx.list.splice(ctx.index - 1, 0, m);
+                    render();
+                }
+            });
+            row.querySelector(".btn-down").addEventListener("click", () => {
+                const ctx = findNodeContext(treeData, node.id);
+                if (ctx && ctx.index < ctx.list.length - 1) {
+                    const [m] = ctx.list.splice(ctx.index, 1);
+                    ctx.list.splice(ctx.index + 1, 0, m);
+                    render();
+                }
+            });
+            row.querySelector(".btn-outdent").addEventListener("click", () => {
+                const ctx = findNodeContext(treeData, node.id);
+                if (ctx && ctx.parent) {
+                    const parentCtx = findNodeContext(treeData, ctx.parent.id);
+                    if (parentCtx) {
+                        const [m] = ctx.list.splice(ctx.index, 1);
+                        parentCtx.list.splice(parentCtx.index + 1, 0, m);
+                        render();
+                    }
+                }
+            });
+            row.querySelector(".btn-indent").addEventListener("click", () => {
+                const ctx = findNodeContext(treeData, node.id);
+                if (ctx && ctx.index > 0) {
+                    const prevSibling = ctx.list[ctx.index - 1];
+                    if (depth + 1 + getMaxSubtreeDepth(ctx.node) > MAX_DEPTH) {
+                        showNotice("warning", "Максимальная глубина вложенности — 4 уровня (X.XX.XX.XX).");
+                        return;
+                    }
+                    const [m] = ctx.list.splice(ctx.index, 1);
+                    prevSibling.children = prevSibling.children || [];
+                    prevSibling.children.push(m);
+                    render();
+                }
+            });
+            row.querySelector(".btn-remove").addEventListener("click", () => {
+                const removed = removeNodeById(node.id);
+                if (removed) {
+                    const flatten = (n) => {
+                        unassignedData.push({ id: n.id, code: n.code, name: n.name });
+                        (n.children || []).forEach(flatten);
+                    };
+                    flatten(removed);
+                    render();
+                }
+            });
+
+            attachDragSource(row, "tree", node.id);
+            attachTreeDropTarget(row, node.id, depth);
+
+            itemEl.appendChild(row);
+            if (node.children && node.children.length > 0) {
+                itemEl.appendChild(buildTreeDom(node.children, filterQ, depth + 1));
+            }
+            wrapper.appendChild(itemEl);
+        });
+        return wrapper;
+    }
+
+    function attachDragSource(el, source, id) {
+        el.addEventListener("dragstart", (e) => {
+            dragState = { source, id };
+            el.classList.add("dragging");
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", String(id));
+        });
+        el.addEventListener("dragend", () => {
+            el.classList.remove("dragging");
+            clearDropHighlights();
+            dragState = null;
+        });
+    }
+
+    function clearDropHighlights() {
+        document.querySelectorAll(".drop-before, .drop-after, .drop-inside").forEach((el) => {
+            el.classList.remove("drop-before", "drop-after", "drop-inside");
+        });
+        document.getElementById("unassignedContainer").classList.remove("drop-over");
+    }
+
+    function getDropZone(e, el, targetDepth) {
+        const rect = el.getBoundingClientRect();
+        const relY = (e.clientY - rect.top) / rect.height;
+        if (relY < 0.25) return "before";
+        if (relY > 0.75) return "after";
+        return targetDepth < MAX_DEPTH ? "inside" : "after";
+    }
+
+    function attachTreeDropTarget(el, targetId, targetDepth) {
+        el.addEventListener("dragover", (e) => {
+            if (!dragState || dragState.id === targetId) return;
+            e.preventDefault();
+            clearDropHighlights();
+            const zone = getDropZone(e, el, targetDepth);
+            el.classList.add(zone === "before" ? "drop-before" : (zone === "inside" ? "drop-inside" : "drop-after"));
+        });
+        el.addEventListener("dragleave", () => {
+            el.classList.remove("drop-before", "drop-after", "drop-inside");
+        });
+        el.addEventListener("drop", (e) => {
+            e.preventDefault();
+            if (!dragState || dragState.id === targetId) return;
+            const zone = getDropZone(e, el, targetDepth);
+            clearDropHighlights();
+
+            const srcId = dragState.id;
+            const srcCtx = findNodeContext(treeData, srcId);
+            if (srcCtx && containsId(srcCtx.node, targetId)) {
+                showNotice("warning", "Нельзя переместить подразделение внутрь самого себя.");
+                return;
+            }
+
+            const targetCtx = findNodeContext(treeData, targetId);
+            if (!targetCtx) return;
+
+            const movingSubtreeDepth = srcCtx ? getMaxSubtreeDepth(srcCtx.node) : 0;
+            const newDepth = zone === "inside" ? targetDepth + 1 : targetDepth;
+            if (newDepth + movingSubtreeDepth > MAX_DEPTH) {
+                showNotice("warning", "Максимальная глубина вложенности — 4 уровня (X.XX.XX.XX).");
+                return;
+            }
+
+            const movedNode = removeNodeById(srcId);
+            if (!movedNode) return;
+
+            // Пересчитываем targetCtx после удаления src
+            const freshTargetCtx = findNodeContext(treeData, targetId);
+            if (!freshTargetCtx) return;
+
+            if (zone === "inside") {
+                freshTargetCtx.node.children = freshTargetCtx.node.children || [];
+                freshTargetCtx.node.children.push(movedNode);
+            } else if (zone === "before") {
+                freshTargetCtx.list.splice(freshTargetCtx.index, 0, movedNode);
+            } else {
+                freshTargetCtx.list.splice(freshTargetCtx.index + 1, 0, movedNode);
+            }
+            render();
+        });
+    }
+
+    // Drop в зону неразмещённых
+    const unBox = document.getElementById("unassignedContainer");
+    unBox.addEventListener("dragover", (e) => {
+        if (!dragState || dragState.source === "unassigned") return;
+        e.preventDefault();
+        unBox.classList.add("drop-over");
+    });
+    unBox.addEventListener("dragleave", () => {
+        unBox.classList.remove("drop-over");
+    });
+    unBox.addEventListener("drop", (e) => {
+        e.preventDefault();
+        unBox.classList.remove("drop-over");
+        if (!dragState || dragState.source !== "tree") return;
+        const removed = removeNodeById(dragState.id);
+        if (removed) {
+            const flatten = (n) => {
+                unassignedData.push({ id: n.id, code: n.code, name: n.name });
+                (n.children || []).forEach(flatten);
+            };
+            flatten(removed);
+            render();
+        }
+    });
+
+    document.getElementById("treeSearchInput").addEventListener("input", render);
+    document.getElementById("unassignedSearchInput").addEventListener("input", render);
+
+    document.getElementById("btnAddAllUnassigned").addEventListener("click", () => {
+        if (unassignedData.length === 0) return;
+        unassignedData.forEach((u) => {
+            treeData.push({ id: u.id, code: u.code, name: u.name, children: [] });
+        });
+        unassignedData = [];
+        render();
+    });
+
+    document.getElementById("btnReset1c").addEventListener("click", () => {
+        treeData = deepClone(onecTreeTemplate);
+        unassignedData = [];
+        render();
+        showNotice("warning", "Структура сброшена по иерархии 1С (нажмите «Сохранить структуру» для применения).");
+    });
+
+    document.getElementById("btnSaveStructure").addEventListener("click", async () => {
+        assignCodes(treeData, [], 0);
+        const items = [];
+        function collect(nodes) {
+            nodes.forEach((n) => {
+                items.push({ id: n.id, group_code: n.group_code });
+                collect(n.children || []);
+            });
+        }
+        collect(treeData);
+        const unassignedIds = unassignedData.map((u) => u.id);
+
+        const btn = document.getElementById("btnSaveStructure");
+        btn.disabled = true;
+        try {
+            const resp = await fetch(saveUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": csrfToken,
+                },
+                body: JSON.stringify({ items, unassigned_ids: unassignedIds }),
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.ok) {
+                showNotice("error", data.error || "Ошибка сохранения структуры.");
+            } else {
+                showNotice("success", `Структура сохранена (${data.saved} в иерархии, ${data.unassigned} в конце списка). Отчёты тарификации и Excel автоматически перестроены.`);
+            }
+        } catch (err) {
+            showNotice("error", "Сетевая ошибка при сохранении структуры.");
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    render();
+})();
+</script>
+{% endblock %}

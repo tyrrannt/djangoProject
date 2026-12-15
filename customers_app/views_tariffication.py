@@ -12,17 +12,20 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from customers_app.models import (
+    Division,
     TariffCalculationMapping,
     TariffSnapshot,
     TariffSnapshotLine,
 )
 from customers_app.services_tariffication import (
+    _manual_parent_code,
+    _parse_manual_group_code,
     build_tariff_analytics,
     build_tariff_division_tree,
     ensure_default_tariff_mappings,
@@ -137,7 +140,7 @@ def tariff_detail(request: HttpRequest, pk: int) -> HttpResponse:
     hide_vacant = request.GET.get("vacant") == "0"
     search_q = (request.GET.get("q") or "").strip().lower()
 
-    lines_qs = snapshot.lines.order_by("sort_order", "id")
+    lines_qs = snapshot.lines.select_related("division").order_by("sort_order", "id")
     if hide_vacant:
         lines_qs = lines_qs.filter(is_vacant=False)
 
@@ -399,4 +402,226 @@ def tariff_settings(request: HttpRequest) -> HttpResponse:
             "mappings": mappings,
             "column_choices": TariffCalculationMapping.COLUMN_CHOICES,
         },
+    )
+
+
+def _can_edit_divisions(user) -> bool:
+    return bool(
+        user
+        and user.is_authenticated
+        and (user.is_superuser or user.has_perm("customers_app.change_division"))
+    )
+
+
+def _build_1c_division_tree_nodes(active_divs: List[Division]) -> List[Dict]:
+    """Строит стартовое дерево (глубиной до 4 уровней) по иерархии 1С (parent_category)."""
+    by_id = {d.pk: d for d in active_divs}
+    children_map: Dict[int, List[Division]] = {}
+    roots: List[Division] = []
+    for d in sorted(active_divs, key=lambda x: ((x.code or "").lower(), (x.name or "").lower())):
+        if d.parent_category_id and d.parent_category_id in by_id and d.parent_category_id != d.pk:
+            children_map.setdefault(d.parent_category_id, []).append(d)
+        else:
+            roots.append(d)
+
+    def _to_node(div_obj: Division, depth: int) -> Dict:
+        raw_children = children_map.get(div_obj.pk, [])
+        if depth >= 3:
+            # Максимум 4 уровня (0..3): более глубокие узлы 1С поднимаем на уровень 3
+            return {
+                "id": div_obj.pk,
+                "code": div_obj.code or "",
+                "name": div_obj.name or "",
+                "children": [],
+            }
+        node_children = [_to_node(ch, depth + 1) for ch in raw_children]
+        return {
+            "id": div_obj.pk,
+            "code": div_obj.code or "",
+            "name": div_obj.name or "",
+            "children": node_children,
+        }
+
+    result: List[Dict] = []
+    # Если в 1С глубина > 4, «подклеиваем» 5-й+ уровень как соседей 4-го уровня
+    def _collect_overflow(div_obj: Division, depth: int, target_list: List[Dict]):
+        node = _to_node(div_obj, depth)
+        target_list.append(node)
+        if depth >= 3:
+            for ch in children_map.get(div_obj.pk, []):
+                _collect_overflow(ch, depth, target_list)
+        else:
+            # Пересобираем children с учётом возможного переполнения на глубине 3
+            new_children: List[Dict] = []
+            for ch in children_map.get(div_obj.pk, []):
+                _collect_overflow(ch, depth + 1, new_children)
+            node["children"] = new_children
+
+    for r in roots:
+        _collect_overflow(r, 0, result)
+    return result
+
+
+def _build_manual_division_tree_nodes(active_divs: List[Division]) -> Tuple[List[Dict], List[Dict]]:
+    """Возвращает (дерево с ручной группировкой, список неразмещённых подразделений)."""
+    manual_divs = [
+        d for d in active_divs
+        if d.is_manual_group_code and _parse_manual_group_code(d.tariff_group_code) is not None
+    ]
+    unassigned_divs = [
+        d for d in active_divs
+        if not (d.is_manual_group_code and _parse_manual_group_code(d.tariff_group_code) is not None)
+    ]
+
+    manual_divs.sort(key=lambda d: (_parse_manual_group_code(d.tariff_group_code), (d.name or "").lower()))
+    nodes_by_gcode: Dict[str, Dict] = {}
+    roots: List[Dict] = []
+
+    for d in manual_divs:
+        gc = (d.tariff_group_code or "").strip()
+        node = {
+            "id": d.pk,
+            "code": d.code or "",
+            "name": d.name or "",
+            "group_code": gc,
+            "children": [],
+        }
+        nodes_by_gcode[gc] = node
+
+    for d in manual_divs:
+        gc = (d.tariff_group_code or "").strip()
+        node = nodes_by_gcode[gc]
+        parsed = _parse_manual_group_code(gc)
+        parent_node = None
+        while parsed is not None:
+            p_gc = _manual_parent_code(parsed)
+            if not p_gc:
+                break
+            if p_gc in nodes_by_gcode:
+                parent_node = nodes_by_gcode[p_gc]
+                break
+            parsed = _parse_manual_group_code(p_gc)
+        if parent_node is not None:
+            parent_node["children"].append(node)
+        else:
+            roots.append(node)
+
+    unassigned = [
+        {
+            "id": d.pk,
+            "code": d.code or "",
+            "name": d.name or "",
+        }
+        for d in sorted(unassigned_divs, key=lambda x: ((x.code or "").lower(), (x.name or "").lower()))
+    ]
+    return roots, unassigned
+
+
+@login_required
+def division_structure_editor(request: HttpRequest) -> HttpResponse:
+    """Графический редактор иерархии и ручных кодов группировки подразделений (X.XX.XX.XX)."""
+    if not _can_edit_divisions(request.user):
+        raise PermissionDenied("Недостаточно прав для редактирования структуры подразделений.")
+
+    active_divs = list(Division.objects.filter(active=True).order_by("code", "name"))
+    onec_tree = _build_1c_division_tree_nodes(active_divs)
+    manual_tree, unassigned = _build_manual_division_tree_nodes(active_divs)
+    has_manual = bool(manual_tree)
+    initial_tree = manual_tree if has_manual else onec_tree
+    if not has_manual:
+        unassigned = []
+
+    return render(
+        request,
+        "customers_app/division_structure_editor.html",
+        {
+            "title": "Структура подразделений для отчётов",
+            "has_manual": has_manual,
+            "initial_tree_json": json.dumps(initial_tree, ensure_ascii=False),
+            "unassigned_json": json.dumps(unassigned, ensure_ascii=False),
+            "onec_tree_json": json.dumps(onec_tree, ensure_ascii=False),
+            "total_active": len(active_divs),
+        },
+    )
+
+
+@login_required
+@require_POST
+def division_structure_save(request: HttpRequest) -> JsonResponse:
+    """Сохраняет ручную иерархию и коды группировки X.XX.XX.XX для подразделений."""
+    if not _can_edit_divisions(request.user):
+        return JsonResponse({"ok": False, "error": "Недостаточно прав."}, status=403)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"ok": False, "error": "Некорректный JSON."}, status=400)
+
+    items = payload.get("items") or []
+    unassigned_ids = payload.get("unassigned_ids") or []
+    if not isinstance(items, list) or not isinstance(unassigned_ids, list):
+        return JsonResponse({"ok": False, "error": "Неверный формат данных."}, status=400)
+
+    parsed_items: List[Tuple[int, str]] = []
+    seen_codes = set()
+    for it in items:
+        try:
+            div_id = int(it.get("id"))
+        except (TypeError, ValueError):
+            return JsonResponse({"ok": False, "error": "Некорректный ID подразделения."}, status=400)
+        g_code = str(it.get("group_code") or "").strip()
+        if _parse_manual_group_code(g_code) is None:
+            return JsonResponse(
+                {"ok": False, "error": f"Некорректный формат кода группировки: {g_code}"},
+                status=400,
+            )
+        if g_code in seen_codes:
+            return JsonResponse(
+                {"ok": False, "error": f"Дублирующийся код группировки: {g_code}"},
+                status=400,
+            )
+        seen_codes.add(g_code)
+        parsed_items.append((div_id, g_code))
+
+    clean_unassigned_ids: List[int] = []
+    for uid in unassigned_ids:
+        try:
+            clean_unassigned_ids.append(int(uid))
+        except (TypeError, ValueError):
+            continue
+
+    div_map = {d.pk: d for d in Division.objects.all()}
+    to_update: List[Division] = []
+    for div_id, g_code in parsed_items:
+        d = div_map.get(div_id)
+        if d is None:
+            continue
+        if d.tariff_group_code != g_code or not d.is_manual_group_code:
+            d.tariff_group_code = g_code
+            d.is_manual_group_code = True
+            to_update.append(d)
+
+    for uid in clean_unassigned_ids:
+        d = div_map.get(uid)
+        if d is None:
+            continue
+        if d.is_manual_group_code or d.tariff_group_code != (d.code or ""):
+            d.is_manual_group_code = False
+            d.tariff_group_code = d.code or ""
+            to_update.append(d)
+
+    with transaction.atomic():
+        if to_update:
+            Division.objects.bulk_update(
+                to_update,
+                fields=["tariff_group_code", "is_manual_group_code"],
+                batch_size=500,
+            )
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "saved": len(parsed_items),
+            "unassigned": len(clean_unassigned_ids),
+        }
     )

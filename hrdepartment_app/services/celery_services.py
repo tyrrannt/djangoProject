@@ -1427,6 +1427,7 @@ def sync_divisions_from_1c() -> Dict[str, Any]:
     empty_guid = "00000000-0000-0000-0000-000000000000"
     synced = 0
     parent_links: List[Tuple[str, str]] = []
+    to_sync_group_code: List[Division] = []
     for item in rows:
         name = (item.get("Description") or "").strip()
         ref_key = (item.get("Ref_Key") or "").strip()
@@ -1434,18 +1435,25 @@ def sync_divisions_from_1c() -> Dict[str, Any]:
             continue
         parent_key = (item.get("Parent_Key") or "").strip()
         is_disbanded = bool(item.get("Расформировано"))
+        code_val = (item.get("Code") or "")[:10]
         defaults = {
-            "code": (item.get("Code") or "")[:10],
+            "code": code_val,
             "name": name[:128],
             "description": name,
             "history": _parse_1c_date(item.get("ДатаСоздания")),
             "okved": (item.get("КодОКВЭД2") or "")[:8],
             "active": not is_disbanded,
         }
-        Division.objects.update_or_create(ref_key=ref_key, defaults=defaults)
+        div_obj, _ = Division.objects.update_or_create(ref_key=ref_key, defaults=defaults)
+        if not div_obj.is_manual_group_code and div_obj.tariff_group_code != code_val:
+            div_obj.tariff_group_code = code_val
+            to_sync_group_code.append(div_obj)
         synced += 1
         if parent_key and parent_key != empty_guid:
             parent_links.append((ref_key, parent_key))
+
+    if to_sync_group_code:
+        Division.objects.bulk_update(to_sync_group_code, fields=["tariff_group_code"], batch_size=500)
 
     div_map = {d.ref_key: d for d in Division.objects.all() if d.ref_key}
     to_update_parent: List[Division] = []

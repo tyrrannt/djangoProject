@@ -390,6 +390,18 @@ class Division(Category):
     address = models.CharField(
         verbose_name="Адрес", max_length=250, default="", blank=True
     )
+    tariff_group_code = models.CharField(
+        verbose_name="Код группировки (отчёты)",
+        max_length=20,
+        default="",
+        blank=True,
+        db_index=True,
+        help_text="Формат X.XX.XX.XX (до 4 уровней). По умолчанию равен коду 1С; при ручной настройке не перезаписывается синхронизацией.",
+    )
+    is_manual_group_code = models.BooleanField(
+        verbose_name="Ручная группировка",
+        default=False,
+    )
 
     def __init__(self, *args, **kwargs):
         super(Division, self).__init__(*args, **kwargs)

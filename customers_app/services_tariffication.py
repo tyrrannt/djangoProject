@@ -788,23 +788,88 @@ def recalculate_tariff_snapshot_totals(snapshot: TariffSnapshot) -> TariffSnapsh
     return snapshot
 
 
+def _parse_manual_group_code(code: str) -> Optional[Tuple[int, int, int, int]]:
+    """Разбирает ручной код группировки формата X.XX.XX.XX (4 уровня)."""
+    c = (code or "").strip()
+    parts = c.split(".")
+    if len(parts) != 4 or not all(p.isdigit() for p in parts):
+        return None
+    return (int(parts[0]), int(parts[1]), int(parts[2]), int(parts[3]))
+
+
+def _manual_parent_code(parsed: Tuple[int, int, int, int]) -> Optional[str]:
+    """Возвращает код родительского уровня для 4-уровневого кода X.XX.XX.XX."""
+    a, b, c, d = parsed
+    if d != 0:
+        return f"{a}.{b:02d}.{c:02d}.00"
+    if c != 0:
+        return f"{a}.{b:02d}.00.00"
+    if b != 0:
+        return f"{a}.00.00.00"
+    return None
+
+
 def build_tariff_division_tree(lines: Any) -> List[Dict[str, Any]]:
-    """Строит плоский список узлов дерева подразделений по коду (1 -> 1.2 -> 1.2.03) со сводными итогами."""
+    """Строит плоский список узлов дерева подразделений.
+
+    Если у подразделений настроена ручная группировка (`is_manual_group_code=True`
+    в формате X.XX.XX.XX), дерево и порядок сортировки строятся строго по ней,
+    неразмещённые подразделения помещаются в конец иерархии, а отображаемым кодом
+    остаётся код подразделения из 1С.
+    """
+    all_divs = list(Division.objects.all())
+    div_by_id: Dict[int, Division] = {d.pk: d for d in all_divs}
+    div_by_code: Dict[str, Division] = {
+        (d.code or "").strip(): d for d in all_divs if (d.code or "").strip()
+    }
+    div_by_name: Dict[str, Division] = {
+        (d.name or "").strip(): d for d in all_divs if (d.name or "").strip()
+    }
+    manual_divs_by_group_code: Dict[str, Division] = {
+        (d.tariff_group_code or "").strip(): d
+        for d in all_divs
+        if d.is_manual_group_code and _parse_manual_group_code(d.tariff_group_code) is not None
+    }
+    has_manual_hierarchy = bool(manual_divs_by_group_code)
+
     active_divs_by_code = {
         (d.code or "").strip(): d.name
-        for d in Division.objects.filter(active=True).exclude(code="")
+        for d in all_divs
+        if d.active and (d.code or "").strip()
     }
 
     node_map: Dict[Tuple[str, str], Dict[str, Any]] = {}
     code_to_key: Dict[str, Tuple[str, str]] = {}
+    group_code_to_key: Dict[str, Tuple[str, str]] = {}
 
-    def _get_or_create_node(code: str, name: str) -> Dict[str, Any]:
+    def _resolve_division(ln: Any) -> Optional[Division]:
+        if getattr(ln, "division_id", None) and ln.division_id in div_by_id:
+            return div_by_id[ln.division_id]
+        c = (getattr(ln, "division_code", "") or "").strip()
+        if c and c in div_by_code:
+            return div_by_code[c]
+        n = (getattr(ln, "division_name", "") or "").strip()
+        if n and n in div_by_name:
+            return div_by_name[n]
+        return None
+
+    def _get_or_create_node(code: str, name: str, div_obj: Optional[Division] = None) -> Dict[str, Any]:
         c = (code or "").strip()
-        n = (name or "").strip() or active_divs_by_code.get(c) or "Без подразделения"
-        k = (c, n)
+        if div_obj is not None and (div_obj.code or "").strip():
+            c = div_obj.code.strip()
+        n = (name or "").strip() or (div_obj.name.strip() if div_obj else "") or active_divs_by_code.get(c) or "Без подразделения"
+
+        g_code = ""
+        if has_manual_hierarchy and div_obj is not None and div_obj.is_manual_group_code:
+            cand = (div_obj.tariff_group_code or "").strip()
+            if _parse_manual_group_code(cand) is not None:
+                g_code = cand
+
+        k = (g_code or c, n) if has_manual_hierarchy else (c, n)
         if k not in node_map:
             node_map[k] = {
                 "code": c,
+                "group_code": g_code,
                 "name": n,
                 "lines": [],
                 "children": [],
@@ -829,10 +894,13 @@ def build_tariff_division_tree(lines: Any) -> List[Dict[str, Any]]:
             }
             if c and c not in code_to_key:
                 code_to_key[c] = k
+            if g_code and g_code not in group_code_to_key:
+                group_code_to_key[g_code] = k
         return node_map[k]
 
     for ln in lines:
-        grp = _get_or_create_node(ln.division_code, ln.division_name)
+        div_obj = _resolve_division(ln)
+        grp = _get_or_create_node(ln.division_code, ln.division_name, div_obj=div_obj)
         grp["lines"].append(ln)
         if not ln.is_vacant:
             grp["units"] += float(ln.staff_units)
@@ -844,34 +912,77 @@ def build_tariff_division_tree(lines: Any) -> List[Dict[str, Any]]:
             grp["other"] += float(ln.other_amount)
             grp["total"] += float(ln.total_accrued)
 
-    existing_keys = list(node_map.keys())
-    for c, _ in existing_keys:
-        if "." not in c:
-            continue
-        parts = [p for p in c.split(".") if p]
-        for end_idx in range(1, len(parts)):
-            p_code = ".".join(parts[:end_idx])
-            if p_code not in code_to_key and p_code in active_divs_by_code:
-                _get_or_create_node(p_code, active_divs_by_code[p_code])
+    if has_manual_hierarchy:
+        # Создаём недостающие родительские узлы из ручной структуры (например, Управление без прямых сотрудников)
+        for g_code in list(group_code_to_key.keys()):
+            parsed = _parse_manual_group_code(g_code)
+            while parsed is not None:
+                p_code = _manual_parent_code(parsed)
+                if not p_code:
+                    break
+                if p_code not in group_code_to_key and p_code in manual_divs_by_group_code:
+                    p_div = manual_divs_by_group_code[p_code]
+                    _get_or_create_node(p_div.code, p_div.name, div_obj=p_div)
+                parsed = _parse_manual_group_code(p_code)
 
-    roots: List[Dict[str, Any]] = []
-    for key in sorted(node_map.keys(), key=lambda item: _division_sort_key(item[0], item[1])):
-        node = node_map[key]
-        c = node["code"]
-        parent_node = None
-        if "." in c:
-            parts = [p for p in c.split(".") if p]
-            for end_idx in range(len(parts) - 1, 0, -1):
-                p_code = ".".join(parts[:end_idx])
-                p_key = code_to_key.get(p_code)
+        def _node_sort_key(node: Dict[str, Any]) -> Tuple:
+            parsed = _parse_manual_group_code(node.get("group_code", ""))
+            if parsed is not None:
+                return (0, parsed, node["name"].lower())
+            # Подразделения без ручного кода — в самый конец иерархии
+            return (1, _division_sort_key(node["code"], node["name"]))
+
+        roots: List[Dict[str, Any]] = []
+        for key in sorted(node_map.keys(), key=lambda k_item: _node_sort_key(node_map[k_item])):
+            node = node_map[key]
+            parent_node = None
+            parsed = _parse_manual_group_code(node.get("group_code", ""))
+            while parsed is not None:
+                p_code = _manual_parent_code(parsed)
+                if not p_code:
+                    break
+                p_key = group_code_to_key.get(p_code)
                 if p_key and p_key != key and p_key in node_map:
                     parent_node = node_map[p_key]
                     break
-        if parent_node is not None:
-            node["parent_key"] = (parent_node["code"], parent_node["name"])
-            parent_node["children"].append(node)
-        else:
-            roots.append(node)
+                parsed = _parse_manual_group_code(p_code)
+            if parent_node is not None:
+                node["parent_key"] = (parent_node["group_code"] or parent_node["code"], parent_node["name"])
+                parent_node["children"].append(node)
+            else:
+                roots.append(node)
+    else:
+        existing_keys = list(node_map.keys())
+        for c, _ in existing_keys:
+            if "." not in c:
+                continue
+            parts = [p for p in c.split(".") if p]
+            for end_idx in range(1, len(parts)):
+                p_code = ".".join(parts[:end_idx])
+                if p_code not in code_to_key and p_code in active_divs_by_code:
+                    _get_or_create_node(p_code, active_divs_by_code[p_code])
+
+        def _node_sort_key(node: Dict[str, Any]) -> Tuple:
+            return _division_sort_key(node["code"], node["name"])
+
+        roots = []
+        for key in sorted(node_map.keys(), key=lambda item: _division_sort_key(item[0], item[1])):
+            node = node_map[key]
+            c = node["code"]
+            parent_node = None
+            if "." in c:
+                parts = [p for p in c.split(".") if p]
+                for end_idx in range(len(parts) - 1, 0, -1):
+                    p_code = ".".join(parts[:end_idx])
+                    p_key = code_to_key.get(p_code)
+                    if p_key and p_key != key and p_key in node_map:
+                        parent_node = node_map[p_key]
+                        break
+            if parent_node is not None:
+                node["parent_key"] = (parent_node["code"], parent_node["name"])
+                parent_node["children"].append(node)
+            else:
+                roots.append(node)
 
     groups: List[Dict[str, Any]] = []
     counter = [0]
@@ -899,7 +1010,7 @@ def build_tariff_division_tree(lines: Any) -> List[Dict[str, Any]]:
             "other": node["other"],
             "total": node["total"],
         }
-        node["children"].sort(key=lambda ch: _division_sort_key(ch["code"], ch["name"]))
+        node["children"].sort(key=_node_sort_key)
         for ch in node["children"]:
             ch_agg = _walk(ch, level + 1, node_id, self_and_anc)
             for f_name in agg:
@@ -915,7 +1026,7 @@ def build_tariff_division_tree(lines: Any) -> List[Dict[str, Any]]:
         node["tree_total"] = agg["total"]
         return agg
 
-    roots.sort(key=lambda r: _division_sort_key(r["code"], r["name"]))
+    roots.sort(key=_node_sort_key)
     for root_node in roots:
         _walk(root_node, 0, "", [])
     return groups
@@ -934,6 +1045,7 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
         PatternFill(start_color="D9E6F7", end_color="D9E6F7", fill_type="solid"),
         PatternFill(start_color="E8F0FE", end_color="E8F0FE", fill_type="solid"),
         PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid"),
+        PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid"),
     ]
     sub_fill = PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid")
     total_fill = PatternFill(start_color="DBEAFE", end_color="DBEAFE", fill_type="solid")
@@ -985,7 +1097,7 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
         c.border = border
         c.alignment = Alignment(horizontal="center", vertical="center")
 
-    all_lines = list(snapshot.lines.order_by("sort_order", "id"))
+    all_lines = list(snapshot.lines.select_related("division").order_by("sort_order", "id"))
     tree_nodes = build_tariff_division_tree(all_lines)
     root_nodes = [n for n in tree_nodes if n["level"] == 0]
 

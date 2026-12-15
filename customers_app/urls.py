@@ -93,6 +93,8 @@ urlpatterns = [
     path("staff/<int:pk>/", views.StaffDetail.as_view(), name="staff"),
     path("staff/<int:pk>/update/", views.StaffUpdate.as_view(), name="staff_update"),
     path("divisions/", views.DivisionsList.as_view(), name="divisions_list"),
+    path("divisions/structure-editor/", views_tariffication.division_structure_editor, name="division_structure_editor"),
+    path("divisions/structure-editor/save/", views_tariffication.division_structure_save, name="division_structure_save"),
     path("divisions/add/", views.DivisionsAdd.as_view(), name="divisions_add"),
     path("divisions/<int:pk>/", views.DivisionsDetail.as_view(), name="divisions"),
     path(
