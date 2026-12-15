@@ -247,19 +247,19 @@ def _fetch_ytd_taxable_and_debt(
     person_uuid: str, month: str, year: str
 ) -> Tuple[Decimal, Decimal, Decimal]:
     """Возвращает (общий_облагаемый_доход_с_начала_года, долг_на_начало, долг_на_конец)."""
+    import calendar
+    last_day = calendar.monthrange(int(year), int(month))[1]
     start_ytd = f"{year}-01-01T00:00:00"
     end_cur = f"{year}-{month}-01T00:00:00"
+    end_cur_full = f"{year}-{month}-{last_day:02d}T23:59:59"
 
     # Общий облагаемый доход с начала года по выбранный месяц включительно
     tax_res = _safe_odata_get(
-        f"AccumulationRegister_НачисленияУдержанияПоСотрудникам_RecordType?$filter=ФизическоеЛицо_Key eq guid'{person_uuid}' and Period ge datetime'{start_ytd}' and Period le datetime'{end_cur}' and ГруппаНачисленияУдержанияВыплаты eq 'Начислено'&$select=Active,Сумма,УчитыватьВРаспределенииНДФЛ,КатегорияДохода&$format=json"
+        f"AccumulationRegister_НачисленияУдержанияПоСотрудникам_RecordType?$filter=ФизическоеЛицо_Key eq guid'{person_uuid}' and Period ge datetime'{start_ytd}' and Period le datetime'{end_cur_full}' and ГруппаНачисленияУдержанияВыплаты eq 'Начислено'&$select=Active,Сумма&$format=json"
     )
     taxable_ytd = Decimal("0.00")
     for item in tax_res.get("value") or []:
-        if not item.get("Active"):
-            continue
-        # Если категория дохода указана или учитывается в НДФЛ — включаем в облагаемый доход
-        if item.get("УчитыватьВРаспределенииНДФЛ", True) or item.get("КатегорияДохода"):
+        if item.get("Active"):
             taxable_ytd += Decimal(str(item.get("Сумма") or 0))
 
     # Сальдо взаиморасчётов до начала месяца и на конец месяца (RecordType: Receipt = +, Expense = -)
