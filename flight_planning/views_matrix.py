@@ -194,6 +194,11 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
     pilot_ids = [r.pilot_id for r in rows]
 
     cells_map: Dict[int, Dict[datetime.date, Dict[str, Any]]] = {pid: {} for pid in pilot_ids}
+    layers_map: Dict[int, Dict[datetime.date, Dict[str, Dict[str, Any]]]] = {pid: {} for pid in pilot_ids}
+
+    def _put_layer(pid: int, dt: datetime.date, layer_key: str, payload: Dict[str, Any]) -> None:
+        layers_map.setdefault(pid, {}).setdefault(dt, {})[layer_key] = payload
+        cells_map.setdefault(pid, {})[dt] = payload
 
     # 0. Табель учёта рабочего времени (отпуска по графику, проведённые отпуска, больничные, медосмотр)
     rc_qs = (
@@ -206,14 +211,21 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
     )
     for rc in rc_qs:
         m_code, m_col, m_label = REPORT_CARD_TO_MATRIX[rc.record_type]
-        cells_map.setdefault(rc.employee_id, {})[rc.report_card_day] = {
-            "code": m_code,
-            "color": m_col,
-            "comment": rc.reason_adjustment or m_label,
-            "mpd_id": None,
-            "psr_id": None,
-            "source": "report_card",
-        }
+        _put_layer(
+            rc.employee_id,
+            rc.report_card_day,
+            "hr",
+            {
+                "code": m_code,
+                "color": m_col,
+                "comment": rc.reason_adjustment or m_label,
+                "mpd_id": None,
+                "psr_id": None,
+                "flight_minutes": 0,
+                "flight_hhmm": "",
+                "source": "report_card",
+            },
+        )
 
     # 1. Статусы сотрудников (ОТ, Б, РЕЗ и т.д.)
     status_qs = (
@@ -231,14 +243,21 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
             else ("Б" if "больнич" in st_low else ("РЕЗ" if "резерв" in st_low else st_name[:8]))
         )
         while d <= d_end:
-            cells_map.setdefault(sr.employee_id, {})[d] = {
-                "code": st_code,
-                "color": sr.status_type.color or "#E2E8F0",
-                "comment": sr.notes or f"Состояние: {st_name}",
-                "mpd_id": None,
-                "psr_id": None,
-                "source": "status",
-            }
+            _put_layer(
+                sr.employee_id,
+                d,
+                "hr",
+                {
+                    "code": st_code,
+                    "color": sr.status_type.color or "#E2E8F0",
+                    "comment": sr.notes or f"Состояние: {st_name}",
+                    "mpd_id": None,
+                    "psr_id": None,
+                    "flight_minutes": 0,
+                    "flight_hhmm": "",
+                    "source": "status",
+                },
+            )
             d += datetime.timedelta(days=1)
 
     # 2. Периодические проверки (ВЛ, ПЛ, КВ, ТПЛ, ППР, ТРН, НАС, УЧ и др.)
@@ -248,14 +267,21 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
     )
     for cr in check_qs:
         ct_code = (getattr(cr.check_type, "code", "") or cr.check_type.name[:6]).strip()
-        cells_map.setdefault(cr.employee_id, {})[cr.start_date] = {
-            "code": ct_code,
-            "color": "#FEF08A",
-            "comment": getattr(cr, "notes", "") or f"Проверка: {cr.check_type.name}",
-            "mpd_id": None,
-            "psr_id": None,
-            "source": "check",
-        }
+        _put_layer(
+            cr.employee_id,
+            cr.start_date,
+            "checks",
+            {
+                "code": ct_code,
+                "color": "#FEF08A",
+                "comment": getattr(cr, "notes", "") or f"Проверка: {cr.check_type.name}",
+                "mpd_id": None,
+                "psr_id": None,
+                "flight_minutes": 0,
+                "flight_hhmm": "",
+                "source": "check",
+            },
+        )
 
     # 2.1. Актуальные сроки действия («Действует до») периодических мероприятий
     latest_checks_by_key: Dict[Tuple[int, int, int], PeriodicCheckRecord] = {}
@@ -308,33 +334,43 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
         code = (crew.psr_point.short_code if (is_psr and crew.psr_point) else ("ПСР" if is_psr else "1"))
         col = (crew.psr_point.color if (is_psr and crew.psr_point and crew.psr_point.color) else (crew.mpd.color if crew.mpd and crew.mpd.color else "#3b82f6"))
         ac_note = f"ВС: {crew.aircraft.registration_number}" if crew.aircraft else ""
-        cells_map.setdefault(cm.member_id, {})[crew.date] = {
-            "code": code,
-            "color": col,
-            "comment": ac_note or crew.comment or "",
-            "mpd_id": crew.mpd_id,
-            "psr_id": crew.psr_point_id,
-            "flight_minutes": 0,
-            "flight_hhmm": "",
-            "source": "flight_crew",
-        }
+        _put_layer(
+            cm.member_id,
+            crew.date,
+            "flight",
+            {
+                "code": code,
+                "color": col,
+                "comment": ac_note or crew.comment or "",
+                "mpd_id": crew.mpd_id,
+                "psr_id": crew.psr_point_id,
+                "flight_minutes": 0,
+                "flight_hhmm": "",
+                "source": "flight_crew",
+            },
+        )
     for pa in pa_in_range:
-        if pa.pilot_id not in pilot_id_set or pa.date in cells_map.get(pa.pilot_id, {}):
+        if pa.pilot_id not in pilot_id_set or "flight" in layers_map.get(pa.pilot_id, {}).get(pa.date, {}):
             continue
         is_psr = bool(pa.crew and pa.crew.flight_type == "psr")
         psr_pt = pa.crew.psr_point if pa.crew else None
         code = (psr_pt.short_code if (is_psr and psr_pt) else ("ПСР" if is_psr else "1"))
         col = (psr_pt.color if (is_psr and psr_pt and psr_pt.color) else (pa.mpd.color if pa.mpd and pa.mpd.color else "#3b82f6"))
-        cells_map.setdefault(pa.pilot_id, {})[pa.date] = {
-            "code": code,
-            "color": col,
-            "comment": "",
-            "mpd_id": pa.mpd_id,
-            "psr_id": psr_pt.pk if psr_pt else None,
-            "flight_minutes": 0,
-            "flight_hhmm": "",
-            "source": "flight_crew",
-        }
+        _put_layer(
+            pa.pilot_id,
+            pa.date,
+            "flight",
+            {
+                "code": code,
+                "color": col,
+                "comment": "",
+                "mpd_id": pa.mpd_id,
+                "psr_id": psr_pt.pk if psr_pt else None,
+                "flight_minutes": 0,
+                "flight_hhmm": "",
+                "source": "flight_crew",
+            },
+        )
 
     # 3. Оперативные ячейки матрицы (наивысший приоритет)
     day_cells = (
@@ -348,16 +384,21 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
                 col = dc.psr_point.color
             elif dc.mpd and dc.mpd.color:
                 col = dc.mpd.color
-        cells_map.setdefault(dc.pilot_id, {})[dc.date] = {
-            "code": dc.code,
-            "color": col,
-            "comment": dc.comment or "",
-            "mpd_id": dc.mpd_id,
-            "psr_id": dc.psr_point_id,
-            "flight_minutes": dc.flight_minutes or 0,
-            "flight_hhmm": format_minutes_to_hhmm(dc.flight_minutes) if dc.flight_minutes else "",
-            "source": "matrix",
-        }
+        _put_layer(
+            dc.pilot_id,
+            dc.date,
+            "flight",
+            {
+                "code": dc.code,
+                "color": col,
+                "comment": dc.comment or "",
+                "mpd_id": dc.mpd_id,
+                "psr_id": dc.psr_point_id,
+                "flight_minutes": dc.flight_minutes or 0,
+                "flight_hhmm": format_minutes_to_hhmm(dc.flight_minutes) if dc.flight_minutes else "",
+                "source": "matrix",
+            },
+        )
 
     flight_mins_by_pilot = {
         item["pilot_id"]: (item["total_mins"] or 0)
@@ -366,6 +407,7 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
         .annotate(total_mins=Sum("flight_minutes"))
     }
 
+    layer_counts = {"flight": 0, "checks": 0, "hr": 0}
     matrix_rows: List[Dict[str, Any]] = []
     for row in rows:
         p = row.pilot
@@ -380,9 +422,14 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
         added_mins = flight_mins_by_pilot.get(p.pk, 0)
         total_hours_str = format_minutes_to_hhmm(start_mins + added_mins) if (start_mins or added_mins) else ""
         p_cells = cells_map.get(p.pk, {})
+        p_layers = layers_map.get(p.pk, {})
         p_expiring = expiring_map.get(p.pk, {})
         day_items = []
         for d in dates_list:
+            d_layers = p_layers.get(d, {})
+            for lk in ("flight", "checks", "hr"):
+                if lk in d_layers:
+                    layer_counts[lk] += 1
             base_cell = p_cells.get(d) or {
                 "code": "",
                 "color": "",
@@ -397,6 +444,7 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
             exp_status = ""
             exp_title = ""
             if exp_list:
+                layer_counts["checks"] += 1
                 if any(x["status"] == "expired" for x in exp_list):
                     exp_status = "expired"
                 elif any(x["status"] == "warning" for x in exp_list):
@@ -406,6 +454,18 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
                 exp_title = "Истекает срок: " + ", ".join(
                     f"{x['code']} ({x['name']}, до {x['end_date_str']})" for x in exp_list
                 )
+            compact_layers = {
+                lk: {
+                    "code": lv.get("code", ""),
+                    "color": lv.get("color", ""),
+                    "comment": lv.get("comment", ""),
+                    "mpd_id": lv.get("mpd_id") or "",
+                    "psr_id": lv.get("psr_id") or "",
+                    "flight_hhmm": lv.get("flight_hhmm", ""),
+                    "source": lv.get("source", ""),
+                }
+                for lk, lv in d_layers.items()
+            }
             day_items.append(
                 {
                     "date_iso": d.isoformat(),
@@ -413,6 +473,8 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
                     "is_today": d == today,
                     "expiring_status": exp_status,
                     "expiring_title": exp_title,
+                    "layers_json": json.dumps(compact_layers, ensure_ascii=False) if compact_layers else "",
+                    "has_multi_layers": len(compact_layers) > 1,
                     **base_cell,
                 }
             )
@@ -524,6 +586,7 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
             "month_spans": month_spans,
             "today": today,
             "matrix_rows": matrix_rows,
+            "layer_counts": layer_counts,
             "mpds": mpds,
             "psr_points": psr_points,
             "status_types": status_types,

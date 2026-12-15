@@ -149,6 +149,93 @@
     [data-bs-theme="dark"] .checks-indicator.checks-ok {
         color: #4ade80;
     }
+    .cell-layer-stack {
+        position: absolute;
+        bottom: 2px;
+        left: 2px;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #2563eb;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85);
+        pointer-events: none;
+    }
+    .layer-switcher-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+        padding: 8px 12px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.58);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+    [data-bs-theme="dark"] .layer-switcher-bar {
+        background: rgba(15, 23, 42, 0.55);
+        border-color: rgba(148, 163, 184, 0.2);
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
+    }
+    .layer-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: rgba(255, 255, 255, 0.55);
+        color: var(--bs-body-color, #1e293b);
+        cursor: pointer;
+        transition: all 0.18s ease;
+        user-select: none;
+    }
+    [data-bs-theme="dark"] .layer-pill {
+        background: rgba(30, 41, 59, 0.65);
+        border-color: rgba(148, 163, 184, 0.25);
+        color: #cbd5e1;
+    }
+    .layer-pill:hover {
+        transform: translateY(-1px);
+    }
+    .layer-pill .layer-count {
+        font-size: 0.7rem;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.2);
+    }
+    .layer-pill.active[data-layer="all"] {
+        background: linear-gradient(135deg, rgba(99, 102, 241, 0.22), rgba(59, 130, 246, 0.22));
+        border-color: rgba(99, 102, 241, 0.6);
+        color: #4338ca;
+        box-shadow: 0 2px 10px rgba(99, 102, 241, 0.18);
+    }
+    .layer-pill.active[data-layer="flight"] {
+        background: rgba(59, 130, 246, 0.18);
+        border-color: rgba(59, 130, 246, 0.65);
+        color: #1d4ed8;
+        box-shadow: 0 2px 10px rgba(59, 130, 246, 0.18);
+    }
+    .layer-pill.active[data-layer="checks"] {
+        background: rgba(245, 158, 11, 0.18);
+        border-color: rgba(245, 158, 11, 0.65);
+        color: #b45309;
+        box-shadow: 0 2px 10px rgba(245, 158, 11, 0.18);
+    }
+    .layer-pill.active[data-layer="hr"] {
+        background: rgba(16, 185, 129, 0.18);
+        border-color: rgba(16, 185, 129, 0.65);
+        color: #047857;
+        box-shadow: 0 2px 10px rgba(16, 185, 129, 0.18);
+    }
+    [data-bs-theme="dark"] .layer-pill.active[data-layer="all"] { color: #a5b4fc; }
+    [data-bs-theme="dark"] .layer-pill.active[data-layer="flight"] { color: #93c5fd; }
+    [data-bs-theme="dark"] .layer-pill.active[data-layer="checks"] { color: #fcd34d; }
+    [data-bs-theme="dark"] .layer-pill.active[data-layer="hr"] { color: #6ee7b7; }
 </style>
 {% endblock %}
 
@@ -214,6 +301,31 @@
                 </button>
             </div>
         </form>
+        <div class="layer-switcher-bar" id="matrixLayerSwitcher">
+            <span class="small fw-semibold text-muted me-1"><i class="bx bx-layer me-1"></i>Слои:</span>
+            <button type="button" class="layer-pill active" data-layer="all" title="Показать все слои">
+                <i class="bx bx-grid-alt"></i>
+                <span>Все слои</span>
+            </button>
+            <button type="button" class="layer-pill active" data-layer="flight" title="Полёты, ПСР, дорога, резерв (сетка планирования)">
+                <i class="bx bx-paper-plane"></i>
+                <span>Планирование полётов</span>
+                <span class="layer-count">{{ layer_counts.flight }}</span>
+            </button>
+            <button type="button" class="layer-pill active" data-layer="checks" title="Периодические мероприятия (ВЛЭК, КВ, ПЛ, ТРН и сроки действия)">
+                <i class="bx bx-shield-quarter"></i>
+                <span>Периодические мероприятия</span>
+                <span class="layer-count">{{ layer_counts.checks }}</span>
+            </button>
+            <button type="button" class="layer-pill active" data-layer="hr" title="Состояние сотрудников: табель, отпуска, СП, больничные, командировки">
+                <i class="bx bx-user-check"></i>
+                <span>Состояние сотрудников</span>
+                <span class="layer-count">{{ layer_counts.hr }}</span>
+            </button>
+            <span class="ms-auto small text-muted d-none" id="layerEmptyHint">
+                <i class="bx bx-info-circle me-1"></i>Нет активных слоёв
+            </span>
+        </div>
         <div class="collapse mt-2 pt-2 border-top small" id="matrixLegendCollapse">
             <div class="d-flex flex-wrap gap-2 align-items-center">
                 <span class="badge text-dark" style="background:#FF97F0;">ПСР — Оренбург</span>
@@ -320,12 +432,16 @@
                                     data-color="{{ d.color }}"
                                     data-comment="{{ d.comment }}"
                                     data-flight-hhmm="{{ d.flight_hhmm }}"
+                                    data-layers="{{ d.layers_json }}"
+                                    data-expiring-status="{{ d.expiring_status }}"
+                                    data-expiring-title="{{ d.expiring_title }}"
                                     {% if d.color %}data-colored="1" style="background-color: {{ d.color }};{% if d.code == 'ОТ' %} color: #dc2626;{% endif %}"{% elif d.code == 'ОТ' %}style="color: #dc2626;"{% endif %}
                                     {% if d.comment or d.flight_hhmm or d.expiring_title %}title="{% if d.expiring_title %}{{ d.expiring_title }}{% endif %}{% if d.expiring_title and d.flight_hhmm %} | {% endif %}{% if d.flight_hhmm %}Налёт: {{ d.flight_hhmm }}{% endif %}{% if d.comment %}{% if d.expiring_title or d.flight_hhmm %} | {% endif %}{{ d.comment }}{% endif %}"{% endif %}>
                                     {% if d.expiring_status %}<span class="cell-expire-icon expire-{{ d.expiring_status }}"><i class="bx bxs-alarm-exclamation"></i></span>{% endif %}
-                                    {{ d.code }}
-                                    {% if d.flight_hhmm %}<div style="font-size:0.62rem; line-height:1; opacity:0.8;">{{ d.flight_hhmm }}</div>{% endif %}
-                                    {% if d.comment %}<span class="cell-comment-dot"></span>{% endif %}
+                                    <span class="cell-code-text">{{ d.code }}</span>
+                                    <div class="cell-flight-hhmm{% if not d.flight_hhmm %} d-none{% endif %}" style="font-size:0.62rem; line-height:1; opacity:0.8;">{{ d.flight_hhmm }}</div>
+                                    <span class="cell-comment-dot{% if not d.comment %} d-none{% endif %}"></span>
+                                    <span class="cell-layer-stack{% if not d.has_multi_layers %} d-none{% endif %}"></span>
                                 </td>
                             {% endfor %}
                         </tr>
@@ -987,6 +1103,128 @@
             new bootstrap.Popover(el, { container: 'body', sanitize: false });
         });
     }
+
+    // Слойная система матрицы
+    const LAYER_ORDER = ["flight", "checks", "hr"];
+    const LAYER_LABELS = {
+        flight: "Полёты",
+        checks: "Проверки",
+        hr: "Состояние",
+    };
+    const LAYER_STORAGE_KEY = "flight_matrix_active_layers";
+    let activeLayers = new Set(LAYER_ORDER);
+    try {
+        const saved = JSON.parse(localStorage.getItem(LAYER_STORAGE_KEY) || "null");
+        if (Array.isArray(saved)) {
+            activeLayers = new Set(saved.filter((k) => LAYER_ORDER.includes(k)));
+        }
+    } catch (e) {}
+
+    function applyActiveLayers() {
+        const allBtn = document.querySelector('#matrixLayerSwitcher .layer-pill[data-layer="all"]');
+        const layerBtns = document.querySelectorAll('#matrixLayerSwitcher .layer-pill[data-layer]:not([data-layer="all"])');
+        const allOn = LAYER_ORDER.every((k) => activeLayers.has(k));
+        if (allBtn) allBtn.classList.toggle("active", allOn);
+        layerBtns.forEach((b) => {
+            b.classList.toggle("active", activeLayers.has(b.dataset.layer));
+        });
+        const emptyHint = document.getElementById("layerEmptyHint");
+        if (emptyHint) emptyHint.classList.toggle("d-none", activeLayers.size > 0);
+
+        // Показ/скрытие бейджей сроков периодических мероприятий у ФИО
+        const checksVisible = activeLayers.has("checks");
+        document.querySelectorAll(".checks-indicator").forEach((el) => {
+            el.classList.toggle("d-none", !checksVisible);
+        });
+
+        document.querySelectorAll("#matrixTable td.day-cell").forEach((td) => {
+            let layers = {};
+            if (td.dataset.layers) {
+                try {
+                    layers = JSON.parse(td.dataset.layers);
+                } catch (e) {
+                    layers = {};
+                }
+            }
+
+            const matchedKeys = LAYER_ORDER.filter((k) => activeLayers.has(k) && layers[k]);
+            const topKey = matchedKeys.length ? matchedKeys[0] : null;
+            const topData = topKey ? layers[topKey] : null;
+
+            const codeEl = td.querySelector(".cell-code-text");
+            const hhmmEl = td.querySelector(".cell-flight-hhmm");
+            const dotEl = td.querySelector(".cell-comment-dot");
+            const stackEl = td.querySelector(".cell-layer-stack");
+            const expEl = td.querySelector(".cell-expire-icon");
+
+            const code = topData ? (topData.code || "") : "";
+            const color = topData ? (topData.color || "") : "";
+            const comment = topData ? (topData.comment || "") : "";
+            const hhmm = topData ? (topData.flight_hhmm || "") : "";
+
+            td.dataset.code = code;
+            td.dataset.color = color;
+            td.dataset.comment = comment;
+            td.dataset.mpdId = topData ? (topData.mpd_id || "") : "";
+            td.dataset.psrId = topData ? (topData.psr_id || "") : "";
+            td.dataset.flightHhmm = hhmm;
+
+            if (codeEl) codeEl.textContent = code;
+            if (hhmmEl) {
+                hhmmEl.textContent = hhmm;
+                hhmmEl.classList.toggle("d-none", !hhmm);
+            }
+            if (dotEl) dotEl.classList.toggle("d-none", !comment);
+            if (stackEl) stackEl.classList.toggle("d-none", matchedKeys.length <= 1);
+            if (expEl) expEl.classList.toggle("d-none", !checksVisible);
+
+            if (color) {
+                td.setAttribute("data-colored", "1");
+                td.style.backgroundColor = color;
+            } else {
+                td.removeAttribute("data-colored");
+                td.style.backgroundColor = "";
+            }
+            td.style.color = code === "ОТ" ? "#dc2626" : "";
+
+            const titleParts = [];
+            if (checksVisible && td.dataset.expiringTitle) {
+                titleParts.push(td.dataset.expiringTitle);
+            }
+            if (hhmm) titleParts.push(`Налёт: ${hhmm}`);
+            if (comment) titleParts.push(comment);
+            if (matchedKeys.length > 1) {
+                const stackDesc = matchedKeys
+                    .map((k) => `${LAYER_LABELS[k]}: ${layers[k].code || "—"}`)
+                    .join(" / ");
+                titleParts.push(`Слои: ${stackDesc}`);
+            }
+            if (titleParts.length) {
+                td.setAttribute("title", titleParts.join(" | "));
+            } else {
+                td.removeAttribute("title");
+            }
+        });
+    }
+
+    document.querySelectorAll("#matrixLayerSwitcher .layer-pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const layer = btn.dataset.layer;
+            if (layer === "all") {
+                activeLayers = new Set(LAYER_ORDER);
+            } else if (activeLayers.has(layer)) {
+                activeLayers.delete(layer);
+            } else {
+                activeLayers.add(layer);
+            }
+            try {
+                localStorage.setItem(LAYER_STORAGE_KEY, JSON.stringify(Array.from(activeLayers)));
+            } catch (e) {}
+            applyActiveLayers();
+        });
+    });
+
+    applyActiveLayers();
 })();
 </script>
 {% endblock %}
