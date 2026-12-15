@@ -178,6 +178,7 @@ urlpatterns = [
     path('tariffication/settings/', views_tariffication.tariff_settings, name='tariff_settings'),
     path('tariffication/<int:pk>/', views_tariffication.tariff_detail, name='tariff_detail'),
     path('tariffication/<int:pk>/export/', views_tariffication.tariff_export_excel, name='tariff_export_excel'),
+    path('tariffication/<int:pk>/refresh/', views_tariffication.tariff_refresh, name='tariff_refresh'),
     path('tariffication/<int:pk>/delete/', views_tariffication.tariff_delete, name='tariff_delete'),
     path('tariffication/<int:pk>/lines/<int:line_id>/update/', views_tariffication.tariff_line_update, name='tariff_line_update'),
     path('tariffication/<int:pk>/lines/<int:line_id>/delete/', views_tariffication.tariff_line_delete, name='tariff_line_delete'),

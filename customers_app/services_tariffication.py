@@ -141,8 +141,9 @@ def generate_tariff_snapshot_from_1c(
     user: Optional[DataBaseUser] = None,
     title: str = "",
     notes: str = "",
+    snapshot: Optional[TariffSnapshot] = None,
 ) -> TariffSnapshot:
-    """Формирует и сохраняет исторический снимок тарификации на дату из 1С ЗУП (строго GET read-only)."""
+    """Формирует новый или обновляет существующий снимок тарификации на дату из 1С ЗУП (строго GET read-only)."""
     ensure_default_tariff_mappings(refresh_from_1c=False)
 
     host = config("ODATA_1C_HOST", default="192.168.10.11").strip()
@@ -336,6 +337,12 @@ def generate_tariff_snapshot_from_1c(
         if m.column_code == TariffCalculationMapping.COL_BASE_SALARY
         and "часовому тарифу" in (m.calculation_type_name or "").lower()
     }
+    no_bonus_base_keys = {
+        m.calculation_type_key
+        for m in active_mappings
+        if m.column_code == TariffCalculationMapping.COL_BASE_SALARY
+        and any(k in (m.calculation_type_name or "").lower() for k in ("совмещ", "замещ"))
+    }
 
     # Агрегируем плановый ФОТ по Сотрудник_Key
     emp_fot: Dict[str, Dict[str, Decimal]] = defaultdict(
@@ -348,6 +355,7 @@ def generate_tariff_snapshot_from_1c(
             TariffCalculationMapping.COL_OTHER: Decimal("0.00"),
         }
     )
+    emp_bonus_base: Dict[str, Decimal] = defaultdict(lambda: Decimal("0.00"))
     emp_has_hourly_calc = set()
     for (emp_key, calc_key), rec in latest_fot.items():
         if not emp_key or not _is_active_on_date(rec.get("ДатаОкончания"), report_date):
@@ -357,6 +365,8 @@ def generate_tariff_snapshot_from_1c(
             continue
         amt = _parse_decimal(rec.get("ВкладВФОТ", 0))
         emp_fot[emp_key][col_code] += amt
+        if col_code == TariffCalculationMapping.COL_BASE_SALARY and calc_key not in no_bonus_base_keys:
+            emp_bonus_base[emp_key] += amt
         if calc_key in hourly_calc_keys and amt > Decimal("0.00"):
             emp_has_hourly_calc.add(emp_key)
 
@@ -581,10 +591,12 @@ def generate_tariff_snapshot_from_1c(
             # поэтому для строки Совмещена по той же учётной записи суммы оставляем 0.00
             if emp_key and not is_sovm_status and emp_key not in allocated_fot_employees:
                 sums = emp_fot.get(emp_key, {})
+                bon_base = emp_bonus_base.get(emp_key, Decimal("0.00"))
                 line_hourly_rate = emp_hourly_rate.get(emp_key)
                 allocated_fot_employees.add(emp_key)
             else:
                 sums = {}
+                bon_base = Decimal("0.00")
                 line_hourly_rate = None
 
             b_sal = sums.get(TariffCalculationMapping.COL_BASE_SALARY, Decimal("0.00"))
@@ -592,9 +604,9 @@ def generate_tariff_snapshot_from_1c(
             v_amt = sums.get(TariffCalculationMapping.COL_VOLUME, Decimal("0.00"))
             q_amt = sums.get(TariffCalculationMapping.COL_QUALIFICATION, Decimal("0.00"))
             bon = sums.get(TariffCalculationMapping.COL_BONUS, Decimal("0.00"))
-            if bon == Decimal("0.00") and b_sal > Decimal("0.00"):
-                # Премия 15% от оклада начисляется отдельным документом — рассчитываем от оклада
-                bon = (b_sal * Decimal("0.15")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            if bon == Decimal("0.00") and bon_base > Decimal("0.00"):
+                # Премия 15% рассчитывается от оклада (включая РК), но без доплат за совмещение/замещение
+                bon = (bon_base * Decimal("0.15")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             oth = sums.get(TariffCalculationMapping.COL_OTHER, Decimal("0.00"))
             row_tot = b_sal + h_amt + v_amt + q_amt + bon + oth
 
@@ -652,24 +664,55 @@ def generate_tariff_snapshot_from_1c(
     total_vacant = max(total_approved - total_occupied, Decimal("0.00"))
     snap_title = (title or "").strip() or f"Тарификация на {report_date:%d.%m.%Y}"
 
-    snapshot = TariffSnapshot.objects.create(
-        report_date=report_date,
-        title=snap_title,
-        source=TariffSnapshot.SOURCE_ODATA,
-        total_staff_approved=total_approved,
-        total_staff_occupied=total_occupied,
-        total_staff_vacant=total_vacant,
-        total_base_salary=total_base,
-        total_harmful=total_harmful,
-        total_volume=total_volume,
-        total_qualification=total_qual,
-        total_bonus=total_bonus,
-        total_other=total_other,
-        total_accrued=total_accrued,
-        employees_count=len(seen_employees),
-        notes=notes or "",
-        created_by=user,
-    )
+    if snapshot is None:
+        snapshot = TariffSnapshot.objects.create(
+            report_date=report_date,
+            title=snap_title,
+            source=TariffSnapshot.SOURCE_ODATA,
+            total_staff_approved=total_approved,
+            total_staff_occupied=total_occupied,
+            total_staff_vacant=total_vacant,
+            total_base_salary=total_base,
+            total_harmful=total_harmful,
+            total_volume=total_volume,
+            total_qualification=total_qual,
+            total_bonus=total_bonus,
+            total_other=total_other,
+            total_accrued=total_accrued,
+            employees_count=len(seen_employees),
+            notes=notes or "",
+            created_by=user,
+        )
+    else:
+        snapshot.lines.all().delete()
+        snapshot.source = TariffSnapshot.SOURCE_ODATA
+        snapshot.total_staff_approved = total_approved
+        snapshot.total_staff_occupied = total_occupied
+        snapshot.total_staff_vacant = total_vacant
+        snapshot.total_base_salary = total_base
+        snapshot.total_harmful = total_harmful
+        snapshot.total_volume = total_volume
+        snapshot.total_qualification = total_qual
+        snapshot.total_bonus = total_bonus
+        snapshot.total_other = total_other
+        snapshot.total_accrued = total_accrued
+        snapshot.employees_count = len(seen_employees)
+        snapshot.save(
+            update_fields=[
+                "source",
+                "total_staff_approved",
+                "total_staff_occupied",
+                "total_staff_vacant",
+                "total_base_salary",
+                "total_harmful",
+                "total_volume",
+                "total_qualification",
+                "total_bonus",
+                "total_other",
+                "total_accrued",
+                "employees_count",
+            ]
+        )
 
     lines_buffer.sort(key=lambda pair: pair[0])
     ordered_lines: List[TariffSnapshotLine] = []

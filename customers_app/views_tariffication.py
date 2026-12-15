@@ -213,6 +213,29 @@ def tariff_export_excel(request: HttpRequest, pk: int) -> HttpResponse:
 
 @login_required
 @require_POST
+def tariff_refresh(request: HttpRequest, pk: int) -> HttpResponse:
+    """Переформирование существующего снимка тарификации из 1С на ту же дату с сохранением ID и заголовка."""
+    _require_manage_tariff(request)
+    snapshot = get_object_or_404(TariffSnapshot, pk=pk)
+    try:
+        generate_tariff_snapshot_from_1c(
+            report_date=snapshot.report_date,
+            user=request.user,
+            title=snapshot.title,
+            notes=snapshot.notes,
+            snapshot=snapshot,
+        )
+        messages.success(
+            request,
+            f"Снимок «{snapshot.title}» обновлён из 1С ({snapshot.employees_count} сотрудников, ФОТ {snapshot.total_accrued:,.2f} руб.).",
+        )
+    except Exception as exc:
+        messages.error(request, f"Ошибка обновления тарификации из 1С ЗУП OData: {exc}")
+    return redirect("customers_app:tariff_detail", pk=snapshot.pk)
+
+
+@login_required
+@require_POST
 def tariff_delete(request: HttpRequest, pk: int) -> HttpResponse:
     """Удаление снимка тарификации из истории."""
     _require_manage_tariff(request)
@@ -381,7 +404,10 @@ def tariff_settings(request: HttpRequest) -> HttpResponse:
                     changed = True
                 if changed:
                     mapping.save(update_fields=["column_code", "is_active", "updated_at"])
-        messages.success(request, "Настройки соответствия видов начислений сохранены.")
+        messages.success(
+            request,
+            "Настройки соответствия видов начислений сохранены. Чтобы пересчитать существующий отчёт по новым правилам, откройте его и нажмите «Обновить из 1С».",
+        )
         return redirect("customers_app:tariff_settings")
 
     ensure_default_tariff_mappings(refresh_from_1c=False)

@@ -28,6 +28,14 @@
                     <a href="{% url 'customers_app:tariff_export_excel' snapshot.pk %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
                         <i class="bx bxs-file-export me-1"></i>Скачать Excel (.xlsx)
                     </a>
+                    {% if can_manage %}
+                        <form method="post" action="{% url 'customers_app:tariff_refresh' snapshot.pk %}" class="d-inline m-0 js-refresh-tariff-snapshot">
+                            {% csrf_token %}
+                            <button type="submit" class="btn portal-btn-glass btn-sm px-3 py-2" title="Перезагрузить данные из 1С на {{ snapshot.report_date|date:'d.m.Y' }} по актуальным настройкам начислений">
+                                <i class="bx bx-refresh me-1"></i>Обновить из 1С
+                            </button>
+                        </form>
+                    {% endif %}
                     <a href="{% url 'customers_app:tariff_analytics' %}?to_id={{ snapshot.pk }}" class="btn portal-btn-glass btn-sm px-3 py-2">
                         <i class="bx bx-line-chart me-1"></i>Аналитика
                     </a>
@@ -363,6 +371,14 @@ document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll(".js-delete-tariff-line").forEach((delForm) => {
         delForm.addEventListener("submit", function (e) {
             if (!window.confirm("Удалить эту строку из отчёта? Итоговые суммы снимка будут автоматически пересчитаны.")) {
+                e.preventDefault();
+            }
+        });
+    });
+
+    document.querySelectorAll(".js-refresh-tariff-snapshot").forEach((refForm) => {
+        refForm.addEventListener("submit", function (e) {
+            if (!window.confirm("Обновить данные этого снимка из 1С ЗУП с учётом актуальных настроек начислений? Ручные правки и удаления строк в данном снимке будут перезаписаны.")) {
                 e.preventDefault();
             }
         });
