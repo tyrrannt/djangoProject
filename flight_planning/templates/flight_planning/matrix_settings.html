@@ -1,0 +1,406 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+
+{% block title %}{{ title|default:"Настройки матрицы планирования" }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <div class="portal-hero-banner mb-4">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-slider-alt me-2"></i>{{ title }}
+                    </h3>
+                    <div class="text-white-50">
+                        Цветовая палитра МПД, справочник дежурств ПСР и конструктор пресетов цикличного планирования
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2">
+                    <a href="{% url 'flight_planning:matrix_planning' %}" class="btn btn-light btn-sm fw-bold text-primary px-3 py-2">
+                        <i class="bx bx-arrow-back me-1"></i> Вернуться в матрицу
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#tabPresets" type="button">
+                <i class="bx bx-repeat me-1"></i> Конструктор пресетов
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tabPsr" type="button">
+                <i class="bx bx-map-pin me-1"></i> Справочник ПСР
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tabMpdColors" type="button">
+                <i class="bx bx-palette me-1"></i> Цвета МПД
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- Вкладка 1: Конструктор пресетов -->
+        <div class="tab-pane fade show active" id="tabPresets">
+            <div class="row g-4">
+                <div class="col-lg-5">
+                    <div class="portal-panel p-4 h-100">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="fw-bold mb-0">Сохранённые пресеты</h5>
+                            <button type="button" class="btn btn-outline-primary btn-sm" id="btnNewPreset">
+                                <i class="bx bx-plus"></i> Новый пресет
+                            </button>
+                        </div>
+                        <div class="list-group" id="presetsList"></div>
+                    </div>
+                </div>
+                <div class="col-lg-7">
+                    <div class="portal-panel p-4 h-100">
+                        <h5 class="fw-bold mb-3" id="presetFormTitle">Редактор пресета</h5>
+                        <input type="hidden" id="editPresetId">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Название пресета</label>
+                            <input type="text" id="editPresetName" class="form-control form-control-sm" placeholder="Например: Стандартный цикл (1+22+1+12+1+29)">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Описание</label>
+                            <input type="text" id="editPresetDesc" class="form-control form-control-sm">
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-semibold small">Этапы цикла</span>
+                            <button type="button" class="btn btn-outline-primary btn-sm" id="btnAddStep">
+                                <i class="bx bx-plus"></i> Добавить этап
+                            </button>
+                        </div>
+                        <div class="table-responsive mb-3">
+                            <table class="table table-sm align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Тип этапа</th>
+                                        <th>Режим длительности</th>
+                                        <th style="width: 110px;">Дней</th>
+                                        <th style="width: 40px;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="presetStepsBody"></tbody>
+                            </table>
+                        </div>
+                        <div class="d-flex gap-2 justify-content-end">
+                            <button type="button" class="btn btn-outline-danger btn-sm d-none" id="btnDeletePreset">Удалить</button>
+                            <button type="button" class="btn btn-primary btn-sm fw-bold" id="btnSavePreset">Сохранить пресет</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Вкладка 2: Справочник ПСР -->
+        <div class="tab-pane fade" id="tabPsr">
+            <div class="portal-panel p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0">Объекты и дежурства ПСР (привязка к МПД)</h5>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnNewPsr">
+                        <i class="bx bx-plus"></i> Добавить ПСР
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Наименование ПСР</th>
+                                <th>МПД</th>
+                                <th>Код в матрице</th>
+                                <th>Цвет</th>
+                                <th>Статус</th>
+                                <th class="text-end">Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for p in psr_points %}
+                                <tr class="{% if not p.is_active %}opacity-75{% endif %}">
+                                    <td class="fw-semibold">{{ p.name }}</td>
+                                    <td>{{ p.mpd.name }}</td>
+                                    <td><span class="badge bg-info text-dark">{{ p.short_code }}</span></td>
+                                    <td>
+                                        <span class="d-inline-block rounded border" style="width: 24px; height: 18px; background: {{ p.color }}; vertical-align: middle;"></span>
+                                        <code class="ms-1">{{ p.color }}</code>
+                                    </td>
+                                    <td>
+                                        {% if p.is_active %}
+                                            <span class="badge bg-success">Активно</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">Неактивно</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        <button type="button" class="btn btn-outline-{% if p.is_active %}warning{% else %}success{% endif %} btn-sm btn-toggle-psr"
+                                                data-id="{{ p.pk }}"
+                                                title="{% if p.is_active %}Деактивировать{% else %}Активировать{% endif %}">
+                                            <i class="bx {% if p.is_active %}bx-pause-circle{% else %}bx-play-circle{% endif %}"></i>
+                                            {% if p.is_active %}Деактивировать{% else %}Активировать{% endif %}
+                                        </button>
+                                        <button type="button" class="btn btn-outline-primary btn-sm btn-edit-psr"
+                                                data-id="{{ p.pk }}"
+                                                data-mpd="{{ p.mpd_id }}"
+                                                data-name="{{ p.name }}"
+                                                data-code="{{ p.short_code }}"
+                                                data-color="{{ p.color }}"
+                                                data-active="{% if p.is_active %}1{% else %}0{% endif %}">
+                                            <i class="bx bx-edit"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-danger btn-sm btn-del-psr" data-id="{{ p.pk }}">
+                                            <i class="bx bx-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Вкладка 3: Цвета МПД -->
+        <div class="tab-pane fade" id="tabMpdColors">
+            <div class="portal-panel p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0">Цвета МПД в матрице планирования</h5>
+                    <button type="button" class="btn btn-primary btn-sm fw-bold" id="btnSaveMpdColors">
+                        <i class="bx bx-save me-1"></i> Сохранить цвета МПД
+                    </button>
+                </div>
+                <div class="row g-3">
+                    {% for m in mpds %}
+                        <div class="col-md-4 col-lg-3">
+                            <div class="border rounded p-3 d-flex align-items-center justify-content-between gap-2">
+                                <div>
+                                    <div class="fw-semibold">{{ m.short_name|default:m.name }}</div>
+                                    <div class="small text-muted">{{ m.name }}</div>
+                                </div>
+                                <input type="color" class="form-control form-control-color mpd-color-input" data-id="{{ m.pk }}" value="{{ m.color|default:'#3b82f6' }}">
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка ПСР -->
+<div class="modal fade" id="psrModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Объект ПСР</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="psrId">
+                <div class="mb-2">
+                    <label class="form-label small">МПД</label>
+                    <select id="psrMpd" class="form-select form-select-sm">
+                        {% for m in mpds %}
+                            <option value="{{ m.pk }}">{{ m.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">Наименование ПСР</label>
+                    <input type="text" id="psrName" class="form-control form-control-sm" placeholder="Например: ПСР Самара">
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label small">Код в матрице</label>
+                        <input type="text" id="psrCode" class="form-control form-control-sm" value="ПСР">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">Цвет</label>
+                        <input type="color" id="psrColor" class="form-control form-control-color w-100" value="#00D1CC">
+                    </div>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="psrActive" checked>
+                    <label class="form-check-label small" for="psrActive">Активно (доступно для выбора в списках)</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnSavePsr">Сохранить</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block custom_script %}
+<script>
+(function () {
+    const csrfToken = "{{ csrf_token }}";
+    const presetsData = {{ presets_json|safe }};
+    const stepTypes = [
+        {% for k, v in step_types %}{ value: "{{ k }}", label: "{{ v }}" },{% endfor %}
+    ];
+    const durationModes = [
+        {% for k, v in duration_modes %}{ value: "{{ k }}", label: "{{ v }}" },{% endfor %}
+    ];
+
+    function renderPresetsList() {
+        const list = document.getElementById("presetsList");
+        list.innerHTML = "";
+        presetsData.forEach((p) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "list-group-item list-group-item-action";
+            btn.innerHTML = `<div class="fw-bold">${p.name}</div><small class="text-muted">${p.description || ""}</small>`;
+            btn.addEventListener("click", () => loadPresetIntoForm(p));
+            list.appendChild(btn);
+        });
+    }
+
+    function addStepRow(step = { step_type: "flight", duration_mode: "fixed", days_count: 22 }) {
+        const tr = document.createElement("tr");
+        const typeOpts = stepTypes.map((t) => `<option value="${t.value}" ${t.value === step.step_type ? "selected" : ""}>${t.label}</option>`).join("");
+        const modeOpts = durationModes.map((m) => `<option value="${m.value}" ${m.value === step.duration_mode ? "selected" : ""}>${m.label}</option>`).join("");
+        tr.innerHTML = `
+            <td><select class="form-select form-select-sm st-type">${typeOpts}</select></td>
+            <td><select class="form-select form-select-sm st-mode">${modeOpts}</select></td>
+            <td><input type="number" class="form-control form-control-sm st-days" min="1" value="${step.days_count || 1}" ${step.duration_mode === "calendar_month" ? "disabled" : ""}></td>
+            <td><button type="button" class="btn btn-outline-danger btn-sm st-del"><i class="bx bx-x"></i></button></td>
+        `;
+        const modeSel = tr.querySelector(".st-mode");
+        const daysInp = tr.querySelector(".st-days");
+        modeSel.addEventListener("change", () => {
+            daysInp.disabled = modeSel.value === "calendar_month";
+        });
+        tr.querySelector(".st-del").addEventListener("click", () => tr.remove());
+        document.getElementById("presetStepsBody").appendChild(tr);
+    }
+
+    function loadPresetIntoForm(p) {
+        document.getElementById("editPresetId").value = p ? p.id : "";
+        document.getElementById("editPresetName").value = p ? p.name : "";
+        document.getElementById("editPresetDesc").value = p ? (p.description || "") : "";
+        document.getElementById("btnDeletePreset").classList.toggle("d-none", !p);
+        document.getElementById("presetStepsBody").innerHTML = "";
+        (p ? p.steps : [{ step_type: "flight", duration_mode: "fixed", days_count: 22 }]).forEach(addStepRow);
+    }
+
+    document.getElementById("btnNewPreset").addEventListener("click", () => loadPresetIntoForm(null));
+    document.getElementById("btnAddStep").addEventListener("click", () => addStepRow());
+
+    document.getElementById("btnSavePreset").addEventListener("click", async () => {
+        const steps = Array.from(document.querySelectorAll("#presetStepsBody tr")).map((tr) => ({
+            step_type: tr.querySelector(".st-type").value,
+            duration_mode: tr.querySelector(".st-mode").value,
+            days_count: tr.querySelector(".st-days").value || 1,
+        }));
+        const resp = await fetch("{% url 'flight_planning:api_matrix_preset_save' %}", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+            body: JSON.stringify({
+                id: document.getElementById("editPresetId").value || null,
+                name: document.getElementById("editPresetName").value,
+                description: document.getElementById("editPresetDesc").value,
+                steps,
+            }),
+        });
+        const data = await resp.json();
+        if (data.ok) location.reload();
+        else alert(data.error || "Ошибка сохранения пресета");
+    });
+
+    document.getElementById("btnDeletePreset").addEventListener("click", async () => {
+        const id = document.getElementById("editPresetId").value;
+        if (!id || !confirm("Удалить пресет?")) return;
+        const resp = await fetch("{% url 'flight_planning:api_matrix_preset_delete' %}", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+            body: JSON.stringify({ id }),
+        });
+        if ((await resp.json()).ok) location.reload();
+    });
+
+    renderPresetsList();
+    if (presetsData.length) loadPresetIntoForm(presetsData[0]);
+    else loadPresetIntoForm(null);
+
+    // --- ПСР ---
+    const psrModal = new bootstrap.Modal(document.getElementById("psrModal"));
+    document.getElementById("btnNewPsr").addEventListener("click", () => {
+        document.getElementById("psrId").value = "";
+        document.getElementById("psrName").value = "";
+        document.getElementById("psrCode").value = "ПСР";
+        document.getElementById("psrColor").value = "#00D1CC";
+        document.getElementById("psrActive").checked = true;
+        psrModal.show();
+    });
+    document.querySelectorAll(".btn-edit-psr").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            document.getElementById("psrId").value = btn.dataset.id;
+            document.getElementById("psrMpd").value = btn.dataset.mpd;
+            document.getElementById("psrName").value = btn.dataset.name;
+            document.getElementById("psrCode").value = btn.dataset.code;
+            document.getElementById("psrColor").value = btn.dataset.color;
+            document.getElementById("psrActive").checked = btn.dataset.active !== "0";
+            psrModal.show();
+        });
+    });
+    document.querySelectorAll(".btn-toggle-psr").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const resp = await fetch("{% url 'flight_planning:api_matrix_psr_toggle' %}", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                body: JSON.stringify({ id: btn.dataset.id }),
+            });
+            if ((await resp.json()).ok) location.reload();
+        });
+    });
+    document.getElementById("btnSavePsr").addEventListener("click", async () => {
+        const resp = await fetch("{% url 'flight_planning:api_matrix_psr_save' %}", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+            body: JSON.stringify({
+                id: document.getElementById("psrId").value || null,
+                mpd_id: document.getElementById("psrMpd").value,
+                name: document.getElementById("psrName").value,
+                short_code: document.getElementById("psrCode").value,
+                color: document.getElementById("psrColor").value,
+                is_active: document.getElementById("psrActive").checked,
+            }),
+        });
+        if ((await resp.json()).ok) location.reload();
+    });
+    document.querySelectorAll(".btn-del-psr").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            if (!confirm("Удалить ПСР?")) return;
+            const resp = await fetch("{% url 'flight_planning:api_matrix_psr_delete' %}", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                body: JSON.stringify({ id: btn.dataset.id }),
+            });
+            if ((await resp.json()).ok) location.reload();
+        });
+    });
+
+    // --- Цвета МПД ---
+    document.getElementById("btnSaveMpdColors").addEventListener("click", async () => {
+        const colors = Array.from(document.querySelectorAll(".mpd-color-input")).map((inp) => ({
+            id: inp.dataset.id,
+            color: inp.value,
+        }));
+        const resp = await fetch("{% url 'flight_planning:api_matrix_mpd_colors_save' %}", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+            body: JSON.stringify({ colors }),
+        });
+        if ((await resp.json()).ok) location.reload();
+    });
+})();
+</script>
+{% endblock %}

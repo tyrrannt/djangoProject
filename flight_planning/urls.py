@@ -1,6 +1,6 @@
 # flight_planning/urls.py
 from django.urls import path, include
-from . import views, api_views
+from . import views, api_views, views_matrix
 
 app_name = 'flight_planning'
 
@@ -103,4 +103,19 @@ urlpatterns = [
     path('api/crew/validate/', views.validate_crew_api, name='validate_crew_api'),
     path('api/crew/add-member/', views.add_member_to_crew_api, name='add_member_to_crew_api'),
     path('api/crew/batch-swap-aircraft/', views.batch_swap_aircraft_api, name='batch_swap_aircraft_api'),
+
+    # Матрица планирования экипажей (рабочее место планировщика), ПСР, пресеты и импорт Excel
+    path('matrix/', views_matrix.matrix_planning_view, name='matrix_planning'),
+    path('matrix/settings/', views_matrix.matrix_settings_view, name='matrix_settings'),
+    path('api/matrix/cell/save/', views_matrix.api_matrix_cell_save, name='api_matrix_cell_save'),
+    path('api/matrix/preset/apply/', views_matrix.api_matrix_preset_apply, name='api_matrix_preset_apply'),
+    path('api/matrix/row/save/', views_matrix.api_matrix_row_save, name='api_matrix_row_save'),
+    path('api/matrix/row/delete/', views_matrix.api_matrix_row_delete, name='api_matrix_row_delete'),
+    path('api/matrix/mpd-colors/save/', views_matrix.api_matrix_mpd_colors_save, name='api_matrix_mpd_colors_save'),
+    path('api/matrix/psr/save/', views_matrix.api_matrix_psr_save, name='api_matrix_psr_save'),
+    path('api/matrix/psr/toggle/', views_matrix.api_matrix_psr_toggle, name='api_matrix_psr_toggle'),
+    path('api/matrix/psr/delete/', views_matrix.api_matrix_psr_delete, name='api_matrix_psr_delete'),
+    path('api/matrix/preset/save/', views_matrix.api_matrix_preset_save, name='api_matrix_preset_save'),
+    path('api/matrix/preset/delete/', views_matrix.api_matrix_preset_delete, name='api_matrix_preset_delete'),
+    path('api/matrix/import-excel/', views_matrix.api_matrix_import_excel, name='api_matrix_import_excel'),
 ]

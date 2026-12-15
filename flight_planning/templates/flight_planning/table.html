@@ -48,6 +48,9 @@
                     <i class='bx bx-cloud-sun me-1'></i> Метеоцентр
                 </a>
                 {% if is_planner %}
+                <a href="{% url 'flight_planning:matrix_planning' %}" class="nav-btn btn-planner-action" style="background-color: #2563eb; text-decoration: none; cursor: pointer;" title="Табличная матрица планирования экипажей (как в Excel) и пресеты">
+                    <i class='bx bx-table me-1'></i> Матрица планирования
+                </a>
                 <button type="button" class="nav-btn btn-planner-action" id="openCrewBuilderBtn" style="background-color: #6f42c1; cursor: pointer;">
                     <i class='bx bx-group me-1'></i> Собрать экипаж
                 </button>
@@ -189,8 +192,8 @@
                                                             <span class="crew-aircraft-title" title="{{ crew.aircraft_type }}">
                                                                 ✈ {{ crew.aircraft_number }}
                                                             </span>
-                                                            <span class="crew-flight-tag tag-{{ crew.flight_type }}" title="{{ crew.flight_type_label }}">
-                                                                {% if crew.flight_type == 'standard' %}Обычный{% elif crew.flight_type == 'check_flight_engineer' %}Пр. БМ{% elif crew.flight_type == 'check_pilot' %}Пр. Пилот{% elif crew.flight_type == 'double_check' %}Дв. Пров.{% endif %}
+                                                            <span class="crew-flight-tag tag-{{ crew.flight_type }}" title="{{ crew.flight_type_label }}" {% if crew.flight_type == 'psr' %}style="background-color: #00D1CC; color: #0f172a; font-weight: 700;"{% endif %}>
+                                                                {% if crew.flight_type == 'standard' %}Обычный{% elif crew.flight_type == 'psr' %}ПСР{% elif crew.flight_type == 'check_flight_engineer' %}Пр. БМ{% elif crew.flight_type == 'check_pilot' %}Пр. Пилот{% elif crew.flight_type == 'double_check' %}Дв. Пров.{% endif %}
                                                             </span>
                                                             <div class="crew-actions-group">
                                                                 {% if crew.notes %}
@@ -382,6 +385,7 @@
                     <label class="form-label font-weight-semibold">Тип полета <span class="text-danger">*</span></label>
                     <select id="cbFlightTypeSelect" class="form-control form-control-modern">
                         <option value="standard">Обычный / Производственный полет (КВС + 2П + Бортмеханик)</option>
+                        <option value="psr">Дежурство ПСР</option>
                         <option value="check_flight_engineer">Проверочный полет бортмеханика (КВС + 2П + Бортмеханик + БМ-Инструктор)</option>
                         <option value="check_pilot">Проверочный полет пилотов (КВС + Пилот-инструктор + Бортмеханик)</option>
                         <option value="double_check">Двойной проверочный полет (КВС + Пилот-инструктор + Бортмеханик + БМ-Инструктор)</option>

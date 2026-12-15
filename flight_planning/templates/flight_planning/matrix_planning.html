@@ -1,0 +1,922 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+
+{% block title %}{{ title|default:"Матрица планирования экипажей" }}{% endblock %}
+
+{% block custom_css %}
+<style>
+    .matrix-scroll-wrap {
+        max-height: 72vh;
+        overflow: auto;
+        border: 1px solid var(--bs-border-color, rgba(148, 163, 184, 0.25));
+        border-radius: 10px;
+        position: relative;
+    }
+    .matrix-table {
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 0.78rem;
+        width: max-content;
+        min-width: 100%;
+    }
+    .matrix-table th, .matrix-table td {
+        border-right: 1px solid var(--bs-border-color, rgba(148, 163, 184, 0.25));
+        border-bottom: 1px solid var(--bs-border-color, rgba(148, 163, 184, 0.25));
+        padding: 3px 6px;
+        white-space: nowrap;
+        vertical-align: middle;
+    }
+    .matrix-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 4;
+        background: var(--bs-tertiary-bg, #f8fafc);
+        font-weight: 700;
+        text-align: center;
+    }
+    .matrix-table thead tr.hdr-days th {
+        top: 26px;
+        z-index: 4;
+    }
+    /* Закреплённые левые колонки */
+    .sticky-col {
+        position: sticky;
+        z-index: 3;
+        background: var(--bs-body-bg, #fff);
+    }
+    .matrix-table thead th.sticky-col {
+        z-index: 6;
+        background: var(--bs-tertiary-bg, #f8fafc);
+    }
+    .sc-1 { left: 0; min-width: 42px; text-align: center; }
+    .sc-2 { left: 42px; min-width: 68px; text-align: center; }
+    .sc-3 { left: 110px; min-width: 52px; text-align: center; }
+    .sc-4 { left: 162px; min-width: 185px; font-weight: 600; }
+    .sc-5 { left: 347px; min-width: 40px; text-align: center; }
+    .sc-6 { left: 387px; min-width: 86px; }
+    .sc-7 { left: 473px; min-width: 58px; text-align: center; }
+    .sc-8 { left: 531px; min-width: 42px; text-align: center; border-right: 2px solid rgba(59, 130, 246, 0.5) !important; }
+
+    .day-cell {
+        min-width: 34px;
+        max-width: 46px;
+        height: 28px;
+        text-align: center;
+        font-weight: 700;
+        cursor: pointer;
+        position: relative;
+        user-select: none;
+        color: #0f172a;
+        transition: outline 0.1s ease;
+    }
+    .day-cell:hover {
+        outline: 2px solid #2563eb;
+        z-index: 2;
+    }
+    .day-cell.selected-cell {
+        outline: 2px solid #0d6efd;
+        box-shadow: inset 0 0 0 2px rgba(13, 110, 253, 0.35);
+        z-index: 2;
+    }
+    .day-cell.weekend-col:not([data-colored="1"]) {
+        background: rgba(148, 163, 184, 0.14);
+    }
+    .day-cell.today-col {
+        box-shadow: inset 0 0 0 1px #ef4444;
+    }
+    .hdr-today {
+        background: rgba(239, 68, 68, 0.18) !important;
+        color: #dc2626;
+    }
+    .hdr-weekend {
+        background: rgba(148, 163, 184, 0.22) !important;
+    }
+    .cell-comment-dot {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 0;
+        height: 0;
+        border-style: solid;
+        border-width: 0 7px 7px 0;
+        border-color: transparent #dc2626 transparent transparent;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <div class="portal-hero-banner mb-3">
+        <div class="portal-hero-inner p-4">
+            <div class="row align-items-center g-3">
+                <div class="col">
+                    <h3 class="fw-bold text-white mb-1">
+                        <i class="bx bx-table me-2"></i>{{ title }}
+                    </h3>
+                    <div class="text-white-50">
+                        Рабочее место специалиста по планированию. Все изменения полётов и ПСР автоматически синхронизируются с сеткой руководства <code>/flight/</code>.
+                    </div>
+                </div>
+                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <button type="button" class="btn btn-light btn-sm fw-bold text-primary px-3 py-2" data-bs-toggle="modal" data-bs-target="#presetApplyModal">
+                        <i class="bx bx-fast-forward me-1"></i> Раскатать по пресету
+                    </button>
+                    <button type="button" class="btn btn-outline-light btn-sm fw-semibold px-3 py-2" id="btnOpenArbitraryInterval">
+                        <i class="bx bx-calendar-edit me-1"></i> Произвольный интервал
+                    </button>
+                    <button type="button" class="btn btn-outline-light btn-sm fw-semibold px-3 py-2" id="btnOpenAddRow">
+                        <i class="bx bx-user-plus me-1"></i> + Сотрудник
+                    </button>
+                    <button type="button" class="btn btn-outline-light btn-sm fw-semibold px-3 py-2" data-bs-toggle="modal" data-bs-target="#importExcelModal">
+                        <i class="bx bx-upload me-1"></i> Импорт Excel
+                    </button>
+                    <a href="{% url 'flight_planning:matrix_settings' %}" class="btn btn-outline-light btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-slider-alt me-1"></i> МПД / ПСР / Пресеты
+                    </a>
+                    <a href="{% url 'flight_planning:planning_table' %}" class="btn btn-outline-warning btn-sm fw-semibold px-3 py-2">
+                        <i class="bx bx-grid-alt me-1"></i> Сетка /flight/
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="portal-panel p-3 mb-3">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-auto">
+                <label class="form-label small mb-1">Дата начала</label>
+                <input type="date" name="start" value="{{ start_date|date:'Y-m-d' }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-auto">
+                <label class="form-label small mb-1">Горизонт</label>
+                <select name="months" class="form-select form-select-sm">
+                    <option value="1" {% if months_count == 1 %}selected{% endif %}>1 месяц</option>
+                    <option value="2" {% if months_count == 2 %}selected{% endif %}>2 месяца</option>
+                    <option value="3" {% if months_count == 3 %}selected{% endif %}>3 месяца</option>
+                    <option value="6" {% if months_count == 6 %}selected{% endif %}>6 месяцев</option>
+                    <option value="12" {% if months_count == 12 %}selected{% endif %}>12 месяцев</option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary btn-sm">Показать</button>
+            </div>
+            <div class="col ms-auto text-end small text-muted">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#matrixLegendCollapse">
+                    <i class="bx bx-info-circle me-1"></i> Расшифровка обозначений
+                </button>
+            </div>
+        </form>
+        <div class="collapse mt-2 pt-2 border-top small" id="matrixLegendCollapse">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <span class="badge text-dark" style="background:#FF97F0;">ПСР — Оренбург</span>
+                <span class="badge text-dark" style="background:#00D1CC;">ПСР — Волгоград</span>
+                <span><code>Х</code> — дорога</span>
+                <span><code>в</code> — выходной</span>
+                <span><code>РЕЗ</code> — резерв</span>
+                <span class="text-danger"><code>ОТ</code> — планируемый отпуск</span>
+                <span><code>от</code> — отпуск (провели)</span>
+                <span><code>уо</code> — учебный отпуск</span>
+                <span><code>Б</code> — больничный</span>
+                <span><code>ВЛ</code> — ВЛЭК</span>
+                <span><code>ПЛ</code> — полугодовой</span>
+                <span><code>КВ</code> — квартальный</span>
+                <span><code>УЧ</code> — обучение по охр. труда</span>
+                <span><code>ТПЛ</code> — проверка техники пилотирования</span>
+                <span><code>ППР</code> — проверка практической работы БМ</span>
+                <span><code>Пр.</code> — проверяющий</span>
+                <span><code>ТРН</code> — тренажёр</span>
+                <span><code>НАС</code> — 1 модуль КПК 2 часа</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="portal-panel p-3">
+        <div class="matrix-scroll-wrap">
+            <table class="matrix-table" id="matrixTable">
+                <thead>
+                    <tr>
+                        <th class="sticky-col sc-1" rowspan="2">Эк</th>
+                        <th class="sticky-col sc-2" rowspan="2">МПД</th>
+                        <th class="sticky-col sc-3" rowspan="2">Долж.</th>
+                        <th class="sticky-col sc-4" rowspan="2">ФИО</th>
+                        <th class="sticky-col sc-5" rowspan="2">Лет</th>
+                        <th class="sticky-col sc-6" rowspan="2">Дом</th>
+                        <th class="sticky-col sc-7" rowspan="2">Налёт</th>
+                        <th class="sticky-col sc-8" rowspan="2">Отп.</th>
+                        {% for ms in month_spans %}
+                            <th colspan="{{ ms.count }}">{{ ms.label }}</th>
+                        {% endfor %}
+                    </tr>
+                    <tr class="hdr-days">
+                        {% for d in dates_list %}
+                            <th class="{% if d == today %}hdr-today{% elif d.weekday >= 5 %}hdr-weekend{% endif %}" title="{{ d|date:'d.m.Y (l)' }}">
+                                {{ d.day }}
+                            </th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in matrix_rows %}
+                        <tr data-pilot-id="{{ item.pilot.pk }}" data-pilot-name="{{ item.fio_full }}" data-role="{{ item.role_code }}" data-mpd-id="{{ item.row.mpd_id|default:'' }}">
+                            <td class="sticky-col sc-1">{{ item.row.crew_number|default:"—" }}</td>
+                            <td class="sticky-col sc-2" {% if item.mpd_color %}style="background-color: {{ item.mpd_color }}; color: #0f172a; font-weight: 700;"{% endif %}>
+                                {{ item.mpd_short }}
+                            </td>
+                            <td class="sticky-col sc-3">{{ item.role_short }}</td>
+                            <td class="sticky-col sc-4">
+                                <div class="d-flex justify-content-between align-items-center gap-1">
+                                    <span>{{ item.fio_full }}</span>
+                                    <span class="d-inline-flex gap-1">
+                                        <button type="button" class="btn btn-link btn-sm p-0 text-primary btn-edit-row"
+                                                data-pilot-id="{{ item.pilot.pk }}"
+                                                data-mpd-id="{{ item.row.mpd_id|default:'' }}"
+                                                data-crew="{{ item.row.crew_number }}"
+                                                data-role="{{ item.role_code }}"
+                                                data-city="{{ item.row.home_city }}"
+                                                data-hours="{{ item.row.flight_hours }}"
+                                                data-vac="{{ item.row.vacation_days }}"
+                                                title="Редактировать закрепление / стартовый налёт">
+                                            <i class="bx bx-edit-alt"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-link btn-sm p-0 text-danger btn-hide-row" data-row-id="{{ item.row.pk }}" title="Убрать из матрицы">
+                                            <i class="bx bx-x"></i>
+                                        </button>
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="sticky-col sc-5">{{ item.age|default:"—" }}</td>
+                            <td class="sticky-col sc-6">{{ item.row.home_city|default:"—" }}</td>
+                            <td class="sticky-col sc-7" title="Стартовый: {{ item.start_hours_str }} + Полёты в матрице: {{ item.added_hours_str }}">{{ item.total_hours_str|default:"—" }}</td>
+                            <td class="sticky-col sc-8">{{ item.row.vacation_days }}</td>
+                            {% for d in item.days %}
+                                <td class="day-cell {% if d.is_today %}today-col{% elif d.is_weekend %}weekend-col{% endif %}"
+                                    data-date="{{ d.date_iso }}"
+                                    data-code="{{ d.code }}"
+                                    data-mpd-id="{{ d.mpd_id|default:'' }}"
+                                    data-psr-id="{{ d.psr_id|default:'' }}"
+                                    data-color="{{ d.color }}"
+                                    data-comment="{{ d.comment }}"
+                                    data-flight-hhmm="{{ d.flight_hhmm }}"
+                                    {% if d.color %}data-colored="1" style="background-color: {{ d.color }};{% if d.code == 'ОТ' %} color: #dc2626;{% endif %}"{% elif d.code == 'ОТ' %}style="color: #dc2626;"{% endif %}
+                                    {% if d.comment or d.flight_hhmm %}title="{% if d.flight_hhmm %}Налёт: {{ d.flight_hhmm }}{% endif %}{% if d.flight_hhmm and d.comment %} | {% endif %}{{ d.comment }}"{% endif %}>
+                                    {{ d.code }}
+                                    {% if d.flight_hhmm %}<div style="font-size:0.62rem; line-height:1; opacity:0.8;">{{ d.flight_hhmm }}</div>{% endif %}
+                                    {% if d.comment %}<span class="cell-comment-dot"></span>{% endif %}
+                                </td>
+                            {% endfor %}
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="40" class="text-center py-5 text-muted">
+                                Матрица пока пуста. Нажмите <strong>«+ Сотрудник»</strong>, <strong>«Раскатать по пресету»</strong> или загрузите ваш файл через <strong>«Импорт Excel»</strong>.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка редактирования ячейки / диапазона -->
+<div class="modal fade" id="cellEditModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Редактирование ячеек</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-2 mb-3">
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Сотрудник</label>
+                        <select id="cellPilotSelect" class="form-select form-select-sm">
+                            {% for p in pilots_catalog %}
+                                <option value="{{ p.id }}">{{ p.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Дата С</label>
+                        <input type="date" id="cellDateFrom" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Дата ПО</label>
+                        <input type="date" id="cellDateTo" class="form-control form-control-sm">
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Быстрый выбор кода</label>
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                        <button type="button" class="btn btn-outline-primary btn-sm quick-code" data-code="1">1 (Полёты)</button>
+                        <button type="button" class="btn btn-outline-info btn-sm quick-code" data-code="ПСР">ПСР</button>
+                        <button type="button" class="btn btn-outline-warning btn-sm quick-code" data-code="Х">Х (Дорога)</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="РЕЗ">РЕЗ</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="в">в (Вых.)</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="ВЛ">ВЛ</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="ПЛ">ПЛ</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="КВ">КВ</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="ТПЛ">ТПЛ</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="ППР">ППР</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="ТРН">ТРН</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="НАС">НАС</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="УЧ">УЧ</button>
+                        <button type="button" class="btn btn-outline-danger btn-sm quick-code" data-code="">Очистить</button>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-7">
+                            <input type="text" id="cellCodeInput" class="form-control form-control-sm" placeholder="Код дня (1, ПСР, Х, РЕЗ, в)">
+                        </div>
+                        <div class="col-5">
+                            <input type="text" id="cellFlightTimeInput" class="form-control form-control-sm" placeholder="Налёт ЧЧ:ММ (напр. 2:30)">
+                        </div>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Или назначить состояние / мероприятие (КПК, Отпуск, ВЛЭК...)</label>
+                    <select id="cellStatusSelect" class="form-select form-select-sm">
+                        <option value="">— Обычный код дня (использовать поле выше) —</option>
+                        {% for st in status_types %}
+                            <option value="{{ st.pk }}">{{ st.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small">МПД (для полётов / ПСР)</label>
+                        <select id="cellMpdSelect" class="form-select form-select-sm">
+                            <option value="">— Не выбрано —</option>
+                            {% for m in mpds %}
+                                <option value="{{ m.pk }}">{{ m.short_name|default:m.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">Объект ПСР</label>
+                        <select id="cellPsrSelect" class="form-select form-select-sm">
+                            <option value="">— Не выбрано —</option>
+                            {% for p in psr_points %}
+                                <option value="{{ p.pk }}" data-mpd-id="{{ p.mpd_id }}">{{ p.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">Комментарий к ячейке</label>
+                    <textarea id="cellCommentInput" class="form-control form-control-sm" rows="2" placeholder="Билеты, запись на ВЛЭК, заметки..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnSaveCellEdit">Сохранить</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка раскатки по пресету (мульти-сотрудники) -->
+<div class="modal fade" id="presetApplyModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bx bx-fast-forward me-2"></i>Заполнение графика по пресету</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Пресет</label>
+                        <select id="presetSelect" class="form-select form-select-sm"></select>
+                        <div class="small text-muted mt-1" id="presetDescHint"></div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">МПД</label>
+                        <select id="presetMpdSelect" class="form-select form-select-sm">
+                            {% for m in mpds %}
+                                <option value="{{ m.pk }}">{{ m.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Объект ПСР (если есть в пресете)</label>
+                        <select id="presetPsrSelect" class="form-select form-select-sm"></select>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="presetSkipExisting" checked>
+                        <label class="form-check-label small" for="presetSkipExisting">
+                            Не перезаписывать существующие отпуска, больничные и проверки (ВЛ, КПК, ТРН...)
+                        </label>
+                    </div>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="btnAddPresetEmployee">
+                        <i class="bx bx-plus"></i> Добавить сотрудника
+                    </button>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle" id="presetEmployeesTable">
+                        <thead>
+                            <tr>
+                                <th style="width: 30%;">Сотрудник</th>
+                                <th style="width: 18%;">Роль (из должности)</th>
+                                <th style="width: 16%;">Дата начала</th>
+                                <th style="width: 10%;">Циклов</th>
+                                <th style="width: 22%;">Подсказка (по какую дату)</th>
+                                <th style="width: 4%;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="presetEmployeesBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-primary btn-sm fw-bold" id="btnRunPresetApply">
+                    <i class="bx bx-check me-1"></i> Раскатать график
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка добавления сотрудника в матрицу -->
+<div class="modal fade" id="addRowModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Добавить / настроить строку сотрудника</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label class="form-label small">Сотрудник</label>
+                    <select id="rowPilotSelect" class="form-select form-select-sm">
+                        {% for p in pilots_catalog %}
+                            <option value="{{ p.id }}" data-role="{{ p.role }}">{{ p.name }}{% if p.job %} ({{ p.job }}){% endif %}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label small">МПД</label>
+                        <select id="rowMpdSelect" class="form-select form-select-sm">
+                            <option value="">— Не закреплено —</option>
+                            {% for m in mpds %}
+                                <option value="{{ m.pk }}">{{ m.short_name|default:m.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">№ экипажа (Эк)</label>
+                        <input type="text" id="rowCrewInput" class="form-control form-control-sm" placeholder="Например: 1 или 1*">
+                    </div>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label small">Роль</label>
+                        <select id="rowRoleSelect" class="form-select form-select-sm">
+                            {% for rk, rl in crew_roles %}
+                                <option value="{{ rk }}">{{ rl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">Город (дом)</label>
+                        <input type="text" id="rowCityInput" class="form-control form-control-sm">
+                    </div>
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small">Налёт (ЧЧ:ММ)</label>
+                        <input type="text" id="rowHoursInput" class="form-control form-control-sm" placeholder="0:00">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small">Остаток отпуска (дн.)</label>
+                        <input type="number" id="rowVacInput" class="form-control form-control-sm" value="0">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnSaveMatrixRow">Сохранить</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка импорта из Excel -->
+<div class="modal fade" id="importExcelModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bx bx-upload me-2"></i>Импорт матрицы из Excel</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted">
+                    Загрузите файл <code>.xlsx</code> по шаблону (как <code>ПЛАН-копия.xlsx</code>): колонки <code>A:J</code> — состав экипажей, строка 5 начиная с <code>K</code> — даты. Перенесутся коды дней, цвета, комментарии и назначения на <code>/flight/</code>.
+                </p>
+                <input type="file" id="excelFileInput" accept=".xlsx" class="form-control form-control-sm">
+                <div id="excelImportStatus" class="mt-3 small d-none"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnRunExcelImport">Загрузить и импортировать</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block custom_script %}
+<script>
+(function () {
+    const csrfToken = "{{ csrf_token }}";
+    const presetsData = {{ presets_json|safe }};
+    const pilotsCatalog = {{ pilots_catalog_json|safe }};
+    const psrPoints = {{ psr_json|safe }};
+    const roleLabels = {{ role_short_labels_json|safe }};
+    const defaultStartDate = "{{ today|date:'Y-m-d' }}";
+
+    function notify(msg, type = "success") {
+        if (window.showToast) {
+            window.showToast(msg, type);
+        } else {
+            alert(msg);
+        }
+    }
+
+    // --- Выделение ячеек (клик / протяжка по строке) ---
+    let isSelecting = false;
+    let selPilotId = null;
+    let selDates = [];
+    let startIdx = -1;
+    let rowCells = [];
+
+    function clearSelection() {
+        document.querySelectorAll(".day-cell.selected-cell").forEach((c) => c.classList.remove("selected-cell"));
+    }
+
+    document.querySelectorAll(".day-cell").forEach((cell) => {
+        cell.addEventListener("mousedown", (e) => {
+            if (e.button !== 0) return;
+            clearSelection();
+            isSelecting = true;
+            const tr = cell.closest("tr");
+            selPilotId = tr.dataset.pilotId;
+            rowCells = Array.from(tr.querySelectorAll(".day-cell"));
+            startIdx = rowCells.indexOf(cell);
+            cell.classList.add("selected-cell");
+        });
+        cell.addEventListener("mouseenter", () => {
+            if (!isSelecting) return;
+            const tr = cell.closest("tr");
+            if (tr.dataset.pilotId !== selPilotId) return;
+            const curIdx = rowCells.indexOf(cell);
+            const lo = Math.min(startIdx, curIdx);
+            const hi = Math.max(startIdx, curIdx);
+            clearSelection();
+            for (let i = lo; i <= hi; i++) {
+                rowCells[i].classList.add("selected-cell");
+            }
+        });
+    });
+
+    document.addEventListener("mouseup", () => {
+        if (!isSelecting) return;
+        isSelecting = false;
+        const selected = Array.from(document.querySelectorAll(".day-cell.selected-cell"));
+        if (selected.length === 0) return;
+        selDates = selected.map((c) => c.dataset.date).sort();
+        const first = selected[0];
+        const tr = first.closest("tr");
+
+        document.getElementById("cellPilotSelect").value = selPilotId;
+        document.getElementById("cellDateFrom").value = selDates[0];
+        document.getElementById("cellDateTo").value = selDates[selDates.length - 1];
+        document.getElementById("cellCodeInput").value = first.dataset.code || "";
+        document.getElementById("cellFlightTimeInput").value = selected.length === 1 ? (first.dataset.flightHhmm || "") : "";
+        document.getElementById("cellStatusSelect").value = "";
+        document.getElementById("cellMpdSelect").value = first.dataset.mpdId || tr.dataset.mpdId || "";
+        document.getElementById("cellPsrSelect").value = first.dataset.psrId || "";
+        document.getElementById("cellCommentInput").value = selected.length === 1 ? (first.dataset.comment || "") : "";
+
+        new bootstrap.Modal(document.getElementById("cellEditModal")).show();
+    });
+
+    document.getElementById("btnOpenArbitraryInterval").addEventListener("click", () => {
+        document.getElementById("cellDateFrom").value = defaultStartDate;
+        document.getElementById("cellDateTo").value = defaultStartDate;
+        document.getElementById("cellCodeInput").value = "";
+        document.getElementById("cellFlightTimeInput").value = "";
+        document.getElementById("cellStatusSelect").value = "";
+        document.getElementById("cellCommentInput").value = "";
+        new bootstrap.Modal(document.getElementById("cellEditModal")).show();
+    });
+
+    document.querySelectorAll(".quick-code").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            document.getElementById("cellCodeInput").value = btn.dataset.code;
+            document.getElementById("cellStatusSelect").value = "";
+        });
+    });
+
+    document.getElementById("btnSaveCellEdit").addEventListener("click", async () => {
+        const resp = await fetch("{% url 'flight_planning:api_matrix_cell_save' %}", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+            body: JSON.stringify({
+                pilot_id: document.getElementById("cellPilotSelect").value,
+                date_from: document.getElementById("cellDateFrom").value,
+                date_to: document.getElementById("cellDateTo").value,
+                code: document.getElementById("cellCodeInput").value,
+                flight_time: document.getElementById("cellFlightTimeInput").value,
+                status_type_id: document.getElementById("cellStatusSelect").value || null,
+                mpd_id: document.getElementById("cellMpdSelect").value || null,
+                psr_id: document.getElementById("cellPsrSelect").value || null,
+                comment: document.getElementById("cellCommentInput").value,
+            }),
+        });
+        const data = await resp.json();
+        if (data.ok) {
+            location.reload();
+        } else {
+            notify(data.error || "Ошибка сохранения", "error");
+        }
+    });
+
+    // --- Редактирование / добавление строки сотрудника ---
+    document.getElementById("btnOpenAddRow").addEventListener("click", () => {
+        document.getElementById("rowCrewInput").value = "";
+        document.getElementById("rowCityInput").value = "";
+        document.getElementById("rowHoursInput").value = "";
+        document.getElementById("rowVacInput").value = "0";
+        new bootstrap.Modal(document.getElementById("addRowModal")).show();
+    });
+
+    document.querySelectorAll(".btn-edit-row").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            document.getElementById("rowPilotSelect").value = btn.dataset.pilotId;
+            document.getElementById("rowMpdSelect").value = btn.dataset.mpdId || "";
+            document.getElementById("rowCrewInput").value = btn.dataset.crew || "";
+            document.getElementById("rowRoleSelect").value = btn.dataset.role || "commander";
+            document.getElementById("rowCityInput").value = btn.dataset.city || "";
+            document.getElementById("rowHoursInput").value = btn.dataset.hours || "";
+            document.getElementById("rowVacInput").value = btn.dataset.vac || "0";
+            new bootstrap.Modal(document.getElementById("addRowModal")).show();
+        });
+    });
+
+    // --- Скрытие строки ---
+    document.querySelectorAll(".btn-hide-row").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            if (!confirm("Убрать сотрудника из матрицы?")) return;
+            const resp = await fetch("{% url 'flight_planning:api_matrix_row_delete' %}", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                body: JSON.stringify({ row_id: btn.dataset.rowId }),
+            });
+            if ((await resp.json()).ok) location.reload();
+        });
+    });
+
+    // --- Добавление строки сотрудника ---
+    const rowPilotSel = document.getElementById("rowPilotSelect");
+    rowPilotSel.addEventListener("change", () => {
+        const opt = rowPilotSel.selectedOptions[0];
+        if (opt && opt.dataset.role) {
+            document.getElementById("rowRoleSelect").value = opt.dataset.role;
+        }
+    });
+    rowPilotSel.dispatchEvent(new Event("change"));
+
+    document.getElementById("btnSaveMatrixRow").addEventListener("click", async () => {
+        const resp = await fetch("{% url 'flight_planning:api_matrix_row_save' %}", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+            body: JSON.stringify({
+                pilot_id: rowPilotSel.value,
+                mpd_id: document.getElementById("rowMpdSelect").value || null,
+                crew_number: document.getElementById("rowCrewInput").value,
+                role: document.getElementById("rowRoleSelect").value,
+                home_city: document.getElementById("rowCityInput").value,
+                flight_hours: document.getElementById("rowHoursInput").value,
+                vacation_days: document.getElementById("rowVacInput").value || 0,
+            }),
+        });
+        const data = await resp.json();
+        if (data.ok) location.reload();
+        else notify(data.error || "Ошибка", "error");
+    });
+
+    // --- Пресеты: расчёт конечной даты с учётом calendar_month и fixed ---
+    function addCalendarMonth(d) {
+        const y = d.getFullYear() + (d.getMonth() === 11 ? 1 : 0);
+        const m = d.getMonth() === 11 ? 0 : d.getMonth() + 1;
+        const daysInTarget = new Date(y, m + 1, 0).getDate();
+        return new Date(y, m, Math.min(d.getDate(), daysInTarget));
+    }
+
+    function computeEndDate(preset, startStr, cycles) {
+        if (!preset || !startStr || !preset.steps.length) return null;
+        const parts = startStr.split("-").map(Number);
+        let cur = new Date(parts[0], parts[1] - 1, parts[2]);
+        const startCopy = new Date(cur.getTime());
+        for (let c = 0; c < cycles; c++) {
+            for (const st of preset.steps) {
+                if (st.duration_mode === "calendar_month") {
+                    cur = addCalendarMonth(cur);
+                } else {
+                    cur.setDate(cur.getDate() + Math.max(1, st.days_count));
+                }
+            }
+        }
+        const end = new Date(cur.getTime());
+        end.setDate(end.getDate() - 1);
+        const totalDays = Math.round((end - startCopy) / 86400000) + 1;
+        return { end, totalDays };
+    }
+
+    function fmtRu(d) {
+        return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
+    }
+
+    const presetSel = document.getElementById("presetSelect");
+    presetsData.forEach((p) => {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        opt.textContent = p.name;
+        presetSel.appendChild(opt);
+    });
+
+    function getSelectedPreset() {
+        return presetsData.find((p) => String(p.id) === String(presetSel.value));
+    }
+
+    function refreshPresetPsrOptions() {
+        const mpdId = document.getElementById("presetMpdSelect").value;
+        const psrSel = document.getElementById("presetPsrSelect");
+        psrSel.innerHTML = '<option value="">— Авто / Не выбрано —</option>';
+        psrPoints
+            .filter((p) => String(p.mpd_id) === String(mpdId))
+            .forEach((p) => {
+                const opt = document.createElement("option");
+                opt.value = p.id;
+                opt.textContent = p.name;
+                psrSel.appendChild(opt);
+            });
+        if (psrSel.options.length > 1) psrSel.selectedIndex = 1;
+    }
+
+    function updateAllRowHints() {
+        const preset = getSelectedPreset();
+        document.getElementById("presetDescHint").textContent = preset ? preset.description : "";
+        document.querySelectorAll("#presetEmployeesBody tr").forEach((tr) => {
+            const startStr = tr.querySelector(".pe-start").value;
+            const cycles = Math.max(1, parseInt(tr.querySelector(".pe-cycles").value || "1", 10));
+            const hintEl = tr.querySelector(".pe-hint");
+            const calc = computeEndDate(preset, startStr, cycles);
+            hintEl.textContent = calc ? `по ${fmtRu(calc.end)} (${calc.totalDays} дн.)` : "—";
+        });
+    }
+
+    function addPresetEmployeeRow() {
+        const tbody = document.getElementById("presetEmployeesBody");
+        const tr = document.createElement("tr");
+        const pilotOpts = pilotsCatalog
+            .map((p) => `<option value="${p.id}" data-role="${p.role}">${p.name}</option>`)
+            .join("");
+        const roleOpts = Object.entries(roleLabels)
+            .map(([k, v]) => `<option value="${k}">${v}</option>`)
+            .join("");
+
+        tr.innerHTML = `
+            <td><select class="form-select form-select-sm pe-pilot">${pilotOpts}</select></td>
+            <td><select class="form-select form-select-sm pe-role">${roleOpts}</select></td>
+            <td><input type="date" class="form-control form-control-sm pe-start" value="${defaultStartDate}"></td>
+            <td><input type="number" class="form-control form-control-sm pe-cycles" value="1" min="1" max="24"></td>
+            <td><span class="badge bg-info-subtle text-body pe-hint">—</span></td>
+            <td><button type="button" class="btn btn-outline-danger btn-sm pe-del"><i class="bx bx-x"></i></button></td>
+        `;
+        const pSel = tr.querySelector(".pe-pilot");
+        const rSel = tr.querySelector(".pe-role");
+        pSel.addEventListener("change", () => {
+            const opt = pSel.selectedOptions[0];
+            if (opt && opt.dataset.role) rSel.value = opt.dataset.role;
+        });
+        pSel.dispatchEvent(new Event("change"));
+        tr.querySelector(".pe-start").addEventListener("change", updateAllRowHints);
+        tr.querySelector(".pe-cycles").addEventListener("input", updateAllRowHints);
+        tr.querySelector(".pe-del").addEventListener("click", () => tr.remove());
+
+        tbody.appendChild(tr);
+        updateAllRowHints();
+    }
+
+    presetSel.addEventListener("change", updateAllRowHints);
+    document.getElementById("presetMpdSelect").addEventListener("change", refreshPresetPsrOptions);
+    document.getElementById("btnAddPresetEmployee").addEventListener("click", addPresetEmployeeRow);
+
+    refreshPresetPsrOptions();
+    addPresetEmployeeRow();
+
+    document.getElementById("btnRunPresetApply").addEventListener("click", async () => {
+        const items = Array.from(document.querySelectorAll("#presetEmployeesBody tr")).map((tr) => ({
+            pilot_id: tr.querySelector(".pe-pilot").value,
+            role: tr.querySelector(".pe-role").value,
+            start_date: tr.querySelector(".pe-start").value,
+            cycles: tr.querySelector(".pe-cycles").value || 1,
+        }));
+        const resp = await fetch("{% url 'flight_planning:api_matrix_preset_apply' %}", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+            body: JSON.stringify({
+                preset_id: presetSel.value,
+                mpd_id: document.getElementById("presetMpdSelect").value,
+                psr_id: document.getElementById("presetPsrSelect").value || null,
+                skip_existing: document.getElementById("presetSkipExisting").checked,
+                items,
+            }),
+        });
+        const data = await resp.json();
+        if (data.ok) {
+            location.reload();
+        } else {
+            notify(data.error || "Ошибка раскатки", "error");
+        }
+    });
+
+    // --- Импорт Excel ---
+    document.getElementById("btnRunExcelImport").addEventListener("click", async () => {
+        const fileInput = document.getElementById("excelFileInput");
+        if (!fileInput.files.length) {
+            notify("Выберите файл .xlsx", "warning");
+            return;
+        }
+        const fd = new FormData();
+        fd.append("file", fileInput.files[0]);
+        const btn = document.getElementById("btnRunExcelImport");
+        const stBox = document.getElementById("excelImportStatus");
+        btn.disabled = true;
+        stBox.className = "mt-3 alert alert-info";
+        stBox.textContent = "Загрузка и разбор Excel...";
+        try {
+            const resp = await fetch("{% url 'flight_planning:api_matrix_import_excel' %}", {
+                method: "POST",
+                headers: { "X-CSRFToken": csrfToken },
+                body: fd,
+            });
+            const data = await resp.json();
+            if (!data.ok) {
+                stBox.className = "mt-3 alert alert-danger";
+                stBox.textContent = data.error || "Ошибка импорта";
+            } else {
+                stBox.className = "mt-3 alert alert-success";
+                let txt = `Импортировано сотрудников: ${data.imported_pilots}, ячеек: ${data.imported_cells}, комментариев: ${data.imported_comments}.`;
+                if (data.unmatched_names && data.unmatched_names.length) {
+                    txt += ` Не найдены в базе: ${data.unmatched_names.join(", ")}.`;
+                }
+                if (data.color_diffs && data.color_diffs.length) {
+                    const diffsHtml = data.color_diffs.map((d) => `
+                        <div class="d-flex align-items-center gap-2 mt-1">
+                            <span class="fw-semibold">${d.mpd_name}:</span>
+                            <span class="d-inline-block border rounded" style="width:16px;height:16px;background:${d.old_color}" title="Текущий: ${d.old_color}"></span>
+                            <span>→</span>
+                            <span class="d-inline-block border rounded" style="width:16px;height:16px;background:${d.new_color}" title="Из файла: ${d.new_color}"></span>
+                            <code>${d.new_color}</code>
+                        </div>
+                    `).join("");
+                    stBox.innerHTML = `
+                        <div>${txt}</div>
+                        <hr class="my-2">
+                        <div class="fw-bold text-warning-emphasis mb-1">Цвета для МПД различаются. Сохранить новый набор цветов?</div>
+                        ${diffsHtml}
+                        <div class="d-flex gap-2 mt-2">
+                            <button type="button" class="btn btn-primary btn-sm" id="btnSaveExcelMpdColors">Сохранить новый набор цветов</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnSkipExcelMpdColors">Оставить текущие</button>
+                        </div>
+                    `;
+                    document.getElementById("btnSaveExcelMpdColors").addEventListener("click", async () => {
+                        const colorsPayload = data.color_diffs.map((d) => ({ id: d.mpd_id, color: d.new_color }));
+                        await fetch("{% url 'flight_planning:api_matrix_mpd_colors_save' %}", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                            body: JSON.stringify({ colors: colorsPayload }),
+                        });
+                        location.reload();
+                    });
+                    document.getElementById("btnSkipExcelMpdColors").addEventListener("click", () => location.reload());
+                } else {
+                    stBox.textContent = txt;
+                    setTimeout(() => location.reload(), 1200);
+                }
+            }
+        } finally {
+            btn.disabled = false;
+        }
+    });
+})();
+</script>
+{% endblock %}

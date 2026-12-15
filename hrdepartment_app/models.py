@@ -813,6 +813,13 @@ class PlaceProductionActivity(models.Model):
         default="",
     )
     in_planning = models.BooleanField(verbose_name='Используется в планировании', default=False)
+    color = models.CharField(
+        verbose_name="Цвет в планировании",
+        max_length=7,
+        default="#3b82f6",
+        blank=True,
+        help_text="HEX-цвет МПД в матрице планирования (например, #E3D5FF)",
+    )
     ticket_control = models.BooleanField(verbose_name='Вести контроль билетов', default=False)
     icao_code = models.CharField(
         verbose_name="Код ICAO метеостанции",

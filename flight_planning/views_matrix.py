@@ -1,0 +1,766 @@
+# -*- coding: utf-8 -*-
+"""Контроллеры матрицы планирования экипажей, справочника ПСР, пресетов и импорта Excel."""
+
+import datetime
+import json
+from typing import Any, Dict, List, Tuple
+
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.db.models import Q, Sum
+from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from customers_app.models import DataBaseUser
+from flight_planning.models import (
+    CREW_ROLES,
+    CrewMember,
+    EmployeeStatusRecord,
+    EmployeeStatusType,
+    MatrixPilotRow,
+    PeriodicCheckRecord,
+    PilotAssignment,
+    PilotDayCell,
+    PsrPoint,
+    SchedulePreset,
+    SchedulePresetStep,
+)
+from flight_planning.permissions import flight_crew_planner_required
+from flight_planning.views import ALLOWED_JOBS
+from flight_planning.services_matrix import (
+    ROLE_SHORT_LABELS,
+    add_calendar_month,
+    apply_matrix_cells,
+    apply_preset_batch,
+    ensure_default_matrix_data,
+    format_minutes_to_hhmm,
+    import_matrix_from_excel,
+    infer_pilot_role,
+    parse_hhmm_to_minutes,
+)
+from hrdepartment_app.models import PlaceProductionActivity, ReportCard
+
+
+ROLE_SORT_PRIORITY: Dict[str, int] = {
+    "pilot_instructor": 1,           # ПИ
+    "commander": 2,                  # КВС
+    "copilot": 3,                    # ВП
+    "flight_engineer_instructor": 4, # БМ-И
+    "flight_engineer": 5,            # БМ
+}
+
+
+REPORT_CARD_TO_MATRIX: Dict[str, Tuple[str, str, str]] = {
+    "18": ("ОТ", "#FEE2E2", "Табель: График отпусков"),
+    "2": ("от", "#DCFCE7", "Табель: Ежегодный отпуск"),
+    "3": ("от", "#DCFCE7", "Табель: Доп. ежегодный отпуск"),
+    "10": ("от", "#DCFCE7", "Табель: Дополнительный отпуск"),
+    "12": ("от", "#DCFCE7", "Табель: Основной отпуск"),
+    "5": ("уо", "#E0E7FF", "Табель: Учебный отпуск"),
+    "4": ("б/с", "#F1F5F9", "Табель: Отпуск за свой счёт"),
+    "9": ("б/с", "#F1F5F9", "Табель: Отпуск без оплаты"),
+    "16": ("Б", "#FECACA", "Табель: Больничный"),
+    "17": ("ВЛ", "#FEF08A", "Табель: Медосмотр"),
+    "20": ("в", "#E2E8F0", "Табель: Отгул"),
+    "14": ("К", "#DBEAFE", "Табель: Служебная поездка"),
+    "15": ("К", "#DBEAFE", "Табель: Командировка"),
+}
+
+
+def _crew_num_sort_key(crew_num: str):
+    s = (crew_num or "").strip()
+    if not s:
+        return (1, 999999, "")
+    digits = "".join(ch for ch in s if ch.isdigit())
+    return (0, int(digits) if digits else 999999, s)
+
+
+def _parse_date(val: str, default: datetime.date) -> datetime.date:
+    try:
+        return datetime.date.fromisoformat((val or "").strip())
+    except ValueError:
+        return default
+
+
+def _serialize_presets() -> List[Dict[str, Any]]:
+    presets = SchedulePreset.objects.prefetch_related("steps").filter(is_active=True).order_by("id")
+    out: List[Dict[str, Any]] = []
+    for p in presets:
+        steps = [
+            {
+                "id": s.pk,
+                "order": s.order,
+                "step_type": s.step_type,
+                "step_label": s.get_step_type_display(),
+                "duration_mode": s.duration_mode,
+                "days_count": s.days_count,
+            }
+            for s in p.steps.order_by("order", "id")
+        ]
+        out.append(
+            {
+                "id": p.pk,
+                "name": p.name,
+                "description": p.description,
+                "steps": steps,
+            }
+        )
+    return out
+
+
+@login_required
+@flight_crew_planner_required
+def matrix_planning_view(request: HttpRequest) -> HttpResponse:
+    """Рабочее место специалиста по планированию: матрица в стиле Excel + генератор пресетов."""
+    ensure_default_matrix_data()
+
+    today = timezone.localdate()
+    default_start = today.replace(day=1)
+    start_date = _parse_date(request.GET.get("start", ""), default_start)
+    try:
+        months_count = max(1, min(12, int(request.GET.get("months", 3))))
+    except (TypeError, ValueError):
+        months_count = 3
+
+    end_cursor = start_date
+    for _ in range(months_count):
+        end_cursor = add_calendar_month(end_cursor)
+    end_date = end_cursor - datetime.timedelta(days=1)
+
+    dates_list: List[datetime.date] = []
+    cur = start_date
+    while cur <= end_date:
+        dates_list.append(cur)
+        cur += datetime.timedelta(days=1)
+
+    # Группировка шапки по месяцам
+    month_names_ru = [
+        "", "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+        "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
+    ]
+    month_spans: List[Dict[str, Any]] = []
+    for d in dates_list:
+        key = (d.year, d.month)
+        if not month_spans or month_spans[-1]["key"] != key:
+            month_spans.append(
+                {
+                    "key": key,
+                    "label": f"{month_names_ru[d.month]} {d.year}",
+                    "count": 1,
+                }
+            )
+        else:
+            month_spans[-1]["count"] += 1
+
+    # Автоматически добавляем в матрицу сотрудников, назначенных в экипажи на /flight/ в выбранном периоде
+    existing_row_pilots = set(MatrixPilotRow.objects.values_list("pilot_id", flat=True))
+    cm_in_range = list(
+        CrewMember.objects.select_related("crew", "crew__mpd", "crew__psr_point", "crew__aircraft", "member")
+        .filter(crew__date__gte=start_date, crew__date__lte=end_date)
+    )
+    pa_in_range = list(
+        PilotAssignment.objects.select_related("mpd", "crew", "crew__psr_point", "crew__aircraft", "pilot")
+        .filter(date__gte=start_date, date__lte=end_date)
+    )
+    for cm in cm_in_range:
+        if cm.member_id not in existing_row_pilots:
+            MatrixPilotRow.objects.create(
+                pilot=cm.member,
+                mpd=cm.crew.mpd,
+                role=cm.role or infer_pilot_role(cm.member),
+                is_active=True,
+            )
+            existing_row_pilots.add(cm.member_id)
+    for pa in pa_in_range:
+        if pa.pilot_id not in existing_row_pilots:
+            MatrixPilotRow.objects.create(
+                pilot=pa.pilot,
+                mpd=pa.mpd,
+                role=pa.role_in_crew or infer_pilot_role(pa.pilot),
+                is_active=True,
+            )
+            existing_row_pilots.add(pa.pilot_id)
+
+    rows = list(
+        MatrixPilotRow.objects.select_related(
+            "pilot", "pilot__user_profile", "pilot__user_work_profile__job", "mpd"
+        )
+        .filter(is_active=True)
+        .order_by("mpd__name", "sort_order", "crew_number", "pilot__last_name", "pilot__first_name")
+    )
+    pilot_ids = [r.pilot_id for r in rows]
+
+    cells_map: Dict[int, Dict[datetime.date, Dict[str, Any]]] = {pid: {} for pid in pilot_ids}
+
+    # 0. Табель учёта рабочего времени (отпуска по графику, проведённые отпуска, больничные, медосмотр)
+    rc_qs = (
+        ReportCard.objects.filter(
+            employee_id__in=pilot_ids,
+            report_card_day__gte=start_date,
+            report_card_day__lte=end_date,
+            record_type__in=list(REPORT_CARD_TO_MATRIX.keys()),
+        )
+    )
+    for rc in rc_qs:
+        m_code, m_col, m_label = REPORT_CARD_TO_MATRIX[rc.record_type]
+        cells_map.setdefault(rc.employee_id, {})[rc.report_card_day] = {
+            "code": m_code,
+            "color": m_col,
+            "comment": rc.reason_adjustment or m_label,
+            "mpd_id": None,
+            "psr_id": None,
+            "source": "report_card",
+        }
+
+    # 1. Статусы сотрудников (ОТ, Б, РЕЗ и т.д.)
+    status_qs = (
+        EmployeeStatusRecord.objects.select_related("status_type")
+        .filter(employee_id__in=pilot_ids, start_date__lte=end_date, end_date__gte=start_date)
+    )
+    for sr in status_qs:
+        d = max(sr.start_date, start_date)
+        d_end = min(sr.end_date, end_date)
+        st_name = sr.status_type.name
+        st_low = st_name.lower()
+        st_code = (
+            "ОТ"
+            if "отпуск" in st_low
+            else ("Б" if "больнич" in st_low else ("РЕЗ" if "резерв" in st_low else st_name[:8]))
+        )
+        while d <= d_end:
+            cells_map.setdefault(sr.employee_id, {})[d] = {
+                "code": st_code,
+                "color": sr.status_type.color or "#E2E8F0",
+                "comment": sr.notes or f"Состояние: {st_name}",
+                "mpd_id": None,
+                "psr_id": None,
+                "source": "status",
+            }
+            d += datetime.timedelta(days=1)
+
+    # 2. Периодические проверки (ВЛ, ПЛ, КВ, ТПЛ, ППР, ТРН, НАС, УЧ и др.)
+    check_qs = (
+        PeriodicCheckRecord.objects.select_related("check_type")
+        .filter(employee_id__in=pilot_ids, start_date__gte=start_date, start_date__lte=end_date)
+    )
+    for cr in check_qs:
+        ct_code = (getattr(cr.check_type, "code", "") or cr.check_type.name[:6]).strip()
+        cells_map.setdefault(cr.employee_id, {})[cr.start_date] = {
+            "code": ct_code,
+            "color": "#FEF08A",
+            "comment": getattr(cr, "notes", "") or f"Проверка: {cr.check_type.name}",
+            "mpd_id": None,
+            "psr_id": None,
+            "source": "check",
+        }
+
+    # 2.5. Экипажи и назначения, созданные напрямую в /flight/
+    pilot_id_set = set(pilot_ids)
+    for cm in cm_in_range:
+        if cm.member_id not in pilot_id_set:
+            continue
+        crew = cm.crew
+        is_psr = crew.flight_type == "psr"
+        code = (crew.psr_point.short_code if (is_psr and crew.psr_point) else ("ПСР" if is_psr else "1"))
+        col = (crew.psr_point.color if (is_psr and crew.psr_point and crew.psr_point.color) else (crew.mpd.color if crew.mpd and crew.mpd.color else "#3b82f6"))
+        ac_note = f"ВС: {crew.aircraft.registration_number}" if crew.aircraft else ""
+        cells_map.setdefault(cm.member_id, {})[crew.date] = {
+            "code": code,
+            "color": col,
+            "comment": ac_note or crew.comment or "",
+            "mpd_id": crew.mpd_id,
+            "psr_id": crew.psr_point_id,
+            "flight_minutes": 0,
+            "flight_hhmm": "",
+            "source": "flight_crew",
+        }
+    for pa in pa_in_range:
+        if pa.pilot_id not in pilot_id_set or pa.date in cells_map.get(pa.pilot_id, {}):
+            continue
+        is_psr = bool(pa.crew and pa.crew.flight_type == "psr")
+        psr_pt = pa.crew.psr_point if pa.crew else None
+        code = (psr_pt.short_code if (is_psr and psr_pt) else ("ПСР" if is_psr else "1"))
+        col = (psr_pt.color if (is_psr and psr_pt and psr_pt.color) else (pa.mpd.color if pa.mpd and pa.mpd.color else "#3b82f6"))
+        cells_map.setdefault(pa.pilot_id, {})[pa.date] = {
+            "code": code,
+            "color": col,
+            "comment": "",
+            "mpd_id": pa.mpd_id,
+            "psr_id": psr_pt.pk if psr_pt else None,
+            "flight_minutes": 0,
+            "flight_hhmm": "",
+            "source": "flight_crew",
+        }
+
+    # 3. Оперативные ячейки матрицы (наивысший приоритет)
+    day_cells = (
+        PilotDayCell.objects.select_related("mpd", "psr_point")
+        .filter(pilot_id__in=pilot_ids, date__gte=start_date, date__lte=end_date)
+    )
+    for dc in day_cells:
+        col = dc.color
+        if not col:
+            if dc.psr_point and dc.psr_point.color:
+                col = dc.psr_point.color
+            elif dc.mpd and dc.mpd.color:
+                col = dc.mpd.color
+        cells_map.setdefault(dc.pilot_id, {})[dc.date] = {
+            "code": dc.code,
+            "color": col,
+            "comment": dc.comment or "",
+            "mpd_id": dc.mpd_id,
+            "psr_id": dc.psr_point_id,
+            "flight_minutes": dc.flight_minutes or 0,
+            "flight_hhmm": format_minutes_to_hhmm(dc.flight_minutes) if dc.flight_minutes else "",
+            "source": "matrix",
+        }
+
+    flight_mins_by_pilot = {
+        item["pilot_id"]: (item["total_mins"] or 0)
+        for item in PilotDayCell.objects.filter(pilot_id__in=pilot_ids)
+        .values("pilot_id")
+        .annotate(total_mins=Sum("flight_minutes"))
+    }
+
+    matrix_rows: List[Dict[str, Any]] = []
+    for row in rows:
+        p = row.pilot
+        role_code = row.role or infer_pilot_role(p)
+        role_short = ROLE_SHORT_LABELS.get(role_code, role_code)
+        age = ""
+        prof = getattr(p, "user_profile", None)
+        dob = getattr(p, "birthday", None) or (getattr(prof, "date_of_birth", None) if prof else None)
+        if dob:
+            age = str(today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day)))
+        start_mins = parse_hhmm_to_minutes(row.flight_hours)
+        added_mins = flight_mins_by_pilot.get(p.pk, 0)
+        total_hours_str = format_minutes_to_hhmm(start_mins + added_mins) if (start_mins or added_mins) else ""
+        p_cells = cells_map.get(p.pk, {})
+        day_items = [
+            {
+                "date_iso": d.isoformat(),
+                "is_weekend": d.weekday() >= 5,
+                "is_today": d == today,
+                **(
+                    p_cells.get(d)
+                    or {
+                        "code": "",
+                        "color": "",
+                        "comment": "",
+                        "mpd_id": None,
+                        "psr_id": None,
+                        "flight_minutes": 0,
+                        "flight_hhmm": "",
+                        "source": "",
+                    }
+                ),
+            }
+            for d in dates_list
+        ]
+        matrix_rows.append(
+            {
+                "row": row,
+                "pilot": p,
+                "fio_full": f"{p.last_name} {p.first_name} {getattr(p, 'middle_name', '')}".strip() or p.username,
+                "role_code": role_code,
+                "role_short": role_short,
+                "age": age,
+                "mpd_short": (row.mpd.short_name or row.mpd.name) if row.mpd else "—",
+                "mpd_color": (row.mpd.color or "#3b82f6") if row.mpd else "",
+                "total_hours_str": total_hours_str,
+                "start_hours_str": row.flight_hours or "0:00",
+                "added_hours_str": format_minutes_to_hhmm(added_mins),
+                "days": day_items,
+            }
+        )
+
+    # Сортировка: МПД -> № экипажа -> главенство должности (ПИ -> КВС -> ВП -> БМ-И -> БМ) -> ФИО
+    matrix_rows.sort(
+        key=lambda it: (
+            (it["row"].mpd.name.lower() if it["row"].mpd else "яяя"),
+            _crew_num_sort_key(it["row"].crew_number),
+            ROLE_SORT_PRIORITY.get(it["role_code"], 99),
+            it["row"].sort_order,
+            it["fio_full"].lower(),
+        )
+    )
+
+    mpds = list(PlaceProductionActivity.objects.filter(in_planning=True).order_by("name"))
+    psr_points = list(PsrPoint.objects.select_related("mpd").filter(is_active=True).order_by("mpd__name", "name"))
+    status_types = list(EmployeeStatusType.objects.filter(is_active=True).order_by("order", "name"))
+    presets_data = _serialize_presets()
+
+    # Только члены лётных экипажей (как на /flight/)
+    q_crew = Q()
+    for kw in ALLOWED_JOBS:
+        q_crew |= Q(user_work_profile__job__name__icontains=kw)
+    all_pilots = list(
+        DataBaseUser.objects.select_related("user_work_profile__job")
+        .filter(is_active=True, user_work_profile__isnull=False)
+        .filter(q_crew)
+        .order_by("last_name", "first_name")
+        .distinct()
+    )
+    pilots_catalog = [
+        {
+            "id": u.pk,
+            "name": f"{u.last_name} {u.first_name} {getattr(u, 'middle_name', '')}".strip() or u.username,
+            "role": infer_pilot_role(u),
+            "job": getattr(getattr(getattr(u, "user_work_profile", None), "job", None), "name", "") or "",
+        }
+        for u in all_pilots
+    ]
+    pilots_catalog.sort(key=lambda item: (ROLE_SORT_PRIORITY.get(item["role"], 99), item["name"].lower()))
+
+    return render(
+        request,
+        "flight_planning/matrix_planning.html",
+        {
+            "title": "Матрица планирования экипажей",
+            "start_date": start_date,
+            "end_date": end_date,
+            "months_count": months_count,
+            "dates_list": dates_list,
+            "month_spans": month_spans,
+            "today": today,
+            "matrix_rows": matrix_rows,
+            "mpds": mpds,
+            "psr_points": psr_points,
+            "status_types": status_types,
+            "crew_roles": CREW_ROLES,
+            "role_short_labels_json": json.dumps(ROLE_SHORT_LABELS, ensure_ascii=False),
+            "presets_json": json.dumps(presets_data, ensure_ascii=False),
+            "pilots_catalog_json": json.dumps(pilots_catalog, ensure_ascii=False),
+            "pilots_catalog": pilots_catalog,
+            "psr_json": json.dumps(
+                [
+                    {
+                        "id": p.pk,
+                        "mpd_id": p.mpd_id,
+                        "name": p.name,
+                        "short_code": p.short_code,
+                        "color": p.color,
+                    }
+                    for p in psr_points
+                ],
+                ensure_ascii=False,
+            ),
+        },
+    )
+
+
+@login_required
+@flight_crew_planner_required
+def matrix_settings_view(request: HttpRequest) -> HttpResponse:
+    """Страница настроек матрицы: цвета МПД, справочник ПСР и конструктор пресетов."""
+    ensure_default_matrix_data()
+    mpds = list(PlaceProductionActivity.objects.filter(in_planning=True).order_by("name"))
+    psr_points = list(PsrPoint.objects.select_related("mpd").order_by("mpd__name", "name"))
+    presets_data = _serialize_presets()
+
+    return render(
+        request,
+        "flight_planning/matrix_settings.html",
+        {
+            "title": "Настройки матрицы: МПД, ПСР и пресеты",
+            "mpds": mpds,
+            "psr_points": psr_points,
+            "presets_json": json.dumps(presets_data, ensure_ascii=False),
+            "step_types": SchedulePresetStep.STEP_TYPES,
+            "duration_modes": SchedulePresetStep.DURATION_MODES,
+        },
+    )
+
+
+@login_required
+@flight_crew_planner_required
+@require_POST
+def api_matrix_cell_save(request: HttpRequest) -> JsonResponse:
+    """Сохраняет одну ячейку, диапазон дат или состояние (КПК/отпуск и др.) и синхронизирует с /flight/."""
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+        pilot = get_object_or_404(DataBaseUser, pk=int(payload["pilot_id"]))
+        raw_dates = payload.get("dates") or []
+        if payload.get("date_from") and payload.get("date_to"):
+            d_from = datetime.date.fromisoformat(str(payload["date_from"]))
+            d_to = datetime.date.fromisoformat(str(payload["date_to"]))
+            if d_to < d_from:
+                d_from, d_to = d_to, d_from
+            dates = []
+            cur = d_from
+            while cur <= d_to:
+                dates.append(cur)
+                cur += datetime.timedelta(days=1)
+        else:
+            dates = [datetime.date.fromisoformat(str(d)) for d in raw_dates]
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"ok": False, "error": "Некорректные параметры запроса."}, status=400)
+
+    mpd = None
+    if payload.get("mpd_id"):
+        mpd = PlaceProductionActivity.objects.filter(pk=int(payload["mpd_id"])).first()
+    psr_point = None
+    if payload.get("psr_id"):
+        psr_point = PsrPoint.objects.filter(pk=int(payload["psr_id"])).first()
+        if psr_point and mpd is None:
+            mpd = psr_point.mpd
+
+    row = MatrixPilotRow.objects.filter(pilot=pilot).first()
+    role = (payload.get("role") or (row.role if row else "") or infer_pilot_role(pilot))
+
+    flight_mins = None
+    if "flight_time" in payload and payload.get("flight_time") is not None:
+        flight_mins = parse_hhmm_to_minutes(payload.get("flight_time"))
+
+    status_type_id = int(payload["status_type_id"]) if payload.get("status_type_id") else None
+
+    updated = apply_matrix_cells(
+        pilot=pilot,
+        dates=dates,
+        code=str(payload.get("code") or ""),
+        mpd=mpd,
+        psr_point=psr_point,
+        role=role,
+        comment=payload.get("comment"),
+        color=str(payload.get("color") or ""),
+        updated_by=request.user,
+        flight_minutes=flight_mins,
+        status_type_id=status_type_id,
+    )
+    return JsonResponse({"ok": True, "updated": updated})
+
+
+@login_required
+@flight_crew_planner_required
+@require_POST
+def api_matrix_preset_apply(request: HttpRequest) -> JsonResponse:
+    """Применяет пресет сразу на список сотрудников с индивидуальными датами старта."""
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+        preset = get_object_or_404(SchedulePreset, pk=int(payload["preset_id"]))
+        mpd = get_object_or_404(PlaceProductionActivity, pk=int(payload["mpd_id"]))
+        psr_point = None
+        if payload.get("psr_id"):
+            psr_point = get_object_or_404(PsrPoint, pk=int(payload["psr_id"]))
+        raw_items = payload.get("items") or []
+        if not raw_items:
+            return JsonResponse({"ok": False, "error": "Добавьте хотя бы одного сотрудника."}, status=400)
+        items = []
+        for it in raw_items:
+            pilot = get_object_or_404(DataBaseUser, pk=int(it["pilot_id"]))
+            start_d = datetime.date.fromisoformat(str(it["start_date"]))
+            cycles = max(1, min(24, int(it.get("cycles") or 1)))
+            role = str(it.get("role") or infer_pilot_role(pilot))
+            items.append({"pilot": pilot, "start_date": start_d, "cycles": cycles, "role": role})
+    except (ValueError, KeyError, TypeError) as exc:
+        return JsonResponse({"ok": False, "error": f"Некорректные данные: {exc}"}, status=400)
+
+    res = apply_preset_batch(
+        preset=preset,
+        mpd=mpd,
+        psr_point=psr_point,
+        items=items,
+        skip_existing_statuses=bool(payload.get("skip_existing", True)),
+        created_by=request.user,
+    )
+    return JsonResponse({"ok": True, **res})
+
+
+@login_required
+@flight_crew_planner_required
+@require_POST
+def api_matrix_row_save(request: HttpRequest) -> JsonResponse:
+    """Добавляет или обновляет строку сотрудника в матрице планирования."""
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+        pilot = get_object_or_404(DataBaseUser, pk=int(payload["pilot_id"]))
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"ok": False, "error": "Укажите сотрудника."}, status=400)
+
+    mpd = None
+    if payload.get("mpd_id"):
+        mpd = PlaceProductionActivity.objects.filter(pk=int(payload["mpd_id"])).first()
+
+    row, _ = MatrixPilotRow.objects.update_or_create(
+        pilot=pilot,
+        defaults={
+            "mpd": mpd,
+            "crew_number": str(payload.get("crew_number") or "")[:20],
+            "role": str(payload.get("role") or infer_pilot_role(pilot)),
+            "home_city": str(payload.get("home_city") or "")[:100],
+            "flight_hours": str(payload.get("flight_hours") or "")[:20],
+            "vacation_days": int(payload.get("vacation_days") or 0),
+            "is_active": True,
+        },
+    )
+    return JsonResponse({"ok": True, "id": row.pk})
+
+
+@login_required
+@flight_crew_planner_required
+@require_POST
+def api_matrix_row_delete(request: HttpRequest) -> JsonResponse:
+    """Скрывает строку сотрудника из матрицы (без удаления истории)."""
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+        row = get_object_or_404(MatrixPilotRow, pk=int(payload["row_id"]))
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"ok": False, "error": "Некорректный ID строки."}, status=400)
+    row.is_active = False
+    row.save(update_fields=["is_active"])
+    return JsonResponse({"ok": True})
+
+
+@login_required
+@flight_crew_planner_required
+@require_POST
+def api_matrix_mpd_colors_save(request: HttpRequest) -> JsonResponse:
+    """Сохраняет цвета МПД (PlaceProductionActivity.color)."""
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+        colors = payload.get("colors") or []
+    except (ValueError, TypeError):
+        return JsonResponse({"ok": False, "error": "Некорректный JSON."}, status=400)
+
+    for item in colors:
+        mpd_id = int(item.get("id"))
+        col = str(item.get("color") or "#3b82f6")[:7]
+        PlaceProductionActivity.objects.filter(pk=mpd_id).update(color=col)
+    return JsonResponse({"ok": True})
+
+
+@login_required
+@flight_crew_planner_required
+@require_POST
+def api_matrix_psr_save(request: HttpRequest) -> JsonResponse:
+    """Создаёт или обновляет запись в справочнике ПСР."""
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+        mpd = get_object_or_404(PlaceProductionActivity, pk=int(payload["mpd_id"]))
+        name = str(payload.get("name") or "").strip()
+        if not name:
+            return JsonResponse({"ok": False, "error": "Укажите наименование ПСР."}, status=400)
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"ok": False, "error": "Некорректные данные ПСР."}, status=400)
+
+    psr_id = payload.get("id")
+    defaults = {
+        "mpd": mpd,
+        "name": name[:150],
+        "short_code": (str(payload.get("short_code") or "ПСР").strip() or "ПСР")[:20],
+        "color": (str(payload.get("color") or "#00D1CC").strip() or "#00D1CC")[:7],
+        "is_active": bool(payload.get("is_active", True)),
+    }
+    if psr_id:
+        psr = get_object_or_404(PsrPoint, pk=int(psr_id))
+        for k, v in defaults.items():
+            setattr(psr, k, v)
+        psr.save()
+    else:
+        psr = PsrPoint.objects.create(**defaults)
+    return JsonResponse({"ok": True, "id": psr.pk})
+
+
+@login_required
+@flight_crew_planner_required
+@require_POST
+def api_matrix_psr_delete(request: HttpRequest) -> JsonResponse:
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+        psr = get_object_or_404(PsrPoint, pk=int(payload["id"]))
+        psr.delete()
+        return JsonResponse({"ok": True})
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"ok": False, "error": "Некорректный ID."}, status=400)
+
+
+@login_required
+@flight_crew_planner_required
+@require_POST
+def api_matrix_psr_toggle(request: HttpRequest) -> JsonResponse:
+    """Переключает активность объекта ПСР (влияет только на выбор в списках)."""
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+        psr = get_object_or_404(PsrPoint, pk=int(payload["id"]))
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"ok": False, "error": "Некорректный ID."}, status=400)
+    psr.is_active = not psr.is_active
+    psr.save(update_fields=["is_active", "updated_at"])
+    return JsonResponse({"ok": True, "is_active": psr.is_active})
+
+
+@login_required
+@flight_crew_planner_required
+@require_POST
+def api_matrix_preset_save(request: HttpRequest) -> JsonResponse:
+    """Создаёт или обновляет пресет и его этапы."""
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+        name = str(payload.get("name") or "").strip()
+        steps = payload.get("steps") or []
+        if not name or not steps:
+            return JsonResponse({"ok": False, "error": "Укажите название пресета и хотя бы 1 этап."}, status=400)
+    except (ValueError, TypeError):
+        return JsonResponse({"ok": False, "error": "Некорректный JSON."}, status=400)
+
+    valid_types = {t[0] for t in SchedulePresetStep.STEP_TYPES}
+    valid_modes = {m[0] for m in SchedulePresetStep.DURATION_MODES}
+
+    with transaction.atomic():
+        preset_id = payload.get("id")
+        if preset_id:
+            preset = get_object_or_404(SchedulePreset, pk=int(preset_id))
+            preset.name = name[:150]
+            preset.description = str(payload.get("description") or "")
+            preset.save(update_fields=["name", "description", "updated_at"])
+            preset.steps.all().delete()
+        else:
+            preset = SchedulePreset.objects.create(
+                name=name[:150],
+                description=str(payload.get("description") or ""),
+                created_by=request.user,
+            )
+        for idx, st in enumerate(steps, start=1):
+            st_type = str(st.get("step_type") or "flight")
+            dur_mode = str(st.get("duration_mode") or "fixed")
+            if st_type not in valid_types or dur_mode not in valid_modes:
+                continue
+            SchedulePresetStep.objects.create(
+                preset=preset,
+                order=idx,
+                step_type=st_type,
+                duration_mode=dur_mode,
+                days_count=max(1, int(st.get("days_count") or 1)),
+            )
+
+    return JsonResponse({"ok": True, "id": preset.pk})
+
+
+@login_required
+@flight_crew_planner_required
+@require_POST
+def api_matrix_preset_delete(request: HttpRequest) -> JsonResponse:
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+        preset = get_object_or_404(SchedulePreset, pk=int(payload["id"]))
+        preset.delete()
+        return JsonResponse({"ok": True})
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"ok": False, "error": "Некорректный ID."}, status=400)
+
+
+@login_required
+@flight_crew_planner_required
+@require_POST
+def api_matrix_import_excel(request: HttpRequest) -> JsonResponse:
+    """Импортирует данные планирования из загруженного Excel-файла по шаблону."""
+    excel_file = request.FILES.get("file")
+    if not excel_file:
+        return JsonResponse({"ok": False, "error": "Выберите .xlsx файл для загрузки."}, status=400)
+    try:
+        res = import_matrix_from_excel(excel_file, created_by=request.user)
+        return JsonResponse({"ok": True, **res})
+    except Exception as exc:
+        return JsonResponse({"ok": False, "error": f"Ошибка разбора файла: {exc}"}, status=400)

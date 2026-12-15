@@ -12,6 +12,7 @@ from contracts_app.models import Estate, TypeProperty
 
 FLIGHT_TYPES = (
     ('standard', 'Обычный полет'),
+    ('psr', 'Дежурство ПСР'),
     ('check_flight_engineer', 'Проверочный полет бортмеханика'),
     ('check_pilot', 'Проверочный полет пилотов'),
     ('double_check', 'Двойной проверочный полет'),
@@ -187,6 +188,14 @@ class FlightCrew(models.Model):
         choices=FLIGHT_TYPES,
         default='standard',
         verbose_name="Тип полета"
+    )
+    psr_point = models.ForeignKey(
+        'PsrPoint',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="flight_crews",
+        verbose_name="Точка/дежурство ПСР",
     )
     name = models.CharField(
         max_length=100,
@@ -1926,6 +1935,248 @@ class CoordinateWeatherForecast(models.Model):
         if cov_str and base_str:
             return f"{cov_str} ({base_str})"
         return cov_str or base_str
+
+
+class PsrPoint(models.Model):
+    """Справочник дежурств / точек ПСР, привязанных к МПД."""
+
+    mpd = models.ForeignKey(
+        PlaceProductionActivity,
+        on_delete=models.CASCADE,
+        related_name="psr_points",
+        verbose_name="МПД",
+    )
+    name = models.CharField(
+        max_length=150,
+        verbose_name="Наименование ПСР",
+    )
+    short_code = models.CharField(
+        max_length=20,
+        default="ПСР",
+        verbose_name="Краткий код в матрице",
+    )
+    color = models.CharField(
+        max_length=7,
+        default="#00D1CC",
+        verbose_name="Цвет заливки (HEX)",
+    )
+    is_active = models.BooleanField(default=True, verbose_name="Активно")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["mpd__name", "name"]
+        verbose_name = "Объект ПСР"
+        verbose_name_plural = "Справочник ПСР"
+
+    def __str__(self):
+        mpd_label = self.mpd.short_name or self.mpd.name
+        return f"{self.name} ({mpd_label})"
+
+
+class SchedulePreset(models.Model):
+    """Пресет (шаблон) цикличного графика работы экипажей."""
+
+    name = models.CharField(max_length=150, unique=True, verbose_name="Название пресета")
+    description = models.TextField(blank=True, default="", verbose_name="Описание")
+    is_active = models.BooleanField(default=True, verbose_name="Активен")
+    created_by = models.ForeignKey(
+        DataBaseUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_schedule_presets",
+        verbose_name="Кто создал",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "Пресет графика"
+        verbose_name_plural = "Пресеты графиков"
+
+    def __str__(self):
+        return self.name
+
+
+class SchedulePresetStep(models.Model):
+    """Отдельный этап внутри цикличного пресета."""
+
+    STEP_TYPES = (
+        ("flight", "Полёты (1)"),
+        ("psr", "ПСР"),
+        ("travel", "Дорога (Х)"),
+        ("reserve", "Резерв (РЕЗЕРВ)"),
+        ("day_off", "Выходной (в)"),
+    )
+    DURATION_MODES = (
+        ("fixed", "Фиксированное количество дней"),
+        ("calendar_month", "Календарный месяц"),
+    )
+
+    preset = models.ForeignKey(
+        SchedulePreset,
+        on_delete=models.CASCADE,
+        related_name="steps",
+        verbose_name="Пресет",
+    )
+    order = models.PositiveIntegerField(default=1, verbose_name="Порядок")
+    step_type = models.CharField(
+        max_length=20,
+        choices=STEP_TYPES,
+        verbose_name="Тип этапа",
+    )
+    duration_mode = models.CharField(
+        max_length=20,
+        choices=DURATION_MODES,
+        default="fixed",
+        verbose_name="Режим длительности",
+    )
+    days_count = models.PositiveIntegerField(
+        default=1,
+        verbose_name="Количество дней (для фиксированного режима)",
+    )
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "Этап пресета"
+        verbose_name_plural = "Этапы пресетов"
+
+    def __str__(self):
+        dur = "1 кал. мес." if self.duration_mode == "calendar_month" else f"{self.days_count} дн."
+        return f"{self.get_step_type_display()} — {dur}"
+
+
+class MatrixPilotRow(models.Model):
+    """Строка сотрудника в матрице планирования (левые закреплённые колонки)."""
+
+    pilot = models.OneToOneField(
+        DataBaseUser,
+        on_delete=models.CASCADE,
+        related_name="matrix_row",
+        verbose_name="Сотрудник",
+    )
+    mpd = models.ForeignKey(
+        PlaceProductionActivity,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="matrix_rows",
+        verbose_name="Закреплённое МПД",
+    )
+    crew_number = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        verbose_name="№ экипажа (Эк)",
+    )
+    role = models.CharField(
+        max_length=50,
+        choices=CREW_ROLES,
+        blank=True,
+        default="",
+        verbose_name="Должность/роль в экипаже",
+    )
+    home_city = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        verbose_name="Город проживания (дом)",
+    )
+    flight_hours = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        verbose_name="Налёт (ЧЧ:ММ)",
+    )
+    vacation_days = models.IntegerField(
+        default=0,
+        verbose_name="Остаток отпуска (дн.)",
+    )
+    sort_order = models.PositiveIntegerField(default=0, verbose_name="Порядок в матрице")
+    is_active = models.BooleanField(default=True, verbose_name="Показывать в матрице")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["sort_order", "crew_number", "pilot__last_name", "pilot__first_name"]
+        verbose_name = "Строка матрицы планирования"
+        verbose_name_plural = "Строки матрицы планирования"
+
+    def __str__(self):
+        return f"{self.crew_number or '—'} | {self.pilot}"
+
+
+class PilotDayCell(models.Model):
+    """Оперативная ячейка матрицы планирования (Сотрудник + Дата)."""
+
+    pilot = models.ForeignKey(
+        DataBaseUser,
+        on_delete=models.CASCADE,
+        related_name="matrix_day_cells",
+        verbose_name="Сотрудник",
+    )
+    date = models.DateField(db_index=True, verbose_name="Дата")
+    code = models.CharField(
+        max_length=32,
+        blank=True,
+        default="",
+        verbose_name="Код дня (1, ПСР, Х, в, ПЛ...)",
+    )
+    mpd = models.ForeignKey(
+        PlaceProductionActivity,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="matrix_day_cells",
+        verbose_name="МПД",
+    )
+    psr_point = models.ForeignKey(
+        PsrPoint,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="matrix_day_cells",
+        verbose_name="Объект ПСР",
+    )
+    color = models.CharField(
+        max_length=7,
+        blank=True,
+        default="",
+        verbose_name="Цвет ячейки (HEX)",
+    )
+    comment = models.TextField(
+        blank=True,
+        default="",
+        verbose_name="Комментарий к ячейке",
+    )
+    flight_minutes = models.PositiveIntegerField(
+        default=0,
+        verbose_name="Налёт за день (мин.)",
+    )
+    updated_by = models.ForeignKey(
+        DataBaseUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="updated_matrix_cells",
+        verbose_name="Кто обновил",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [["pilot", "date"]]
+        indexes = [
+            models.Index(fields=["date"]),
+            models.Index(fields=["pilot", "date"]),
+        ]
+        ordering = ["date", "pilot"]
+        verbose_name = "Ячейка матрицы дня"
+        verbose_name_plural = "Ячейки матрицы дней"
+
+    def __str__(self):
+        return f"{self.pilot} | {self.date}: {self.code}"
+
 
 
 
