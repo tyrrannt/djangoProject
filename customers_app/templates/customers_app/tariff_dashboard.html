@@ -155,12 +155,13 @@
                                         <i class="bx bxs-file-export"></i>
                                     </a>
                                     {% if can_manage %}
-                                        <form method="post" action="{% url 'customers_app:tariff_delete' s.pk %}" class="d-inline" onsubmit="return confirm('Удалить снимок «{{ s.title|escapejs }}»?');">
-                                            {% csrf_token %}
-                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Удалить">
-                                                <i class="bx bx-trash"></i>
-                                            </button>
-                                        </form>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-danger js-delete-snapshot-btn"
+                                                title="Удалить"
+                                                data-action="{% url 'customers_app:tariff_delete' s.pk %}"
+                                                data-title="{{ s.title }}">
+                                            <i class="bx bx-trash"></i>
+                                        </button>
                                     {% endif %}
                                 </td>
                             </tr>
@@ -177,4 +178,53 @@
         {% endif %}
     </div>
 </div>
+
+{% if can_manage %}
+<div class="modal fade" id="confirmDeleteSnapshotModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" action="" id="confirmDeleteSnapshotForm" class="modal-content">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold d-flex align-items-center gap-2">
+                    <i class="bx bx-trash text-danger fs-4"></i>
+                    <span>Удаление снимка тарификации</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-1">Вы действительно хотите удалить снимок <strong id="deleteSnapshotTitle"></strong>?</p>
+                <p class="small text-muted mb-0">Все строки и сохранённые показатели этого снимка будут удалены из истории без возможности восстановления.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="submit" class="btn btn-sm btn-danger">
+                    <i class="bx bx-trash me-1"></i>Удалить снимок
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block custom_script %}
+{% if can_manage %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const modalEl = document.getElementById("confirmDeleteSnapshotModal");
+    const formEl = document.getElementById("confirmDeleteSnapshotForm");
+    const titleEl = document.getElementById("deleteSnapshotTitle");
+    if (!modalEl || !formEl || !titleEl) return;
+
+    const modal = new bootstrap.Modal(modalEl);
+    document.querySelectorAll(".js-delete-snapshot-btn").forEach((btn) => {
+        btn.addEventListener("click", function () {
+            formEl.action = btn.dataset.action || "";
+            titleEl.textContent = btn.dataset.title ? "«" + btn.dataset.title + "»" : "";
+            modal.show();
+        });
+    });
+});
+</script>
+{% endif %}
 {% endblock %}

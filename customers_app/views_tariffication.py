@@ -24,6 +24,7 @@ from customers_app.models import (
 )
 from customers_app.services_tariffication import (
     build_tariff_analytics,
+    build_tariff_division_tree,
     ensure_default_tariff_mappings,
     export_tariff_snapshot_excel,
     generate_tariff_snapshot_from_1c,
@@ -140,42 +141,17 @@ def tariff_detail(request: HttpRequest, pk: int) -> HttpResponse:
     if hide_vacant:
         lines_qs = lines_qs.filter(is_vacant=False)
 
-    groups: List[Dict] = []
-    group_map: Dict[Tuple[str, str], Dict] = {}
+    if search_q:
+        filtered_lines = [
+            ln
+            for ln in lines_qs
+            if search_q
+            in f"{ln.division_code} {ln.division_name} {ln.job_name} {ln.okpdr_code} {ln.employee_name}".lower()
+        ]
+    else:
+        filtered_lines = list(lines_qs)
 
-    for ln in lines_qs:
-        if search_q:
-            haystack = f"{ln.division_code} {ln.division_name} {ln.job_name} {ln.okpdr_code} {ln.employee_name}".lower()
-            if search_q not in haystack:
-                continue
-        key = (ln.division_code or "", ln.division_name or "Без подразделения")
-        if key not in group_map:
-            grp = {
-                "code": key[0],
-                "name": key[1],
-                "lines": [],
-                "units": 0,
-                "base_salary": 0,
-                "harmful": 0,
-                "volume": 0,
-                "qualification": 0,
-                "bonus": 0,
-                "other": 0,
-                "total": 0,
-            }
-            group_map[key] = grp
-            groups.append(grp)
-        grp = group_map[key]
-        grp["lines"].append(ln)
-        if not ln.is_vacant:
-            grp["units"] += float(ln.staff_units)
-            grp["base_salary"] += float(ln.base_salary)
-            grp["harmful"] += float(ln.harmful_allowance)
-            grp["volume"] += float(ln.volume_allowance)
-            grp["qualification"] += float(ln.qualification_allowance)
-            grp["bonus"] += float(ln.bonus_amount)
-            grp["other"] += float(ln.other_amount)
-            grp["total"] += float(ln.total_accrued)
+    groups = build_tariff_division_tree(filtered_lines)
 
     return render(
         request,

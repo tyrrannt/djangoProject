@@ -788,14 +788,153 @@ def recalculate_tariff_snapshot_totals(snapshot: TariffSnapshot) -> TariffSnapsh
     return snapshot
 
 
+def build_tariff_division_tree(lines: Any) -> List[Dict[str, Any]]:
+    """Строит плоский список узлов дерева подразделений по коду (1 -> 1.2 -> 1.2.03) со сводными итогами."""
+    active_divs_by_code = {
+        (d.code or "").strip(): d.name
+        for d in Division.objects.filter(active=True).exclude(code="")
+    }
+
+    node_map: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    code_to_key: Dict[str, Tuple[str, str]] = {}
+
+    def _get_or_create_node(code: str, name: str) -> Dict[str, Any]:
+        c = (code or "").strip()
+        n = (name or "").strip() or active_divs_by_code.get(c) or "Без подразделения"
+        k = (c, n)
+        if k not in node_map:
+            node_map[k] = {
+                "code": c,
+                "name": n,
+                "lines": [],
+                "children": [],
+                "units": 0.0,
+                "base_salary": 0.0,
+                "harmful": 0.0,
+                "volume": 0.0,
+                "qualification": 0.0,
+                "bonus": 0.0,
+                "other": 0.0,
+                "total": 0.0,
+                "tree_units": 0.0,
+                "tree_base_salary": 0.0,
+                "tree_harmful": 0.0,
+                "tree_volume": 0.0,
+                "tree_qualification": 0.0,
+                "tree_bonus": 0.0,
+                "tree_other": 0.0,
+                "tree_total": 0.0,
+                "parent_key": None,
+                "level": 0,
+            }
+            if c and c not in code_to_key:
+                code_to_key[c] = k
+        return node_map[k]
+
+    for ln in lines:
+        grp = _get_or_create_node(ln.division_code, ln.division_name)
+        grp["lines"].append(ln)
+        if not ln.is_vacant:
+            grp["units"] += float(ln.staff_units)
+            grp["base_salary"] += float(ln.base_salary)
+            grp["harmful"] += float(ln.harmful_allowance)
+            grp["volume"] += float(ln.volume_allowance)
+            grp["qualification"] += float(ln.qualification_allowance)
+            grp["bonus"] += float(ln.bonus_amount)
+            grp["other"] += float(ln.other_amount)
+            grp["total"] += float(ln.total_accrued)
+
+    existing_keys = list(node_map.keys())
+    for c, _ in existing_keys:
+        if "." not in c:
+            continue
+        parts = [p for p in c.split(".") if p]
+        for end_idx in range(1, len(parts)):
+            p_code = ".".join(parts[:end_idx])
+            if p_code not in code_to_key and p_code in active_divs_by_code:
+                _get_or_create_node(p_code, active_divs_by_code[p_code])
+
+    roots: List[Dict[str, Any]] = []
+    for key in sorted(node_map.keys(), key=lambda item: _division_sort_key(item[0], item[1])):
+        node = node_map[key]
+        c = node["code"]
+        parent_node = None
+        if "." in c:
+            parts = [p for p in c.split(".") if p]
+            for end_idx in range(len(parts) - 1, 0, -1):
+                p_code = ".".join(parts[:end_idx])
+                p_key = code_to_key.get(p_code)
+                if p_key and p_key != key and p_key in node_map:
+                    parent_node = node_map[p_key]
+                    break
+        if parent_node is not None:
+            node["parent_key"] = (parent_node["code"], parent_node["name"])
+            parent_node["children"].append(node)
+        else:
+            roots.append(node)
+
+    groups: List[Dict[str, Any]] = []
+    counter = [0]
+
+    def _walk(node: Dict[str, Any], level: int, parent_id: str, ancestors: List[str]) -> Dict[str, float]:
+        counter[0] += 1
+        node_id = f"div-node-{counter[0]}"
+        node["node_id"] = node_id
+        node["level"] = level
+        node["parent_id"] = parent_id
+        node["ancestors_str"] = " ".join(ancestors)
+        self_and_anc = ancestors + [node_id]
+        node["self_and_ancestors_str"] = " ".join(self_and_anc)
+        node["has_children"] = bool(node["children"])
+
+        groups.append(node)
+
+        agg = {
+            "units": node["units"],
+            "base_salary": node["base_salary"],
+            "harmful": node["harmful"],
+            "volume": node["volume"],
+            "qualification": node["qualification"],
+            "bonus": node["bonus"],
+            "other": node["other"],
+            "total": node["total"],
+        }
+        node["children"].sort(key=lambda ch: _division_sort_key(ch["code"], ch["name"]))
+        for ch in node["children"]:
+            ch_agg = _walk(ch, level + 1, node_id, self_and_anc)
+            for f_name in agg:
+                agg[f_name] += ch_agg[f_name]
+
+        node["tree_units"] = agg["units"]
+        node["tree_base_salary"] = agg["base_salary"]
+        node["tree_harmful"] = agg["harmful"]
+        node["tree_volume"] = agg["volume"]
+        node["tree_qualification"] = agg["qualification"]
+        node["tree_bonus"] = agg["bonus"]
+        node["tree_other"] = agg["other"]
+        node["tree_total"] = agg["total"]
+        return agg
+
+    roots.sort(key=lambda r: _division_sort_key(r["code"], r["name"]))
+    for root_node in roots:
+        _walk(root_node, 0, "", [])
+    return groups
+
+
 def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
-    """Формирует Excel (.xlsx) по форме 'Тарификационный список' с итогами по подразделениям и формулами."""
+    """Формирует Excel (.xlsx) по форме 'Тарификационный список' с иерархической группировкой (outline) и формулами."""
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Тарификация"
+    ws.sheet_properties.outlinePr.summaryBelow = False
+    ws.sheet_view.showOutlineSymbols = True
 
     navy_fill = PatternFill(start_color="0D2A54", end_color="0D2A54", fill_type="solid")
-    div_fill = PatternFill(start_color="E8F0FE", end_color="E8F0FE", fill_type="solid")
+    div_fills = [
+        PatternFill(start_color="D9E6F7", end_color="D9E6F7", fill_type="solid"),
+        PatternFill(start_color="E8F0FE", end_color="E8F0FE", fill_type="solid"),
+        PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid"),
+    ]
     sub_fill = PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid")
     total_fill = PatternFill(start_color="DBEAFE", end_color="DBEAFE", fill_type="solid")
     thin = Side(style="thin", color="94A3B8")
@@ -846,36 +985,40 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
         c.border = border
         c.alignment = Alignment(horizontal="center", vertical="center")
 
-    # Группировка строк по подразделениям (включая незанятые позиции с пустым ФИО)
-    all_lines = list(
-        snapshot.lines.order_by("sort_order", "id")
-    )
-    groups: List[Tuple[str, str, List[TariffSnapshotLine]]] = []
-    group_map: Dict[Tuple[str, str], List[TariffSnapshotLine]] = {}
-    for ln in all_lines:
-        key = (ln.division_code or "", ln.division_name or "Без подразделения")
-        if key not in group_map:
-            group_map[key] = []
-            groups.append((key[0], key[1], group_map[key]))
-        group_map[key].append(ln)
+    all_lines = list(snapshot.lines.order_by("sort_order", "id"))
+    tree_nodes = build_tariff_division_tree(all_lines)
+    root_nodes = [n for n in tree_nodes if n["level"] == 0]
 
-    row = 5
-    subtotal_rows: List[int] = []
+    row_cursor = [5]
     money_cols = (7, 8, 9, 10, 11, 12, 13)
     num_fmt = "#,##0.00"
 
-    for div_code, div_name, items in groups:
-        # Заголовок подразделения
-        ws.cell(row=row, column=1, value=div_code).font = div_font
-        ws.cell(row=row, column=2, value=div_name).font = div_font
-        for col_i in range(1, 15):
-            cell = ws.cell(row=row, column=col_i)
-            cell.fill = div_fill
-            cell.border = border
-        row += 1
+    def _write_node(node: Dict[str, Any]) -> int:
+        header_row = row_cursor[0]
+        row_cursor[0] += 1
+        lvl = int(node["level"])
+        fill = div_fills[min(lvl, len(div_fills) - 1)]
+        indent = "  " * lvl
 
-        start_row = row
-        for ln in items:
+        ws.cell(row=header_row, column=1, value=node["code"]).font = div_font
+        ws.cell(row=header_row, column=2, value=f"{indent}{node['name']}").font = div_font
+        for col_i in range(1, 15):
+            cell = ws.cell(row=header_row, column=col_i)
+            cell.fill = fill
+            cell.border = border
+            cell.font = div_font
+        if lvl > 0:
+            ws.row_dimensions[header_row].outline_level = min(lvl, 7)
+
+        # Сначала дочерние подразделения, затем собственные строки (сотрудники / вакансии)
+        child_header_rows: List[int] = []
+        for ch in node["children"]:
+            child_header_rows.append(_write_node(ch))
+
+        own_start = row_cursor[0]
+        for ln in node["lines"]:
+            r = row_cursor[0]
+            row_cursor[0] += 1
             if ln.is_vacant:
                 emp_label = ""
                 units_val: Any = ""
@@ -889,7 +1032,7 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
                 Decimal(ln.bonus_amount or 0) == expected_15
                 or (Decimal(ln.bonus_amount or 0) == Decimal("0.00") and Decimal(ln.base_salary or 0) > Decimal("0.00"))
             ):
-                bonus_val: Any = f"=ROUND(G{row}*0.15,2)"
+                bonus_val: Any = f"=ROUND(G{r}*0.15,2)"
             else:
                 bonus_val = float(ln.bonus_amount)
             hourly_val: Any = float(ln.hourly_rate) if (not ln.is_vacant and ln.hourly_rate is not None) else ""
@@ -906,11 +1049,11 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
                 float(ln.qualification_allowance),
                 bonus_val,
                 float(ln.other_amount),
-                f"=SUM(G{row}:L{row})",
+                f"=SUM(G{r}:L{r})",
                 hourly_val,
             ]
             for col_i, val in enumerate(vals, start=1):
-                c = ws.cell(row=row, column=col_i, value=val)
+                c = ws.cell(row=r, column=col_i, value=val)
                 c.font = reg_font
                 c.border = border
                 if col_i == 5:
@@ -921,38 +1064,40 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
                     c.alignment = Alignment(horizontal="right")
                 elif col_i == 4:
                     c.alignment = Alignment(horizontal="center")
-            row += 1
-        end_row = row - 1
+            ws.row_dimensions[r].outline_level = min(lvl + 1, 7)
+        own_end = row_cursor[0] - 1
 
-        # Итого по подразделению
-        ws.cell(row=row, column=2, value="Итого").font = bold_font
-        for col_i in range(1, 15):
-            c = ws.cell(row=row, column=col_i)
-            c.fill = sub_fill
-            c.border = border
-            c.font = bold_font
-            if col_i == 5:
-                c.value = f"=SUM(E{start_row}:E{end_row})"
-                c.number_format = "0.00"
-                c.alignment = Alignment(horizontal="center")
-            elif col_i in money_cols:
-                col_let = get_column_letter(col_i)
-                c.value = f"=SUM({col_let}{start_row}:{col_let}{end_row})"
-                c.number_format = num_fmt
-                c.alignment = Alignment(horizontal="right")
-        subtotal_rows.append(row)
-        row += 1
+        # Сводные формулы в строке заголовка подразделения сверху (не дублируют детей и собственные строки)
+        for col_i in (5,) + money_cols:
+            col_let = get_column_letter(col_i)
+            parts: List[str] = [f"{col_let}{ch_r}" for ch_r in child_header_rows]
+            if own_end >= own_start:
+                parts.append(f"{col_let}{own_start}:{col_let}{own_end}")
+            c_hdr = ws.cell(row=header_row, column=col_i)
+            if parts:
+                c_hdr.value = f"=SUM({','.join(parts)})"
+            else:
+                c_hdr.value = 0
+            c_hdr.number_format = "0.00" if col_i == 5 else num_fmt
+            c_hdr.alignment = Alignment(horizontal="center" if col_i == 5 else "right")
 
-    # Общий итог ВСЕГО
+        return header_row
+
+    root_header_rows: List[int] = []
+    for root_node in root_nodes:
+        root_header_rows.append(_write_node(root_node))
+
+    row = row_cursor[0]
+    # Общий итог ВСЕГО (суммирует только корневые узлы level=0)
     ws.cell(row=row, column=2, value="ВСЕГО по авиакомпании").font = div_font
     for col_i in range(1, 15):
         c = ws.cell(row=row, column=col_i)
         c.fill = total_fill
         c.border = border
         c.font = div_font
-        if col_i in (5,) + money_cols and subtotal_rows:
+        if col_i in (5,) + money_cols and root_header_rows:
             col_let = get_column_letter(col_i)
-            c.value = "=" + "+".join(f"{col_let}{r}" for r in subtotal_rows)
+            c.value = "=" + "+".join(f"{col_let}{r}" for r in root_header_rows)
             c.number_format = "0.00" if col_i == 5 else num_fmt
             c.alignment = Alignment(horizontal="center" if col_i == 5 else "right")
     row += 2

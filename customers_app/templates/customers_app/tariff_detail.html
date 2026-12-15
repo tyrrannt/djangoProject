@@ -9,6 +9,45 @@
 
 {% block custom_css %}
     <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+    <style>
+        .tariff-div-row {
+            cursor: pointer;
+            user-select: none;
+        }
+        .tariff-div-row[data-level="0"] > td {
+            font-weight: 700;
+        }
+        .tariff-div-toggle {
+            width: 24px;
+            height: 24px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            border: 1px solid var(--portal-border, #cbd5e1);
+            background: var(--portal-control-bg, #f1f5f9);
+            color: var(--portal-text, #0f172a);
+            transition: transform 0.16s ease, background-color 0.16s ease;
+            flex-shrink: 0;
+        }
+        .tariff-div-row.is-collapsed .tariff-div-toggle i {
+            transform: rotate(-90deg);
+        }
+        .tariff-div-indent {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .tariff-div-row[data-level="1"] .tariff-div-indent {
+            padding-left: 1.35rem;
+        }
+        .tariff-div-row[data-level="2"] .tariff-div-indent {
+            padding-left: 2.7rem;
+        }
+        .tariff-div-row[data-level="3"] .tariff-div-indent {
+            padding-left: 4.05rem;
+        }
+    </style>
 {% endblock %}
 
 {% block content %}
@@ -81,7 +120,21 @@
                     <a href="{% url 'customers_app:tariff_detail' snapshot.pk %}?vacant=0{% if search_q %}&q={{ search_q|urlencode }}{% endif %}" class="btn {% if not show_vacant %}btn-primary{% else %}btn-outline-primary{% endif %}">Только занятые</a>
                 </div>
             </div>
-            <div class="col-12 col-md-auto ms-md-auto d-flex gap-2">
+            <div class="col-12 col-md-auto ms-md-auto d-flex flex-wrap gap-2">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Управление деревом подразделений">
+                    <button type="button" class="btn btn-outline-secondary" id="btnTariffExpandAll" title="Развернуть все подразделения и сотрудников">
+                        <i class="bx bx-expand-vertical me-1"></i>Развернуть всё
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" id="btnTariffDivisionsOnly" title="Показать все подразделения и отделы с итогами без списков сотрудников">
+                        <i class="bx bx-list-ul me-1"></i>Только итоги по подразделениям
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" id="btnTariffTopOnly" title="Показать только верхний уровень подразделений">
+                        <i class="bx bx-sitemap me-1"></i>Только 1-й уровень
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" id="btnTariffCollapseAll" title="Свернуть все подразделения">
+                        <i class="bx bx-collapse-vertical me-1"></i>Свернуть всё
+                    </button>
+                </div>
                 <button type="submit" class="btn btn-sm btn-primary">Применить</button>
                 {% if search_q or not show_vacant %}
                     <a href="{% url 'customers_app:tariff_detail' snapshot.pk %}" class="btn btn-sm btn-outline-secondary">Сбросить</a>
@@ -111,12 +164,38 @@
                 </thead>
                 <tbody>
                     {% for grp in groups %}
-                        <tr class="table-active">
-                            <td class="font-monospace fw-bold">{{ grp.code }}</td>
-                            <td colspan="{% if can_manage %}11{% else %}10{% endif %}" class="fw-bold">{{ grp.name }}</td>
+                        <tr class="table-active tariff-div-row"
+                            data-node-id="{{ grp.node_id }}"
+                            data-parent-id="{{ grp.parent_id }}"
+                            data-ancestors="{{ grp.ancestors_str }}"
+                            data-level="{{ grp.level }}">
+                            <td class="font-monospace fw-bold text-nowrap">{{ grp.code }}</td>
+                            <td colspan="2" class="fw-bold">
+                                <span class="tariff-div-indent">
+                                    {% if grp.lines or grp.has_children %}
+                                        <span class="tariff-div-toggle" role="button" tabindex="0" aria-expanded="true" title="Свернуть/развернуть раздел">
+                                            <i class="bx bx-chevron-down"></i>
+                                        </span>
+                                    {% endif %}
+                                    <span>{{ grp.name }}</span>
+                                </span>
+                            </td>
+                            <td class="text-center font-monospace fw-semibold">{{ grp.tree_units|floatformat:2 }}</td>
+                            <td class="small text-muted">
+                                {% if grp.has_children %}
+                                    <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis fw-normal">Сводно</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end font-monospace fw-semibold">{{ grp.tree_base_salary|floatformat:2 }}</td>
+                            <td class="text-end font-monospace fw-semibold">{{ grp.tree_harmful|floatformat:2 }}</td>
+                            <td class="text-end font-monospace fw-semibold">{{ grp.tree_volume|floatformat:2 }}</td>
+                            <td class="text-end font-monospace fw-semibold">{{ grp.tree_qualification|floatformat:2 }}</td>
+                            <td class="text-end font-monospace fw-semibold">{{ grp.tree_bonus|floatformat:2 }}</td>
+                            <td class="text-end font-monospace fw-bold">{{ grp.tree_total|floatformat:2 }}</td>
+                            {% if can_manage %}<td></td>{% endif %}
                         </tr>
                         {% for ln in grp.lines %}
-                            <tr>
+                            <tr class="tariff-emp-row" data-owner-node="{{ grp.node_id }}" data-ancestors="{{ grp.self_and_ancestors_str }}">
                                 <td></td>
                                 <td>{{ ln.job_name }}</td>
                                 <td class="text-center font-monospace small">{{ ln.okpdr_code|default:"—" }}</td>
@@ -171,7 +250,7 @@
                                         >
                                             <i class="bx bx-edit-alt"></i>
                                         </button>
-                                        <form method="post" action="{% url 'customers_app:tariff_line_delete' snapshot.pk ln.pk %}" class="d-inline js-delete-tariff-line">
+                                        <form method="post" action="{% url 'customers_app:tariff_line_delete' snapshot.pk ln.pk %}" class="d-inline js-delete-tariff-line" data-confirm-title="Удалить строку из отчёта?" data-confirm-body="Строка «{{ ln.job_name }}{% if ln.employee_name %} — {{ ln.employee_name }}{% endif %}» будет удалена, а итоговые суммы снимка автоматически пересчитаны." data-confirm-btn="Удалить" data-confirm-variant="danger">
                                             {% csrf_token %}
                                             <input type="hidden" name="next_q" value="{{ search_q }}">
                                             <input type="hidden" name="next_vacant" value="{% if not show_vacant %}0{% endif %}">
@@ -183,19 +262,21 @@
                                 {% endif %}
                             </tr>
                         {% endfor %}
-                        <tr class="fw-bold">
-                            <td></td>
-                            <td colspan="2">Итого по подразделению</td>
-                            <td class="text-center font-monospace">{{ grp.units|floatformat:2 }}</td>
-                            <td></td>
-                            <td class="text-end font-monospace">{{ grp.base_salary|floatformat:2 }}</td>
-                            <td class="text-end font-monospace">{{ grp.harmful|floatformat:2 }}</td>
-                            <td class="text-end font-monospace">{{ grp.volume|floatformat:2 }}</td>
-                            <td class="text-end font-monospace">{{ grp.qualification|floatformat:2 }}</td>
-                            <td class="text-end font-monospace">{{ grp.bonus|floatformat:2 }}</td>
-                            <td class="text-end font-monospace">{{ grp.total|floatformat:2 }}</td>
-                            {% if can_manage %}<td></td>{% endif %}
-                        </tr>
+                        {% if grp.lines %}
+                            <tr class="fw-bold tariff-subtotal-row" data-owner-node="{{ grp.node_id }}" data-ancestors="{{ grp.self_and_ancestors_str }}">
+                                <td></td>
+                                <td colspan="2">Итого по подразделению «{{ grp.name }}»</td>
+                                <td class="text-center font-monospace">{{ grp.units|floatformat:2 }}</td>
+                                <td></td>
+                                <td class="text-end font-monospace">{{ grp.base_salary|floatformat:2 }}</td>
+                                <td class="text-end font-monospace">{{ grp.harmful|floatformat:2 }}</td>
+                                <td class="text-end font-monospace">{{ grp.volume|floatformat:2 }}</td>
+                                <td class="text-end font-monospace">{{ grp.qualification|floatformat:2 }}</td>
+                                <td class="text-end font-monospace">{{ grp.bonus|floatformat:2 }}</td>
+                                <td class="text-end font-monospace">{{ grp.total|floatformat:2 }}</td>
+                                {% if can_manage %}<td></td>{% endif %}
+                            </tr>
+                        {% endif %}
                     {% empty %}
                         <tr>
                             <td colspan="{% if can_manage %}12{% else %}11{% endif %}" class="text-center py-4 text-muted">Нет строк, соответствующих фильтру.</td>
@@ -294,95 +375,246 @@
     </div>
 </div>
 {% endif %}
+{% if can_manage %}
+<div class="modal fade" id="confirmTariffActionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold d-flex align-items-center gap-2">
+                    <i class="bx bx-info-circle fs-4 text-primary" id="confirmTariffActionIcon"></i>
+                    <span id="confirmTariffActionTitle">Подтверждение действия</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-0" id="confirmTariffActionBody"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-sm btn-primary" id="confirmTariffActionSubmit">Подтвердить</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block custom_script %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    // 1. Иерархическое сворачивание/разворачивание подразделений по кодам
+    const divRows = Array.from(document.querySelectorAll(".tariff-div-row"));
+    const empAndSubRows = Array.from(document.querySelectorAll(".tariff-emp-row, .tariff-subtotal-row"));
+    const collapsedNodes = new Set();
+    const empCollapsedNodes = new Set();
+
+    function applyTreeVisibility() {
+        divRows.forEach((row) => {
+            const nid = row.dataset.nodeId;
+            const anc = (row.dataset.ancestors || "").trim();
+            const ancHidden = anc ? anc.split(/\s+/).some((id) => collapsedNodes.has(id)) : false;
+            row.classList.toggle("d-none", ancHidden);
+
+            const isCollapsed = collapsedNodes.has(nid) || empCollapsedNodes.has(nid);
+            row.classList.toggle("is-collapsed", isCollapsed);
+            const tgl = row.querySelector(".tariff-div-toggle");
+            if (tgl) tgl.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
+        });
+
+        empAndSubRows.forEach((row) => {
+            const owner = row.dataset.ownerNode || "";
+            const anc = (row.dataset.ancestors || "").trim();
+            const ancHidden = anc ? anc.split(/\s+/).some((id) => collapsedNodes.has(id)) : false;
+            const hidden = ancHidden || (owner && empCollapsedNodes.has(owner));
+            row.classList.toggle("d-none", hidden);
+        });
+    }
+
+    divRows.forEach((row) => {
+        row.addEventListener("click", function () {
+            const nid = row.dataset.nodeId;
+            if (!nid) return;
+            if (empCollapsedNodes.has(nid)) {
+                empCollapsedNodes.delete(nid);
+            } else if (collapsedNodes.has(nid)) {
+                collapsedNodes.delete(nid);
+            } else {
+                collapsedNodes.add(nid);
+            }
+            applyTreeVisibility();
+        });
+    });
+
+    const btnExpandAll = document.getElementById("btnTariffExpandAll");
+    const btnDivisionsOnly = document.getElementById("btnTariffDivisionsOnly");
+    const btnTopOnly = document.getElementById("btnTariffTopOnly");
+    const btnCollapseAll = document.getElementById("btnTariffCollapseAll");
+
+    if (btnExpandAll) {
+        btnExpandAll.addEventListener("click", function () {
+            collapsedNodes.clear();
+            empCollapsedNodes.clear();
+            applyTreeVisibility();
+        });
+    }
+    if (btnDivisionsOnly) {
+        btnDivisionsOnly.addEventListener("click", function () {
+            collapsedNodes.clear();
+            empCollapsedNodes.clear();
+            divRows.forEach((r) => empCollapsedNodes.add(r.dataset.nodeId));
+            applyTreeVisibility();
+        });
+    }
+    if (btnCollapseAll) {
+        btnCollapseAll.addEventListener("click", function () {
+            empCollapsedNodes.clear();
+            divRows.forEach((r) => collapsedNodes.add(r.dataset.nodeId));
+            applyTreeVisibility();
+        });
+    }
+    if (btnTopOnly) {
+        btnTopOnly.addEventListener("click", function () {
+            empCollapsedNodes.clear();
+            collapsedNodes.clear();
+            divRows.forEach((r) => {
+                if (r.dataset.level === "0") {
+                    collapsedNodes.add(r.dataset.nodeId);
+                }
+            });
+            applyTreeVisibility();
+        });
+    }
+});
+</script>
 {% if can_manage %}
 <script>
 document.addEventListener("DOMContentLoaded", function () {
     const modalEl = document.getElementById("editTariffLineModal");
     const formEl = document.getElementById("editTariffLineForm");
-    if (!modalEl || !formEl) return;
+    if (modalEl && formEl) {
+        const modal = new bootstrap.Modal(modalEl);
+        const fJob = document.getElementById("tlJobName");
+        const fOkpdr = document.getElementById("tlOkpdr");
+        const fUnits = document.getElementById("tlUnits");
+        const fEmp = document.getElementById("tlEmployee");
+        const fComb = document.getElementById("tlCombination");
+        const fVac = document.getElementById("tlVacant");
+        const fBase = document.getElementById("tlBase");
+        const fHourlyRate = document.getElementById("tlHourlyRate");
+        const fHarmful = document.getElementById("tlHarmful");
+        const fVolume = document.getElementById("tlVolume");
+        const fQual = document.getElementById("tlQual");
+        const fBonus = document.getElementById("tlBonus");
+        const fOther = document.getElementById("tlOther");
+        const totalPreview = document.getElementById("tlTotalPreview");
+        const sumInputs = Array.from(modalEl.querySelectorAll(".js-tl-sum"));
 
-    const modal = new bootstrap.Modal(modalEl);
-    const fJob = document.getElementById("tlJobName");
-    const fOkpdr = document.getElementById("tlOkpdr");
-    const fUnits = document.getElementById("tlUnits");
-    const fEmp = document.getElementById("tlEmployee");
-    const fComb = document.getElementById("tlCombination");
-    const fVac = document.getElementById("tlVacant");
-    const fBase = document.getElementById("tlBase");
-    const fHourlyRate = document.getElementById("tlHourlyRate");
-    const fHarmful = document.getElementById("tlHarmful");
-    const fVolume = document.getElementById("tlVolume");
-    const fQual = document.getElementById("tlQual");
-    const fBonus = document.getElementById("tlBonus");
-    const fOther = document.getElementById("tlOther");
-    const totalPreview = document.getElementById("tlTotalPreview");
-    const sumInputs = Array.from(modalEl.querySelectorAll(".js-tl-sum"));
-
-    function parseNum(v) {
-        const n = parseFloat(String(v || "0").replace(/\s+/g, "").replace(",", "."));
-        return Number.isFinite(n) && n >= 0 ? n : 0;
-    }
-
-    function updateTotal() {
-        const total = sumInputs.reduce((acc, el) => acc + parseNum(el.value), 0);
-        totalPreview.textContent = total.toFixed(2);
-    }
-
-    function syncVacantState() {
-        const isVac = fVac.checked;
-        fEmp.disabled = isVac;
-        fComb.disabled = isVac;
-        if (isVac) {
-            fEmp.value = "";
-            fComb.checked = false;
+        function parseNum(v) {
+            const n = parseFloat(String(v || "0").replace(/\s+/g, "").replace(",", "."));
+            return Number.isFinite(n) && n >= 0 ? n : 0;
         }
+
+        function updateTotal() {
+            const total = sumInputs.reduce((acc, el) => acc + parseNum(el.value), 0);
+            totalPreview.textContent = total.toFixed(2);
+        }
+
+        function syncVacantState() {
+            const isVac = fVac.checked;
+            fEmp.disabled = isVac;
+            fComb.disabled = isVac;
+            if (isVac) {
+                fEmp.value = "";
+                fComb.checked = false;
+            }
+        }
+
+        sumInputs.forEach((el) => el.addEventListener("input", updateTotal));
+        fVac.addEventListener("change", syncVacantState);
+
+        document.querySelectorAll(".js-edit-tariff-line").forEach((btn) => {
+            btn.addEventListener("click", function () {
+                formEl.action = btn.dataset.action || "";
+                fJob.value = btn.dataset.jobName || "";
+                fOkpdr.value = btn.dataset.okpdr || "";
+                fUnits.value = (btn.dataset.units || "0.00").replace(",", ".");
+                fEmp.value = btn.dataset.employee || "";
+                fVac.checked = btn.dataset.vacant === "1";
+                fComb.checked = btn.dataset.combination === "1";
+                fBase.value = (btn.dataset.base || "0.00").replace(",", ".");
+                if (fHourlyRate) {
+                    fHourlyRate.value = (btn.dataset.hourlyRate || "").replace(",", ".");
+                }
+                fHarmful.value = (btn.dataset.harmful || "0.00").replace(",", ".");
+                fVolume.value = (btn.dataset.volume || "0.00").replace(",", ".");
+                fQual.value = (btn.dataset.qual || "0.00").replace(",", ".");
+                fBonus.value = (btn.dataset.bonus || "0.00").replace(",", ".");
+                fOther.value = (btn.dataset.other || "0.00").replace(",", ".");
+                syncVacantState();
+                updateTotal();
+                modal.show();
+            });
+        });
     }
 
-    sumInputs.forEach((el) => el.addEventListener("input", updateTotal));
-    fVac.addEventListener("change", syncVacantState);
+    // 2. Единое модальное окно подтверждения действий
+    const confirmModalEl = document.getElementById("confirmTariffActionModal");
+    const confirmTitleEl = document.getElementById("confirmTariffActionTitle");
+    const confirmBodyEl = document.getElementById("confirmTariffActionBody");
+    const confirmIconEl = document.getElementById("confirmTariffActionIcon");
+    const confirmSubmitBtn = document.getElementById("confirmTariffActionSubmit");
+    let pendingForm = null;
 
-    document.querySelectorAll(".js-edit-tariff-line").forEach((btn) => {
-        btn.addEventListener("click", function () {
-            formEl.action = btn.dataset.action || "";
-            fJob.value = btn.dataset.jobName || "";
-            fOkpdr.value = btn.dataset.okpdr || "";
-            fUnits.value = (btn.dataset.units || "0.00").replace(",", ".");
-            fEmp.value = btn.dataset.employee || "";
-            fVac.checked = btn.dataset.vacant === "1";
-            fComb.checked = btn.dataset.combination === "1";
-            fBase.value = (btn.dataset.base || "0.00").replace(",", ".");
-            if (fHourlyRate) {
-                fHourlyRate.value = (btn.dataset.hourlyRate || "").replace(",", ".");
+    if (confirmModalEl && confirmSubmitBtn) {
+        const confirmModal = new bootstrap.Modal(confirmModalEl);
+
+        function openConfirm(targetForm, title, body, btnLabel, variant) {
+            pendingForm = targetForm;
+            confirmTitleEl.textContent = title;
+            confirmBodyEl.textContent = body;
+            confirmSubmitBtn.textContent = btnLabel;
+            confirmSubmitBtn.className = "btn btn-sm btn-" + (variant || "primary");
+            confirmIconEl.className = variant === "danger"
+                ? "bx bx-trash fs-4 text-danger"
+                : "bx bx-refresh fs-4 text-primary";
+            confirmModal.show();
+        }
+
+        confirmSubmitBtn.addEventListener("click", function () {
+            if (pendingForm) {
+                const f = pendingForm;
+                pendingForm = null;
+                confirmModal.hide();
+                f.submit();
             }
-            fHarmful.value = (btn.dataset.harmful || "0.00").replace(",", ".");
-            fVolume.value = (btn.dataset.volume || "0.00").replace(",", ".");
-            fQual.value = (btn.dataset.qual || "0.00").replace(",", ".");
-            fBonus.value = (btn.dataset.bonus || "0.00").replace(",", ".");
-            fOther.value = (btn.dataset.other || "0.00").replace(",", ".");
-            syncVacantState();
-            updateTotal();
-            modal.show();
         });
-    });
 
-    document.querySelectorAll(".js-delete-tariff-line").forEach((delForm) => {
-        delForm.addEventListener("submit", function (e) {
-            if (!window.confirm("Удалить эту строку из отчёта? Итоговые суммы снимка будут автоматически пересчитаны.")) {
+        document.querySelectorAll(".js-delete-tariff-line").forEach((delForm) => {
+            delForm.addEventListener("submit", function (e) {
                 e.preventDefault();
-            }
+                openConfirm(
+                    delForm,
+                    delForm.dataset.confirmTitle || "Удалить строку из отчёта?",
+                    delForm.dataset.confirmBody || "Итоговые суммы снимка будут автоматически пересчитаны.",
+                    delForm.dataset.confirmBtn || "Удалить",
+                    delForm.dataset.confirmVariant || "danger"
+                );
+            });
         });
-    });
 
-    document.querySelectorAll(".js-refresh-tariff-snapshot").forEach((refForm) => {
-        refForm.addEventListener("submit", function (e) {
-            if (!window.confirm("Обновить данные этого снимка из 1С ЗУП с учётом актуальных настроек начислений? Ручные правки и удаления строк в данном снимке будут перезаписаны.")) {
+        document.querySelectorAll(".js-refresh-tariff-snapshot").forEach((refForm) => {
+            refForm.addEventListener("submit", function (e) {
                 e.preventDefault();
-            }
+                openConfirm(
+                    refForm,
+                    "Обновить снимок из 1С ЗУП?",
+                    "Данные этого снимка будут перезагружены из 1С ЗУП на ту же дату с учётом актуальных настроек начислений. Ручные правки и удаления строк в данном снимке будут перезаписаны.",
+                    "Обновить из 1С",
+                    "primary"
+                );
+            });
         });
-    });
+    }
 });
 </script>
 {% endif %}
