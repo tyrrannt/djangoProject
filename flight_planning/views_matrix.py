@@ -274,7 +274,7 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
     for rec in latest_checks_by_key.values():
         ct_code = (getattr(rec.check_type, "code", "") or rec.check_type.name[:6]).strip()
         ct_name = rec.check_type.name
-        ac_suffix = f" ({rec.aircraft_type.name})" if rec.aircraft_type else ""
+        ac_suffix = f" ({rec.aircraft_type})" if rec.aircraft_type else ""
         days_left = (rec.end_date - today).days
         if days_left < 0:
             st = "expired"
