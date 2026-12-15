@@ -133,6 +133,16 @@ class DivisionManualStructureTests(TestCase):
             base_salary=Decimal("70000.00"),
             total_accrued=Decimal("70000.00"),
         )
+        TariffSnapshotLine.objects.create(
+            snapshot=snap,
+            division=self.div_flight,
+            division_code=self.div_flight.code,
+            division_name=self.div_flight.name,
+            job_name="Зам летного директора",
+            staff_units=Decimal("1.00"),
+            base_salary=Decimal("120000.00"),
+            total_accrued=Decimal("120000.00"),
+        )
 
         lines = list(snap.lines.select_related("division").order_by("id"))
         tree = build_tariff_division_tree(lines)
@@ -178,6 +188,15 @@ class DivisionManualStructureTests(TestCase):
                 ("00-008", "Сектор 4 уровня"),
                 ("00-002", "Новое подразделение из 1С"),
             ],
+        )
+        # Сотрудник верхнего подразделения "Летная служба" должен идти ДО дочернего "Летный отряд"
+        rows_labels = [
+            (ws.cell(row=r, column=2).value or "").strip() or (ws.cell(row=r, column=3).value or "").strip()
+            for r in range(5, ws.max_row + 1)
+        ]
+        self.assertLess(
+            rows_labels.index("Зам летного директора"),
+            rows_labels.index("Летный отряд"),
         )
 
     def test_editor_permissions_and_save(self):

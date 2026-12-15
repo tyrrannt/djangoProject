@@ -1122,11 +1122,7 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
         if lvl > 0:
             ws.row_dimensions[header_row].outline_level = min(lvl, 7)
 
-        # Сначала дочерние подразделения, затем собственные строки (сотрудники / вакансии)
-        child_header_rows: List[int] = []
-        for ch in node["children"]:
-            child_header_rows.append(_write_node(ch))
-
+        # Сначала собственные строки подразделения (сотрудники / вакансии), затем дочерние подразделения
         own_start = row_cursor[0]
         for ln in node["lines"]:
             r = row_cursor[0]
@@ -1178,6 +1174,10 @@ def export_tariff_snapshot_excel(snapshot: TariffSnapshot) -> openpyxl.Workbook:
                     c.alignment = Alignment(horizontal="center")
             ws.row_dimensions[r].outline_level = min(lvl + 1, 7)
         own_end = row_cursor[0] - 1
+
+        child_header_rows: List[int] = []
+        for ch in node["children"]:
+            child_header_rows.append(_write_node(ch))
 
         # Сводные формулы в строке заголовка подразделения сверху (не дублируют детей и собственные строки)
         for col_i in (5,) + money_cols:
