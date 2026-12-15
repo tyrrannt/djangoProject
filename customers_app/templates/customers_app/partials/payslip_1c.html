@@ -1,0 +1,290 @@
+{% if not ps.has_data %}
+<div class="alert alert-info mb-0">
+    <i class="bx bx-info-circle me-1"></i> За выбранный месяц данные по расчётному листку в 1С не найдены.
+</div>
+{% else %}
+<style>
+    .payslip-paper {
+        background: #ffffff !important;
+        color: #111827 !important;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 20px 24px;
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 12px;
+        line-height: 1.35;
+        overflow-x: auto;
+    }
+    .payslip-org {
+        font-size: 15px;
+        font-weight: 700;
+        margin-bottom: 10px;
+        color: #000000 !important;
+    }
+    .payslip-title {
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+        margin-bottom: 4px;
+        color: #000000 !important;
+    }
+    .payslip-hdr-grid {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 8px;
+        font-size: 12px;
+    }
+    .payslip-hdr-grid td {
+        padding: 2px 4px;
+        vertical-align: top;
+        color: #000000 !important;
+    }
+    .payslip-main-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11.5px;
+        border-top: 1.5px solid #000000;
+        border-bottom: 1.5px solid #000000;
+    }
+    .payslip-main-table th,
+    .payslip-main-table td {
+        padding: 3px 5px;
+        vertical-align: top;
+        color: #000000 !important;
+        border-right: 1px dotted #64748b;
+    }
+    .payslip-main-table th {
+        border-bottom: 1px solid #000000;
+        border-right: 1px solid #000000;
+        text-align: center;
+        font-weight: 400;
+    }
+    .payslip-main-table td.ps-split {
+        border-right: 1.5px solid #000000;
+    }
+    .payslip-main-table th.ps-split {
+        border-right: 1.5px solid #000000;
+    }
+    .payslip-main-table th:last-child,
+    .payslip-main-table td:last-child {
+        border-right: none;
+    }
+    .ps-sec-hdr td {
+        font-weight: 700;
+        border-bottom: 1px solid #000000;
+        border-top: 1px solid #000000;
+        background: #f8fafc;
+    }
+    .ps-row-dotted td {
+        border-bottom: 1px dotted #94a3b8;
+    }
+    .ps-num {
+        text-align: right;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+    .ps-center {
+        text-align: center;
+        white-space: nowrap;
+    }
+    .payslip-footer-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 4px;
+        font-size: 12px;
+    }
+    .payslip-footer-table td {
+        padding: 3px 5px;
+        color: #000000 !important;
+    }
+    .payslip-piecework-wrap {
+        margin-top: 18px;
+        padding-top: 12px;
+        border-top: 1px dashed #94a3b8;
+    }
+    .payslip-piecework-title {
+        font-size: 13px;
+        font-weight: 700;
+        margin-bottom: 8px;
+        color: #000000 !important;
+    }
+    .payslip-piecework-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11.5px;
+    }
+    .payslip-piecework-table th,
+    .payslip-piecework-table td {
+        border: 1px solid #334155;
+        padding: 4px 7px;
+        color: #000000 !important;
+    }
+    .payslip-piecework-table th {
+        background: #f1f5f9;
+        font-weight: 700;
+        text-align: center;
+    }
+    @media print {
+        body * {
+            visibility: hidden;
+        }
+        #payslipPrintArea, #payslipPrintArea * {
+            visibility: visible;
+        }
+        #payslipPrintArea {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            border: none !important;
+            padding: 0 !important;
+        }
+        .no-print-payslip {
+            display: none !important;
+        }
+    }
+</style>
+
+<div class="d-flex justify-content-end gap-2 mb-2 no-print-payslip">
+    <a href="{% url 'customers_app:payslip_pdf' %}?CY={{ selected_year }}&CM={{ selected_month }}" class="btn btn-primary btn-sm">
+        <i class="bx bxs-file-pdf me-1"></i> Скачать PDF
+    </a>
+    <button type="button" class="btn btn-outline-primary btn-sm" onclick="window.print()">
+        <i class="bx bx-printer me-1"></i> Печать
+    </button>
+</div>
+
+<div class="payslip-paper" id="payslipPrintArea">
+    <div class="payslip-org">Организация: {{ ps.organization }}</div>
+    <div class="payslip-title">РАСЧЕТНЫЙ ЛИСТОК ЗА {{ ps.month_year_upper }}</div>
+
+    <table class="payslip-hdr-grid">
+        <tr>
+            <td style="width: 56%; font-weight: 700; font-size: 13px;">
+                {{ ps.fio }}{% if ps.service_number %} ({{ ps.service_number }}){% endif %}
+            </td>
+            <td style="width: 18%; font-weight: 700;">К выплате:</td>
+            <td style="width: 26%; font-weight: 700; text-align: right; font-size: 13px;">{{ ps.to_pay_fmt }}</td>
+        </tr>
+        <tr>
+            <td>Организация: &nbsp; {{ ps.organization }}</td>
+            <td>Должность:</td>
+            <td>{{ ps.job_name|default:"—" }}</td>
+        </tr>
+        <tr>
+            <td>Подразделение: {{ ps.division_name|default:"—" }}</td>
+            <td>Оклад (тариф):</td>
+            <td>{{ ps.base_salary_fmt }}</td>
+        </tr>
+    </table>
+
+    <table class="payslip-main-table">
+        <thead>
+            <tr>
+                <th rowspan="2" style="width: 22%;">Вид</th>
+                <th rowspan="2" style="width: 10%;">Период</th>
+                <th colspan="2" style="width: 10%;">Рабочие</th>
+                <th rowspan="2" style="width: 8%;">Оплачено</th>
+                <th rowspan="2" class="ps-split" style="width: 10%;">Сумма</th>
+                <th rowspan="2" style="width: 22%;">Вид</th>
+                <th rowspan="2" style="width: 9%;">Период</th>
+                <th rowspan="2" style="width: 9%;">Сумма</th>
+            </tr>
+            <tr>
+                <th>Дни</th>
+                <th>Часы</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Заголовки разделов Начислено / Удержано -->
+            <tr class="ps-sec-hdr">
+                <td colspan="5">Начислено:</td>
+                <td class="ps-num ps-split">{{ ps.accrued_total_fmt }}</td>
+                <td colspan="2">Удержано:</td>
+                <td class="ps-num">{{ ps.withheld_total_fmt }}</td>
+            </tr>
+
+            {% for pair in ps.paired_rows %}
+                <tr class="ps-row-dotted">
+                    {% if pair.left %}
+                        <td>{{ pair.left.name }}</td>
+                        <td class="ps-center">{{ pair.left.period }}</td>
+                        <td class="ps-num">{{ pair.left.days }}</td>
+                        <td class="ps-num">{{ pair.left.hours }}</td>
+                        <td class="ps-num">{{ pair.left.paid }}</td>
+                        <td class="ps-num ps-split">{{ pair.left.amount_fmt }}</td>
+                    {% else %}
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td class="ps-split"></td>
+                    {% endif %}
+
+                    {% if pair.right %}
+                        {% if pair.right.kind == "section" %}
+                            <td colspan="2" class="fw-bold" style="background:#f8fafc; border-top:1px solid #000; border-bottom:1px solid #000;">{{ pair.right.name }}</td>
+                            <td class="ps-num fw-bold" style="background:#f8fafc; border-top:1px solid #000; border-bottom:1px solid #000;">{{ pair.right.amount_fmt }}</td>
+                        {% else %}
+                            <td>{{ pair.right.name }}</td>
+                            <td class="ps-center">{{ pair.right.period }}</td>
+                            <td class="ps-num">{{ pair.right.amount_fmt }}</td>
+                        {% endif %}
+                    {% else %}
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                    {% endif %}
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <table class="payslip-footer-table">
+        <tr>
+            <td style="width: 45%;">Долг предприятия на начало</td>
+            <td class="ps-num" style="width: 15%; padding-right: 10px;">{{ ps.debt_start_fmt }}</td>
+            <td style="width: 28%;">Долг предприятия на конец</td>
+            <td class="ps-num" style="width: 12%;">{{ ps.debt_end_fmt }}</td>
+        </tr>
+        <tr>
+            <td colspan="4">Общий облагаемый доход: &nbsp; <strong>{{ ps.taxable_ytd_fmt }}</strong></td>
+        </tr>
+    </table>
+
+    {% if ps.piecework_rows %}
+    <div class="payslip-piecework-wrap">
+        <div class="payslip-piecework-title">
+            Расшифровка сдельных нарядов за {{ ps.month_year_upper|lower }}
+        </div>
+        <table class="payslip-piecework-table">
+            <thead>
+                <tr>
+                    <th style="width: 6%;">№</th>
+                    <th style="width: 48%;">Вид работ</th>
+                    <th style="width: 16%;">Расценка</th>
+                    <th style="width: 15%;">Объём выполненных работ</th>
+                    <th style="width: 15%;">Сумма</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pw in ps.piecework_rows %}
+                <tr>
+                    <td class="ps-center">{{ pw.num }}</td>
+                    <td>{{ pw.work_name }}</td>
+                    <td class="ps-num">{{ pw.rate_fmt }}</td>
+                    <td class="ps-num">{{ pw.volume_fmt }}</td>
+                    <td class="ps-num">{{ pw.amount_fmt }}</td>
+                </tr>
+                {% endfor %}
+                <tr>
+                    <td colspan="4" class="text-end fw-bold">Итого по сдельным нарядам:</td>
+                    <td class="ps-num fw-bold">{{ ps.piecework_total_fmt }}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% endif %}

@@ -664,10 +664,11 @@ class DataBaseUserProfileDetail(LoginRequiredMixin, DetailView):
                 hash_pass = hashlib.sha256(current_passphrase.encode()).hexdigest()
                 hash_null = hashlib.sha256(''.encode()).hexdigest()
                 if hash_pass == request.user.passphrase and hash_pass != hash_null:
-                    html_obj = get_settlement_sheet(current_month, current_year, get_user_obj.person_ref_key)
-                else:
-                    html_obj = ['', '', '']
-                return JsonResponse(html_obj, safe=False)
+                    from customers_app.services_payslip import render_payslip_html
+                    request.session["payslip_unlocked_user"] = request.user.pk
+                    payslip_html = render_payslip_html(current_month, current_year, get_user_obj)
+                    return JsonResponse({"ok": True, "html": payslip_html})
+                return JsonResponse({"ok": False, "error": "Неверная кодовая фраза."})
             if report_year and report_month:
                 """
                 # Получение отработанных дней
@@ -3184,3 +3185,21 @@ class DataBaseUserViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = DataBaseUser.objects.all()
     serializer_class = DataBaseUserSerializer
     permission_classes = [drf_permissions.IsAdminUser]
+
+
+@login_required
+def payslip_pdf_view(request):
+    """Формирует и отдаёт PDF-файл расчётного листка сотрудника в формате 1С."""
+    if request.session.get("payslip_unlocked_user") != request.user.pk:
+        return HttpResponse("Сначала сформируйте расчётный листок с вводом кодовой фразы.", status=403)
+    year = (request.GET.get("CY") or "").strip()
+    month = (request.GET.get("CM") or "").strip()
+    if not year or not month:
+        return HttpResponse("Не указан месяц или год.", status=400)
+    if len(month) == 1:
+        month = "0" + month
+    from customers_app.services_payslip import build_payslip_pdf_bytes
+    pdf_bytes = build_payslip_pdf_bytes(month, year, request.user)
+    resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+    resp["Content-Disposition"] = f'attachment; filename="payslip_{year}_{month}.pdf"'
+    return resp

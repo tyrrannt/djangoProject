@@ -735,29 +735,8 @@
                             </div>
                         </form>
 
-                        <!-- Результаты: Начисления -->
-                        <div class="mt-3">
-                            <h5 class="fw-bold text-dark border-bottom pb-2 mb-2">
-                                <i class="fas fa-plus-circle text-success me-2"></i>Начисления
-                            </h5>
-                            <div id="id_accrued" class="table-scroll-container"></div>
-                        </div>
-
-                        <!-- Результаты: Удержания -->
-                        <div class="mt-3">
-                            <h5 class="fw-bold text-dark border-bottom pb-2 mb-2">
-                                <i class="fas fa-minus-circle text-danger me-2"></i>Удержания
-                            </h5>
-                            <div id="id_withheld" class="table-scroll-container"></div>
-                        </div>
-
-                        <!-- Результаты: Выплачено -->
-                        <div class="mt-3">
-                            <h5 class="fw-bold text-dark border-bottom pb-2 mb-2">
-                                <i class="fas fa-ruble-sign text-primary me-2"></i>К выплате
-                            </h5>
-                            <div id="id_paid" class="table-scroll-container"></div>
-                        </div>
+                        <!-- Расчётный листок в формате 1С -->
+                        <div id="id_payslip_sheet" class="mt-3"></div>
                     </div>
 
                     <!-- ============================================
@@ -1345,6 +1324,7 @@
             var current_year = $("#id_filter_year").val();
             var current_month = $("#id_filter_month").val();
             var pxmp = $("#id_pxmx").val();
+            $('#id_payslip_sheet').html('<div class="text-muted py-3"><i class="bx bx-loader-alt bx-spin me-1"></i> Формирование расчётного листка...</div>');
             $.ajax({
                 type: "GET",
                 url: '{% url 'customers_app:profile' user.pk %}',
@@ -1355,12 +1335,17 @@
                 },
                 dataType: "json",
                 success: function (data) {
-                    $('#id_accrued').html(data[0] || '');
-                    $('#id_withheld').html(data[1] || '');
-                    $('#id_paid').html(data[2] || '');
+                    if (data && data.ok) {
+                        $('#id_payslip_sheet').html(data.html || '');
+                    } else if (Array.isArray(data)) {
+                        $('#id_payslip_sheet').html((data[0] || '') + (data[1] || '') + (data[2] || ''));
+                    } else {
+                        $('#id_payslip_sheet').html('<div class="alert alert-warning mb-0">' + ((data && data.error) || 'Неверная кодовая фраза.') + '</div>');
+                    }
                     $('#id_pxmx').val('');
                 },
                 error: function () {
+                    $('#id_payslip_sheet').html('');
                     if (typeof toastr !== 'undefined') {
                         toastr.error('Ошибка при загрузке расчетного листка');
                     }

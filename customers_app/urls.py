@@ -184,6 +184,7 @@ urlpatterns = [
     path('tariffication/<int:pk>/delete/', views_tariffication.tariff_delete, name='tariff_delete'),
     path('tariffication/<int:pk>/lines/<int:line_id>/update/', views_tariffication.tariff_line_update, name='tariff_line_update'),
     path('tariffication/<int:pk>/lines/<int:line_id>/delete/', views_tariffication.tariff_line_delete, name='tariff_line_delete'),
+    path('payslip/pdf/', views.payslip_pdf_view, name='payslip_pdf'),
 
     # Справочник категорий персонала (АУП, ИТП, ЧЛЭ, Прочий персонал)
     path('staff-categories/', views_staff_categories.staff_categories_manage, name='staff_categories_manage'),
