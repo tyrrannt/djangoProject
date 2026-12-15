@@ -149,9 +149,9 @@
     <a href="{% url 'customers_app:payslip_pdf' %}?CY={{ selected_year }}&CM={{ selected_month }}" class="btn btn-primary btn-sm">
         <i class="bx bxs-file-pdf me-1"></i> Скачать PDF
     </a>
-    <button type="button" class="btn btn-outline-primary btn-sm" onclick="window.print()">
+    <a href="{% url 'customers_app:payslip_pdf' %}?CY={{ selected_year }}&CM={{ selected_month }}&inline=1" target="_blank" class="btn btn-outline-primary btn-sm">
         <i class="bx bx-printer me-1"></i> Печать
-    </button>
+    </a>
 </div>
 
 <div class="payslip-paper" id="payslipPrintArea">

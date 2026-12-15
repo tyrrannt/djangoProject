@@ -253,14 +253,22 @@ def _fetch_ytd_taxable_and_debt(
     end_cur = f"{year}-{month}-01T00:00:00"
     end_cur_full = f"{year}-{month}-{last_day:02d}T23:59:59"
 
-    # Общий облагаемый доход с начала года по выбранный месяц включительно
-    tax_res = _safe_odata_get(
-        f"AccumulationRegister_НачисленияУдержанияПоСотрудникам_RecordType?$filter=ФизическоеЛицо_Key eq guid'{person_uuid}' and Period ge datetime'{start_ytd}' and Period le datetime'{end_cur_full}' and ГруппаНачисленияУдержанияВыплаты eq 'Начислено'&$select=Active,Сумма&$format=json"
+    # Общий облагаемый доход с начала налогового года (из регистра СведенияОДоходахНДФЛ, с фоллбэком на НачисленияУдержания)
+    ndfl_res = _safe_odata_get(
+        f"AccumulationRegister_СведенияОДоходахНДФЛ_RecordType?$filter=ФизическоеЛицо_Key eq guid'{person_uuid}' and ДатаПолученияДохода ge datetime'{start_ytd}' and Period le datetime'{end_cur_full}'&$select=Active,СуммаДохода&$format=json"
     )
     taxable_ytd = Decimal("0.00")
-    for item in tax_res.get("value") or []:
-        if item.get("Active"):
-            taxable_ytd += Decimal(str(item.get("Сумма") or 0))
+    ndfl_rows = [it for it in (ndfl_res.get("value") or []) if it.get("Active")]
+    if ndfl_rows:
+        for item in ndfl_rows:
+            taxable_ytd += Decimal(str(item.get("СуммаДохода") or 0))
+    else:
+        tax_res = _safe_odata_get(
+            f"AccumulationRegister_НачисленияУдержанияПоСотрудникам_RecordType?$filter=ФизическоеЛицо_Key eq guid'{person_uuid}' and Period ge datetime'{start_ytd}' and Period le datetime'{end_cur_full}' and ГруппаНачисленияУдержанияВыплаты eq 'Начислено'&$select=Active,Сумма&$format=json"
+        )
+        for item in tax_res.get("value") or []:
+            if item.get("Active"):
+                taxable_ytd += Decimal(str(item.get("Сумма") or 0))
 
     # Сальдо взаиморасчётов до начала месяца и на конец месяца (RecordType: Receipt = +, Expense = -)
     set_res = _safe_odata_get(

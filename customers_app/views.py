@@ -3201,5 +3201,6 @@ def payslip_pdf_view(request):
     from customers_app.services_payslip import build_payslip_pdf_bytes
     pdf_bytes = build_payslip_pdf_bytes(month, year, request.user)
     resp = HttpResponse(pdf_bytes, content_type="application/pdf")
-    resp["Content-Disposition"] = f'attachment; filename="payslip_{year}_{month}.pdf"'
+    disp = "inline" if request.GET.get("inline") == "1" else "attachment"
+    resp["Content-Disposition"] = f'{disp}; filename="payslip_{year}_{month}.pdf"'
     return resp
