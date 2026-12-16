@@ -6,7 +6,7 @@
 {% block custom_css %}
 <style>
     .matrix-scroll-wrap {
-        max-height: 72vh;
+        max-height: 75vh;
         overflow: auto;
         border: 1px solid var(--bs-border-color, rgba(148, 163, 184, 0.25));
         border-radius: 10px;
@@ -166,38 +166,48 @@
         align-items: center;
         gap: 8px;
         margin-top: 10px;
-        padding: 8px 12px;
-        border-radius: 12px;
-        background: rgba(255, 255, 255, 0.58);
+        padding: 7px 10px;
+        border-radius: 10px;
+        background: var(--bs-tertiary-bg, #f8fafc);
+        border: 1px solid var(--bs-border-color, rgba(148, 163, 184, 0.28));
+    }
+    html[data-portal-style="glass"] .layer-switcher-bar {
+        background: rgba(255, 255, 255, 0.56);
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
-        border: 1px solid rgba(148, 163, 184, 0.28);
-        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+        border-color: rgba(148, 163, 184, 0.3);
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
     }
-    [data-bs-theme="dark"] .layer-switcher-bar {
+    html[data-portal-style="glass"][data-bs-theme="dark"] .layer-switcher-bar {
         background: rgba(15, 23, 42, 0.55);
-        border-color: rgba(148, 163, 184, 0.2);
+        border-color: rgba(148, 163, 184, 0.22);
         box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
     }
     .layer-pill {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 5px 11px;
+        padding: 4px 10px;
         border-radius: 999px;
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         font-weight: 600;
         border: 1px solid rgba(148, 163, 184, 0.35);
-        background: rgba(255, 255, 255, 0.55);
+        background: var(--bs-body-bg, #ffffff);
         color: var(--bs-body-color, #1e293b);
         cursor: pointer;
-        transition: all 0.18s ease;
+        transition: all 0.16s ease;
         user-select: none;
     }
+    html[data-portal-style="glass"] .layer-pill {
+        background: rgba(255, 255, 255, 0.62);
+    }
     [data-bs-theme="dark"] .layer-pill {
-        background: rgba(30, 41, 59, 0.65);
+        background: rgba(30, 41, 59, 0.88);
         border-color: rgba(148, 163, 184, 0.25);
         color: #cbd5e1;
+    }
+    html[data-portal-style="glass"][data-bs-theme="dark"] .layer-pill {
+        background: rgba(30, 41, 59, 0.6);
     }
     .layer-pill:hover {
         transform: translateY(-1px);
@@ -236,95 +246,339 @@
     [data-bs-theme="dark"] .layer-pill.active[data-layer="flight"] { color: #93c5fd; }
     [data-bs-theme="dark"] .layer-pill.active[data-layer="checks"] { color: #fcd34d; }
     [data-bs-theme="dark"] .layer-pill.active[data-layer="hr"] { color: #6ee7b7; }
+    .hero-period-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #f8fafc;
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        backdrop-filter: blur(8px);
+        white-space: nowrap;
+    }
+    .hero-actions-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .hero-actions-bar .btn {
+        font-size: 0.78rem;
+        padding: 5px 10px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+    .matrix-toolbar-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .matrix-dropdown-panel {
+        margin-top: 10px;
+        padding: 12px;
+        border-radius: 10px;
+        background: var(--bs-tertiary-bg, #f8fafc);
+        border: 1px solid var(--bs-border-color, rgba(148, 163, 184, 0.25));
+    }
+    html[data-portal-style="glass"] .matrix-dropdown-panel {
+        background: rgba(248, 250, 252, 0.68);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-color: rgba(148, 163, 184, 0.28);
+    }
+    html[data-portal-style="glass"][data-bs-theme="dark"] .matrix-dropdown-panel {
+        background: rgba(15, 23, 42, 0.58);
+        border-color: rgba(148, 163, 184, 0.22);
+    }
+    .row-tools {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        flex-shrink: 0;
+    }
+    .row-tool-btn {
+        width: 21px;
+        height: 21px;
+        padding: 0;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.82rem;
+        line-height: 1;
+        border: 1px solid transparent;
+        transition: all 0.15s ease;
+        text-decoration: none;
+    }
+    .row-tool-btn.btn-edit-row {
+        color: #2563eb;
+        background: rgba(37, 99, 235, 0.1);
+        border-color: rgba(37, 99, 235, 0.22);
+    }
+    .row-tool-btn.btn-edit-row:hover {
+        color: #ffffff;
+        background: #2563eb;
+        border-color: #2563eb;
+    }
+    .row-tool-btn.btn-hide-row {
+        color: #dc2626;
+        background: rgba(220, 38, 38, 0.09);
+        border-color: rgba(220, 38, 38, 0.22);
+    }
+    .row-tool-btn.btn-hide-row:hover {
+        color: #ffffff;
+        background: #dc2626;
+        border-color: #dc2626;
+    }
+    [data-bs-theme="dark"] .row-tool-btn.btn-edit-row {
+        color: #60a5fa;
+        background: rgba(59, 130, 246, 0.16);
+        border-color: rgba(59, 130, 246, 0.3);
+    }
+    [data-bs-theme="dark"] .row-tool-btn.btn-hide-row {
+        color: #f87171;
+        background: rgba(239, 68, 68, 0.16);
+        border-color: rgba(239, 68, 68, 0.3);
+    }
+    @media (max-width: 767.98px) {
+        .hero-actions-bar .btn {
+            flex: 1 1 calc(50% - 6px);
+            justify-content: center;
+        }
+        .layer-switcher-bar {
+            padding: 6px 8px;
+            gap: 6px;
+        }
+        .layer-pill {
+            padding: 4px 8px;
+            font-size: 0.75rem;
+        }
+    }
+    .checks-popover {
+        --bs-popover-max-width: 380px;
+        width: 360px;
+        max-width: 92vw;
+        border-radius: 12px;
+        border: 1px solid var(--bs-border-color, rgba(148, 163, 184, 0.32));
+        background: var(--bs-body-bg, #ffffff);
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    }
+    html[data-portal-style="glass"] .checks-popover {
+        background: rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+    }
+    .checks-popover .popover-header {
+        background: var(--bs-tertiary-bg, #f1f5f9);
+        border-bottom: 1px solid var(--bs-border-color, rgba(148, 163, 184, 0.22));
+        border-radius: 12px 12px 0 0;
+        font-size: 0.82rem;
+        font-weight: 700;
+        padding: 8px 12px;
+    }
+    .checks-popover .popover-body {
+        padding: 8px 10px;
+    }
+    [data-bs-theme="dark"] .checks-popover {
+        background: #0f172a;
+        border-color: rgba(148, 163, 184, 0.25);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    html[data-portal-style="glass"][data-bs-theme="dark"] .checks-popover {
+        background: rgba(15, 23, 42, 0.88);
+    }
+    [data-bs-theme="dark"] .checks-popover .popover-header {
+        background: rgba(30, 41, 59, 0.9);
+        color: #f1f5f9;
+        border-bottom-color: rgba(148, 163, 184, 0.2);
+    }
+    .checks-pop-list {
+        max-height: 300px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .checks-pop-item {
+        padding: 6px 8px;
+        border-radius: 8px;
+        background: rgba(148, 163, 184, 0.08);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .checks-pop-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 0.78rem;
+        line-height: 1.25;
+    }
+    .checks-pop-title {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        font-weight: 600;
+        min-width: 0;
+        word-break: break-word;
+    }
+    .checks-pop-code {
+        display: inline-block;
+        padding: 1px 5px;
+        border-radius: 5px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    .checks-pop-code.is-expired { background: rgba(220, 38, 38, 0.15); color: #dc2626; }
+    .checks-pop-code.is-warning { background: rgba(217, 119, 6, 0.15); color: #b45309; }
+    .checks-pop-code.is-ok { background: rgba(22, 163, 74, 0.15); color: #15803d; }
+    .checks-pop-date {
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+        color: var(--bs-body-color, #1e293b);
+    }
+    .checks-pop-sub {
+        font-size: 0.73rem;
+        font-weight: 600;
+        text-align: right;
+        margin-top: 2px;
+    }
+    .checks-pop-sub.is-expired { color: #dc2626; }
+    .checks-pop-sub.is-warning { color: #d97706; }
+    .checks-pop-sub.is-ok { color: #16a34a; }
+    [data-bs-theme="dark"] .checks-pop-code.is-warning,
+    [data-bs-theme="dark"] .checks-pop-sub.is-warning { color: #fbbf24; }
+    [data-bs-theme="dark"] .checks-pop-code.is-ok,
+    [data-bs-theme="dark"] .checks-pop-sub.is-ok { color: #4ade80; }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="container-fluid px-0">
-    <div class="portal-hero-banner mb-3">
-        <div class="portal-hero-inner p-4">
-            <div class="row align-items-center g-3">
-                <div class="col">
-                    <h3 class="fw-bold text-white mb-1">
+    <div class="portal-hero-banner mb-2">
+        <div class="portal-hero-inner px-3 py-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                    <h4 class="fw-bold text-white mb-0">
                         <i class="bx bx-table me-2"></i>{{ title }}
-                    </h3>
-                    <div class="text-white-50">
-                        Рабочее место специалиста по планированию. Все изменения полётов и ПСР автоматически синхронизируются с сеткой руководства <code>/flight/</code>.
+                    </h4>
+                    <div class="text-white-50 small mt-1">
+                        Рабочее место специалиста по планированию · синхронизация полётов и ПСР с <code>/flight/</code>
                     </div>
                 </div>
-                <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
-                    <button type="button" class="btn btn-light btn-sm fw-bold text-primary px-3 py-2" data-bs-toggle="modal" data-bs-target="#presetApplyModal">
-                        <i class="bx bx-fast-forward me-1"></i> Раскатать по пресету
-                    </button>
-                    <button type="button" class="btn btn-outline-light btn-sm fw-semibold px-3 py-2" id="btnOpenArbitraryInterval">
-                        <i class="bx bx-calendar-edit me-1"></i> Произвольный интервал
-                    </button>
-                    <button type="button" class="btn btn-outline-light btn-sm fw-semibold px-3 py-2" id="btnOpenAddRow">
-                        <i class="bx bx-user-plus me-1"></i> + Сотрудник
-                    </button>
-                    <button type="button" class="btn btn-outline-light btn-sm fw-semibold px-3 py-2" data-bs-toggle="modal" data-bs-target="#importExcelModal">
-                        <i class="bx bx-upload me-1"></i> Импорт Excel
-                    </button>
-                    <a href="{% url 'flight_planning:matrix_settings' %}" class="btn btn-outline-light btn-sm fw-semibold px-3 py-2">
-                        <i class="bx bx-slider-alt me-1"></i> МПД / ПСР / Пресеты
-                    </a>
-                    <a href="{% url 'flight_planning:planning_table' %}" class="btn btn-outline-warning btn-sm fw-semibold px-3 py-2">
-                        <i class="bx bx-grid-alt me-1"></i> Сетка /flight/
-                    </a>
-                </div>
+                <span class="hero-period-chip">
+                    <i class="bx bx-calendar"></i>
+                    <span>{{ start_date|date:'d.m.Y' }} — {{ end_date|date:'d.m.Y' }} ({{ months_count }} мес.)</span>
+                </span>
+            </div>
+            <div class="hero-actions-bar">
+                <button type="button" class="btn btn-light btn-sm fw-bold text-primary" data-bs-toggle="modal" data-bs-target="#presetApplyModal">
+                    <i class="bx bx-fast-forward"></i> Раскатать по пресету
+                </button>
+                <button type="button" class="btn btn-outline-light btn-sm fw-semibold" id="btnOpenArbitraryInterval">
+                    <i class="bx bx-calendar-edit"></i> Произвольный интервал
+                </button>
+                <button type="button" class="btn btn-outline-light btn-sm fw-semibold" id="btnOpenAddRow">
+                    <i class="bx bx-user-plus"></i> + Сотрудник
+                </button>
+                <button type="button" class="btn btn-outline-light btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#importExcelModal">
+                    <i class="bx bx-upload"></i> Импорт Excel
+                </button>
+                <a href="{% url 'flight_planning:matrix_settings' %}" class="btn btn-outline-light btn-sm fw-semibold">
+                    <i class="bx bx-slider-alt"></i> МПД / ПСР / Пресеты
+                </a>
+                <a href="{% url 'flight_planning:planning_table' %}" class="btn btn-outline-warning btn-sm fw-semibold ms-xl-auto">
+                    <i class="bx bx-grid-alt"></i> Сетка /flight/
+                </a>
             </div>
         </div>
     </div>
 
-    <div class="portal-panel p-3 mb-3">
-        <form method="get" class="row g-2 align-items-end">
-            <div class="col-auto">
-                <label class="form-label small mb-1">Дата начала</label>
-                <input type="date" name="start" value="{{ start_date|date:'Y-m-d' }}" class="form-control form-control-sm">
+    <div class="portal-panel p-2 p-md-3 mb-2">
+        <div class="matrix-toolbar-row">
+            <div class="layer-switcher-bar mt-0 flex-grow-1" id="matrixLayerSwitcher">
+                <span class="small fw-semibold text-muted me-1"><i class="bx bx-layer me-1"></i>Слои:</span>
+                <button type="button" class="layer-pill active" data-layer="all" title="Показать все слои">
+                    <i class="bx bx-grid-alt"></i>
+                    <span>Все слои</span>
+                </button>
+                <button type="button" class="layer-pill active" data-layer="flight" title="Полёты, ПСР, дорога, резерв (сетка планирования)">
+                    <i class="bx bxs-plane-alt"></i>
+                    <span>Планирование полётов</span>
+                    <span class="layer-count">{{ layer_counts.flight }}</span>
+                </button>
+                <button type="button" class="layer-pill active" data-layer="checks" title="Периодические мероприятия (ВЛЭК, КВ, ПЛ, ТРН и сроки действия)">
+                    <i class="bx bx-shield-quarter"></i>
+                    <span>Периодические мероприятия</span>
+                    <span class="layer-count">{{ layer_counts.checks }}</span>
+                </button>
+                <button type="button" class="layer-pill active" data-layer="hr" title="Состояние сотрудников: табель, отпуска, СП, больничные, командировки">
+                    <i class="bx bx-user-check"></i>
+                    <span>Состояние сотрудников</span>
+                    <span class="layer-count">{{ layer_counts.hr }}</span>
+                </button>
+                <span class="ms-auto small text-muted d-none" id="layerEmptyHint">
+                    <i class="bx bx-info-circle me-1"></i>Нет активных слоёв
+                </span>
             </div>
-            <div class="col-auto">
-                <label class="form-label small mb-1">Горизонт</label>
-                <select name="months" class="form-select form-select-sm">
-                    <option value="1" {% if months_count == 1 %}selected{% endif %}>1 месяц</option>
-                    <option value="2" {% if months_count == 2 %}selected{% endif %}>2 месяца</option>
-                    <option value="3" {% if months_count == 3 %}selected{% endif %}>3 месяца</option>
-                    <option value="6" {% if months_count == 6 %}selected{% endif %}>6 месяцев</option>
-                    <option value="12" {% if months_count == 12 %}selected{% endif %}>12 месяцев</option>
-                </select>
-            </div>
-            <div class="col-auto">
-                <button type="submit" class="btn btn-primary btn-sm">Показать</button>
-            </div>
-            <div class="col ms-auto text-end small text-muted">
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#matrixLegendCollapse">
-                    <i class="bx bx-info-circle me-1"></i> Расшифровка обозначений
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
+                        data-bs-toggle="collapse" data-bs-target="#matrixFilterCollapse" aria-expanded="false" aria-controls="matrixFilterCollapse">
+                    <i class="bx bx-filter-alt"></i>
+                    <span>Период и фильтры</span>
+                    <span class="badge bg-primary-subtle text-primary-emphasis">{{ months_count }} мес.</span>
+                    <i class="bx bx-chevron-down"></i>
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
+                        data-bs-toggle="collapse" data-bs-target="#matrixLegendCollapse" aria-expanded="false" aria-controls="matrixLegendCollapse">
+                    <i class="bx bx-info-circle"></i>
+                    <span>Обозначения</span>
                 </button>
             </div>
-        </form>
-        <div class="layer-switcher-bar" id="matrixLayerSwitcher">
-            <span class="small fw-semibold text-muted me-1"><i class="bx bx-layer me-1"></i>Слои:</span>
-            <button type="button" class="layer-pill active" data-layer="all" title="Показать все слои">
-                <i class="bx bx-grid-alt"></i>
-                <span>Все слои</span>
-            </button>
-            <button type="button" class="layer-pill active" data-layer="flight" title="Полёты, ПСР, дорога, резерв (сетка планирования)">
-                <i class="bx bx-paper-plane"></i>
-                <span>Планирование полётов</span>
-                <span class="layer-count">{{ layer_counts.flight }}</span>
-            </button>
-            <button type="button" class="layer-pill active" data-layer="checks" title="Периодические мероприятия (ВЛЭК, КВ, ПЛ, ТРН и сроки действия)">
-                <i class="bx bx-shield-quarter"></i>
-                <span>Периодические мероприятия</span>
-                <span class="layer-count">{{ layer_counts.checks }}</span>
-            </button>
-            <button type="button" class="layer-pill active" data-layer="hr" title="Состояние сотрудников: табель, отпуска, СП, больничные, командировки">
-                <i class="bx bx-user-check"></i>
-                <span>Состояние сотрудников</span>
-                <span class="layer-count">{{ layer_counts.hr }}</span>
-            </button>
-            <span class="ms-auto small text-muted d-none" id="layerEmptyHint">
-                <i class="bx bx-info-circle me-1"></i>Нет активных слоёв
-            </span>
+        </div>
+
+        <div class="collapse" id="matrixFilterCollapse">
+            <div class="matrix-dropdown-panel">
+                <form method="get" class="row g-2 align-items-end" id="matrixFilterForm">
+                    <div class="col-12 col-sm-6 col-md-auto">
+                        <label class="form-label small fw-semibold mb-1">Дата начала</label>
+                        <input type="date" name="start" id="filterStartDate" value="{{ start_date|date:'Y-m-d' }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-auto">
+                        <label class="form-label small fw-semibold mb-1">Горизонт</label>
+                        <select name="months" id="filterMonthsCount" class="form-select form-select-sm">
+                            <option value="1" {% if months_count == 1 %}selected{% endif %}>1 месяц</option>
+                            <option value="2" {% if months_count == 2 %}selected{% endif %}>2 месяца</option>
+                            <option value="3" {% if months_count == 3 %}selected{% endif %}>3 месяца</option>
+                            <option value="6" {% if months_count == 6 %}selected{% endif %}>6 месяцев</option>
+                            <option value="12" {% if months_count == 12 %}selected{% endif %}>12 месяцев</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-auto">
+                        <button type="submit" class="btn btn-primary btn-sm w-100 px-3">
+                            <i class="bx bx-check me-1"></i>Показать
+                        </button>
+                    </div>
+                    <div class="col-12 col-lg-auto ms-lg-auto d-flex flex-wrap gap-1 align-items-center">
+                        <span class="small text-muted me-1">Быстрый переход:</span>
+                        <button type="button" class="btn btn-outline-secondary btn-sm btn-shift-month" data-shift="-1">← Пред. мес</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm btn-shift-month" data-shift="0">Текущий</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm btn-shift-month" data-shift="1">След. мес →</button>
+                    </div>
+                </form>
+            </div>
         </div>
         <div class="collapse mt-2 pt-2 border-top small" id="matrixLegendCollapse">
             <div class="d-flex flex-wrap gap-2 align-items-center">
@@ -386,8 +640,8 @@
                             <td class="sticky-col sc-3">{{ item.role_short }}</td>
                             <td class="sticky-col sc-4">
                                 <div class="d-flex justify-content-between align-items-center gap-1">
-                                    <span>{{ item.fio_full }}</span>
-                                    <span class="d-inline-flex align-items-center gap-1">
+                                    <span title="{{ item.fio_full }}">{{ item.fio_short }}</span>
+                                    <span class="row-tools">
                                         {% if item.checks_summary %}
                                             <span class="checks-indicator checks-{{ item.checks_badge_status }}"
                                                   tabindex="0"
@@ -396,13 +650,12 @@
                                                   data-bs-placement="right"
                                                   data-bs-html="true"
                                                   data-bs-title="Сроки периодических мероприятий"
-                                                  data-bs-content="{{ item.checks_popover_html }}"
-                                                  title="{{ item.checks_tooltip }}">
+                                                  data-bs-content="{{ item.checks_popover_html }}">
                                                 <i class="bx {% if item.checks_badge_status == 'expired' %}bxs-shield-x{% elif item.checks_badge_status == 'warning' %}bxs-time-five{% else %}bx-shield-check{% endif %}"></i>
                                                 {% if item.checks_badge_status != 'ok' %}<span>{{ item.checks_badge_count }}</span>{% endif %}
                                             </span>
                                         {% endif %}
-                                        <button type="button" class="btn btn-link btn-sm p-0 text-primary btn-edit-row"
+                                        <button type="button" class="row-tool-btn btn-edit-row"
                                                 data-pilot-id="{{ item.pilot.pk }}"
                                                 data-mpd-id="{{ item.row.mpd_id|default:'' }}"
                                                 data-crew="{{ item.row.crew_number }}"
@@ -411,9 +664,9 @@
                                                 data-hours="{{ item.row.flight_hours }}"
                                                 data-vac="{{ item.row.vacation_days }}"
                                                 title="Редактировать закрепление / стартовый налёт">
-                                            <i class="bx bx-edit-alt"></i>
+                                            <i class="bx bx-pencil"></i>
                                         </button>
-                                        <button type="button" class="btn btn-link btn-sm p-0 text-danger btn-hide-row" data-row-id="{{ item.row.pk }}" title="Убрать из матрицы">
+                                        <button type="button" class="row-tool-btn btn-hide-row" data-row-id="{{ item.row.pk }}" title="Убрать из матрицы">
                                             <i class="bx bx-x"></i>
                                         </button>
                                     </span>
@@ -1100,7 +1353,7 @@
 
     if (window.bootstrap && bootstrap.Popover) {
         document.querySelectorAll('.checks-indicator[data-bs-toggle="popover"]').forEach((el) => {
-            new bootstrap.Popover(el, { container: 'body', sanitize: false });
+            new bootstrap.Popover(el, { container: 'body', sanitize: false, customClass: 'checks-popover' });
         });
     }
 
@@ -1225,6 +1478,23 @@
     });
 
     applyActiveLayers();
+
+    // Быстрый сдвиг периода в ниспадающем блоке фильтров
+    document.querySelectorAll(".btn-shift-month").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const shift = parseInt(btn.dataset.shift || "0", 10);
+            const startInput = document.getElementById("filterStartDate");
+            const form = document.getElementById("matrixFilterForm");
+            if (!startInput || !form) return;
+            let base = shift === 0 ? new Date() : new Date(startInput.value || Date.now());
+            if (isNaN(base.getTime())) base = new Date();
+            const target = new Date(base.getFullYear(), base.getMonth() + shift, 1);
+            const y = target.getFullYear();
+            const m = String(target.getMonth() + 1).padStart(2, "0");
+            startInput.value = `${y}-${m}-01`;
+            form.submit();
+        });
+    });
 })();
 </script>
 {% endblock %}

@@ -502,23 +502,33 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
         checks_popover_rows = []
         for c in p_checks:
             cls = (
-                "text-danger fw-semibold"
+                "is-expired"
                 if c["status"] == "expired"
-                else ("text-warning fw-semibold" if c["status"] == "warning" else "text-success")
+                else ("is-warning" if c["status"] == "warning" else "is-ok")
             )
             checks_popover_rows.append(
-                f"<div class='d-flex justify-content-between gap-2 small mb-1'>"
-                f"<span><b>{escape(c['code'])}</b> {escape(c['name'])}</span>"
-                f"<span class='{cls} text-nowrap'>до {escape(c['end_date_str'])} ({escape(c['left_text'])})</span>"
+                f"<div class='checks-pop-item'>"
+                f"<div class='checks-pop-top'>"
+                f"<span class='checks-pop-title'><span class='checks-pop-code {cls}'>{escape(c['code'])}</span>{escape(c['name'])}</span>"
+                f"<span class='checks-pop-date'>до {escape(c['end_date_str'])}</span>"
+                f"</div>"
+                f"<div class='checks-pop-sub {cls}'>{escape(c['left_text'])}</div>"
                 f"</div>"
             )
-        checks_popover_html = "".join(checks_popover_rows)
+        checks_popover_html = f"<div class='checks-pop-list'>{''.join(checks_popover_rows)}</div>"
+
+        fio_full = f"{p.last_name} {p.first_name} {getattr(p, 'middle_name', '')}".strip() or p.username
+        fi = f"{p.first_name[0]}." if p.first_name else ""
+        mi_raw = (getattr(p, "middle_name", "") or "").strip()
+        mi = f"{mi_raw[0]}." if mi_raw else ""
+        fio_short = " ".join(part for part in (p.last_name, fi, mi) if part) or fio_full
 
         matrix_rows.append(
             {
                 "row": row,
                 "pilot": p,
-                "fio_full": f"{p.last_name} {p.first_name} {getattr(p, 'middle_name', '')}".strip() or p.username,
+                "fio_full": fio_full,
+                "fio_short": fio_short,
                 "role_code": role_code,
                 "role_short": role_short,
                 "age": age,
