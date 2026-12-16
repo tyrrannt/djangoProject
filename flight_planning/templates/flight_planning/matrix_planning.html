@@ -135,22 +135,161 @@
         border-width: 0 7px 7px 0;
         border-color: transparent #dc2626 transparent transparent;
     }
-    .cell-expire-icon {
-        position: absolute;
-        top: 1px;
-        left: 2px;
-        font-size: 0.68rem;
+    .day-cell.cell-expire-expired {
+        box-shadow: inset 0 0 0 2px #dc2626, inset 0 3px 0 0 #dc2626 !important;
+    }
+    .day-cell.cell-expire-warning,
+    .day-cell.cell-expire-ok {
+        box-shadow: inset 0 0 0 2px #d97706, inset 0 3px 0 0 #d97706 !important;
+    }
+    .day-cell.cell-expire-empty.cell-expire-expired:not([data-colored="1"]) {
+        background: rgba(220, 38, 38, 0.14) !important;
+        color: #b91c1c !important;
+    }
+    .day-cell.cell-expire-empty.cell-expire-warning:not([data-colored="1"]),
+    .day-cell.cell-expire-empty.cell-expire-ok:not([data-colored="1"]) {
+        background: rgba(245, 158, 11, 0.16) !important;
+        color: #b45309 !important;
+    }
+    .cell-expire-badge {
+        font-size: 0.65rem;
+        font-weight: 800;
         line-height: 1;
+        letter-spacing: -0.02em;
+    }
+    #matrixCellTooltip {
+        position: fixed;
+        z-index: 1080;
         pointer-events: none;
+        width: 320px;
+        max-width: 90vw;
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 0.78rem;
+        line-height: 1.35;
+        background: var(--bs-body-bg, #ffffff);
+        color: var(--bs-body-color, #0f172a);
+        border: 1px solid var(--bs-border-color, rgba(148, 163, 184, 0.35));
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
     }
-    .cell-expire-icon.expire-expired {
-        color: #dc2626;
+    html[data-portal-style="glass"] #matrixCellTooltip {
+        background: rgba(255, 255, 255, 0.9);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
     }
-    .cell-expire-icon.expire-warning {
-        color: #d97706;
+    [data-bs-theme="dark"] #matrixCellTooltip {
+        background: #0f172a;
+        color: #f1f5f9;
+        border-color: rgba(148, 163, 184, 0.25);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
     }
-    .cell-expire-icon.expire-ok {
-        color: #ea580c;
+    html[data-portal-style="glass"][data-bs-theme="dark"] #matrixCellTooltip {
+        background: rgba(15, 23, 42, 0.9);
+    }
+    .mct-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 6px;
+        margin-bottom: 6px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+        font-weight: 700;
+    }
+    .mct-check-card {
+        padding: 6px 8px;
+        border-radius: 8px;
+        margin-top: 5px;
+        border: 1px solid transparent;
+    }
+    .mct-check-card.is-expired {
+        background: rgba(220, 38, 38, 0.1);
+        border-color: rgba(220, 38, 38, 0.28);
+    }
+    .mct-check-card.is-warning {
+        background: rgba(245, 158, 11, 0.12);
+        border-color: rgba(217, 119, 6, 0.3);
+    }
+    .mct-check-card.is-ok {
+        background: rgba(22, 163, 74, 0.1);
+        border-color: rgba(22, 163, 74, 0.25);
+    }
+    .mct-code-pill {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: 5px;
+        font-size: 0.72rem;
+        font-weight: 700;
+    }
+    .mct-code-pill.is-expired { background: #dc2626; color: #fff; }
+    .mct-code-pill.is-warning { background: #d97706; color: #fff; }
+    .mct-code-pill.is-ok { background: #16a34a; color: #fff; }
+    .matrix-radar-panel {
+        margin-top: 10px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--bs-tertiary-bg, #f8fafc);
+        border: 1px solid rgba(217, 119, 6, 0.35);
+    }
+    html[data-portal-style="glass"] .matrix-radar-panel {
+        background: rgba(255, 251, 235, 0.68);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+    }
+    [data-bs-theme="dark"] .matrix-radar-panel {
+        background: rgba(30, 41, 59, 0.85);
+        border-color: rgba(245, 158, 11, 0.35);
+    }
+    html[data-portal-style="glass"][data-bs-theme="dark"] .matrix-radar-panel {
+        background: rgba(15, 23, 42, 0.62);
+    }
+    .radar-chips-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        max-height: 112px;
+        overflow-y: auto;
+    }
+    .radar-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 8px;
+        border-radius: 8px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: transform 0.12s ease, box-shadow 0.12s ease;
+        text-decoration: none;
+    }
+    .radar-chip:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    }
+    .radar-chip.is-expired {
+        background: rgba(220, 38, 38, 0.12);
+        border-color: rgba(220, 38, 38, 0.35);
+        color: #b91c1c;
+    }
+    .radar-chip.is-warning {
+        background: rgba(245, 158, 11, 0.14);
+        border-color: rgba(217, 119, 6, 0.38);
+        color: #b45309;
+    }
+    [data-bs-theme="dark"] .radar-chip.is-expired { color: #fca5a5; }
+    [data-bs-theme="dark"] .radar-chip.is-warning { color: #fcd34d; }
+    .radar-focus-row td.sc-4 {
+        background: #dbeafe !important;
+        box-shadow: inset 3px 0 0 #2563eb;
+    }
+    [data-bs-theme="dark"] .radar-focus-row td.sc-4 {
+        background: #1e3a5f !important;
+        box-shadow: inset 3px 0 0 #60a5fa;
+    }
+    .radar-focus-cell {
+        outline: 3px solid #2563eb !important;
+        z-index: 5 !important;
     }
     .checks-indicator {
         display: inline-flex;
@@ -575,12 +714,58 @@
                     <span class="badge bg-primary-subtle text-primary-emphasis">{{ months_count }} мес.</span>
                     <i class="bx bx-chevron-down"></i>
                 </button>
+                <button type="button" class="btn btn-outline-warning btn-sm d-inline-flex align-items-center gap-1"
+                        id="btnToggleRadar" title="Включить или скрыть Радар сроков периодических мероприятий">
+                    <i class="bx bx-radar"></i>
+                    <span>Радар сроков</span>
+                    {% if radar_items %}
+                        <span class="badge {% if radar_expired_count %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ radar_items|length }}</span>
+                    {% else %}
+                        <span class="badge bg-success">0</span>
+                    {% endif %}
+                </button>
                 <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
                         data-bs-toggle="collapse" data-bs-target="#matrixLegendCollapse" aria-expanded="false" aria-controls="matrixLegendCollapse">
                     <i class="bx bx-info-circle"></i>
                     <span>Обозначения</span>
                 </button>
             </div>
+        </div>
+
+        <div class="matrix-radar-panel d-none" id="matrixRadarPanel">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <div class="small fw-bold d-flex align-items-center gap-2">
+                    <i class="bx bx-radar text-warning fs-5"></i>
+                    <span>Радар сроков (просроченные и ближайшие 30 дней)</span>
+                    {% if radar_expired_count %}
+                        <span class="badge bg-danger">Просрочено: {{ radar_expired_count }}</span>
+                    {% endif %}
+                    {% if radar_warning_count %}
+                        <span class="badge bg-warning text-dark">Истекает ≤30 дн.: {{ radar_warning_count }}</span>
+                    {% endif %}
+                </div>
+                <span class="small text-muted">Нажмите на карточку, чтобы перейти к сотруднику</span>
+            </div>
+            {% if radar_items %}
+                <div class="radar-chips-wrap">
+                    {% for r in radar_items %}
+                        <button type="button" class="radar-chip is-{{ r.status }}"
+                                data-pilot-id="{{ r.pilot_id }}"
+                                data-date-iso="{{ r.end_date_iso }}"
+                                title="{{ r.fio_short }} — {{ r.name }} (до {{ r.end_date_str }}, {{ r.left_text }})">
+                            <span class="fw-bold">{{ r.fio_short }}</span>
+                            <span>·</span>
+                            <span class="badge bg-dark bg-opacity-10 text-reset">{{ r.code }}</span>
+                            <span>до {{ r.end_date_str }}</span>
+                            <span class="opacity-75">({{ r.left_text }})</span>
+                        </button>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="small text-success fw-semibold">
+                    <i class="bx bx-check-circle me-1"></i>Все периодические мероприятия действуют более 30 дней.
+                </div>
+            {% endif %}
         </div>
 
         <div class="collapse" id="matrixFilterCollapse">
@@ -729,10 +914,11 @@
                                     data-layers="{{ d.layers_json }}"
                                     data-expiring-status="{{ d.expiring_status }}"
                                     data-expiring-title="{{ d.expiring_title }}"
-                                    {% if d.color %}data-colored="1" style="background-color: {{ d.color }};{% if d.code == 'ОТ' %} color: #dc2626;{% endif %}"{% elif d.code == 'ОТ' %}style="color: #dc2626;"{% endif %}
-                                    {% if d.comment or d.flight_hhmm or d.expiring_title %}title="{% if d.expiring_title %}{{ d.expiring_title }}{% endif %}{% if d.expiring_title and d.flight_hhmm %} | {% endif %}{% if d.flight_hhmm %}Налёт: {{ d.flight_hhmm }}{% endif %}{% if d.comment %}{% if d.expiring_title or d.flight_hhmm %} | {% endif %}{{ d.comment }}{% endif %}"{% endif %}>
-                                    {% if d.expiring_status %}<span class="cell-expire-icon expire-{{ d.expiring_status }}"><i class="bx bxs-alarm-exclamation"></i></span>{% endif %}
+                                    data-expiring-code="{{ d.expiring_code }}"
+                                    data-expiring-items="{{ d.expiring_json }}"
+                                    {% if d.color %}data-colored="1" style="background-color: {{ d.color }};{% if d.code == 'ОТ' %} color: #dc2626;{% endif %}"{% elif d.code == 'ОТ' %}style="color: #dc2626;"{% endif %}>
                                     <span class="cell-code-text">{{ d.code }}</span>
+                                    <span class="cell-expire-badge d-none"></span>
                                     <div class="cell-flight-hhmm{% if not d.flight_hhmm %} d-none{% endif %}" style="font-size:0.62rem; line-height:1; opacity:0.8;">{{ d.flight_hhmm }}</div>
                                     <span class="cell-comment-dot{% if not d.comment %} d-none{% endif %}"></span>
                                     <span class="cell-layer-stack{% if not d.has_multi_layers %} d-none{% endif %}"></span>
@@ -751,6 +937,7 @@
         </div>
     </div>
 </div>
+<div id="matrixCellTooltip" class="d-none"></div>
 
 <!-- Модалка редактирования ячейки / диапазона -->
 <div class="modal fade" id="cellEditModal" tabindex="-1">
@@ -779,70 +966,111 @@
                         <input type="date" id="cellDateTo" class="form-control form-control-sm">
                     </div>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Быстрый выбор кода</label>
-                    <div class="d-flex flex-wrap gap-1 mb-2">
-                        <button type="button" class="btn btn-outline-primary btn-sm quick-code" data-code="1">1 (Полёты)</button>
-                        <button type="button" class="btn btn-outline-info btn-sm quick-code" data-code="ПСР">ПСР</button>
-                        <button type="button" class="btn btn-outline-warning btn-sm quick-code" data-code="Х">Х (Дорога)</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="РЕЗ">РЕЗ</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="в">в (Вых.)</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="ВЛ">ВЛ</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="ПЛ">ПЛ</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="КВ">КВ</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="ТПЛ">ТПЛ</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="ППР">ППР</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="ТРН">ТРН</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="НАС">НАС</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm quick-code" data-code="УЧ">УЧ</button>
-                        <button type="button" class="btn btn-outline-danger btn-sm quick-code" data-code="">Очистить</button>
-                    </div>
-                    <div class="row g-2">
-                        <div class="col-7">
-                            <input type="text" id="cellCodeInput" class="form-control form-control-sm" placeholder="Код дня (1, ПСР, Х, РЕЗ, в)">
+
+                <ul class="nav nav-tabs nav-fill mb-3" id="cellEditTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active small fw-semibold py-2" id="tabBtnPlanning" data-bs-toggle="tab" data-bs-target="#tabCellPlanning" type="button" role="tab">
+                            <i class="bx bxs-plane-alt me-1"></i>Планирование
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link small fw-semibold py-2" id="tabBtnEvents" data-bs-toggle="tab" data-bs-target="#tabCellEvents" type="button" role="tab">
+                            <i class="bx bx-shield-quarter me-1"></i>Мероприятия
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link small fw-semibold py-2" id="tabBtnStatuses" data-bs-toggle="tab" data-bs-target="#tabCellStatuses" type="button" role="tab">
+                            <i class="bx bx-user-check me-1"></i>Состояния
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content mb-3" id="cellEditTabContent">
+                    <!-- Таб 1: Планирование (Полёты / ПСР / Дорога) -->
+                    <div class="tab-pane fade show active" id="tabCellPlanning" role="tabpanel">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold mb-1">Быстрый выбор</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-outline-primary btn-sm quick-code flex-fill" data-code="1">1 (Полёты)</button>
+                                <button type="button" class="btn btn-outline-info btn-sm quick-code flex-fill" data-code="ПСР">ПСР</button>
+                                <button type="button" class="btn btn-outline-warning btn-sm quick-code flex-fill" data-code="Х">Х (Дорога)</button>
+                            </div>
                         </div>
-                        <div class="col-5">
-                            <input type="text" id="cellFlightTimeInput" class="form-control form-control-sm" placeholder="Налёт ЧЧ:ММ (напр. 2:30)">
+                        <div class="row g-2 mb-2">
+                            <div class="col-7">
+                                <label class="form-label small mb-1">Код дня</label>
+                                <input type="text" id="cellCodeInput" class="form-control form-control-sm" placeholder="1, ПСР, Х">
+                            </div>
+                            <div class="col-5" id="cellFlightTimeGroup">
+                                <label class="form-label small mb-1">Налёт (ЧЧ:ММ)</label>
+                                <input type="text" id="cellFlightTimeInput" class="form-control form-control-sm" placeholder="Напр. 2:30">
+                            </div>
                         </div>
+                        <div class="row g-2" id="cellMpdPsrGroup">
+                            <div class="col-6" id="cellPsrGroup" style="display:none;">
+                                <label class="form-label small fw-semibold mb-1">Объект ПСР <span class="text-danger">*</span></label>
+                                <select id="cellPsrSelect" class="form-select form-select-sm">
+                                    <option value="">— Выберите ПСР —</option>
+                                    {% for p in psr_points %}
+                                        <option value="{{ p.pk }}" data-mpd-id="{{ p.mpd_id }}">{{ p.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6" id="cellMpdGroup">
+                                <label class="form-label small mb-1">МПД</label>
+                                <select id="cellMpdSelect" class="form-select form-select-sm">
+                                    <option value="">— Не выбрано —</option>
+                                    {% for m in mpds %}
+                                        <option value="{{ m.pk }}">{{ m.short_name|default:m.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="alert alert-warning py-2 px-3 small mt-2 mb-0 d-none" id="cellPsrWarning"></div>
                     </div>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">Или назначить состояние / мероприятие (КПК, Отпуск, ВЛЭК...)</label>
-                    <select id="cellStatusSelect" class="form-select form-select-sm">
-                        <option value="">— Обычный код дня (использовать поле выше) —</option>
-                        {% for st in status_types %}
-                            <option value="{{ st.pk }}">{{ st.name }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="row g-2 mb-3">
-                    <div class="col-6">
-                        <label class="form-label small">МПД (для полётов / ПСР)</label>
-                        <select id="cellMpdSelect" class="form-select form-select-sm">
-                            <option value="">— Не выбрано —</option>
-                            {% for m in mpds %}
-                                <option value="{{ m.pk }}">{{ m.short_name|default:m.name }}</option>
+
+                    <!-- Таб 2: Мероприятия (планируемое прохождение) -->
+                    <div class="tab-pane fade" id="tabCellEvents" role="tabpanel">
+                        <label class="form-label small fw-semibold mb-1">Периодическое мероприятие (план)</label>
+                        <select id="cellCheckTypeSelect" class="form-select form-select-sm mb-2">
+                            <option value="">— Выберите мероприятие из базы —</option>
+                            {% for ct in periodic_check_types %}
+                                <option value="{{ ct.code|default:ct.name }}" data-code="{{ ct.code|default:ct.name }}">{% if ct.code %}[{{ ct.code }}] {% endif %}{{ ct.name }}</option>
                             {% endfor %}
                         </select>
+                        <div class="form-text small">
+                            Указывается планируемый период прохождения. После фактической сдачи срок «Действует до» фиксируется в журнале проверок.
+                        </div>
                     </div>
-                    <div class="col-6">
-                        <label class="form-label small">Объект ПСР</label>
-                        <select id="cellPsrSelect" class="form-select form-select-sm">
-                            <option value="">— Не выбрано —</option>
-                            {% for p in psr_points %}
-                                <option value="{{ p.pk }}" data-mpd-id="{{ p.mpd_id }}">{{ p.name }}</option>
+
+                    <!-- Таб 3: Состояния -->
+                    <div class="tab-pane fade" id="tabCellStatuses" role="tabpanel">
+                        <label class="form-label small fw-semibold mb-1">Состояние сотрудника</label>
+                        <select id="cellStatusSelect" class="form-select form-select-sm mb-2">
+                            <option value="">— Выберите состояние из базы —</option>
+                            {% for st in status_types %}
+                                <option value="{{ st.pk }}">{{ st.name }}</option>
                             {% endfor %}
                         </select>
+                        <div class="form-text small">
+                            Отображается в слое «Состояние сотрудников» (отпуск, больничный, резерв, командировка и др.).
+                        </div>
                     </div>
                 </div>
-                <div class="mb-2">
-                    <label class="form-label small">Комментарий к ячейке</label>
+
+                <div class="mb-1">
+                    <label class="form-label small mb-1">Комментарий к ячейке</label>
                     <textarea id="cellCommentInput" class="form-control form-control-sm" rows="2" placeholder="Билеты, запись на ВЛЭК, заметки..."></textarea>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
-                <button type="button" class="btn btn-primary btn-sm" id="btnSaveCellEdit">Сохранить</button>
+            <div class="modal-footer justify-content-between">
+                <button type="button" class="btn btn-outline-danger btn-sm" id="btnClearCellEdit">
+                    <i class="bx bx-eraser me-1"></i>Очистить ячейки
+                </button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                    <button type="button" class="btn btn-primary btn-sm fw-semibold" id="btnSaveCellEdit">Сохранить</button>
+                </div>
             </div>
         </div>
     </div>
@@ -888,6 +1116,8 @@
                         <i class="bx bx-plus"></i> Добавить сотрудника
                     </button>
                 </div>
+
+                <div class="alert alert-warning py-2 px-3 small mb-2 d-none" id="presetPsrWarning"></div>
 
                 <div class="table-responsive">
                     <table class="table table-sm align-middle" id="presetEmployeesTable">
@@ -1058,6 +1288,76 @@
         });
     });
 
+    const cellPsrSel = document.getElementById("cellPsrSelect");
+    const cellMpdSel = document.getElementById("cellMpdSelect");
+    const cellCodeInp = document.getElementById("cellCodeInput");
+    const cellPilotSel = document.getElementById("cellPilotSelect");
+    const cellCheckSel = document.getElementById("cellCheckTypeSelect");
+    const cellStatusSel = document.getElementById("cellStatusSelect");
+
+    function getPilotRowMpdId(pilotId) {
+        const tr = document.querySelector(`#matrixTable tbody tr[data-pilot-id="${pilotId}"]`);
+        return tr ? (tr.dataset.mpdId || "") : "";
+    }
+
+    function updateCellPsrWarning() {
+        const warnEl = document.getElementById("cellPsrWarning");
+        if (!warnEl) return;
+        const code = (cellCodeInp.value || "").trim().toUpperCase();
+        const psrId = cellPsrSel.value;
+        if (code !== "ПСР" || !psrId) {
+            warnEl.classList.add("d-none");
+            warnEl.textContent = "";
+            return;
+        }
+        const psrObj = psrPoints.find((p) => String(p.id) === String(psrId));
+        if (!psrObj) {
+            warnEl.classList.add("d-none");
+            return;
+        }
+        const pilotMpdId = getPilotRowMpdId(cellPilotSel.value);
+        if (!pilotMpdId) {
+            warnEl.classList.add("d-none");
+            return;
+        }
+        const allowed = new Set([String(psrObj.mpd_id), ...(psrObj.child_mpd_ids || []).map(String)]);
+        if (!allowed.has(String(pilotMpdId))) {
+            const allowedNames = [psrObj.mpd_name, ...(psrObj.child_mpd_names || [])].filter(Boolean).join(", ");
+            warnEl.innerHTML = `<i class="bx bx-error-circle me-1"></i>МПД сотрудника не совпадает с родительским или дочерними МПД выбранного ПСР (оптимально направлять с: <b>${allowedNames}</b>). Назначение всё равно возможно.`;
+            warnEl.classList.remove("d-none");
+        } else {
+            warnEl.classList.add("d-none");
+        }
+    }
+
+    function syncCellPlanningFields() {
+        const code = (cellCodeInp.value || "").trim().toUpperCase();
+        const isPsr = code === "ПСР";
+        const isRoad = code === "Х" || code === "X";
+        const ftGroup = document.getElementById("cellFlightTimeGroup");
+        const mpdPsrGroup = document.getElementById("cellMpdPsrGroup");
+        const psrGroup = document.getElementById("cellPsrGroup");
+        const mpdGroup = document.getElementById("cellMpdGroup");
+
+        if (ftGroup) ftGroup.style.display = (isRoad || isPsr) ? "none" : "";
+        if (mpdPsrGroup) mpdPsrGroup.style.display = isRoad ? "none" : "";
+        if (psrGroup) psrGroup.style.display = isPsr ? "" : "none";
+        if (mpdGroup) {
+            mpdGroup.className = isPsr ? "col-6" : "col-12";
+        }
+        if (!isPsr) {
+            cellPsrSel.classList.remove("is-invalid");
+        }
+        updateCellPsrWarning();
+    }
+
+    function showCellTab(tabBtnId) {
+        const btn = document.getElementById(tabBtnId);
+        if (btn && window.bootstrap && bootstrap.Tab) {
+            new bootstrap.Tab(btn).show();
+        }
+    }
+
     document.addEventListener("mouseup", () => {
         if (!isSelecting) return;
         isSelecting = false;
@@ -1066,16 +1366,30 @@
         selDates = selected.map((c) => c.dataset.date).sort();
         const first = selected[0];
         const tr = first.closest("tr");
+        const curCode = first.dataset.code || "";
 
-        document.getElementById("cellPilotSelect").value = selPilotId;
+        cellPilotSel.value = selPilotId;
         document.getElementById("cellDateFrom").value = selDates[0];
         document.getElementById("cellDateTo").value = selDates[selDates.length - 1];
-        document.getElementById("cellCodeInput").value = first.dataset.code || "";
+        cellCodeInp.value = curCode;
         document.getElementById("cellFlightTimeInput").value = selected.length === 1 ? (first.dataset.flightHhmm || "") : "";
-        document.getElementById("cellStatusSelect").value = "";
-        document.getElementById("cellMpdSelect").value = first.dataset.mpdId || tr.dataset.mpdId || "";
-        document.getElementById("cellPsrSelect").value = first.dataset.psrId || "";
+        cellCheckSel.value = "";
+        cellStatusSel.value = "";
+        cellMpdSel.value = first.dataset.mpdId || tr.dataset.mpdId || "";
+        cellPsrSel.value = first.dataset.psrId || "";
         document.getElementById("cellCommentInput").value = selected.length === 1 ? (first.dataset.comment || "") : "";
+
+        // Автовыбор подходящего таба по содержимому ячейки
+        const checkOpt = Array.from(cellCheckSel.options).find(
+            (o) => o.value && o.value.toUpperCase() === curCode.toUpperCase()
+        );
+        if (checkOpt) {
+            cellCheckSel.value = checkOpt.value;
+            showCellTab("tabBtnEvents");
+        } else {
+            showCellTab("tabBtnPlanning");
+        }
+        syncCellPlanningFields();
 
         new bootstrap.Modal(document.getElementById("cellEditModal")).show();
     });
@@ -1083,35 +1397,46 @@
     document.getElementById("btnOpenArbitraryInterval").addEventListener("click", () => {
         document.getElementById("cellDateFrom").value = defaultStartDate;
         document.getElementById("cellDateTo").value = defaultStartDate;
-        document.getElementById("cellCodeInput").value = "";
+        cellCodeInp.value = "1";
         document.getElementById("cellFlightTimeInput").value = "";
-        document.getElementById("cellStatusSelect").value = "";
+        cellCheckSel.value = "";
+        cellStatusSel.value = "";
+        cellPsrSel.value = "";
         document.getElementById("cellCommentInput").value = "";
+        showCellTab("tabBtnPlanning");
+        syncCellPlanningFields();
         new bootstrap.Modal(document.getElementById("cellEditModal")).show();
     });
 
     document.querySelectorAll(".quick-code").forEach((btn) => {
         btn.addEventListener("click", () => {
-            document.getElementById("cellCodeInput").value = btn.dataset.code;
-            document.getElementById("cellStatusSelect").value = "";
+            cellCodeInp.value = btn.dataset.code;
+            cellStatusSel.value = "";
+            if (btn.dataset.code === "ПСР" && cellPsrSel.value) {
+                const psrObj = psrPoints.find((p) => String(p.id) === String(cellPsrSel.value));
+                if (psrObj) cellMpdSel.value = psrObj.mpd_id;
+            }
+            syncCellPlanningFields();
         });
     });
 
-    document.getElementById("btnSaveCellEdit").addEventListener("click", async () => {
+    cellCodeInp.addEventListener("input", syncCellPlanningFields);
+    cellPilotSel.addEventListener("change", updateCellPsrWarning);
+    cellPsrSel.addEventListener("change", () => {
+        cellPsrSel.classList.remove("is-invalid");
+        const psrObj = psrPoints.find((p) => String(p.id) === String(cellPsrSel.value));
+        if (psrObj) {
+            // Выставляем родительское МПД ПСР
+            cellMpdSel.value = psrObj.mpd_id;
+        }
+        updateCellPsrWarning();
+    });
+
+    async function submitCellEdit(payload) {
         const resp = await fetch("{% url 'flight_planning:api_matrix_cell_save' %}", {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
-            body: JSON.stringify({
-                pilot_id: document.getElementById("cellPilotSelect").value,
-                date_from: document.getElementById("cellDateFrom").value,
-                date_to: document.getElementById("cellDateTo").value,
-                code: document.getElementById("cellCodeInput").value,
-                flight_time: document.getElementById("cellFlightTimeInput").value,
-                status_type_id: document.getElementById("cellStatusSelect").value || null,
-                mpd_id: document.getElementById("cellMpdSelect").value || null,
-                psr_id: document.getElementById("cellPsrSelect").value || null,
-                comment: document.getElementById("cellCommentInput").value,
-            }),
+            body: JSON.stringify(payload),
         });
         const data = await resp.json();
         if (data.ok) {
@@ -1119,6 +1444,83 @@
         } else {
             notify(data.error || "Ошибка сохранения", "error");
         }
+    }
+
+    document.getElementById("btnClearCellEdit").addEventListener("click", async () => {
+        await submitCellEdit({
+            pilot_id: cellPilotSel.value,
+            date_from: document.getElementById("cellDateFrom").value,
+            date_to: document.getElementById("cellDateTo").value,
+            code: "",
+            flight_time: "",
+            status_type_id: null,
+            mpd_id: null,
+            psr_id: null,
+            comment: "",
+        });
+    });
+
+    document.getElementById("btnSaveCellEdit").addEventListener("click", async () => {
+        const activeTabPane = document.querySelector("#cellEditTabContent .tab-pane.active");
+        const tabId = activeTabPane ? activeTabPane.id : "tabCellPlanning";
+        const basePayload = {
+            pilot_id: cellPilotSel.value,
+            date_from: document.getElementById("cellDateFrom").value,
+            date_to: document.getElementById("cellDateTo").value,
+            comment: document.getElementById("cellCommentInput").value,
+        };
+
+        if (tabId === "tabCellEvents") {
+            const evCode = cellCheckSel.value;
+            if (!evCode) {
+                notify("Выберите мероприятие из списка.", "error");
+                return;
+            }
+            await submitCellEdit({
+                ...basePayload,
+                code: evCode,
+                color: "#FEF08A",
+                flight_time: "",
+                status_type_id: null,
+                mpd_id: null,
+                psr_id: null,
+            });
+            return;
+        }
+
+        if (tabId === "tabCellStatuses") {
+            const stId = cellStatusSel.value;
+            if (!stId) {
+                notify("Выберите состояние из списка.", "error");
+                return;
+            }
+            await submitCellEdit({
+                ...basePayload,
+                code: "",
+                flight_time: "",
+                status_type_id: stId,
+                mpd_id: null,
+                psr_id: null,
+            });
+            return;
+        }
+
+        // Таб 1: Планирование
+        const codeVal = (cellCodeInp.value || "").trim();
+        if (codeVal.toUpperCase() === "ПСР" && !cellPsrSel.value) {
+            cellPsrSel.classList.add("is-invalid");
+            notify("Для ПСР обязательно выберите объект ПСР.", "error");
+            return;
+        }
+        const isRoad = codeVal.toUpperCase() === "Х" || codeVal.toUpperCase() === "X";
+        await submitCellEdit({
+            ...basePayload,
+            code: codeVal,
+            flight_time: (isRoad || codeVal.toUpperCase() === "ПСР") ? "" : document.getElementById("cellFlightTimeInput").value,
+            status_type_id: null,
+            mpd_id: isRoad ? null : (cellMpdSel.value || null),
+            psr_id: codeVal.toUpperCase() === "ПСР" ? (cellPsrSel.value || null) : null,
+        });
     });
 
     // --- Редактирование / добавление строки сотрудника ---
@@ -1229,19 +1631,64 @@
         return presetsData.find((p) => String(p.id) === String(presetSel.value));
     }
 
+    function updatePresetPsrWarning() {
+        const warnEl = document.getElementById("presetPsrWarning");
+        if (!warnEl) return;
+        const mpdId = document.getElementById("presetMpdSelect").value;
+        const psrId = document.getElementById("presetPsrSelect").value;
+        if (!psrId) {
+            warnEl.classList.add("d-none");
+            return;
+        }
+        const psrObj = psrPoints.find((p) => String(p.id) === String(psrId));
+        if (!psrObj) {
+            warnEl.classList.add("d-none");
+            return;
+        }
+        const allowed = new Set([String(psrObj.mpd_id), ...(psrObj.child_mpd_ids || []).map(String)]);
+        if (!allowed.has(String(mpdId))) {
+            const allowedNames = [psrObj.mpd_name, ...(psrObj.child_mpd_names || [])].filter(Boolean).join(", ");
+            warnEl.innerHTML = `<i class="bx bx-error-circle me-1"></i>Выбранное МПД не входит в родительское или дочерние МПД для «${psrObj.name}» (оптимально: <b>${allowedNames}</b>).`;
+            warnEl.classList.remove("d-none");
+        } else {
+            warnEl.classList.add("d-none");
+        }
+    }
+
     function refreshPresetPsrOptions() {
         const mpdId = document.getElementById("presetMpdSelect").value;
         const psrSel = document.getElementById("presetPsrSelect");
         psrSel.innerHTML = '<option value="">— Авто / Не выбрано —</option>';
-        psrPoints
-            .filter((p) => String(p.mpd_id) === String(mpdId))
-            .forEach((p) => {
-                const opt = document.createElement("option");
-                opt.value = p.id;
-                opt.textContent = p.name;
-                psrSel.appendChild(opt);
-            });
-        if (psrSel.options.length > 1) psrSel.selectedIndex = 1;
+        const directMatches = psrPoints.filter((p) => String(p.mpd_id) === String(mpdId));
+        const childMatches = psrPoints.filter(
+            (p) => String(p.mpd_id) !== String(mpdId) && (p.child_mpd_ids || []).map(String).includes(String(mpdId))
+        );
+        const others = psrPoints.filter(
+            (p) => String(p.mpd_id) !== String(mpdId) && !(p.child_mpd_ids || []).map(String).includes(String(mpdId))
+        );
+
+        directMatches.forEach((p) => {
+            const opt = document.createElement("option");
+            opt.value = p.id;
+            opt.textContent = p.name;
+            psrSel.appendChild(opt);
+        });
+        childMatches.forEach((p) => {
+            const opt = document.createElement("option");
+            opt.value = p.id;
+            opt.textContent = `${p.name} (по дочернему МПД)`;
+            psrSel.appendChild(opt);
+        });
+        others.forEach((p) => {
+            const opt = document.createElement("option");
+            opt.value = p.id;
+            opt.textContent = `${p.name} (${p.mpd_name})`;
+            psrSel.appendChild(opt);
+        });
+        if (directMatches.length || childMatches.length) {
+            psrSel.selectedIndex = 1;
+        }
+        updatePresetPsrWarning();
     }
 
     function updateAllRowHints() {
@@ -1291,6 +1738,7 @@
 
     presetSel.addEventListener("change", updateAllRowHints);
     document.getElementById("presetMpdSelect").addEventListener("change", refreshPresetPsrOptions);
+    document.getElementById("presetPsrSelect").addEventListener("change", updatePresetPsrWarning);
     document.getElementById("btnAddPresetEmployee").addEventListener("click", addPresetEmployeeRow);
 
     refreshPresetPsrOptions();
@@ -1449,7 +1897,7 @@
             const hhmmEl = td.querySelector(".cell-flight-hhmm");
             const dotEl = td.querySelector(".cell-comment-dot");
             const stackEl = td.querySelector(".cell-layer-stack");
-            const expEl = td.querySelector(".cell-expire-icon");
+            const expBadgeEl = td.querySelector(".cell-expire-badge");
 
             const code = topData ? (topData.code || "") : "";
             const color = topData ? (topData.color || "") : "";
@@ -1470,7 +1918,22 @@
             }
             if (dotEl) dotEl.classList.toggle("d-none", !comment);
             if (stackEl) stackEl.classList.toggle("d-none", matchedKeys.length <= 1);
-            if (expEl) expEl.classList.toggle("d-none", !checksVisible);
+
+            td.classList.remove("cell-expire-expired", "cell-expire-warning", "cell-expire-ok", "cell-expire-empty");
+            const expStatus = td.dataset.expiringStatus || "";
+            const expCode = td.dataset.expiringCode || "";
+            if (checksVisible && expStatus) {
+                td.classList.add(`cell-expire-${expStatus}`);
+                if (!code && expBadgeEl) {
+                    td.classList.add("cell-expire-empty");
+                    expBadgeEl.textContent = expCode;
+                    expBadgeEl.classList.remove("d-none");
+                } else if (expBadgeEl) {
+                    expBadgeEl.classList.add("d-none");
+                }
+            } else if (expBadgeEl) {
+                expBadgeEl.classList.add("d-none");
+            }
 
             if (color) {
                 td.setAttribute("data-colored", "1");
@@ -1480,24 +1943,7 @@
                 td.style.backgroundColor = "";
             }
             td.style.color = code === "ОТ" ? "#dc2626" : "";
-
-            const titleParts = [];
-            if (checksVisible && td.dataset.expiringTitle) {
-                titleParts.push(td.dataset.expiringTitle);
-            }
-            if (hhmm) titleParts.push(`Налёт: ${hhmm}`);
-            if (comment) titleParts.push(comment);
-            if (matchedKeys.length > 1) {
-                const stackDesc = matchedKeys
-                    .map((k) => `${LAYER_LABELS[k]}: ${layers[k].code || "—"}`)
-                    .join(" / ");
-                titleParts.push(`Слои: ${stackDesc}`);
-            }
-            if (titleParts.length) {
-                td.setAttribute("title", titleParts.join(" | "));
-            } else {
-                td.removeAttribute("title");
-            }
+            td.removeAttribute("title");
         });
     }
 
@@ -1566,6 +2012,147 @@
             applyExtraColsState(extraColsHidden);
         });
     }
+
+    // Радар сроков: по умолчанию свёрнут, включение/выключение и переход к сотруднику/дате
+    const RADAR_STORAGE_KEY = "flight_matrix_radar_enabled";
+    const radarPanel = document.getElementById("matrixRadarPanel");
+    const radarBtn = document.getElementById("btnToggleRadar");
+    let radarEnabled = false;
+    try {
+        const storedRadar = localStorage.getItem(RADAR_STORAGE_KEY);
+        if (storedRadar !== null) radarEnabled = storedRadar === "1";
+    } catch (e) {}
+
+    function applyRadarState() {
+        if (!radarPanel || !radarBtn) return;
+        radarPanel.classList.toggle("d-none", !radarEnabled);
+        radarBtn.classList.toggle("active", radarEnabled);
+    }
+    applyRadarState();
+    if (radarBtn) {
+        radarBtn.addEventListener("click", () => {
+            radarEnabled = !radarEnabled;
+            try {
+                localStorage.setItem(RADAR_STORAGE_KEY, radarEnabled ? "1" : "0");
+            } catch (e) {}
+            applyRadarState();
+        });
+    }
+
+    document.querySelectorAll(".radar-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+            const pid = chip.dataset.pilotId;
+            const diso = chip.dataset.dateIso;
+            const tr = document.querySelector(`#matrixTable tbody tr[data-pilot-id="${pid}"]`);
+            if (!tr) return;
+            document.querySelectorAll(".radar-focus-row").forEach((el) => el.classList.remove("radar-focus-row"));
+            document.querySelectorAll(".radar-focus-cell").forEach((el) => el.classList.remove("radar-focus-cell"));
+            tr.classList.add("radar-focus-row");
+            const td = tr.querySelector(`td.day-cell[data-date="${diso}"]`);
+            if (td) {
+                td.classList.add("radar-focus-cell");
+                td.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+            } else {
+                tr.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+            setTimeout(() => {
+                tr.classList.remove("radar-focus-row");
+                if (td) td.classList.remove("radar-focus-cell");
+            }, 3000);
+        });
+    });
+
+    // Красивая структурированная карточка-подсказка при наведении на ячейку
+    const cellTooltipEl = document.getElementById("matrixCellTooltip");
+    function escHtml(s) {
+        return String(s || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+    function hideCellTooltip() {
+        if (cellTooltipEl) cellTooltipEl.classList.add("d-none");
+    }
+    function formatIsoRu(iso) {
+        if (!iso || iso.length < 10) return iso || "";
+        const [y, m, d] = iso.slice(0, 10).split("-");
+        return `${d}.${m}.${y}`;
+    }
+
+    document.querySelectorAll("#matrixTable td.day-cell").forEach((td) => {
+        td.addEventListener("mouseenter", () => {
+            if (isSelecting || !cellTooltipEl) return;
+            const checksVisible = activeLayers.has("checks");
+            let layers = {};
+            if (td.dataset.layers) {
+                try { layers = JSON.parse(td.dataset.layers); } catch (e) {}
+            }
+            let expItems = [];
+            if (checksVisible && td.dataset.expiringItems) {
+                try { expItems = JSON.parse(td.dataset.expiringItems); } catch (e) {}
+            }
+            const matchedKeys = LAYER_ORDER.filter((k) => activeLayers.has(k) && layers[k]);
+            if (!matchedKeys.length && !expItems.length) {
+                hideCellTooltip();
+                return;
+            }
+
+            const tr = td.closest("tr");
+            const pilotName = tr ? (tr.querySelector("td.sc-4 span[title]")?.textContent || tr.dataset.pilotName || "") : "";
+            const dateRu = formatIsoRu(td.dataset.date);
+            let html = `<div class="mct-head"><span>${escHtml(pilotName)}</span><span class="text-muted">${escHtml(dateRu)}</span></div>`;
+
+            if (matchedKeys.length) {
+                matchedKeys.forEach((k) => {
+                    const lv = layers[k];
+                    const lineParts = [`<b>${escHtml(LAYER_LABELS[k])}:</b> <code>${escHtml(lv.code || "—")}</code>`];
+                    if (lv.flight_hhmm) lineParts.push(`<span class="text-primary fw-semibold">Налёт ${escHtml(lv.flight_hhmm)}</span>`);
+                    if (lv.comment) lineParts.push(`<span class="text-muted">— ${escHtml(lv.comment)}</span>`);
+                    html += `<div class="small mb-1">${lineParts.join(" ")}</div>`;
+                });
+            }
+
+            if (expItems.length) {
+                html += `<div class="mt-1 pt-1 border-top">`;
+                expItems.forEach((it) => {
+                    const labelStatus = it.status === "expired" ? "Истёк срок" : "Истекает срок";
+                    html += `
+                        <div class="mct-check-card is-${escHtml(it.status)}">
+                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                <span class="d-flex align-items-center gap-1 fw-semibold">
+                                    <span class="mct-code-pill is-${escHtml(it.status)}">${escHtml(it.code)}</span>
+                                    <span>${escHtml(it.name)}</span>
+                                </span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mt-1 small">
+                                <span class="text-muted">${labelStatus}: <b>до ${escHtml(it.end_date_str)}</b></span>
+                                <span class="fw-bold ${it.status === 'expired' ? 'text-danger' : 'text-warning-emphasis'}">${escHtml(it.left_text)}</span>
+                            </div>
+                        </div>
+                    `;
+                });
+                html += `</div>`;
+            }
+
+            cellTooltipEl.innerHTML = html;
+            cellTooltipEl.classList.remove("d-none");
+            const rect = td.getBoundingClientRect();
+            const ttRect = cellTooltipEl.getBoundingClientRect();
+            let left = rect.left;
+            let top = rect.bottom + 6;
+            if (left + ttRect.width > window.innerWidth - 12) {
+                left = Math.max(12, window.innerWidth - ttRect.width - 12);
+            }
+            if (top + ttRect.height > window.innerHeight - 12) {
+                top = Math.max(12, rect.top - ttRect.height - 6);
+            }
+            cellTooltipEl.style.left = `${left}px`;
+            cellTooltipEl.style.top = `${top}px`;
+        });
+        td.addEventListener("mouseleave", hideCellTooltip);
+        td.addEventListener("mousedown", hideCellTooltip);
+    });
 })();
 </script>
 {% endblock %}

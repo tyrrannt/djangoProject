@@ -22,6 +22,7 @@ from flight_planning.models import (
     EmployeeStatusType,
     MatrixPilotRow,
     PeriodicCheckRecord,
+    PeriodicCheckType,
     PilotAssignment,
     PilotDayCell,
     PsrPoint,
@@ -373,6 +374,8 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
         )
 
     # 3. Оперативные ячейки матрицы (наивысший приоритет)
+    periodic_check_types = list(PeriodicCheckType.objects.all().order_by("name"))
+    periodic_check_codes = {ct.code.strip().upper() for ct in periodic_check_types if ct.code}
     day_cells = (
         PilotDayCell.objects.select_related("mpd", "psr_point")
         .filter(pilot_id__in=pilot_ids, date__gte=start_date, date__lte=end_date)
@@ -384,13 +387,18 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
                 col = dc.psr_point.color
             elif dc.mpd and dc.mpd.color:
                 col = dc.mpd.color
+        is_planned_check = (
+            not dc.mpd_id
+            and not dc.psr_point_id
+            and (dc.code or "").strip().upper() in periodic_check_codes
+        )
         _put_layer(
             dc.pilot_id,
             dc.date,
-            "flight",
+            "checks" if is_planned_check else "flight",
             {
                 "code": dc.code,
-                "color": col,
+                "color": col or ("#FEF08A" if is_planned_check else ""),
                 "comment": dc.comment or "",
                 "mpd_id": dc.mpd_id,
                 "psr_id": dc.psr_point_id,
@@ -443,6 +451,8 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
             exp_list = p_expiring.get(d) or []
             exp_status = ""
             exp_title = ""
+            exp_code = ""
+            exp_items_json = ""
             if exp_list:
                 layer_counts["checks"] += 1
                 if any(x["status"] == "expired" for x in exp_list):
@@ -451,9 +461,35 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
                     exp_status = "warning"
                 else:
                     exp_status = "ok"
-                exp_title = "Истекает срок: " + ", ".join(
-                    f"{x['code']} ({x['name']}, до {x['end_date_str']})" for x in exp_list
+                exp_code = exp_list[0]["code"] if len(exp_list) == 1 else f"{exp_list[0]['code']}+{len(exp_list) - 1}"
+                exp_items_json = json.dumps(
+                    [
+                        {
+                            "code": x["code"],
+                            "name": x["name"],
+                            "end_date_str": x["end_date_str"],
+                            "status": x["status"],
+                            "left_text": x["left_text"],
+                        }
+                        for x in exp_list
+                    ],
+                    ensure_ascii=False,
                 )
+                exp_parts = []
+                for x in exp_list:
+                    if x["days_left"] < 0:
+                        exp_parts.append(
+                            f"Истёк срок: {x['code']} ({x['name']}, действовал до {x['end_date_str']}, {x['left_text']})"
+                        )
+                    elif x["days_left"] == 0:
+                        exp_parts.append(
+                            f"Истекает сегодня: {x['code']} ({x['name']}, до {x['end_date_str']})"
+                        )
+                    else:
+                        exp_parts.append(
+                            f"Истекает срок: {x['code']} ({x['name']}, до {x['end_date_str']}, {x['left_text']})"
+                        )
+                exp_title = "; ".join(exp_parts)
             compact_layers = {
                 lk: {
                     "code": lv.get("code", ""),
@@ -473,6 +509,8 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
                     "is_today": d == today,
                     "expiring_status": exp_status,
                     "expiring_title": exp_title,
+                    "expiring_code": exp_code,
+                    "expiring_json": exp_items_json,
                     "layers_json": json.dumps(compact_layers, ensure_ascii=False) if compact_layers else "",
                     "has_multi_layers": len(compact_layers) > 1,
                     **base_cell,
@@ -557,8 +595,35 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
         )
     )
 
+    radar_items: List[Dict[str, Any]] = []
+    for mr in matrix_rows:
+        for chk in mr["checks_summary"]:
+            if chk["status"] in ("expired", "warning"):
+                radar_items.append(
+                    {
+                        "pilot_id": mr["pilot"].pk,
+                        "fio_short": mr["fio_short"],
+                        "code": chk["code"],
+                        "name": chk["name"],
+                        "end_date": chk["end_date"],
+                        "end_date_iso": chk["end_date"].isoformat(),
+                        "end_date_str": chk["end_date_str"],
+                        "days_left": chk["days_left"],
+                        "status": chk["status"],
+                        "left_text": chk["left_text"],
+                    }
+                )
+    radar_items.sort(key=lambda x: (x["end_date"], x["fio_short"].lower()))
+    radar_expired_count = sum(1 for x in radar_items if x["status"] == "expired")
+    radar_warning_count = sum(1 for x in radar_items if x["status"] == "warning")
+
     mpds = list(PlaceProductionActivity.objects.filter(in_planning=True).order_by("name"))
-    psr_points = list(PsrPoint.objects.select_related("mpd").filter(is_active=True).order_by("mpd__name", "name"))
+    psr_points = list(
+        PsrPoint.objects.select_related("mpd")
+        .prefetch_related("child_mpds")
+        .filter(is_active=True)
+        .order_by("mpd__name", "name")
+    )
     status_types = list(EmployeeStatusType.objects.filter(is_active=True).order_by("order", "name"))
     presets_data = _serialize_presets()
 
@@ -605,9 +670,13 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
             "today": today,
             "matrix_rows": matrix_rows,
             "layer_counts": layer_counts,
+            "radar_items": radar_items,
+            "radar_expired_count": radar_expired_count,
+            "radar_warning_count": radar_warning_count,
             "mpds": mpds,
             "psr_points": psr_points,
             "status_types": status_types,
+            "periodic_check_types": periodic_check_types,
             "crew_roles": CREW_ROLES,
             "role_short_labels_json": json.dumps(ROLE_SHORT_LABELS, ensure_ascii=False),
             "presets_json": json.dumps(presets_data, ensure_ascii=False),
@@ -618,6 +687,9 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
                     {
                         "id": p.pk,
                         "mpd_id": p.mpd_id,
+                        "mpd_name": p.mpd.short_name or p.mpd.name,
+                        "child_mpd_ids": [c.pk for c in p.child_mpds.all()],
+                        "child_mpd_names": [c.short_name or c.name for c in p.child_mpds.all()],
                         "name": p.name,
                         "short_code": p.short_code,
                         "color": p.color,
@@ -636,7 +708,7 @@ def matrix_settings_view(request: HttpRequest) -> HttpResponse:
     """Страница настроек матрицы: цвета МПД, справочник ПСР и конструктор пресетов."""
     ensure_default_matrix_data()
     mpds = list(PlaceProductionActivity.objects.filter(in_planning=True).order_by("name"))
-    psr_points = list(PsrPoint.objects.select_related("mpd").order_by("mpd__name", "name"))
+    psr_points = list(PsrPoint.objects.select_related("mpd").prefetch_related("child_mpds").order_by("mpd__name", "name"))
     presets_data = _serialize_presets()
 
     return render(
@@ -685,6 +757,10 @@ def api_matrix_cell_save(request: HttpRequest) -> JsonResponse:
         psr_point = PsrPoint.objects.filter(pk=int(payload["psr_id"])).first()
         if psr_point and mpd is None:
             mpd = psr_point.mpd
+
+    code_val = str(payload.get("code") or "").strip()
+    if code_val.upper() == "ПСР" and psr_point is None:
+        return JsonResponse({"ok": False, "error": "Для ПСР обязательно выберите объект ПСР."}, status=400)
 
     row = MatrixPilotRow.objects.filter(pilot=pilot).first()
     role = (payload.get("role") or (row.role if row else "") or infer_pilot_role(pilot))
@@ -839,6 +915,17 @@ def api_matrix_psr_save(request: HttpRequest) -> JsonResponse:
         psr.save()
     else:
         psr = PsrPoint.objects.create(**defaults)
+
+    raw_child_ids = payload.get("child_mpd_ids") or []
+    child_ids = []
+    for cid in raw_child_ids:
+        try:
+            val = int(cid)
+            if val != mpd.pk:
+                child_ids.append(val)
+        except (ValueError, TypeError):
+            continue
+    psr.child_mpds.set(PlaceProductionActivity.objects.filter(pk__in=child_ids))
     return JsonResponse({"ok": True, "id": psr.pk})
 
 

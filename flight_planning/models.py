@@ -1944,7 +1944,13 @@ class PsrPoint(models.Model):
         PlaceProductionActivity,
         on_delete=models.CASCADE,
         related_name="psr_points",
-        verbose_name="МПД",
+        verbose_name="Родительское МПД",
+    )
+    child_mpds = models.ManyToManyField(
+        PlaceProductionActivity,
+        blank=True,
+        related_name="child_psr_points",
+        verbose_name="Дочерние МПД (направляющие)",
     )
     name = models.CharField(
         max_length=150,

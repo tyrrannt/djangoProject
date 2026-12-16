@@ -3,6 +3,33 @@
 
 {% block title %}{{ title|default:"Настройки матрицы планирования" }}{% endblock %}
 
+{% block custom_css %}
+<style>
+    .mpd-color-input,
+    #psrColor {
+        -webkit-appearance: auto !important;
+        appearance: auto !important;
+        width: 46px !important;
+        min-width: 46px !important;
+        height: 34px !important;
+        min-height: 34px !important;
+        padding: 3px !important;
+        border-radius: 8px !important;
+        cursor: pointer;
+        flex-shrink: 0;
+    }
+    .mpd-color-input::-webkit-color-swatch-wrapper,
+    #psrColor::-webkit-color-swatch-wrapper {
+        padding: 0;
+    }
+    .mpd-color-input::-webkit-color-swatch,
+    #psrColor::-webkit-color-swatch {
+        border: 1px solid rgba(15, 23, 42, 0.18);
+        border-radius: 5px;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="container-fluid px-0">
     <div class="portal-hero-banner mb-4">
@@ -113,7 +140,8 @@
                         <thead>
                             <tr>
                                 <th>Наименование ПСР</th>
-                                <th>МПД</th>
+                                <th>Родительское МПД</th>
+                                <th>Дочерние (направляющие) МПД</th>
                                 <th>Код в матрице</th>
                                 <th>Цвет</th>
                                 <th>Статус</th>
@@ -125,6 +153,13 @@
                                 <tr class="{% if not p.is_active %}opacity-75{% endif %}">
                                     <td class="fw-semibold">{{ p.name }}</td>
                                     <td>{{ p.mpd.name }}</td>
+                                    <td>
+                                        {% for cm in p.child_mpds.all %}
+                                            <span class="badge bg-secondary-subtle text-secondary-emphasis border me-1 mb-1">{{ cm.short_name|default:cm.name }}</span>
+                                        {% empty %}
+                                            <span class="text-muted small">—</span>
+                                        {% endfor %}
+                                    </td>
                                     <td><span class="badge bg-info text-dark">{{ p.short_code }}</span></td>
                                     <td>
                                         <span class="d-inline-block rounded border" style="width: 24px; height: 18px; background: {{ p.color }}; vertical-align: middle;"></span>
@@ -147,6 +182,7 @@
                                         <button type="button" class="btn btn-outline-primary btn-sm btn-edit-psr"
                                                 data-id="{{ p.pk }}"
                                                 data-mpd="{{ p.mpd_id }}"
+                                                data-child-mpds="{% for cm in p.child_mpds.all %}{{ cm.pk }}{% if not forloop.last %},{% endif %}{% endfor %}"
                                                 data-name="{{ p.name }}"
                                                 data-code="{{ p.short_code }}"
                                                 data-color="{{ p.color }}"
@@ -181,6 +217,10 @@
                                 <div>
                                     <div class="fw-semibold">{{ m.short_name|default:m.name }}</div>
                                     <div class="small text-muted">{{ m.name }}</div>
+                                    <div class="small mt-1 d-flex align-items-center gap-1">
+                                        <span class="d-inline-block rounded border mpd-color-swatch" style="width: 14px; height: 14px; background: {{ m.color|default:'#3b82f6' }};"></span>
+                                        <code class="mpd-color-hex">{{ m.color|default:'#3b82f6' }}</code>
+                                    </div>
                                 </div>
                                 <input type="color" class="form-control form-control-color mpd-color-input" data-id="{{ m.pk }}" value="{{ m.color|default:'#3b82f6' }}">
                             </div>
@@ -203,12 +243,24 @@
             <div class="modal-body">
                 <input type="hidden" id="psrId">
                 <div class="mb-2">
-                    <label class="form-label small">МПД</label>
+                    <label class="form-label small fw-semibold">Родительское МПД (где осуществляется ПСР)</label>
                     <select id="psrMpd" class="form-select form-select-sm">
                         {% for m in mpds %}
                             <option value="{{ m.pk }}">{{ m.name }}</option>
                         {% endfor %}
                     </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Дочерние МПД (откуда целесообразно направлять сотрудников)</label>
+                    <div class="border rounded p-2" style="max-height: 150px; overflow-y: auto;" id="psrChildMpdsBox">
+                        {% for m in mpds %}
+                            <div class="form-check form-check-sm">
+                                <input class="form-check-input psr-child-mpd-cb" type="checkbox" value="{{ m.pk }}" id="psrChildMpd_{{ m.pk }}">
+                                <label class="form-check-label small" for="psrChildMpd_{{ m.pk }}">{{ m.name }}</label>
+                            </div>
+                        {% endfor %}
+                    </div>
+                    <div class="form-text small">Используется для автоподбора ПСР и подсказки при несовпадении МПД сотрудника.</div>
                 </div>
                 <div class="mb-2">
                     <label class="form-label small">Наименование ПСР</label>
@@ -332,12 +384,19 @@
 
     // --- ПСР ---
     const psrModal = new bootstrap.Modal(document.getElementById("psrModal"));
+    function setChildMpdCheckboxes(ids) {
+        const idSet = new Set((ids || []).map((x) => String(x)));
+        document.querySelectorAll(".psr-child-mpd-cb").forEach((cb) => {
+            cb.checked = idSet.has(String(cb.value));
+        });
+    }
     document.getElementById("btnNewPsr").addEventListener("click", () => {
         document.getElementById("psrId").value = "";
         document.getElementById("psrName").value = "";
         document.getElementById("psrCode").value = "ПСР";
         document.getElementById("psrColor").value = "#00D1CC";
         document.getElementById("psrActive").checked = true;
+        setChildMpdCheckboxes([]);
         psrModal.show();
     });
     document.querySelectorAll(".btn-edit-psr").forEach((btn) => {
@@ -348,6 +407,8 @@
             document.getElementById("psrCode").value = btn.dataset.code;
             document.getElementById("psrColor").value = btn.dataset.color;
             document.getElementById("psrActive").checked = btn.dataset.active !== "0";
+            const childIds = (btn.dataset.childMpds || "").split(",").filter(Boolean);
+            setChildMpdCheckboxes(childIds);
             psrModal.show();
         });
     });
@@ -368,6 +429,7 @@
             body: JSON.stringify({
                 id: document.getElementById("psrId").value || null,
                 mpd_id: document.getElementById("psrMpd").value,
+                child_mpd_ids: Array.from(document.querySelectorAll(".psr-child-mpd-cb:checked")).map((cb) => cb.value),
                 name: document.getElementById("psrName").value,
                 short_code: document.getElementById("psrCode").value,
                 color: document.getElementById("psrColor").value,
@@ -389,6 +451,16 @@
     });
 
     // --- Цвета МПД ---
+    document.querySelectorAll(".mpd-color-input").forEach((inp) => {
+        inp.addEventListener("input", () => {
+            const card = inp.closest(".border");
+            if (!card) return;
+            const sw = card.querySelector(".mpd-color-swatch");
+            const hx = card.querySelector(".mpd-color-hex");
+            if (sw) sw.style.background = inp.value;
+            if (hx) hx.textContent = inp.value;
+        });
+    });
     document.getElementById("btnSaveMpdColors").addEventListener("click", async () => {
         const colors = Array.from(document.querySelectorAll(".mpd-color-input")).map((inp) => ({
             id: inp.dataset.id,

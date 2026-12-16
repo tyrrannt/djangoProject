@@ -322,7 +322,9 @@ class FlightPlanningMatrixTests(TestCase):
         self.assertTrue(p1_days[25]["expiring_status"])
         self.assertIn("ПЛ", p1_days[25]["expiring_title"])
         self.assertContains(mat_resp6, "checks-indicator")
-        self.assertContains(mat_resp6, "cell-expire-icon")
+        self.assertContains(mat_resp6, "cell-expire-")
+        self.assertContains(mat_resp6, "btnToggleRadar")
+        self.assertContains(mat_resp6, "matrixRadarPanel")
         self.assertContains(mat_resp6, "matrixLayerSwitcher")
         self.assertContains(mat_resp6, 'data-layer="flight"')
         self.assertContains(mat_resp6, 'data-layer="checks"')
@@ -340,3 +342,29 @@ class FlightPlanningMatrixTests(TestCase):
         layers_20 = json.loads(p1_day20["layers_json"])
         self.assertEqual(layers_20["flight"]["code"], "1")
         self.assertEqual(layers_20["hr"]["code"], "ОТ")
+
+        # Проверка дочерних МПД у ПСР и обязательности psr_id при сохранении кода ПСР
+        psr_save_resp = self.client.post(
+            reverse("flight_planning:api_matrix_psr_save"),
+            data=json.dumps(
+                {
+                    "id": self.psr.pk,
+                    "mpd_id": self.mpd.pk,
+                    "child_mpd_ids": [self.mpd2.pk],
+                    "name": self.psr.name,
+                    "short_code": self.psr.short_code,
+                    "color": self.psr.color,
+                    "is_active": True,
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(psr_save_resp.status_code, 200)
+        self.assertIn(self.mpd2.pk, list(self.psr.child_mpds.values_list("pk", flat=True)))
+
+        psr_err_resp = self.client.post(
+            reverse("flight_planning:api_matrix_cell_save"),
+            data=json.dumps({"pilot_id": self.pilot1.pk, "dates": ["2026-06-27"], "code": "ПСР"}),
+            content_type="application/json",
+        )
+        self.assertEqual(psr_err_resp.status_code, 400)
