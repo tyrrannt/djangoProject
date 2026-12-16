@@ -517,9 +517,9 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
             )
         checks_popover_html = f"<div class='checks-pop-list'>{''.join(checks_popover_rows)}</div>"
 
-        fio_full = f"{p.last_name} {p.first_name} {getattr(p, 'middle_name', '')}".strip() or p.username
+        mi_raw = (getattr(p, "surname", "") or getattr(p, "middle_name", "") or "").strip()
+        fio_full = " ".join(part for part in (p.last_name, p.first_name, mi_raw) if part) or getattr(p, "title", "") or p.username
         fi = f"{p.first_name[0]}." if p.first_name else ""
-        mi_raw = (getattr(p, "middle_name", "") or "").strip()
         mi = f"{mi_raw[0]}." if mi_raw else ""
         fio_short = " ".join(part for part in (p.last_name, fi, mi) if part) or fio_full
 
@@ -576,7 +576,15 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
     pilots_catalog = [
         {
             "id": u.pk,
-            "name": f"{u.last_name} {u.first_name} {getattr(u, 'middle_name', '')}".strip() or u.username,
+            "name": " ".join(
+                part
+                for part in (
+                    u.last_name,
+                    u.first_name,
+                    (getattr(u, "surname", "") or getattr(u, "middle_name", "") or "").strip(),
+                )
+                if part
+            ) or getattr(u, "title", "") or u.username,
             "role": infer_pilot_role(u),
             "job": getattr(getattr(getattr(u, "user_work_profile", None), "job", None), "name", "") or "",
         }

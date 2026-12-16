@@ -17,68 +17,72 @@
 
 {% block content %}
 <div class="container-fluid px-0 hrdoc-page">
-    <div class="portal-hero-banner mb-3">
-        <div class="portal-hero-inner px-3 py-2 py-md-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div>
-                <h2 class="h5 fw-bold text-white mb-0">
-                    <i class='bx bx-calendar-event me-2'></i>Планирование пилотов и экипажей ВС — {{ month_name|default:month }} {{ year }}
-                </h2>
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-                <a href="{% url 'flight_planning:document_list' %}" class="btn btn-outline-light btn-sm">
-                    <i class='bx bx-file me-1'></i> Документы
-                </a>
-                <a href="{% url 'flight_planning:aircraft_basing_report' %}" class="btn btn-outline-light btn-sm">
-                    <i class='bx bxs-plane-alt me-1'></i> Базирование ВС
-                </a>
+    <div class="portal-hero-banner mb-2">
+        <div class="portal-hero-inner px-3 py-2 py-md-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h2 class="h5 fw-bold text-white mb-0">
+                        <i class='bx bx-calendar-event me-2'></i>Планирование пилотов и экипажей ВС — {% if year|stringformat:"s" in month_name|default:"" %}{{ month_name }}{% else %}{{ month_name|default:month }} {{ year }}{% endif %}
+                    </h2>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{% url 'flight_planning:weather_hub' %}" class="btn btn-outline-light btn-sm" title="Метеоцентр аэродромов базирования (METAR / TAF)">
+                        <i class='bx bx-cloud-sun me-1'></i> Метеоцентр
+                    </a>
+                    {% if is_planner %}
+                    <a href="{% url 'flight_planning:matrix_planning' %}" class="btn btn-light btn-sm fw-semibold text-primary" title="Табличная матрица планирования экипажей (как в Excel) и пресеты">
+                        <i class='bx bx-table me-1'></i> Матрица планирования
+                    </a>
+                    <a href="{% url 'flight_planning:employee_status_list' %}" class="btn btn-outline-light btn-sm" title="Журнал и ввод состояний сотрудников (Отпуск, Больничный, Резерв, КПК, ВЛЭК)">
+                        <i class='bx bx-user-pin me-1'></i> Состояния персонала
+                    </a>
+                    {% endif %}
+                    <a href="{% url 'flight_planning:document_list' %}" class="btn btn-outline-light btn-sm">
+                        <i class='bx bx-file me-1'></i> Документы
+                    </a>
+                    <a href="{% url 'flight_planning:aircraft_basing_report' %}" class="btn btn-outline-light btn-sm">
+                        <i class='bx bxs-plane-alt me-1'></i> Базирование ВС
+                    </a>
+                </div>
             </div>
         </div>
     </div>
 
     <div class="planning-container">
         <!-- Навигация по месяцам и панель действий -->
-        <div class="month-nav">
-            <div class="nav-buttons-left">
-                <select id="themeSelector" class="theme-selector" title="Выбор цветовой темы таблицы">
+        <div class="month-nav d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a href="?year={{ prev_year }}&month={{ prev_month }}"
+                   class="nav-btn nav-btn-prev btn btn-sm btn-outline-secondary" title="Предыдущий месяц">
+                    <i class='bx bx-chevron-left'></i> <span class="d-none d-sm-inline">{{ prev_month_name|default:"Назад" }}</span>
+                </a>
+                <h2 class="month-heading mb-0 fs-6 fw-bold px-1">{% if year|stringformat:"s" in month_name|default:"" %}{{ month_name }}{% else %}{{ month_name|default:month }} {{ year }}{% endif %}</h2>
+                <a href="?year={{ next_year }}&month={{ next_month }}"
+                   class="nav-btn nav-btn-next btn btn-sm btn-outline-secondary" title="Следующий месяц">
+                    <span class="d-none d-sm-inline">Вперед</span> <i class='bx bx-chevron-right'></i>
+                </a>
+                <a href="{% url 'flight_planning:planning_table' %}" id="todayNavBtn" class="nav-btn btn-today-nav btn btn-sm btn-outline-primary" title="Перейти к сегодняшнему дню">
+                    <i class='bx bx-current-location me-1'></i> <span class="d-none d-md-inline">Сегодня</span>
+                </a>
+                <select id="themeSelector" class="theme-selector form-select form-select-sm w-auto" title="Выбор цветовой темы таблицы">
                     <option value="theme-neutral">Нейтральная тема</option>
                     <option value="theme-classic">Классическая тема</option>
                     <option value="theme-corporate">Корпоративная тема</option>
                 </select>
-                <a href="{% url 'flight_planning:weather_hub' %}" class="nav-btn btn-planner-action" style="background-color: #0ea5e9; text-decoration: none; cursor: pointer;" title="Метеоцентр аэродромов базирования (METAR / TAF)">
-                    <i class='bx bx-cloud-sun me-1'></i> Метеоцентр
-                </a>
-                {% if is_planner %}
-                <a href="{% url 'flight_planning:matrix_planning' %}" class="nav-btn btn-planner-action" style="background-color: #2563eb; text-decoration: none; cursor: pointer;" title="Табличная матрица планирования экипажей (как в Excel) и пресеты">
-                    <i class='bx bx-table me-1'></i> Матрица планирования
-                </a>
-                <button type="button" class="nav-btn btn-planner-action" id="openCrewBuilderBtn" style="background-color: #6f42c1; cursor: pointer;">
+            </div>
+            {% if is_planner %}
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button" class="btn btn-sm text-white fw-semibold" id="openCrewBuilderBtn" style="background-color: #6f42c1;">
                     <i class='bx bx-group me-1'></i> Собрать экипаж
                 </button>
-                <button type="button" class="nav-btn btn-planner-action" id="openBatchSwapModalBtn" style="background-color: #e11d48; cursor: pointer;" title="Пакетная замена борта ВС на интервал дат">
+                <button type="button" class="btn btn-sm text-white fw-semibold" id="openBatchSwapModalBtn" style="background-color: #e11d48;" title="Пакетная замена борта ВС на интервал дат">
                     <i class='bx bx-sync me-1'></i> Замена борта
                 </button>
-                <a href="{% url 'flight_planning:employee_status_list' %}" class="nav-btn btn-planner-action" style="background-color: #0284c7; text-decoration: none; cursor: pointer;" title="Журнал и ввод состояний сотрудников (Отпуск, Больничный, Резерв, КПК, ВЛЭК)">
-                    <i class='bx bx-user-pin me-1'></i> Состояния персонала
-                </a>
-                <button type="button" class="nav-btn btn-planner-action" id="openSaveStateModalBtn" style="background-color: #059669; cursor: pointer;" title="Зафиксировать состояние и создать документ расстановки">
+                <button type="button" class="btn btn-sm btn-success fw-semibold" id="openSaveStateModalBtn" title="Зафиксировать состояние и создать документ расстановки">
                     <i class='bx bx-save me-1'></i> Сохранить состояние
                 </button>
-                {% endif %}
             </div>
-            <div class="nav-month-controls">
-                <a href="?year={{ prev_year }}&month={{ prev_month }}"
-                   class="nav-btn nav-btn-prev" title="Предыдущий месяц">
-                    <i class='bx bx-chevron-left'></i> <span class="d-none d-sm-inline">{{ prev_month_name|default:"Назад" }}</span>
-                </a>
-                <h2 class="month-heading">{{ month_name|default:month }} {{ year }}</h2>
-                <a href="?year={{ next_year }}&month={{ next_month }}"
-                   class="nav-btn nav-btn-next" title="Следующий месяц">
-                    <span class="d-none d-sm-inline">Вперед</span> <i class='bx bx-chevron-right'></i>
-                </a>
-                <a href="{% url 'flight_planning:planning_table' %}" id="todayNavBtn" class="nav-btn btn-today-nav ms-2" title="Перейти к сегодняшнему дню">
-                    <i class='bx bx-current-location me-1'></i> <span class="d-none d-md-inline">Сегодня</span>
-                </a>
-            </div>
+            {% endif %}
         </div>
 
         <!-- Информационные плашки статуса документа / черновика -->
@@ -278,56 +282,6 @@
                     {% endfor %}
                     </tbody>
                 </table>
-            </div>
-
-            <!-- Боковая панель сотрудников -->
-            <div class="pilots-panel">
-                <div class="p-2 border-bottom font-weight-semibold text-center bg-light">
-                    Летный состав для назначения
-                </div>
-                <div class="pilots-list-container">
-                    {% for pilot in pilots %}
-                        {% with job_name=pilot.user_work_profile.job.name|default:"" %}
-                            {% with job_lower=job_name|lower %}
-                                {% with is_commander=job_lower|contains:"командир" is_instructor=job_lower|contains:"инструктор" %}
-                                {% with p_status=pilots_check_status_map|get_item:pilot.id %}
-                                <div class="pilot-item"
-                                     data-pilot-id="{{ pilot.id }}"
-                                     data-pilot-name="{{ pilot.title|default:pilot.username|FIO_format }}"
-                                     data-pilot-job="{{ job_name|short_job }}"
-                                     data-is-commander="{{ is_commander|yesno:"true,false" }}"
-                                     data-is-instructor="{{ is_instructor|yesno:"true,false" }}"
-                                     data-has-expired="{{ p_status.has_expired|yesno:'true,false' }}"
-                                     data-has-warning="{{ p_status.has_warning|yesno:'true,false' }}"
-                                     title="{% if p_status and p_status.has_issues %}{{ p_status.summary_text }}{% endif %}">
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <span>{{ pilot.title|default:pilot.username|FIO_format }}</span>
-                                        {% if p_status and p_status.has_expired %}
-                                            <i class='bx bx-error-circle text-danger fs-6 check-status-icon' data-pilot-id="{{ pilot.id }}" title="⚠️ {{ p_status.summary_text }}" style="cursor: pointer;"></i>
-                                        {% elif p_status and p_status.has_warning %}
-                                            <i class='bx bx-time-five text-warning fs-6 check-status-icon' data-pilot-id="{{ pilot.id }}" title="⏳ {{ p_status.summary_text }}" style="cursor: pointer;"></i>
-                                        {% else %}
-                                            <i class='bx bx-check-circle text-success fs-6' title="Все мероприятия в норме"></i>
-                                        {% endif %}
-                                    </div>
-                                    <small style="color: #888; display: block;" title="{{ job_name }}">
-                                        {{ job_name|short_job|default:"Должность не указана" }}
-                                        {% if is_commander %}
-                                            <span style="color: #dc3545;"> ★ КВС</span>
-                                        {% endif %}
-                                        {% if is_instructor %}
-                                            <span style="color: #6f42c1;"> ★ Инструктор</span>
-                                        {% endif %}
-                                    </small>
-                                </div>
-                                {% endwith %}
-                                {% endwith %}
-                            {% endwith %}
-                        {% endwith %}
-                    {% empty %}
-                        <p style="color: #999;" class="p-3">Нет активных пилотов</p>
-                    {% endfor %}
-                </div>
             </div>
         </div>
 

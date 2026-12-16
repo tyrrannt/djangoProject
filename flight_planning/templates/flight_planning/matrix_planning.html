@@ -56,6 +56,40 @@
     .sc-6 { left: 387px; min-width: 86px; }
     .sc-7 { left: 473px; min-width: 58px; text-align: center; }
     .sc-8 { left: 531px; min-width: 42px; text-align: center; border-right: 2px solid rgba(59, 130, 246, 0.5) !important; }
+    .matrix-table.hide-extra-cols .sc-5,
+    .matrix-table.hide-extra-cols .sc-6,
+    .matrix-table.hide-extra-cols .sc-7,
+    .matrix-table.hide-extra-cols .sc-8 {
+        display: none;
+    }
+    .matrix-table.hide-extra-cols .sc-4 {
+        border-right: 2px solid rgba(59, 130, 246, 0.5) !important;
+    }
+    .extra-cols-toggle-btn {
+        width: 20px;
+        height: 20px;
+        padding: 0;
+        border-radius: 5px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(59, 130, 246, 0.3);
+        background: rgba(59, 130, 246, 0.1);
+        color: #2563eb;
+        font-size: 0.85rem;
+        line-height: 1;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .extra-cols-toggle-btn:hover {
+        background: #2563eb;
+        color: #ffffff;
+    }
+    [data-bs-theme="dark"] .extra-cols-toggle-btn {
+        color: #60a5fa;
+        background: rgba(59, 130, 246, 0.18);
+        border-color: rgba(59, 130, 246, 0.35);
+    }
 
     .day-cell {
         min-width: 34px;
@@ -613,7 +647,14 @@
                         <th class="sticky-col sc-1" rowspan="2">Эк</th>
                         <th class="sticky-col sc-2" rowspan="2">МПД</th>
                         <th class="sticky-col sc-3" rowspan="2">Долж.</th>
-                        <th class="sticky-col sc-4" rowspan="2">ФИО</th>
+                        <th class="sticky-col sc-4" rowspan="2">
+                            <div class="d-flex align-items-center justify-content-between gap-1">
+                                <span>ФИО</span>
+                                <button type="button" id="btnToggleExtraCols" class="extra-cols-toggle-btn" title="Скрыть/показать колонки: Лет, Дом, Налёт, Отп.">
+                                    <i class="bx bx-chevrons-left"></i>
+                                </button>
+                            </div>
+                        </th>
                         <th class="sticky-col sc-5" rowspan="2">Лет</th>
                         <th class="sticky-col sc-6" rowspan="2">Дом</th>
                         <th class="sticky-col sc-7" rowspan="2">Налёт</th>
@@ -1495,6 +1536,36 @@
             form.submit();
         });
     });
+
+    // Скрытие/показ доп. колонок: Лет, Дом, Налёт, Отп.
+    const EXTRA_COLS_STORAGE_KEY = "flight_matrix_hide_extra_cols";
+    const matrixTableEl = document.getElementById("matrixTable");
+    const toggleExtraBtn = document.getElementById("btnToggleExtraCols");
+    function applyExtraColsState(hidden) {
+        if (!matrixTableEl || !toggleExtraBtn) return;
+        matrixTableEl.classList.toggle("hide-extra-cols", hidden);
+        const icon = toggleExtraBtn.querySelector("i");
+        if (icon) {
+            icon.className = hidden ? "bx bx-chevrons-right" : "bx bx-chevrons-left";
+        }
+        toggleExtraBtn.title = hidden
+            ? "Показать колонки: Лет, Дом, Налёт, Отп."
+            : "Скрыть колонки: Лет, Дом, Налёт, Отп.";
+    }
+    let extraColsHidden = false;
+    try {
+        extraColsHidden = localStorage.getItem(EXTRA_COLS_STORAGE_KEY) === "1";
+    } catch (e) {}
+    applyExtraColsState(extraColsHidden);
+    if (toggleExtraBtn) {
+        toggleExtraBtn.addEventListener("click", () => {
+            extraColsHidden = !extraColsHidden;
+            try {
+                localStorage.setItem(EXTRA_COLS_STORAGE_KEY, extraColsHidden ? "1" : "0");
+            } catch (e) {}
+            applyExtraColsState(extraColsHidden);
+        });
+    }
 })();
 </script>
 {% endblock %}
