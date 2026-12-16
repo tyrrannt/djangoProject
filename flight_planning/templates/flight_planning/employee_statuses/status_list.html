@@ -932,9 +932,9 @@
             error: function(xhr) {
                 let errText = 'Ошибка валидации формы.';
                 if (xhr.responseJSON && xhr.responseJSON.errors) {
-                    errText = Object.values(xhr.responseJSON.errors).flat().join('<br>');
+                    errText = Object.values(xhr.responseJSON.errors).flat().join('; ');
                 }
-                alert(errText);
+                if (window.PortalToast) window.PortalToast.error(errText);
             }
         });
     });
@@ -953,13 +953,13 @@
                 location.reload();
             },
             error: function(xhr) {
-                alert('Ошибка при сохранении вида состояния.');
+                if (window.PortalToast) window.PortalToast.error('Ошибка при сохранении вида состояния.');
             }
         });
     });
 
     function confirmDeleteRecord(id, statusName, empName) {
-        if (confirm(`Удалить запись «${statusName}» для сотрудника ${empName}?`)) {
+        const doSubmit = function () {
             const form = document.createElement('form');
             form.method = 'POST';
             form.action = `/flight/statuses/${id}/delete/`;
@@ -970,11 +970,19 @@
             form.appendChild(csrfInput);
             document.body.appendChild(form);
             form.submit();
+        };
+        if (window.PortalConfirm) {
+            window.PortalConfirm.ask({
+                title: 'Удаление записи состояния',
+                text: `Удалить запись «${statusName}» для сотрудника ${empName}?`,
+                confirmText: 'Удалить',
+                variant: 'danger'
+            }).then(function (ok) { if (ok) doSubmit(); });
         }
     }
 
     function confirmDeleteType(id, typeName) {
-        if (confirm(`Удалить вид состояния «${typeName}»?`)) {
+        const doSubmit = function () {
             const form = document.createElement('form');
             form.method = 'POST';
             form.action = `/flight/statuses/types/${id}/delete/`;
@@ -985,6 +993,14 @@
             form.appendChild(csrfInput);
             document.body.appendChild(form);
             form.submit();
+        };
+        if (window.PortalConfirm) {
+            window.PortalConfirm.ask({
+                title: 'Удаление вида состояния',
+                text: `Удалить вид состояния «${typeName}»?`,
+                confirmText: 'Удалить',
+                variant: 'danger'
+            }).then(function (ok) { if (ok) doSubmit(); });
         }
     }
 

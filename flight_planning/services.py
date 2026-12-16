@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from dateutil.relativedelta import relativedelta
 from typing import List, Dict, Any, Optional, Tuple, Set, Sequence
 from django.db.models import Q, QuerySet
+from django.utils import timezone
 from .models import PilotAssignment, AircraftMovement, PeriodicCheckRecord
 
 logger = logging.getLogger(__name__)
@@ -1332,6 +1333,7 @@ def build_flight_planning_snapshot(year: int, month: int) -> Dict[str, Any]:
             'id': crew.id,
             'flight_type': crew.flight_type,
             'flight_type_label': flight_types_dict.get(crew.flight_type, crew.flight_type),
+            'psr_point_id': crew.psr_point_id,
             'name': crew.name,
             'comment': crew.comment,
             'aircraft_id': crew.aircraft_id,
@@ -1344,14 +1346,52 @@ def build_flight_planning_snapshot(year: int, month: int) -> Dict[str, Any]:
         }
         grid[mpd_key][date_key].append(crew_obj)
 
+    from .models import PilotDayCell
+    matrix_cells_qs = (
+        PilotDayCell.objects.filter(date__year=year, date__month=month)
+        .select_related('pilot', 'mpd', 'psr_point', 'updated_by')
+        .order_by('pilot_id', 'date')
+    )
+    matrix_cells_data = []
+    last_editor_name = ""
+    last_edit_dt = None
+    for dc in matrix_cells_qs:
+        p = dc.pilot
+        p_name = (p.title or f"{p.last_name} {p.first_name}".strip() or p.username) if p else ""
+        u_by = dc.updated_by
+        u_by_name = (u_by.title or f"{u_by.last_name} {u_by.first_name}".strip() or u_by.username) if u_by else ""
+        if dc.updated_at and (last_edit_dt is None or dc.updated_at > last_edit_dt):
+            last_edit_dt = dc.updated_at
+            if u_by_name:
+                last_editor_name = u_by_name
+        matrix_cells_data.append({
+            'pilot_id': dc.pilot_id,
+            'pilot_name': p_name,
+            'date': dc.date.isoformat(),
+            'code': dc.code,
+            'mpd_id': dc.mpd_id,
+            'mpd_name': (dc.mpd.short_name or dc.mpd.name) if dc.mpd else "",
+            'psr_point_id': dc.psr_point_id,
+            'psr_name': dc.psr_point.name if dc.psr_point else "",
+            'color': dc.color,
+            'comment': dc.comment,
+            'flight_minutes': dc.flight_minutes,
+            'updated_by_name': u_by_name,
+            'updated_at': dc.updated_at.strftime('%d.%m.%Y %H:%M') if dc.updated_at else "",
+        })
+
     snapshot = {
-        'version_format': 1,
+        'version_format': 2,
         'year': year,
         'month': month,
         'month_name': get_month_name_ru(month),
+        'generated_at': timezone.now().strftime('%d.%m.%Y %H:%M'),
+        'last_editor_name': last_editor_name,
+        'last_edit_at': last_edit_dt.strftime('%d.%m.%Y %H:%M') if last_edit_dt else "",
         'dates': dates_list,
         'mpds': mpds_data,
         'grid': grid,
+        'matrix_cells': matrix_cells_data,
         'summary': {
             'total_crews': total_crews_count,
             'pilots_count': len(pilots_set),
@@ -1409,7 +1449,8 @@ def calculate_flight_planning_diff(
             if not old_crews and new_crews:
                 for nc in new_crews:
                     ac = nc.get('aircraft_reg', 'Резерв')
-                    members_str = ", ".join([f"{m['role_label']}: {m['pilot_name']}" for m in nc.get('members', [])])
+                    members_list = [f"{m['role_label']}: {m['pilot_name']}" for m in nc.get('members', [])]
+                    members_str = ", ".join(members_list)
                     diff_list.append({
                         'date': date_str,
                         'date_formatted': date_formatted,
@@ -1417,6 +1458,10 @@ def calculate_flight_planning_diff(
                         'mpd_name': mpd_name,
                         'aircraft': ac,
                         'change_type': 'crew_added',
+                        'old_value': "Экипаж не был назначен",
+                        'new_value': f"{ac}: {members_str or 'без назначений'}",
+                        'added_members': members_list,
+                        'removed_members': [],
                         'description': f"Назначен новый экипаж ({ac}). Состав: {members_str or 'без назначений'}"
                     })
                 continue
@@ -1425,6 +1470,8 @@ def calculate_flight_planning_diff(
             if old_crews and not new_crews:
                 for oc in old_crews:
                     ac = oc.get('aircraft_reg', 'Резерв')
+                    members_list = [f"{m['role_label']}: {m['pilot_name']}" for m in oc.get('members', [])]
+                    members_str = ", ".join(members_list)
                     diff_list.append({
                         'date': date_str,
                         'date_formatted': date_formatted,
@@ -1432,7 +1479,11 @@ def calculate_flight_planning_diff(
                         'mpd_name': mpd_name,
                         'aircraft': ac,
                         'change_type': 'crew_removed',
-                        'description': f"Расформирован экипаж ({ac})"
+                        'old_value': f"{ac}: {members_str or 'без назначений'}",
+                        'new_value': "Экипаж расформирован",
+                        'added_members': [],
+                        'removed_members': members_list,
+                        'description': f"Расформирован экипаж ({ac}). Убраны: {members_str or 'без назначений'}"
                     })
                 continue
 
@@ -1442,7 +1493,8 @@ def calculate_flight_planning_diff(
                 if i >= len(old_crews):
                     nc = new_crews[i]
                     ac = nc.get('aircraft_reg', 'Резерв')
-                    members_str = ", ".join([f"{m['role_label']}: {m['pilot_name']}" for m in nc.get('members', [])])
+                    members_list = [f"{m['role_label']}: {m['pilot_name']}" for m in nc.get('members', [])]
+                    members_str = ", ".join(members_list)
                     diff_list.append({
                         'date': date_str,
                         'date_formatted': date_formatted,
@@ -1450,6 +1502,10 @@ def calculate_flight_planning_diff(
                         'mpd_name': mpd_name,
                         'aircraft': ac,
                         'change_type': 'crew_added',
+                        'old_value': "Экипаж отсутствовал",
+                        'new_value': f"{ac}: {members_str or 'без назначений'}",
+                        'added_members': members_list,
+                        'removed_members': [],
                         'description': f"Добавлен дополнительный экипаж ({ac}): {members_str}"
                     })
                     continue
@@ -1457,6 +1513,8 @@ def calculate_flight_planning_diff(
                 if i >= len(new_crews):
                     oc = old_crews[i]
                     ac = oc.get('aircraft_reg', 'Резерв')
+                    members_list = [f"{m['role_label']}: {m['pilot_name']}" for m in oc.get('members', [])]
+                    members_str = ", ".join(members_list)
                     diff_list.append({
                         'date': date_str,
                         'date_formatted': date_formatted,
@@ -1464,7 +1522,11 @@ def calculate_flight_planning_diff(
                         'mpd_name': mpd_name,
                         'aircraft': ac,
                         'change_type': 'crew_removed',
-                        'description': f"Снят дополнительный экипаж ({ac})"
+                        'old_value': f"{ac}: {members_str or 'без назначений'}",
+                        'new_value': "Экипаж снят",
+                        'added_members': [],
+                        'removed_members': members_list,
+                        'description': f"Снят дополнительный экипаж ({ac}). Убраны: {members_str or 'без назначений'}"
                     })
                     continue
 
@@ -1481,7 +1543,30 @@ def calculate_flight_planning_diff(
                         'mpd_name': mpd_name,
                         'aircraft': f"{old_ac} → {new_ac}",
                         'change_type': 'aircraft_changed',
+                        'old_value': old_ac,
+                        'new_value': new_ac,
+                        'added_members': [],
+                        'removed_members': [],
                         'description': f"Замена борта ВС: {old_ac} → {new_ac}"
+                    })
+
+                old_ft = oc.get('flight_type') or 'standard'
+                new_ft = nc.get('flight_type') or 'standard'
+                if old_ft != new_ft:
+                    old_ft_lbl = oc.get('flight_type_label') or old_ft
+                    new_ft_lbl = nc.get('flight_type_label') or new_ft
+                    diff_list.append({
+                        'date': date_str,
+                        'date_formatted': date_formatted,
+                        'mpd_id': int(mpd_key) if mpd_key.isdigit() else mpd_key,
+                        'mpd_name': mpd_name,
+                        'aircraft': new_ac,
+                        'change_type': 'flight_type_changed',
+                        'old_value': old_ft_lbl,
+                        'new_value': new_ft_lbl,
+                        'added_members': [],
+                        'removed_members': [],
+                        'description': f"Изменён тип работ: {old_ft_lbl} → {new_ft_lbl}"
                     })
 
                 # Сравниваем участников по ролям
@@ -1507,6 +1592,10 @@ def calculate_flight_planning_diff(
                             'mpd_name': mpd_name,
                             'aircraft': new_ac,
                             'change_type': 'member_replaced',
+                            'old_value': f"{role_label}: {old_p}",
+                            'new_value': f"{role_label}: {new_p}",
+                            'removed_members': [f"{role_label}: {old_p}"],
+                            'added_members': [f"{role_label}: {new_p}"],
                             'description': f"Замена {role_label}: {old_p} → {new_p}"
                         })
                     elif not old_p and new_p:
@@ -1517,6 +1606,10 @@ def calculate_flight_planning_diff(
                             'mpd_name': mpd_name,
                             'aircraft': new_ac,
                             'change_type': 'member_added',
+                            'old_value': "Вакантно / не назначен",
+                            'new_value': f"{role_label}: {new_p}",
+                            'removed_members': [],
+                            'added_members': [f"{role_label}: {new_p}"],
                             'description': f"Назначен {role_label}: {new_p}"
                         })
                     elif old_p and not new_p:
@@ -1527,8 +1620,126 @@ def calculate_flight_planning_diff(
                             'mpd_name': mpd_name,
                             'aircraft': new_ac,
                             'change_type': 'member_removed',
+                            'old_value': f"{role_label}: {old_p}",
+                            'new_value': "Снят с рейса",
+                            'removed_members': [f"{role_label}: {old_p}"],
+                            'added_members': [],
                             'description': f"Снят с рейса {role_label}: {old_p}"
                         })
+
+    # 4. Детальное сравнение ячеек матрицы (PilotDayCell), если оба снимка содержат matrix_cells
+    old_cells = old_snapshot.get('matrix_cells')
+    new_cells = new_snapshot.get('matrix_cells')
+    if isinstance(old_cells, list) and isinstance(new_cells, list):
+        old_cell_map = {(c.get('pilot_id'), str(c.get('date'))): c for c in old_cells}
+        new_cell_map = {(c.get('pilot_id'), str(c.get('date'))): c for c in new_cells}
+        all_cell_keys = sorted(
+            set(old_cell_map.keys()) | set(new_cell_map.keys()),
+            key=lambda x: (str(x[1]), int(x[0] or 0)),
+        )
+
+        # Подтягиваем имена пилотов из базы только при необходимости
+        missing_pids = {
+            k[0]
+            for k in all_cell_keys
+            if k[0]
+            and not (new_cell_map.get(k) or {}).get('pilot_name')
+            and not (old_cell_map.get(k) or {}).get('pilot_name')
+        }
+        pilots_lookup = {}
+        if missing_pids:
+            from customers_app.models import DataBaseUser
+            for u in DataBaseUser.objects.filter(pk__in=missing_pids).only('id', 'title', 'last_name', 'first_name', 'username'):
+                pilots_lookup[u.id] = u.title or f"{u.last_name} {u.first_name}".strip() or u.username
+
+        def _fmt_cell_text(cell_dict: Dict[str, Any]) -> str:
+            if not cell_dict:
+                return "Пусто"
+            parts = []
+            code_val = (cell_dict.get('code') or '').strip()
+            if code_val:
+                parts.append(f"[{code_val}]")
+            m_name = cell_dict.get('mpd_name') or (
+                mpds_dict.get(str(cell_dict.get('mpd_id'))) if cell_dict.get('mpd_id') else ""
+            )
+            if m_name:
+                parts.append(m_name)
+            if cell_dict.get('psr_name'):
+                parts.append(f"ПСР: {cell_dict['psr_name']}")
+            mins = int(cell_dict.get('flight_minutes') or 0)
+            if mins > 0:
+                parts.append(f"налёт {mins // 60}:{mins % 60:02d}")
+            if cell_dict.get('comment'):
+                parts.append(f"({cell_dict['comment']})")
+            return " · ".join(parts) if parts else "Пусто"
+
+        def _cell_sig(cell_dict: Dict[str, Any]):
+            return (
+                (cell_dict.get('code') or '').strip(),
+                cell_dict.get('mpd_id'),
+                cell_dict.get('psr_point_id'),
+                int(cell_dict.get('flight_minutes') or 0),
+                (cell_dict.get('comment') or '').strip(),
+            )
+
+        for pid, d_str in all_cell_keys:
+            oc = old_cell_map.get((pid, d_str))
+            nc = new_cell_map.get((pid, d_str))
+            if oc and nc and _cell_sig(oc) == _cell_sig(nc):
+                continue
+
+            try:
+                d_fmt = datetime.strptime(d_str, '%Y-%m-%d').strftime('%d.%m.%Y')
+            except Exception:
+                d_fmt = d_str
+
+            p_name = (
+                (nc or {}).get('pilot_name')
+                or (oc or {}).get('pilot_name')
+                or pilots_lookup.get(pid)
+                or f"Сотрудник #{pid}"
+            )
+            ref_cell = nc or oc or {}
+            mpd_id_val = ref_cell.get('mpd_id') or ""
+            mpd_name_val = (
+                ref_cell.get('mpd_name')
+                or (mpds_dict.get(str(mpd_id_val)) if mpd_id_val else "Матрица")
+            )
+            actor_name = (nc or {}).get('updated_by_name') or (oc or {}).get('updated_by_name') or ""
+            upd_at = (nc or {}).get('updated_at') or (oc or {}).get('updated_at') or ""
+
+            if not oc and nc:
+                c_type = 'cell_added'
+                old_txt = "Пусто"
+                new_txt = _fmt_cell_text(nc)
+                desc = f"{p_name}: добавлена запись {new_txt}"
+            elif oc and not nc:
+                c_type = 'cell_removed'
+                old_txt = _fmt_cell_text(oc)
+                new_txt = "Очищено"
+                desc = f"{p_name}: очищена ячейка (было: {old_txt})"
+            else:
+                c_type = 'cell_changed'
+                old_txt = _fmt_cell_text(oc)
+                new_txt = _fmt_cell_text(nc)
+                desc = f"{p_name}: {old_txt} → {new_txt}"
+
+            diff_list.append({
+                'date': d_str,
+                'date_formatted': d_fmt,
+                'mpd_id': mpd_id_val,
+                'mpd_name': mpd_name_val,
+                'aircraft': p_name,
+                'pilot_name': p_name,
+                'change_type': c_type,
+                'old_value': old_txt,
+                'new_value': new_txt,
+                'added_members': [p_name] if c_type == 'cell_added' else [],
+                'removed_members': [p_name] if c_type == 'cell_removed' else [],
+                'actor_name': actor_name,
+                'updated_at': upd_at,
+                'description': desc,
+            })
 
     return diff_list
 
@@ -1554,24 +1765,13 @@ def create_planning_document(
         year: int,
         month: int,
         author,
-        reason: str = ""
+        reason: str = "",
+        status: str = "pending",
 ):
-    """Создает новый документ расстановки экипажей на месяц в статусе 'На утверждении'.
-
-    Формирует снимок сетки планирования, сравнивает с предыдущей утвержденной версией,
-    вычисляет реестр изменений (diff) и сохраняет объект FlightPlanningDocument.
-
-    Args:
-        year (int): Год планирования.
-        month (int): Месяц планирования.
-        author (DataBaseUser): Диспетчер, сформировавший документ.
-        reason (str): Обоснование создания документа / внесения изменений.
-
-    Returns:
-        FlightPlanningDocument: Созданный экземпляр документа.
-    """
+    """Создает новый документ расстановки экипажей на месяц ('pending' или черновик 'draft')."""
     from .models import FlightPlanningDocument
 
+    doc_status = status if status in ("pending", "draft") else "pending"
     snapshot_data = build_flight_planning_snapshot(year, month)
     previous_doc = get_latest_approved_document(year, month)
 
@@ -1582,10 +1782,13 @@ def create_planning_document(
 
     doc_number, version = get_next_document_number(year, month)
     month_name = get_month_name_ru(month)
-    title = f"План расстановки экипажей на {month_name} {year} г. (Редакция {version})"
+    label_kind = "Черновик / вариант" if doc_status == "draft" else "Редакция"
+    title = f"План расстановки экипажей на {month_name} {year} г. ({label_kind} {version})"
 
     if not reason:
-        if version == 1:
+        if doc_status == "draft":
+            reason = f"Промежуточная точка сохранения плана № {version}"
+        elif version == 1:
             reason = f"Плановая расстановка экипажей ВС на {month_name} {year} г."
         else:
             reason = f"Оперативная корректировка плана экипажей № {version}"
@@ -1595,7 +1798,7 @@ def create_planning_document(
         year=year,
         month=month,
         version=version,
-        status='pending',
+        status=doc_status,
         title=title,
         reason=reason,
         author=author,
@@ -1604,6 +1807,180 @@ def create_planning_document(
         previous_document=previous_doc
     )
     return document
+
+
+def rollback_to_planning_document(document, actor):
+    """Откатывает рабочий план (/flight/ и Матрицу планирования) к снимку выбранного документа.
+
+    Перед откатом автоматически сохраняет текущее рабочее состояние как черновик (резервную точку),
+    если в нём есть отличия от целевого снимка.
+    """
+    from django.db import transaction
+    from customers_app.models import DataBaseUser
+    from hrdepartment_app.models import PlaceProductionActivity
+    from contracts_app.models import Estate
+    from .models import (
+        CrewMember,
+        FlightCrew,
+        FlightCrewNote,
+        MatrixPilotRow,
+        PilotAssignment,
+        PilotDayCell,
+        PsrPoint,
+    )
+
+    year = document.year
+    month = document.month
+    snap = document.snapshot_data or {}
+    grid = snap.get("grid") or {}
+
+    with transaction.atomic():
+        backup_doc = None
+        current_snap = build_flight_planning_snapshot(year, month)
+        if calculate_flight_planning_diff(snap, current_snap) or (
+            snap.get("matrix_cells") != current_snap.get("matrix_cells")
+        ):
+            backup_doc = create_planning_document(
+                year=year,
+                month=month,
+                author=actor,
+                reason=f"Автоматическая резервная копия перед откатом к № {document.number}",
+                status="draft",
+            )
+
+        # Очищаем рабочий план за месяц в /flight/ и в Матрице
+        PilotAssignment.objects.filter(date__year=year, date__month=month).delete()
+        FlightCrew.objects.filter(date__year=year, date__month=month).delete()
+        PilotDayCell.objects.filter(date__year=year, date__month=month).delete()
+
+        mpds_map = {
+            str(m.pk): m
+            for m in PlaceProductionActivity.objects.all()
+        }
+        aircrafts_map = {
+            a.pk: a
+            for a in Estate.objects.all()
+        }
+        psr_map = {
+            p.pk: p
+            for p in PsrPoint.objects.all()
+        }
+        users_map = {
+            u.pk: u
+            for u in DataBaseUser.objects.all()
+        }
+
+        restored_crews = 0
+        fallback_cells = []
+
+        for mpd_key, dates_dict in grid.items():
+            mpd_obj = mpds_map.get(str(mpd_key))
+            if not mpd_obj or not isinstance(dates_dict, dict):
+                continue
+            for date_iso, crews_list in dates_dict.items():
+                try:
+                    dt = date.fromisoformat(str(date_iso))
+                except ValueError:
+                    continue
+                for c_data in crews_list or []:
+                    ac_id = c_data.get("aircraft_id")
+                    ac_obj = aircrafts_map.get(ac_id) if ac_id else None
+                    psr_id = c_data.get("psr_point_id")
+                    psr_obj = psr_map.get(psr_id) if psr_id else None
+                    ftype = c_data.get("flight_type") or "standard"
+
+                    crew = FlightCrew.objects.create(
+                        mpd=mpd_obj,
+                        date=dt,
+                        flight_type=ftype,
+                        psr_point=psr_obj,
+                        name=c_data.get("name") or "",
+                        comment=c_data.get("comment") or "",
+                        aircraft=ac_obj,
+                    )
+                    restored_crews += 1
+
+                    for m_data in c_data.get("members") or []:
+                        pid = m_data.get("pilot_id") or m_data.get("member_id") or m_data.get("id")
+                        u_obj = users_map.get(pid)
+                        if not u_obj:
+                            continue
+                        role = m_data.get("role") or "commander"
+                        CrewMember.objects.create(crew=crew, member=u_obj, role=role)
+                        PilotAssignment.objects.create(
+                            pilot=u_obj,
+                            mpd=mpd_obj,
+                            date=dt,
+                            crew=crew,
+                            role_in_crew=role,
+                            created_by=actor,
+                        )
+                        is_psr = ftype == "psr"
+                        cell_code = (psr_obj.short_code if (is_psr and psr_obj) else ("ПСР" if is_psr else "1"))
+                        cell_color = (
+                            psr_obj.color if (is_psr and psr_obj and psr_obj.color) else (mpd_obj.color or "#3b82f6")
+                        )
+                        fallback_cells.append(
+                            PilotDayCell(
+                                pilot=u_obj,
+                                date=dt,
+                                code=cell_code,
+                                mpd=mpd_obj,
+                                psr_point=psr_obj,
+                                color=cell_color,
+                                updated_by=actor,
+                            )
+                        )
+
+                    for n_data in c_data.get("notes") or []:
+                        msg = (n_data.get("message") or "").strip()
+                        if msg:
+                            FlightCrewNote.objects.create(
+                                crew=crew,
+                                author=actor,
+                                author_role=n_data.get("author_role") or "",
+                                message=msg,
+                            )
+
+        saved_matrix_cells = snap.get("matrix_cells")
+        if isinstance(saved_matrix_cells, list):
+            to_create = []
+            seen_keys = set()
+            for mc in saved_matrix_cells:
+                u_obj = users_map.get(mc.get("pilot_id"))
+                if not u_obj:
+                    continue
+                try:
+                    dt = date.fromisoformat(str(mc.get("date")))
+                except ValueError:
+                    continue
+                if (u_obj.pk, dt) in seen_keys:
+                    continue
+                seen_keys.add((u_obj.pk, dt))
+                mpd_obj = mpds_map.get(str(mc.get("mpd_id"))) if mc.get("mpd_id") else None
+                psr_obj = psr_map.get(mc.get("psr_point_id")) if mc.get("psr_point_id") else None
+                to_create.append(
+                    PilotDayCell(
+                        pilot=u_obj,
+                        date=dt,
+                        code=mc.get("code") or "",
+                        mpd=mpd_obj,
+                        psr_point=psr_obj,
+                        color=mc.get("color") or "",
+                        comment=mc.get("comment") or "",
+                        flight_minutes=int(mc.get("flight_minutes") or 0),
+                        updated_by=actor,
+                    )
+                )
+            if to_create:
+                PilotDayCell.objects.bulk_create(to_create)
+        elif fallback_cells:
+            dedup = {}
+            for fc in fallback_cells:
+                dedup[(fc.pilot_id, fc.date)] = fc
+            PilotDayCell.objects.bulk_create(list(dedup.values()))
+
+    return restored_crews, backup_doc
 
 
 def approve_planning_document(document, approver):

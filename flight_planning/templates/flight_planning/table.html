@@ -40,6 +40,9 @@
                     <a href="{% url 'flight_planning:document_list' %}" class="btn btn-outline-light btn-sm">
                         <i class='bx bx-file me-1'></i> Документы
                     </a>
+                    <a href="{% url 'flight_planning:document_compare' %}?year={{ year }}&month={{ month }}" class="btn btn-outline-light btn-sm" title="Сравнить две редакции или текущий план">
+                        <i class='bx bx-git-compare me-1'></i> Сравнить версии
+                    </a>
                     <a href="{% url 'flight_planning:aircraft_basing_report' %}" class="btn btn-outline-light btn-sm">
                         <i class='bx bxs-plane-alt me-1'></i> Базирование ВС
                     </a>
@@ -589,11 +592,16 @@
                 <div id="docReasonError" class="text-danger small mt-1" style="display: none;">Пожалуйста, укажите причину / основание для внесения изменений!</div>
             </div>
         </div>
-        <div class="modal-footer d-flex justify-content-between">
-            <button type="button" class="btn btn-secondary" id="saveStateDocCancelBtn">Отмена</button>
-            <button type="button" class="btn btn-success font-weight-bold" id="saveStateDocSubmitBtn">
-                <i class='bx bx-check-double me-1'></i> Зафиксировать и отправить на утверждение
-            </button>
+        <div class="modal-footer d-flex flex-wrap justify-content-between gap-2">
+            <button type="button" class="btn btn-secondary btn-sm" id="saveStateDocCancelBtn">Отмена</button>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-primary btn-sm fw-semibold" id="saveStateDraftBtn" title="Сохранить промежуточную точку восстановления (без отправки на утверждение)">
+                    <i class='bx bx-bookmark-plus me-1'></i> Сохранить вариант (черновик)
+                </button>
+                <button type="button" class="btn btn-success btn-sm fw-bold" id="saveStateDocSubmitBtn">
+                    <i class='bx bx-check-double me-1'></i> Зафиксировать и отправить на утверждение
+                </button>
+            </div>
         </div>
     </div>
 
@@ -760,12 +768,12 @@
                     if (resp.status === 'ok') {
                         window.loadWeatherModalContent(mpdId, dateStr);
                     } else {
-                        alert('Не удалось обновить погоду: ' + (resp.error || 'Ошибка'));
+                        if (window.PortalToast) window.PortalToast.error('Не удалось обновить погоду: ' + (resp.error || 'Ошибка'));
                         $btn.prop('disabled', false).html(origHtml);
                     }
                 },
                 error: function() {
-                    alert('Ошибка сети при запросе к серверу погоды');
+                    if (window.PortalToast) window.PortalToast.error('Ошибка сети при запросе к серверу погоды');
                     $btn.prop('disabled', false).html(origHtml);
                 }
             });

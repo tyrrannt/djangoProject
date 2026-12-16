@@ -1,0 +1,306 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block custom_css %}
+<style>
+    .change-tag {
+        font-size: 0.72rem;
+        padding: 3px 8px;
+        border-radius: 6px;
+        font-weight: 700;
+        text-transform: uppercase;
+        white-space: nowrap;
+        display: inline-block;
+    }
+    .change-tag-crew_added, .change-tag-member_added, .change-tag-cell_added { background: rgba(22, 163, 74, 0.14); color: #15803d; }
+    .change-tag-crew_removed, .change-tag-member_removed, .change-tag-cell_removed { background: rgba(220, 38, 38, 0.14); color: #dc2626; }
+    .change-tag-member_replaced, .change-tag-flight_type_changed, .change-tag-cell_changed { background: rgba(217, 119, 6, 0.15); color: #b45309; }
+    .change-tag-aircraft_changed { background: rgba(59, 130, 246, 0.15); color: #1d4ed8; }
+    [data-bs-theme="dark"] .change-tag-crew_added, [data-bs-theme="dark"] .change-tag-member_added, [data-bs-theme="dark"] .change-tag-cell_added { color: #4ade80; }
+    [data-bs-theme="dark"] .change-tag-crew_removed, [data-bs-theme="dark"] .change-tag-member_removed, [data-bs-theme="dark"] .change-tag-cell_removed { color: #f87171; }
+    [data-bs-theme="dark"] .change-tag-member_replaced, [data-bs-theme="dark"] .change-tag-flight_type_changed, [data-bs-theme="dark"] .change-tag-cell_changed { color: #fbbf24; }
+    [data-bs-theme="dark"] .change-tag-aircraft_changed { color: #60a5fa; }
+    .diff-box {
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 0.84rem;
+        line-height: 1.35;
+    }
+    .diff-box-old {
+        background: rgba(220, 38, 38, 0.06);
+        border-left: 3px solid rgba(220, 38, 38, 0.55);
+    }
+    .diff-box-new {
+        background: rgba(22, 163, 74, 0.06);
+        border-left: 3px solid rgba(22, 163, 74, 0.55);
+    }
+    .member-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.78rem;
+        padding: 2px 7px;
+        border-radius: 6px;
+        margin: 2px 3px 2px 0;
+        font-weight: 500;
+    }
+    .member-pill-removed { background: rgba(220, 38, 38, 0.12); color: #b91c1c; }
+    .member-pill-added { background: rgba(22, 163, 74, 0.12); color: #15803d; }
+    [data-bs-theme="dark"] .member-pill-removed { color: #fca5a5; }
+    [data-bs-theme="dark"] .member-pill-added { color: #86efac; }
+    .version-meta-card {
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        border-radius: 10px;
+        padding: 12px 14px;
+        height: 100%;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <div class="portal-hero-banner mb-3">
+        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h3 class="fw-bold text-white mb-1">
+                    <i class='bx bx-git-compare me-2'></i>{{ title }}
+                </h3>
+                <div class="text-white-50 small">
+                    Сопоставление двух зафиксированных редакций или текущего рабочего плана между собой
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'flight_planning:document_list' %}" class="btn btn-outline-light btn-sm">
+                    <i class='bx bx-list-ul me-1'></i> Журнал документов
+                </a>
+                <a href="{% url 'flight_planning:planning_table' %}?year={{ year }}&month={{ month }}" class="btn btn-light text-primary fw-semibold btn-sm">
+                    <i class='bx bx-calendar me-1'></i> Сетка планирования
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="portal-panel p-3 p-md-4 mb-3">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold mb-1">Год</label>
+                <select name="year" class="form-select form-select-sm" onchange="this.form.submit()">
+                    {% for y in years_avail %}
+                        <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold mb-1">Месяц</label>
+                <select name="month" class="form-select form-select-sm" onchange="this.form.submit()">
+                    {% for m_num, m_label in months_choices %}
+                        <option value="{{ m_num }}" {% if m_num == month %}selected{% endif %}>{{ m_label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold mb-1">Версия А (базовая)</label>
+                <select name="doc_a" class="form-select form-select-sm">
+                    <option value="live" {% if doc_a_param == 'live' %}selected{% endif %}>Текущий рабочий план</option>
+                    {% for d in docs_for_month %}
+                        <option value="{{ d.pk }}" {% if doc_a_param == d.pk|stringformat:'s' %}selected{% endif %}>
+                            № {{ d.number }} — {{ d.get_status_display }} ({{ d.created_at|date:"d.m.Y H:i" }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold mb-1">Версия Б (сравниваемая)</label>
+                <select name="doc_b" class="form-select form-select-sm">
+                    <option value="live" {% if doc_b_param == 'live' %}selected{% endif %}>Текущий рабочий план</option>
+                    {% for d in docs_for_month %}
+                        <option value="{{ d.pk }}" {% if doc_b_param == d.pk|stringformat:'s' %}selected{% endif %}>
+                            № {{ d.number }} — {{ d.get_status_display }} ({{ d.created_at|date:"d.m.Y H:i" }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold mb-1">Фильтр по МПД</label>
+                <select name="mpd_id" class="form-select form-select-sm">
+                    <option value="">— Все МПД —</option>
+                    {% for m in mpds %}
+                        <option value="{{ m.pk }}" {% if mpd_filter == m.pk|stringformat:'s' %}selected{% endif %}>{{ m.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-5">
+                <label class="form-label small fw-semibold mb-1">Поиск по ФИО / борту / описанию</label>
+                <input type="text" name="q" value="{{ q_filter }}" class="form-control form-control-sm" placeholder="Например: Иванов, RA-...">
+            </div>
+            <div class="col-12 col-md-3">
+                <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
+                    <i class='bx bx-git-compare me-1'></i> Сравнить
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <div class="portal-panel p-3 p-md-4">
+        {% if meta_a or meta_b %}
+            <div class="row g-3 mb-3">
+                <div class="col-12 col-md-6">
+                    <div class="version-meta-card">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge bg-primary-subtle text-primary">Версия А (базовая)</span>
+                            <span class="small text-muted">{{ meta_a.created_at }}</span>
+                        </div>
+                        <div class="fw-bold">{{ meta_a.title }} <span class="fw-normal text-muted">— {{ meta_a.status_label }}</span></div>
+                        <div class="small mt-1">
+                            <i class='bx bx-user me-1 text-muted'></i><strong>Сформировал:</strong> {{ meta_a.author_name|default:"—" }}
+                        </div>
+                        {% if meta_a.approved_by %}
+                            <div class="small">
+                                <i class='bx bx-check-shield me-1 text-success'></i><strong>Утвердил:</strong> {{ meta_a.approved_by }} ({{ meta_a.approved_at }})
+                            </div>
+                        {% endif %}
+                        {% if meta_a.reason %}
+                            <div class="small text-muted mt-1"><strong>Основание:</strong> {{ meta_a.reason }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-12 col-md-6">
+                    <div class="version-meta-card">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge bg-success-subtle text-success">Версия Б (сравниваемая)</span>
+                            <span class="small text-muted">{{ meta_b.created_at }}</span>
+                        </div>
+                        <div class="fw-bold">{{ meta_b.title }} <span class="fw-normal text-muted">— {{ meta_b.status_label }}</span></div>
+                        <div class="small mt-1">
+                            <i class='bx bx-edit-alt me-1 text-muted'></i><strong>Кто внёс изменения:</strong> {{ meta_b.author_name|default:"—" }}
+                        </div>
+                        {% if meta_b.approved_by %}
+                            <div class="small">
+                                <i class='bx bx-check-shield me-1 text-success'></i><strong>Утвердил:</strong> {{ meta_b.approved_by }} ({{ meta_b.approved_at }})
+                            </div>
+                        {% endif %}
+                        {% if meta_b.reason %}
+                            <div class="small text-muted mt-1"><strong>Основание:</strong> {{ meta_b.reason }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h5 class="fw-bold mb-1">
+                    Различия: <span class="text-primary">{{ label_a }}</span> → <span class="text-success">{{ label_b }}</span>
+                </h5>
+                <div class="d-flex flex-wrap gap-2 small">
+                    <span class="badge bg-secondary-subtle text-body">Всего изменений: {{ diff_items|length }}</span>
+                    <span class="badge bg-success-subtle text-success">+ Добавлено: {{ summary_counts.added }}</span>
+                    <span class="badge bg-danger-subtle text-danger">− Снято / удалено: {{ summary_counts.removed }}</span>
+                    <span class="badge bg-warning-subtle text-warning-emphasis">⇄ Изменено / заменено: {{ summary_counts.changed }}</span>
+                </div>
+            </div>
+        </div>
+
+        {% if diff_items %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Дата</th>
+                            <th>МПД / Объект</th>
+                            <th>Тип изменения</th>
+                            <th>Было (Версия А)</th>
+                            <th>Стало (Версия Б)</th>
+                            <th>Кто изменил</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in diff_items %}
+                            <tr>
+                                <td class="fw-semibold text-nowrap">{{ item.date_formatted }}</td>
+                                <td>
+                                    <div class="fw-semibold">{{ item.mpd_name|default:"—" }}</div>
+                                    {% if item.aircraft %}
+                                        <div class="small text-muted">
+                                            {% if item.pilot_name %}
+                                                <i class='bx bx-user me-1'></i>{{ item.pilot_name }}
+                                            {% else %}
+                                                <code>{{ item.aircraft }}</code>
+                                            {% endif %}
+                                        </div>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="change-tag change-tag-{{ item.change_type }}">
+                                        {% if item.change_type == 'crew_added' %}Добавлен экипаж
+                                        {% elif item.change_type == 'crew_removed' %}Снят экипаж
+                                        {% elif item.change_type == 'member_replaced' %}Замена в экипаже
+                                        {% elif item.change_type == 'member_added' %}Назначен сотрудник
+                                        {% elif item.change_type == 'member_removed' %}Снят сотрудник
+                                        {% elif item.change_type == 'aircraft_changed' %}Замена ВС
+                                        {% elif item.change_type == 'flight_type_changed' %}Тип работ
+                                        {% elif item.change_type == 'cell_added' %}Ячейка: добавлено
+                                        {% elif item.change_type == 'cell_removed' %}Ячейка: очищено
+                                        {% elif item.change_type == 'cell_changed' %}Ячейка: изменено
+                                        {% else %}{{ item.change_type }}
+                                        {% endif %}
+                                    </span>
+                                </td>
+                                <td style="min-width: 210px;">
+                                    <div class="diff-box diff-box-old">
+                                        {% if item.removed_members and item.change_type == 'crew_removed' %}
+                                            <div class="small text-muted mb-1">Экипаж ({{ item.aircraft }}):</div>
+                                            {% for m_txt in item.removed_members %}
+                                                <span class="member-pill member-pill-removed">− {{ m_txt }}</span>
+                                            {% empty %}
+                                                <span>{{ item.old_value|default:item.description }}</span>
+                                            {% endfor %}
+                                        {% elif item.removed_members %}
+                                            {% for m_txt in item.removed_members %}
+                                                <span class="member-pill member-pill-removed">− {{ m_txt }}</span>
+                                            {% endfor %}
+                                        {% else %}
+                                            {{ item.old_value|default:"—" }}
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td style="min-width: 210px;">
+                                    <div class="diff-box diff-box-new">
+                                        {% if item.added_members and item.change_type == 'crew_added' %}
+                                            <div class="small text-muted mb-1">Экипаж ({{ item.aircraft }}):</div>
+                                            {% for m_txt in item.added_members %}
+                                                <span class="member-pill member-pill-added">+ {{ m_txt }}</span>
+                                            {% empty %}
+                                                <span>{{ item.new_value|default:item.description }}</span>
+                                            {% endfor %}
+                                        {% elif item.added_members %}
+                                            {% for m_txt in item.added_members %}
+                                                <span class="member-pill member-pill-added">+ {{ m_txt }}</span>
+                                            {% endfor %}
+                                        {% else %}
+                                            {{ item.new_value|default:"—" }}
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td class="small text-nowrap">
+                                    <div class="fw-semibold">{{ item.actor_display|default:"—" }}</div>
+                                    {% if item.updated_at_display %}
+                                        <div class="text-muted">{{ item.updated_at_display }}</div>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="text-center py-4 rounded-3 border">
+                <i class='bx bx-check-double text-success fs-1'></i>
+                <p class="mt-2 mb-0 fw-semibold">Расхождений между выбранными версиями не обнаружено.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

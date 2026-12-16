@@ -29,9 +29,11 @@ urlpatterns = [
     # Документы расстановки экипажей (версионирование и утверждение)
     path('documents/', views.document_list_view, name='document_list'),
     path('documents/create/', views.document_create_view, name='document_create'),
+    path('documents/compare/', views.document_compare_view, name='document_compare'),
     path('documents/<int:pk>/', views.document_detail_view, name='document_detail'),
     path('documents/<int:pk>/print/', views.document_print_view, name='document_print'),
     path('documents/<int:pk>/approve/', views.document_approve_view, name='document_approve'),
+    path('documents/<int:pk>/rollback/', views.document_rollback_view, name='document_rollback'),
 
     # Периодические мероприятия персонала (Журнал, Матрица, Справочники)
     path('checks/', views.periodic_check_list_view, name='periodic_check_list'),

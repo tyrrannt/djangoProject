@@ -83,8 +83,10 @@ from .services import (
     get_month_name_ru,
     build_flight_planning_snapshot,
     calculate_flight_planning_diff,
+    build_flight_planning_snapshot,
     get_next_document_number,
     create_planning_document,
+    rollback_to_planning_document,
     approve_planning_document,
     get_latest_approved_document,
     get_pending_document,
@@ -867,6 +869,9 @@ def document_create_view(request):
     year = request.POST.get('year')
     month = request.POST.get('month')
     reason = request.POST.get('reason', '').strip()
+    save_mode = request.POST.get('status', 'pending').strip()
+    if save_mode not in ('pending', 'draft'):
+        save_mode = 'pending'
 
     if not year or not month:
         return JsonResponse({'error': 'Параметры года и месяца обязательны.'}, status=400)
@@ -877,34 +882,215 @@ def document_create_view(request):
     except ValueError:
         return JsonResponse({'error': 'Некорректный формат года или месяца.'}, status=400)
 
-    # Проверяем, есть ли уже утвержденный документ
-    latest_approved = get_latest_approved_document(year, month)
-    if latest_approved and not reason:
-        return JsonResponse({
-            'error': 'Для внесения изменений (повторной редакции плана) обязательно укажите причину / основание!'
-        }, status=400)
+    if save_mode == 'pending':
+        # Проверяем, есть ли уже утвержденный документ
+        latest_approved = get_latest_approved_document(year, month)
+        if latest_approved and not reason:
+            return JsonResponse({
+                'error': 'Для внесения изменений (повторной редакции плана) обязательно укажите причину / основание!'
+            }, status=400)
 
-    # Проверяем, нет ли уже документа в статусе pending
-    pending_doc = get_pending_document(year, month)
-    if pending_doc:
-        return JsonResponse({
-            'error': f'Документ № {pending_doc.number} уже сформирован и ожидает утверждения руководством. Дождитесь его утверждения или отклонения.'
-        }, status=400)
+        # Проверяем, нет ли уже документа в статусе pending
+        pending_doc = get_pending_document(year, month)
+        if pending_doc:
+            return JsonResponse({
+                'error': f'Документ № {pending_doc.number} уже сформирован и ожидает утверждения руководством. Дождитесь его утверждения или отклонения.'
+            }, status=400)
 
     document = create_planning_document(
         year=year,
         month=month,
         author=request.user,
-        reason=reason
+        reason=reason,
+        status=save_mode,
+    )
+
+    msg = (
+        f"Промежуточная точка сохранения № {document.number} (черновик) создана!"
+        if save_mode == 'draft'
+        else f"Документ № {document.number} успешно сформирован и отправлен на утверждение руководству!"
     )
 
     return JsonResponse({
         'status': 'success',
         'document_id': document.id,
         'number': document.number,
-        'message': f"Документ № {document.number} успешно сформирован и отправлен на утверждение руководству!",
+        'message': msg,
         'redirect_url': reverse('flight_planning:document_detail', args=[document.id])
     })
+
+
+@login_required
+@flight_planner_required
+@require_http_methods(["POST"])
+def document_rollback_view(request, pk: int):
+    """Откатывает рабочий план (/flight/ и Матрицу) к снимку выбранной редакции."""
+    document = get_object_or_404(FlightPlanningDocument, pk=pk)
+    restored_crews, backup_doc = rollback_to_planning_document(document, request.user)
+    if backup_doc:
+        msg = (
+            f"Рабочий план за {RU_MONTHS_NOM.get(document.month, document.month)} {document.year} "
+            f"откачен к редакции № {document.number} (восстановлено экипажей: {restored_crews}). "
+            f"Предыдущее состояние сохранено в резервную точку № {backup_doc.number}."
+        )
+    else:
+        msg = (
+            f"Рабочий план за {RU_MONTHS_NOM.get(document.month, document.month)} {document.year} "
+            f"откачен к редакции № {document.number} (восстановлено экипажей: {restored_crews})."
+        )
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        return JsonResponse({
+            "status": "success",
+            "message": msg,
+            "redirect_url": reverse("flight_planning:planning_table") + f"?year={document.year}&month={document.month}",
+        })
+    messages.success(request, msg)
+    return redirect(reverse("flight_planning:planning_table") + f"?year={document.year}&month={document.month}")
+
+
+@login_required
+@flight_planning_view_required
+def document_compare_view(request):
+    """Сравнивает две любые зафиксированные редакции (или редакцию с текущим рабочим планом)."""
+    now = timezone.now()
+    try:
+        year = int(request.GET.get("year") or now.year)
+        month = int(request.GET.get("month") or now.month)
+    except ValueError:
+        year, month = now.year, now.month
+
+    doc_a_param = (request.GET.get("doc_a") or "").strip()
+    doc_b_param = (request.GET.get("doc_b") or "").strip()
+    mpd_filter = (request.GET.get("mpd_id") or "").strip()
+    q_filter = (request.GET.get("q") or "").strip().lower()
+
+    if doc_a_param and doc_a_param != "live" and doc_a_param.isdigit():
+        doc_a_obj = FlightPlanningDocument.objects.filter(pk=int(doc_a_param)).first()
+        if doc_a_obj and not request.GET.get("year"):
+            year, month = doc_a_obj.year, doc_a_obj.month
+    else:
+        doc_a_obj = None
+
+    docs_for_month = list(
+        FlightPlanningDocument.objects.filter(year=year, month=month)
+        .select_related("author", "approved_by")
+        .order_by("-version", "-created_at")
+    )
+
+    # По умолчанию: А = последняя утверждённая (или самая ранняя), Б = текущий рабочий план ('live')
+    if not doc_a_param:
+        approved = next((d for d in docs_for_month if d.status == "approved"), None)
+        doc_a_obj = approved or (docs_for_month[-1] if docs_for_month else None)
+        doc_a_param = str(doc_a_obj.pk) if doc_a_obj else "live"
+    if not doc_b_param:
+        doc_b_param = "live"
+
+    def _user_fio(u) -> str:
+        if not u:
+            return ""
+        return u.title or f"{u.last_name} {u.first_name}".strip() or u.username
+
+    def _resolve_snapshot(param_val: str):
+        if param_val == "live":
+            snap_live = build_flight_planning_snapshot(year, month)
+            meta = {
+                "title": "Текущий рабочий план",
+                "status_label": "Рабочий черновик (в работе)",
+                "author_name": snap_live.get("last_editor_name") or "Не зафиксирован",
+                "created_at": snap_live.get("last_edit_at") or snap_live.get("generated_at") or "",
+                "reason": "Оперативные изменения в сетке/матрице планирования",
+                "approved_by": "",
+                "approved_at": "",
+            }
+            return snap_live, "Текущий рабочий план", None, meta
+        if param_val.isdigit():
+            d_obj = (
+                FlightPlanningDocument.objects.filter(pk=int(param_val))
+                .select_related("author", "approved_by")
+                .first()
+            )
+            if d_obj:
+                snap_d = d_obj.snapshot_data or {}
+                meta = {
+                    "title": f"№ {d_obj.number}",
+                    "status_label": d_obj.get_status_display(),
+                    "author_name": _user_fio(d_obj.author) or snap_d.get("last_editor_name") or "Не указан",
+                    "created_at": timezone.localtime(d_obj.created_at).strftime("%d.%m.%Y %H:%M") if d_obj.created_at else "",
+                    "reason": d_obj.reason or "",
+                    "approved_by": _user_fio(d_obj.approved_by),
+                    "approved_at": timezone.localtime(d_obj.approved_at).strftime("%d.%m.%Y %H:%M") if d_obj.approved_at else "",
+                }
+                return snap_d, f"№ {d_obj.number} ({d_obj.get_status_display()})", d_obj, meta
+        return None, "Не выбрано", None, {}
+
+    snap_a, label_a, obj_a, meta_a = _resolve_snapshot(doc_a_param)
+    snap_b, label_b, obj_b, meta_b = _resolve_snapshot(doc_b_param)
+
+    diff_items = []
+    summary_counts = {"added": 0, "removed": 0, "changed": 0, "cells": 0}
+    if snap_a is not None and snap_b is not None:
+        raw_diff = calculate_flight_planning_diff(snap_a, snap_b)
+        default_actor = meta_b.get("author_name") or ""
+        default_dt = meta_b.get("created_at") or ""
+        for item in raw_diff:
+            if mpd_filter and str(item.get("mpd_id")) != mpd_filter:
+                continue
+            actor_disp = item.get("actor_name") or default_actor
+            dt_disp = item.get("updated_at") or default_dt
+            item["actor_display"] = actor_disp
+            item["updated_at_display"] = dt_disp
+            if q_filter:
+                hay = (
+                    f"{item.get('mpd_name', '')} {item.get('aircraft', '')} "
+                    f"{item.get('pilot_name', '')} {item.get('description', '')} "
+                    f"{item.get('old_value', '')} {item.get('new_value', '')} {actor_disp}"
+                ).lower()
+                if q_filter not in hay:
+                    continue
+            ct = item.get("change_type", "")
+            if ct in ("crew_added", "member_added", "cell_added"):
+                summary_counts["added"] += 1
+            elif ct in ("crew_removed", "member_removed", "cell_removed"):
+                summary_counts["removed"] += 1
+            else:
+                summary_counts["changed"] += 1
+            if ct.startswith("cell_"):
+                summary_counts["cells"] += 1
+            diff_items.append(item)
+
+    mpds = list(PlaceProductionActivity.objects.filter(in_planning=True).order_by("name"))
+    years_avail = sorted(
+        set(FlightPlanningDocument.objects.values_list("year", flat=True)) | {now.year, year},
+        reverse=True,
+    )
+
+    return render(
+        request,
+        "flight_planning/document_compare.html",
+        {
+            "title": f"Сравнение редакций — {RU_MONTHS_NOM.get(month, month)} {year}",
+            "year": year,
+            "month": month,
+            "month_name": RU_MONTHS_NOM.get(month, str(month)),
+            "months_choices": list(RU_MONTHS_NOM.items()),
+            "years_avail": years_avail,
+            "docs_for_month": docs_for_month,
+            "doc_a_param": doc_a_param,
+            "doc_b_param": doc_b_param,
+            "label_a": label_a,
+            "label_b": label_b,
+            "obj_a": obj_a,
+            "obj_b": obj_b,
+            "meta_a": meta_a,
+            "meta_b": meta_b,
+            "summary_counts": summary_counts,
+            "diff_items": diff_items,
+            "mpds": mpds,
+            "mpd_filter": mpd_filter,
+            "q_filter": q_filter,
+            "is_planner": is_flight_planner(request.user),
+        },
+    )
 
 
 @login_required

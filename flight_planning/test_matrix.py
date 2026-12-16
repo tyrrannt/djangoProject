@@ -423,3 +423,51 @@ class FlightPlanningMatrixTests(TestCase):
         )
         self.assertEqual(self.client.get(reverse("flight_planning:document_print", args=[doc_approved.pk])).status_code, 200)
         self.assertEqual(self.client.get(reverse("flight_planning:document_print", args=[doc_draft.pk])).status_code, 403)
+
+    def test_document_draft_save_rollback_and_compare(self):
+        from flight_planning.models import FlightPlanningDocument
+        from flight_planning.services import approve_planning_document, create_planning_document
+        from flight_planning.services_matrix import apply_matrix_cells
+
+        self.client.force_login(self.planner)
+        d1 = datetime.date(2026, 7, 10)
+        apply_matrix_cells(
+            pilot=self.pilot1, dates=[d1], code="1", mpd=self.mpd, psr_point=None,
+            role="commander", comment="План v1", color="", updated_by=self.planner,
+        )
+        doc_v1 = create_planning_document(2026, 7, self.planner, reason="План на июль")
+        approve_planning_document(doc_v1, self.planner)
+
+        # Вариант 2 (черновик через endpoint)
+        apply_matrix_cells(
+            pilot=self.pilot1, dates=[d1], code="1", mpd=self.mpd2, psr_point=None,
+            role="commander", comment="Вариант 2", color="", updated_by=self.planner,
+        )
+        r_draft = self.client.post(
+            reverse("flight_planning:document_create"),
+            {"year": 2026, "month": 7, "reason": "Вариант 2", "status": "draft"},
+        )
+        self.assertEqual(r_draft.status_code, 200)
+        doc_v2 = FlightPlanningDocument.objects.get(pk=r_draft.json()["document_id"])
+        self.assertEqual(doc_v2.status, "draft")
+
+        # Сравнение двух версий
+        cmp_resp = self.client.get(
+            reverse("flight_planning:document_compare") + f"?year=2026&month=7&doc_a={doc_v1.pk}&doc_b={doc_v2.pk}"
+        )
+        self.assertEqual(cmp_resp.status_code, 200)
+        self.assertGreater(len(cmp_resp.context["diff_items"]), 0)
+        first_diff = cmp_resp.context["diff_items"][0]
+        self.assertIn("old_value", first_diff)
+        self.assertIn("new_value", first_diff)
+        self.assertTrue(first_diff.get("actor_display"))
+        self.assertTrue(cmp_resp.context["meta_b"].get("author_name"))
+
+        # Откат к утверждённой версии v1 (должна создаться автоматическая резервная копия)
+        rb_resp = self.client.post(reverse("flight_planning:document_rollback", args=[doc_v1.pk]))
+        self.assertEqual(rb_resp.status_code, 302)
+        cell_after = PilotDayCell.objects.get(pilot=self.pilot1, date=d1)
+        self.assertEqual(cell_after.mpd_id, self.mpd.pk)
+        pa_after = PilotAssignment.objects.get(pilot=self.pilot1, date=d1)
+        self.assertEqual(pa_after.mpd_id, self.mpd.pk)
+        self.assertGreaterEqual(FlightPlanningDocument.objects.filter(year=2026, month=7, status="draft").count(), 2)

@@ -114,6 +114,11 @@
                     </div>
                 </div>
                 <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    <a href="{% url 'flight_planning:document_compare' %}"
+                       class="btn btn-outline-light btn-sm fw-semibold px-3 py-2"
+                       title="Сравнить любые две редакции или текущий рабочий план">
+                        <i class='bx bx-git-compare me-1'></i>Сравнить версии
+                    </a>
                     <a href="{% url 'flight_planning:planning_table' %}"
                        class="btn btn-light btn-sm fw-semibold px-3 py-2"
                        aria-label="Сетка планирования" title="Перейти к сетке планирования">
@@ -259,6 +264,21 @@
                                                 <button type="button" class="btn btn-success btn-approve-doc py-1 px-2 btn-touch" data-doc-id="{{ doc.id }}" data-doc-number="{{ doc.number }}" title="Утвердить документ" aria-label="Утвердить документ">
                                                     <i class='bx bx-check'></i>
                                                 </button>
+                                            {% endif %}
+                                            <a href="{% url 'flight_planning:document_compare' %}?year={{ doc.year }}&month={{ doc.month }}&doc_a={{ doc.id }}&doc_b=live" class="btn btn-outline-info py-1 px-2 btn-touch" title="Сравнить с другой версией">
+                                                <i class='bx bx-git-compare'></i>
+                                            </a>
+                                            {% if is_planner %}
+                                                <form method="post" action="{% url 'flight_planning:document_rollback' doc.id %}" class="d-inline"
+                                                      data-confirm-title="Откат к редакции № {{ doc.number }}"
+                                                      data-confirm-ok="Откатить"
+                                                      data-confirm-variant="warning"
+                                                      data-confirm="Откатить рабочий план (/flight/ и Матрицу) за {{ doc.snapshot_data.month_name|default:doc.month }} {{ doc.year }} к редакции № {{ doc.number }}? Текущее состояние будет сохранено в резервную копию.">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="btn btn-outline-warning py-1 px-2 btn-touch" title="Откатить рабочий план к этой версии">
+                                                        <i class='bx bx-history'></i>
+                                                    </button>
+                                                </form>
                                             {% endif %}
                                         </div>
                                     </td>

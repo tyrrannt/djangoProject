@@ -326,6 +326,12 @@ def can_view_flight_planning(user: Any) -> bool:
         return True
     if user.has_perm("flight_planning.can_view_flight_planning"):
         return True
+    if (
+        user.has_perm("flight_planning.can_manage_flight_planning")
+        or user.has_perm("flight_planning.can_approve_flight_planning")
+        or user.has_perm("flight_planning.can_manage_aircraft_movements")
+    ):
+        return True
 
     allowed_groups = {
         GROUP_LPC_MANAGEMENT,

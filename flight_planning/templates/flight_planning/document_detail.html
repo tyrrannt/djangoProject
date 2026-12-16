@@ -168,6 +168,24 @@
                    aria-label="Печатная форма А4" title="Печатная форма А4">
                     <i class='bx bx-printer me-1'></i> <span class="d-none d-md-inline">Печатная форма А4</span><span class="d-md-none">Печать</span>
                 </a>
+                <a href="{% url 'flight_planning:document_compare' %}?year={{ document.year }}&month={{ document.month }}&doc_a={{ document.id }}&doc_b=live"
+                   class="btn btn-outline-light btn-sm btn-touch d-flex align-items-center"
+                   title="Сравнить эту версию с другой или с текущим рабочим планом">
+                    <i class='bx bx-git-compare me-1'></i> <span class="d-none d-md-inline">Сравнить</span>
+                </a>
+                {% if is_planner %}
+                    <form method="post" action="{% url 'flight_planning:document_rollback' document.id %}" class="d-inline"
+                          data-confirm-title="Откат к редакции № {{ document.number }}"
+                          data-confirm-ok="Откатить"
+                          data-confirm-variant="warning"
+                          data-confirm="Откатить рабочий план (/flight/ и Матрицу) за {{ snapshot.month_name }} {{ document.year }} к редакции № {{ document.number }}? Текущее состояние будет автоматически сохранено в резервную копию.">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-warning text-dark fw-semibold btn-sm btn-touch d-flex align-items-center"
+                                title="Восстановить рабочий план из этой версии">
+                            <i class='bx bx-history me-1'></i> <span class="d-none d-md-inline">Откатить к этой версии</span><span class="d-md-none">Откатить</span>
+                        </button>
+                    </form>
+                {% endif %}
                 {% if can_approve and document.is_pending %}
                     <button type="button" class="btn btn-success btn-sm btn-touch d-flex align-items-center"
                             data-bs-toggle="modal" data-bs-target="#approveModal"

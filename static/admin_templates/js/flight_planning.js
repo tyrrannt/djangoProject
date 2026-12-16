@@ -1953,21 +1953,21 @@ $(function () {
         closeSaveStateModal();
     });
 
-    $('#saveStateDocSubmitBtn').on('click', function () {
+    function submitSaveState(saveMode) {
         const reason = $('#docReasonInput').val().trim();
         const urlParams = new URLSearchParams(window.location.search);
         const now = new Date();
         const year = urlParams.get('year') || now.getFullYear();
         const month = urlParams.get('month') || (now.getMonth() + 1);
 
-        if ($('#docReasonInput').prev().find('.text-danger').length > 0 && !reason) {
+        if (saveMode === 'pending' && $('#docReasonInput').prev().find('.text-danger').length > 0 && !reason) {
             $('#docReasonError').show();
             $('#docReasonInput').focus();
             return;
         }
 
         $('#docReasonError').hide();
-        $('#saveStateDocSubmitBtn').prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1"></i> Сохранение...');
+        $('#saveStateDocSubmitBtn, #saveStateDraftBtn').prop('disabled', true);
 
         $.ajax({
             url: '/flight/documents/create/',
@@ -1976,13 +1976,14 @@ $(function () {
             data: {
                 year: year,
                 month: month,
-                reason: reason
+                reason: reason,
+                status: saveMode
             },
             success: function (res) {
                 closeSaveStateModal();
                 showModal({
-                    title: 'Документ сформирован!',
-                    message: res.message || 'Документ успешно сформирован и отправлен на утверждение.',
+                    title: saveMode === 'draft' ? 'Вариант сохранён!' : 'Документ сформирован!',
+                    message: res.message || 'Состояние плана успешно сохранено.',
                     type: 'success',
                     showCancel: false,
                     onConfirm: function () {
@@ -1995,7 +1996,7 @@ $(function () {
                 });
             },
             error: function (xhr) {
-                $('#saveStateDocSubmitBtn').prop('disabled', false).html('<i class="bx bx-check-double me-1"></i> Зафиксировать и отправить на утверждение');
+                $('#saveStateDocSubmitBtn, #saveStateDraftBtn').prop('disabled', false);
                 const err = xhr.responseJSON?.error || 'Ошибка при формировании документа расстановки.';
                 showModal({
                     title: 'Ошибка',
@@ -2005,6 +2006,14 @@ $(function () {
                 });
             }
         });
+    }
+
+    $('#saveStateDocSubmitBtn').on('click', function () {
+        submitSaveState('pending');
+    });
+
+    $('#saveStateDraftBtn').on('click', function () {
+        submitSaveState('draft');
     });
 
     // ========================================================
@@ -2211,12 +2220,12 @@ $(function () {
                 if (resp.status === 'ok') {
                     window.loadWeatherModalContent(mpdId, dateStr);
                 } else {
-                    alert('Не удалось обновить METAR: ' + (resp.error || 'Ошибка'));
+                    if (window.PortalToast) window.PortalToast.error('Не удалось обновить METAR: ' + (resp.error || 'Ошибка'));
                     $btn.prop('disabled', false).html(origHtml);
                 }
             },
             error: function() {
-                alert('Ошибка сети при запросе к серверу погоды');
+                if (window.PortalToast) window.PortalToast.error('Ошибка сети при запросе к серверу погоды');
                 $btn.prop('disabled', false).html(origHtml);
             }
         });

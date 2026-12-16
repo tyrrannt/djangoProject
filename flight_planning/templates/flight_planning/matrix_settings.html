@@ -364,12 +364,21 @@
         });
         const data = await resp.json();
         if (data.ok) location.reload();
-        else alert(data.error || "Ошибка сохранения пресета");
+        else if (window.PortalToast) window.PortalToast.error(data.error || "Ошибка сохранения пресета");
     });
 
     document.getElementById("btnDeletePreset").addEventListener("click", async () => {
         const id = document.getElementById("editPresetId").value;
-        if (!id || !confirm("Удалить пресет?")) return;
+        if (!id) return;
+        const ok = window.PortalConfirm
+            ? await window.PortalConfirm.ask({
+                title: "Удаление пресета",
+                text: "Удалить пресет?",
+                confirmText: "Удалить",
+                variant: "danger",
+            })
+            : false;
+        if (!ok) return;
         const resp = await fetch("{% url 'flight_planning:api_matrix_preset_delete' %}", {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
@@ -440,7 +449,15 @@
     });
     document.querySelectorAll(".btn-del-psr").forEach((btn) => {
         btn.addEventListener("click", async () => {
-            if (!confirm("Удалить ПСР?")) return;
+            const ok = window.PortalConfirm
+                ? await window.PortalConfirm.ask({
+                    title: "Удаление ПСР",
+                    text: "Удалить ПСР?",
+                    confirmText: "Удалить",
+                    variant: "danger",
+                })
+                : false;
+            if (!ok) return;
             const resp = await fetch("{% url 'flight_planning:api_matrix_psr_delete' %}", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },

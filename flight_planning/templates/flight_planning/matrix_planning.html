@@ -1247,8 +1247,8 @@
     function notify(msg, type = "success") {
         if (window.showToast) {
             window.showToast(msg, type);
-        } else {
-            alert(msg);
+        } else if (window.PortalToast) {
+            window.PortalToast.show({ type: type === "danger" ? "error" : type, text: msg });
         }
     }
 
@@ -1548,7 +1548,15 @@
     // --- Скрытие строки ---
     document.querySelectorAll(".btn-hide-row").forEach((btn) => {
         btn.addEventListener("click", async () => {
-            if (!confirm("Убрать сотрудника из матрицы?")) return;
+            const ok = window.PortalConfirm
+                ? await window.PortalConfirm.ask({
+                    title: "Удаление из матрицы",
+                    text: "Убрать сотрудника из матрицы?",
+                    confirmText: "Убрать",
+                    variant: "danger",
+                })
+                : false;
+            if (!ok) return;
             const resp = await fetch("{% url 'flight_planning:api_matrix_row_delete' %}", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
