@@ -295,6 +295,8 @@ class FlightPlanningMatrixTests(TestCase):
         ReportCard.objects.create(employee=self.pilot1, report_card_day=datetime.date(2026, 6, 21), record_type="12")
         ReportCard.objects.create(employee=self.pilot1, report_card_day=datetime.date(2026, 6, 22), record_type="16")
         ReportCard.objects.create(employee=self.pilot1, report_card_day=datetime.date(2026, 6, 23), record_type="5")
+        ReportCard.objects.create(employee=self.pilot1, report_card_day=datetime.date(2026, 6, 28), record_type="14")
+        ReportCard.objects.create(employee=self.pilot1, report_card_day=datetime.date(2026, 6, 29), record_type="15")
         ct_vl = PeriodicCheckType.objects.create(name="ВЛЭК", code="ВЛ", validity_months=12)
         ct_pl = PeriodicCheckType.objects.create(name="Полугодовая", code="ПЛ", validity_months=6)
         PeriodicCheckRecord.objects.create(
@@ -318,6 +320,8 @@ class FlightPlanningMatrixTests(TestCase):
         self.assertEqual(p1_days[21]["code"], "Б")
         self.assertEqual(p1_days[22]["code"], "уо")
         self.assertEqual(p1_days[23]["code"], "ВЛ")
+        self.assertEqual(p1_days[27]["code"], "СП")
+        self.assertEqual(p1_days[28]["code"], "К")
         self.assertEqual({c["code"] for c in p1_row["checks_summary"]}, {"ВЛ", "ПЛ"})
         self.assertTrue(p1_days[25]["expiring_status"])
         self.assertIn("ПЛ", p1_days[25]["expiring_title"])

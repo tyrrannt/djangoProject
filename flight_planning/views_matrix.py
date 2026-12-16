@@ -66,7 +66,7 @@ REPORT_CARD_TO_MATRIX: Dict[str, Tuple[str, str, str]] = {
     "16": ("Б", "#FECACA", "Табель: Больничный"),
     "17": ("ВЛ", "#FEF08A", "Табель: Медосмотр"),
     "20": ("в", "#E2E8F0", "Табель: Отгул"),
-    "14": ("К", "#DBEAFE", "Табель: Служебная поездка"),
+    "14": ("СП", "#DBEAFE", "Табель: Служебная поездка"),
     "15": ("К", "#DBEAFE", "Табель: Командировка"),
 }
 
@@ -238,10 +238,10 @@ def matrix_planning_view(request: HttpRequest) -> HttpResponse:
         d_end = min(sr.end_date, end_date)
         st_name = sr.status_type.name
         st_low = st_name.lower()
-        st_code = (
+        st_code = (getattr(sr.status_type, "matrix_code", "") or "").strip() or (
             "ОТ"
             if "отпуск" in st_low
-            else ("Б" if "больнич" in st_low else ("РЕЗ" if "резерв" in st_low else st_name[:8]))
+            else ("Б" if "больнич" in st_low else ("РЕЗ" if "резерв" in st_low else ("СП" if "служебн" in st_low else ("К" if "командиров" in st_low else st_name[:8]))))
         )
         while d <= d_end:
             _put_layer(

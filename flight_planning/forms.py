@@ -306,10 +306,11 @@ class EmployeeStatusTypeForm(forms.ModelForm):
 
     class Meta:
         model = EmployeeStatusType
-        fields = ['name', 'code', 'color', 'is_blocking', 'order', 'description', 'is_active']
+        fields = ['name', 'code', 'matrix_code', 'color', 'is_blocking', 'order', 'description', 'is_active']
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control form-control-modern', 'placeholder': 'Например: Отпуск, Больничный, Резерв'}),
             'code': forms.Select(attrs={'class': 'form-control form-control-modern'}),
+            'matrix_code': forms.TextInput(attrs={'class': 'form-control form-control-modern', 'placeholder': 'Напр.: ОТ, Б, РЕЗ, К, СП'}),
             'color': forms.TextInput(attrs={'type': 'color', 'class': 'form-control form-control-color form-control-modern', 'style': 'height: 42px;'}),
             'order': forms.NumberInput(attrs={'class': 'form-control form-control-modern', 'min': 1}),
             'description': forms.Textarea(attrs={'rows': 3, 'class': 'form-control form-control-modern', 'placeholder': 'Краткое описание регламента или условий...'}),

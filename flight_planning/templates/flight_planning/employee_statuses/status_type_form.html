@@ -70,12 +70,17 @@
                         </div>
 
                         <div class="row g-3 mb-3">
-                            <div class="col-12 col-md-6">
+                            <div class="col-12 col-md-4">
                                 <label class="form-label fw-bold">{{ form.code.label }} <span class="text-danger">*</span></label>
                                 {{ form.code }}
                                 {% if form.code.errors %}<div class="text-danger small">{{ form.code.errors }}</div>{% endif %}
                             </div>
-                            <div class="col-12 col-md-6">
+                            <div class="col-12 col-md-4">
+                                <label class="form-label fw-bold">{{ form.matrix_code.label }}</label>
+                                {{ form.matrix_code }}
+                                {% if form.matrix_code.errors %}<div class="text-danger small">{{ form.matrix_code.errors }}</div>{% endif %}
+                            </div>
+                            <div class="col-12 col-md-4">
                                 <label class="form-label fw-bold">{{ form.color.label }}</label>
                                 {{ form.color }}
                                 {% if form.color.errors %}<div class="text-danger small">{{ form.color.errors }}</div>{% endif %}

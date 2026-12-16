@@ -30,6 +30,25 @@
         .kpi-card.kpi-vacation { background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%); }
         .kpi-card.kpi-reserve { background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%); }
         .kpi-card.kpi-training { background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%); }
+
+        html[data-portal-style="glass"] .kpi-card {
+            color: #0f172a !important;
+        }
+        html[data-portal-style="glass"][data-bs-theme="dark"] .kpi-card {
+            color: #f1f5f9 !important;
+        }
+        html[data-portal-style="glass"] .kpi-card.kpi-total { border-left: 4px solid #2563eb !important; }
+        html[data-portal-style="glass"] .kpi-card.kpi-sick { border-left: 4px solid #ef4444 !important; }
+        html[data-portal-style="glass"] .kpi-card.kpi-vacation { border-left: 4px solid #f59e0b !important; }
+        html[data-portal-style="glass"] .kpi-card.kpi-reserve { border-left: 4px solid #0ea5e9 !important; }
+        html[data-portal-style="glass"] .kpi-card.kpi-training { border-left: 4px solid #8b5cf6 !important; }
+        html[data-portal-style="glass"] .kpi-card .kpi-icon {
+            opacity: 0.16;
+            color: #334155;
+        }
+        html[data-portal-style="glass"][data-bs-theme="dark"] .kpi-card .kpi-icon {
+            color: #cbd5e1;
+        }
         
         .kpi-title { font-size: 0.8rem; font-weight: 500; opacity: 0.9; text-transform: uppercase; letter-spacing: 0.5px; }
         .kpi-value { font-size: 1.65rem; font-weight: 700; margin: 4px 0 0 0; }
@@ -689,6 +708,7 @@
                                 <th>Цвет</th>
                                 <th>Наименование вида состояния</th>
                                 <th class="d-none d-lg-table-cell">Код</th>
+                                <th>Код в матрице</th>
                                 <th>Блокирует</th>
                                 <th class="d-none d-xl-table-cell">Описание регламента</th>
                                 <th>Активен</th>
@@ -704,6 +724,13 @@
                                     </td>
                                     <td><strong>{{ st.name }}</strong></td>
                                     <td class="d-none d-lg-table-cell"><code>{{ st.code|default:"—" }}</code></td>
+                                    <td>
+                                        {% if st.matrix_code %}
+                                            <span class="status-cell-badge" style="background-color: {{ st.color }}; width: auto; min-width: 28px; padding: 0 6px;">{{ st.matrix_code }}</span>
+                                        {% else %}
+                                            <span class="text-muted small">—</span>
+                                        {% endif %}
+                                    </td>
                                     <td>
                                         {% if st.is_blocking %}
                                             <span class="badge bg-warning text-dark"><i class='bx bx-error-circle me-1'></i>Да</span>
@@ -798,11 +825,15 @@
             {{ type_form.name }}
         </div>
         <div class="row g-2 mb-3">
-            <div class="col-6">
+            <div class="col-12 col-sm-4">
                 <label class="form-label fw-bold">{{ type_form.code.label }}</label>
                 {{ type_form.code }}
             </div>
-            <div class="col-6">
+            <div class="col-6 col-sm-4">
+                <label class="form-label fw-bold">{{ type_form.matrix_code.label }}</label>
+                {{ type_form.matrix_code }}
+            </div>
+            <div class="col-6 col-sm-4">
                 <label class="form-label fw-bold">{{ type_form.color.label }}</label>
                 {{ type_form.color }}
             </div>

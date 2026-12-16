@@ -828,6 +828,7 @@ EMPLOYEE_STATUS_CODES = (
     ('KPK', 'КПК'),
     ('VLEK', 'ВЛЭК'),
     ('BUSINESS_TRIP', 'Командировка'),
+    ('OFFICIAL_TRIP', 'Служебная поездка'),
     ('DAY_OFF', 'Отгул'),
     ('OTHER', 'Другое'),
 )
@@ -857,6 +858,13 @@ class EmployeeStatusType(models.Model):
         choices=EMPLOYEE_STATUS_CODES,
         verbose_name="Код статуса",
         help_text="Системный код типа состояния"
+    )
+    matrix_code = models.CharField(
+        max_length=16,
+        blank=True,
+        default="",
+        verbose_name="Буквенный код для матрицы",
+        help_text="Краткий код для матрицы планирования (напр. ОТ, Б, РЕЗ, К, СП, ВЛ, КПК, в)"
     )
     color = models.CharField(
         max_length=20,
