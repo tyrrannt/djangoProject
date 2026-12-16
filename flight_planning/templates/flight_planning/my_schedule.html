@@ -119,13 +119,13 @@
 
 {% block content %}
 <div class="container-fluid px-0 hrdoc-page">
-    <div class="portal-hero-banner mb-4">
+    <div class="portal-hero-banner mb-3">
         <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
                 <h2 class="h4 fw-bold text-white mb-1">
-                    <i class='bx bx-calendar-event me-2'></i>Мой график: {{ month_name|default:month }} {{ year }}
+                    <i class='bx bx-calendar-event me-2'></i>Мой график: {% if year|stringformat:"s" in month_name|default:"" %}{{ month_name }}{% else %}{{ month_name|default:month }} {{ year }}{% endif %}
                 </h2>
-                <p class="text-white-50 small mb-0">Персональный график расстановки по местам производственной деятельности</p>
+                <p class="text-white-50 small mb-0">Личная расстановка, налёт, периодические мероприятия и состояния за период</p>
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <a href="?year={{ prev_year }}&month={{ prev_month }}" class="btn btn-outline-light btn-sm btn-touch" aria-label="Предыдущий месяц">
@@ -134,78 +134,289 @@
                 <a href="?year={{ next_year }}&month={{ next_month }}" class="btn btn-outline-light btn-sm btn-touch" aria-label="Следующий месяц">
                     Следующий <i class='bx bx-chevron-right ms-1'></i>
                 </a>
+                {% if can_view_lpk_general %}
+                    <a href="{% url 'flight_planning:planning_table' %}" class="btn btn-light text-primary fw-semibold btn-sm btn-touch">
+                        <i class='bx bx-grid-alt me-1'></i> Общий график
+                    </a>
+                {% endif %}
             </div>
         </div>
     </div>
 
     <div class="planning-container">
         <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+            <ul class="nav nav-tabs mb-3" id="myScheduleTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active fw-semibold" id="tabBtnSchedule" data-bs-toggle="tab" data-bs-target="#tabMySchedule" type="button" role="tab">
+                        <i class='bx bxs-plane-alt me-1'></i> График и расстановка
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link fw-semibold d-inline-flex align-items-center gap-1" id="tabBtnChecks" data-bs-toggle="tab" data-bs-target="#tabMyChecks" type="button" role="tab">
+                        <i class='bx bx-shield-quarter'></i>
+                        <span>Периодические мероприятия</span>
+                        {% if checks_issue_count %}
+                            <span class="badge bg-danger">{{ checks_issue_count }}</span>
+                        {% elif my_checks %}
+                            <span class="badge bg-success-subtle text-success-emphasis">{{ my_checks|length }}</span>
+                        {% endif %}
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link fw-semibold d-inline-flex align-items-center gap-1" id="tabBtnStatuses" data-bs-toggle="tab" data-bs-target="#tabMyStatuses" type="button" role="tab">
+                        <i class='bx bx-user-check'></i>
+                        <span>Мои состояния</span>
+                        {% if my_status_records or my_report_cards %}
+                            <span class="badge bg-info-subtle text-info-emphasis">{{ my_status_records|length|add:my_report_cards|length }}</span>
+                        {% endif %}
+                    </button>
+                </li>
+            </ul>
 
-            {% if latest_approved_doc %}
-                <div class="alert alert-success d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 py-2 px-3 border border-success">
-                    <div>
-                        <i class='bx bx-check-shield me-2 text-success fs-5 align-middle'></i>
-                        Официальный утвержденный график: <strong>Документ № {{ latest_approved_doc.number }}</strong> (v.{{ latest_approved_doc.version }} от {{ latest_approved_doc.approved_at|date:"d.m.Y" }})
-                    </div>
-                    <a href="{% url 'flight_planning:document_print' latest_approved_doc.id %}" target="_blank" class="btn btn-sm btn-outline-dark btn-touch px-3" aria-label="Печатная форма А4" title="Печатная форма А4">
-                        <i class='bx bx-printer me-1'></i> Печатная форма А4
-                    </a>
-                </div>
-            {% elif no_approved_doc %}
-                <div class="alert alert-secondary mb-3 py-2 px-3 border">
-                    <i class='bx bx-info-circle me-1 align-middle'></i>
-                    Официальный план расстановки на <strong>{{ month_name|default:month }} {{ year }}</strong> находится на стадии формирования диспетчерской службой и еще не утвержден руководством.
-                </div>
-            {% endif %}
+            <div class="tab-content" id="myScheduleTabContent">
+                <!-- Вкладка 1: График и расстановка -->
+                <div class="tab-pane fade show active" id="tabMySchedule" role="tabpanel">
+                    {% if latest_approved_doc %}
+                        <div class="alert alert-success d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 py-2 px-3 border border-success">
+                            <div>
+                                <i class='bx bx-check-shield me-2 text-success fs-5 align-middle'></i>
+                                Официальный утвержденный график: <strong>Документ № {{ latest_approved_doc.number }}</strong> (v.{{ latest_approved_doc.version }} от {{ latest_approved_doc.approved_at|date:"d.m.Y" }})
+                            </div>
+                            <a href="{% url 'flight_planning:document_print' latest_approved_doc.id %}" target="_blank" class="btn btn-sm btn-outline-dark btn-touch px-3" aria-label="Печатная форма А4" title="Печатная форма А4">
+                                <i class='bx bx-printer me-1'></i> Печатная форма А4
+                            </a>
+                        </div>
+                    {% elif no_approved_doc %}
+                        <div class="alert alert-secondary mb-3 py-2 px-3 border">
+                            <i class='bx bx-info-circle me-1 align-middle'></i>
+                            Официальный план расстановки на <strong>{% if year|stringformat:"s" in month_name|default:"" %}{{ month_name }}{% else %}{{ month_name|default:month }} {{ year }}{% endif %}</strong> находится на стадии формирования и ещё не утверждён руководством.
+                        </div>
+                    {% endif %}
 
-            {% if grouped_schedule %}
-                <div class="table-responsive">
-                    <table class="schedule-table-custom">
-                        <thead>
-                        <tr>
-                            <th style="width: 35%;">Период</th>
-                            <th style="width: 20%; text-align: center;">Дней</th>
-                            <th style="width: 45%;">Место деятельности (МПД) / Статус</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        {% for item in grouped_schedule %}
-                            <tr class="{% if item.is_gap %}row-gap{% else %}row-work{% endif %}">
-                                <td>
-                                    <strong>
-                                        {% if item.start_date == item.end_date %}
-                                            {{ item.start_date|date:"d" }}
-                                        {% else %}
-                                            {{ item.start_date|date:"d" }}–{{ item.end_date|date:"d" }}
-                                        {% endif %}
-                                        {{ item.start_date|date:"E" }}
-                                    </strong>
-                                </td>
-                                <td style="text-align: center;">
-                                    <span class="days-badge {% if item.is_gap %}days-badge-gap{% endif %}">
-                                        {{ item.days_count }}
-                                    </span>
-                                </td>
-                                <td>
-                                    {% if item.is_gap %}
-                                        <span class="text-muted fst-italic">— {{ item.mpd_name }} —</span>
-                                    {% else %}
-                                        <span class="font-weight-bold text-dark">
-                                            <i class='bx bxs-map-pin text-danger me-1'></i>{{ item.mpd_name }}
-                                        </span>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
+                    {% if grouped_schedule %}
+                        <h6 class="fw-bold mb-2">Расстановка по МПД (основной график)</h6>
+                        <div class="table-responsive mb-4">
+                            <table class="schedule-table-custom">
+                                <thead>
+                                <tr>
+                                    <th style="width: 35%;">Период</th>
+                                    <th style="width: 20%; text-align: center;">Дней</th>
+                                    <th style="width: 45%;">Место деятельности (МПД) / Статус</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                {% for item in grouped_schedule %}
+                                    <tr class="{% if item.is_gap %}row-gap{% else %}row-work{% endif %}">
+                                        <td>
+                                            <strong>
+                                                {% if item.start_date == item.end_date %}
+                                                    {{ item.start_date|date:"d" }}
+                                                {% else %}
+                                                    {{ item.start_date|date:"d" }}–{{ item.end_date|date:"d" }}
+                                                {% endif %}
+                                                {{ item.start_date|date:"E" }}
+                                            </strong>
+                                        </td>
+                                        <td style="text-align: center;">
+                                            <span class="days-badge {% if item.is_gap %}days-badge-gap{% endif %}">
+                                                {{ item.days_count }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {% if item.is_gap %}
+                                                <span class="text-muted fst-italic">— {{ item.mpd_name }} —</span>
+                                            {% else %}
+                                                <span class="fw-bold">
+                                                    <i class='bx bxs-map-pin text-danger me-1'></i>{{ item.mpd_name }}
+                                                </span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% endif %}
+
+                    {% if matrix_days %}
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <h6 class="fw-bold mb-0">Посуточная детализация (Матрица планирования)</h6>
+                            {% if total_flight_hhmm %}
+                                <span class="badge bg-primary-subtle text-primary-emphasis px-3 py-2">
+                                    <i class='bx bx-time me-1'></i>Налёт за месяц: <strong>{{ total_flight_hhmm }}</strong>
+                                </span>
+                            {% endif %}
+                        </div>
+                        <div class="table-responsive">
+                            <table class="schedule-table-custom">
+                                <thead>
+                                    <tr>
+                                        <th>Дата</th>
+                                        <th>Вид деятельности / Статус</th>
+                                        <th>МПД / ПСР</th>
+                                        <th class="text-center">Налёт</th>
+                                        <th>Примечание</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for md in matrix_days %}
+                                        <tr>
+                                            <td class="fw-semibold text-nowrap">{{ md.date|date:"d.m.Y (D)" }}</td>
+                                            <td>
+                                                <span class="badge text-dark border text-wrap text-start" {% if md.color %}style="background-color: {{ md.color }};"{% endif %}>{{ md.label }}</span>
+                                            </td>
+                                            <td>
+                                                {% if md.psr_name %}
+                                                    <span class="fw-semibold">{{ md.psr_name }}</span>
+                                                    {% if md.mpd_name %}<span class="text-muted small">({{ md.mpd_name }})</span>{% endif %}
+                                                {% else %}
+                                                    {{ md.mpd_name|default:"—" }}
+                                                {% endif %}
+                                            </td>
+                                            <td class="text-center">{{ md.flight_hhmm|default:"—" }}</td>
+                                            <td class="text-muted small">{{ md.comment|default:"—" }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% elif not grouped_schedule %}
+                        <div class="text-center py-5 rounded-3 border">
+                            <i class='bx bx-calendar-x text-muted' style="font-size: 3rem;"></i>
+                            <p class="mt-3 text-muted mb-0">На выбранный месяц назначений не найдено.</p>
+                        </div>
+                    {% endif %}
                 </div>
-            {% else %}
-                <div class="text-center py-5 bg-light rounded-3 border">
-                    <i class='bx bx-calendar-x text-muted' style="font-size: 3rem;"></i>
-                    <p class="mt-3 text-muted mb-0">На выбранный месяц назначений не найдено.</p>
+
+                <!-- Вкладка 2: Периодические мероприятия -->
+                <div class="tab-pane fade" id="tabMyChecks" role="tabpanel">
+                    {% if my_checks %}
+                        <div class="table-responsive mb-3">
+                            <table class="schedule-table-custom">
+                                <thead>
+                                    <tr>
+                                        <th>Наименование мероприятия</th>
+                                        <th>Тип ВС</th>
+                                        <th>Дата прохождения</th>
+                                        <th>Действует до</th>
+                                        <th>Статус</th>
+                                        <th>Документ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for c in my_checks %}
+                                        <tr>
+                                            <td class="fw-semibold">{{ c.name }}</td>
+                                            <td class="text-muted">{{ c.aircraft_type|default:"Универсальное" }}</td>
+                                            <td class="text-nowrap">{{ c.start_date|date:"d.m.Y" }}</td>
+                                            <td class="text-nowrap fw-bold">{{ c.end_date|date:"d.m.Y" }}</td>
+                                            <td class="text-nowrap">
+                                                {% if c.status == 'expired' %}
+                                                    <span class="badge bg-danger">{{ c.left_text }}</span>
+                                                {% elif c.status == 'warning' %}
+                                                    <span class="badge bg-warning text-dark">{{ c.left_text }}</span>
+                                                {% else %}
+                                                    <span class="badge bg-success">{{ c.left_text }}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="small text-muted">{{ c.document_number|default:"—" }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4 rounded-3 border mb-3">
+                            <p class="text-muted mb-0">Записи о периодических мероприятиях не найдены.</p>
+                        </div>
+                    {% endif %}
+
+                    {% if planned_checks %}
+                        <h6 class="fw-bold mb-2">Запланировано в матрице на выбранный месяц</h6>
+                        <div class="table-responsive">
+                            <table class="schedule-table-custom">
+                                <thead>
+                                    <tr>
+                                        <th>Дата</th>
+                                        <th>Мероприятие</th>
+                                        <th>Примечание</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for pc in planned_checks %}
+                                        <tr>
+                                            <td class="fw-semibold">{{ pc.date|date:"d.m.Y" }}</td>
+                                            <td><span class="badge text-dark" style="background:#FEF08A;">{{ pc.name }}</span></td>
+                                            <td class="text-muted small">{{ pc.comment|default:"—" }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% endif %}
                 </div>
-            {% endif %}
+
+                <!-- Вкладка 3: Мои состояния -->
+                <div class="tab-pane fade" id="tabMyStatuses" role="tabpanel">
+                    {% if my_status_records %}
+                        <h6 class="fw-bold mb-2">Назначенные состояния (Отпуск, Больничный, Резерв и др.)</h6>
+                        <div class="table-responsive mb-4">
+                            <table class="schedule-table-custom">
+                                <thead>
+                                    <tr>
+                                        <th>Период</th>
+                                        <th>Состояние</th>
+                                        <th>Примечание</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for sr in my_status_records %}
+                                        <tr>
+                                            <td class="fw-semibold text-nowrap">{{ sr.start_date|date:"d.m.Y" }} — {{ sr.end_date|date:"d.m.Y" }}</td>
+                                            <td>
+                                                <span class="badge text-white" style="background-color: {{ sr.status_type.color|default:'#64748b' }};">
+                                                    {{ sr.status_type.name }}
+                                                </span>
+                                            </td>
+                                            <td class="text-muted small">{{ sr.notes|default:"—" }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% endif %}
+
+                    {% if my_report_cards %}
+                        <h6 class="fw-bold mb-2">Отметки табеля учёта рабочего времени (1С:ЗУП)</h6>
+                        <div class="table-responsive">
+                            <table class="schedule-table-custom">
+                                <thead>
+                                    <tr>
+                                        <th>Дата</th>
+                                        <th>Вид отсутствия / отметки</th>
+                                        <th>Комментарий</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for rc in my_report_cards %}
+                                        <tr>
+                                            <td class="fw-semibold text-nowrap">{{ rc.date|date:"d.m.Y (D)" }}</td>
+                                            <td>
+                                                <span class="badge text-dark border" style="background-color: {{ rc.color }};">{{ rc.label }}</span>
+                                            </td>
+                                            <td class="text-muted small">{{ rc.comment|default:"—" }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% elif not my_status_records %}
+                        <div class="text-center py-4 rounded-3 border">
+                            <p class="text-muted mb-0">На выбранный месяц записей о состояниях и табеле не найдено.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
         </div>
     </div>
 </div>

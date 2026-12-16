@@ -372,3 +372,54 @@ class FlightPlanningMatrixTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(psr_err_resp.status_code, 400)
+
+    def test_lpk_access_levels_and_my_schedule_tabs(self):
+        from flight_planning.permissions import can_view_flight_planning, can_view_my_schedule
+
+        other_u = DataBaseUser.objects.create_user(username="other_u", password="p1", first_name="Иван", last_name="Прочий")
+        self.assertFalse(can_view_flight_planning(other_u))
+        self.assertFalse(can_view_my_schedule(other_u))
+
+        self.client.force_login(other_u)
+        self.assertEqual(self.client.get(reverse("flight_planning:my_schedule")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("flight_planning:planning_table")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("flight_planning:weather_hub")).status_code, 403)
+
+        # Сотрудник, включённый в активную матрицу планирования, видит только «Мой график»
+        MatrixPilotRow.objects.create(pilot=self.pilot1, mpd=self.mpd, role="commander", is_active=True)
+        self.assertFalse(can_view_flight_planning(self.pilot1))
+        self.assertTrue(can_view_my_schedule(self.pilot1))
+
+        ct_vl = PeriodicCheckType.objects.create(name="ВЛЭК", code="ВЛ", validity_months=12)
+        PeriodicCheckRecord.objects.create(
+            employee=self.pilot1,
+            check_type=ct_vl,
+            start_date=datetime.date(2026, 6, 1),
+            end_date=datetime.date(2027, 6, 1),
+        )
+        ReportCard.objects.create(employee=self.pilot1, report_card_day=datetime.date(2026, 6, 10), record_type="14")
+
+        self.client.force_login(self.pilot1)
+        self.assertEqual(self.client.get(reverse("flight_planning:planning_table")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("flight_planning:employee_status_list")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("flight_planning:periodic_check_list")).status_code, 403)
+
+        my_resp = self.client.get(reverse("flight_planning:my_schedule") + "?year=2026&month=6")
+        self.assertEqual(my_resp.status_code, 200)
+        self.assertContains(my_resp, "Периодические мероприятия")
+        self.assertContains(my_resp, "Мои состояния")
+        self.assertContains(my_resp, "Мой график")
+        self.assertNotContains(my_resp, "График экипажей")
+        self.assertContains(my_resp, "Служебная поездка")
+        self.assertContains(my_resp, "Июнь 2026")
+
+        # Утверждённый документ: сотрудник из матрицы может открыть печатную форму А4, а черновик — нет (403)
+        from flight_planning.models import FlightPlanningDocument
+        doc_approved = FlightPlanningDocument.objects.create(
+            number="12-01/2026", year=2026, month=6, status="approved", author=self.planner, snapshot_data={"rows": []}
+        )
+        doc_draft = FlightPlanningDocument.objects.create(
+            number="12-02/2026", year=2026, month=6, status="draft", author=self.planner, snapshot_data={"rows": []}
+        )
+        self.assertEqual(self.client.get(reverse("flight_planning:document_print", args=[doc_approved.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("flight_planning:document_print", args=[doc_draft.pk])).status_code, 403)

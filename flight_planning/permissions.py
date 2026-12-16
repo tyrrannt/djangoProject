@@ -342,12 +342,21 @@ def can_view_flight_planning(user: Any) -> bool:
     if user.groups.filter(name__in=allowed_groups).exists():
         return True
 
-    # Автоматический доступ для сотрудников летного или инженерного состава по их профилю
-    affil_code = get_employee_affiliation_code(user)
-    if affil_code in ("flight_crew", "tech_crew"):
-        return True
-
     return False
+
+
+def can_view_my_schedule(user: Any) -> bool:
+    """Проверяет доступ к личному графику («Мой график») в разделе ЛПК.
+
+    Доступ имеют сотрудники с общими правами ЛПК, а также сотрудники,
+    внесённые в активную матрицу планирования экипажей (MatrixPilotRow).
+    """
+    if can_view_flight_planning(user):
+        return True
+    if not user or not user.is_authenticated:
+        return False
+    from flight_planning.models import MatrixPilotRow
+    return MatrixPilotRow.objects.filter(pilot=user, is_active=True).exists()
 
 
 # =====================================================================
@@ -421,6 +430,21 @@ def flight_planning_view_required(view_func: Callable) -> Callable:
 
         if not can_view_flight_planning(request.user):
             raise PermissionDenied("У вас нет прав для доступа к разделу Летно-производственного комплекса.")
+
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped_view
+
+
+def my_schedule_access_required(view_func: Callable) -> Callable:
+    """Декоратор представления для личного графика («Мой график»)."""
+    @wraps(view_func)
+    def _wrapped_view(request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        if not request.user.is_authenticated:
+            raise PermissionDenied("Требуется авторизация.")
+
+        if not can_view_my_schedule(request.user):
+            raise PermissionDenied("У вас нет прав для доступа к разделу «Мой график» (сотрудник не включён в матрицу планирования).")
 
         return view_func(request, *args, **kwargs)
 

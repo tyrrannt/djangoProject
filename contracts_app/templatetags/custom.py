@@ -564,6 +564,16 @@ def filter_can_view_flight_planning(user) -> bool:
         return bool(user and user.is_authenticated and (user.is_superuser or user.groups.filter(name__in=["Планирование полетов", "Руководство полетов", "Летный состав"]).exists()))
 
 
+@register.filter(name="can_view_my_schedule")
+def filter_can_view_my_schedule(user) -> bool:
+    """Шаблонный фильтр для проверки доступа к разделу «Мой график» (роль ЛПК или наличие в матрице)."""
+    try:
+        from flight_planning.permissions import can_view_my_schedule
+        return can_view_my_schedule(user)
+    except Exception:
+        return bool(user and user.is_authenticated and user.is_superuser)
+
+
 @register.filter(name="can_view_flight_reports")
 def filter_can_view_flight_reports(user) -> bool:
     """Шаблонный фильтр для проверки прав доступа к аналитическим отчетам полетов.

@@ -484,31 +484,42 @@
                     </li>
 
                     <!-- Летно-производственный комплекс (ЛПК) -->
-                    {% if request.user|can_view_flight_planning %}
+                    {% if request.user|can_view_my_schedule %}
                         <li class="nav-parent">
                             <a class="nav-link" href="#">
                                 <i class="fa-solid fa-plane-departure" aria-hidden="true"></i>
                                 <span>Летное производство (ЛПК)</span>
                             </a>
                             <ul class="nav nav-children">
+                                {% if request.user|can_view_flight_planning %}
                                 <li>
                                     <a class="nav-link" href="{% url 'flight_planning:planning_table' %}">
                                         <i class="bx bx-calendar-event me-1" aria-hidden="true"></i>
                                         <span>График экипажей</span>
                                     </a>
                                 </li>
+                                {% if request.user|is_flight_planner %}
+                                <li>
+                                    <a class="nav-link" href="{% url 'flight_planning:matrix_planning' %}">
+                                        <i class="bx bx-table me-1" aria-hidden="true"></i>
+                                        <span>Матрица планирования</span>
+                                    </a>
+                                </li>
+                                {% endif %}
                                 <li>
                                     <a class="nav-link" href="{% url 'flight_planning:document_list' %}">
                                         <i class="bx bx-file-blank me-1" aria-hidden="true"></i>
                                         <span>Журнал документов</span>
                                     </a>
                                 </li>
+                                {% endif %}
                                 <li>
                                     <a class="nav-link" href="{% url 'flight_planning:my_schedule' %}">
                                         <i class="bx bx-user-check me-1" aria-hidden="true"></i>
                                         <span>Мой график</span>
                                     </a>
                                 </li>
+                                {% if request.user|can_view_flight_planning %}
                                 <li>
                                     <a class="nav-link" href="{% url 'flight_planning:aircraft_movement_list' %}">
                                         <i class="bx bxs-plane-take-off me-1" aria-hidden="true"></i>
@@ -533,6 +544,7 @@
                                         <span>Метеоцентр (METAR/TAF)</span>
                                     </a>
                                 </li>
+                                {% endif %}
                                 {% if request.user|can_view_flight_reports %}
                                     <li class="nav-parent">
                                         <a class="nav-link" href="#">

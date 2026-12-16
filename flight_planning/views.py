@@ -1,4 +1,5 @@
 # flight_planning/views.py
+import calendar
 import json
 import logging
 from datetime import datetime, timedelta, date
@@ -7,6 +8,7 @@ from typing import List, Dict, Any, Optional, Tuple, Union, Set
 logger = logging.getLogger(__name__)
 
 from django.db.models import Q
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse, HttpResponseRedirect, HttpResponse, HttpRequest
 from django.core.serializers.json import DjangoJSONEncoder
@@ -20,12 +22,13 @@ from django.contrib.auth.decorators import login_required
 from django.conf import settings
 
 from customers_app.models import DataBaseUser
-from hrdepartment_app.models import PlaceProductionActivity
+from hrdepartment_app.models import PlaceProductionActivity, ReportCard
 from contracts_app.models import Estate, TypeProperty
 from .models import (
     PilotAssignment, AircraftMovement, FlightCrew, CrewMember,
     FlightCrewNote, FlightPlanningDocument, PeriodicCheckType, PeriodicCheckRecord,
     EmployeeRequiredCheck, EmployeeStatusType, EmployeeStatusRecord,
+    PilotDayCell,
     CREW_ROLES, FLIGHT_TYPES, DOCUMENT_STATUSES, CHECK_APPLIES_TO, EMPLOYEE_STATUS_CODES
 )
 from .forms import (
@@ -36,6 +39,7 @@ from .permissions import (
     is_flight_planner,
     can_view_flight_reports,
     can_view_flight_planning,
+    can_view_my_schedule,
     can_manage_flight_crews,
     can_approve_flight_planning,
     can_edit_aircraft_movements,
@@ -48,6 +52,7 @@ from .permissions import (
     aircraft_movements_editor_required,
     flight_reports_required,
     flight_planning_view_required,
+    my_schedule_access_required,
     lpc_access_manager_required,
 )
 from .selectors import (
@@ -250,7 +255,15 @@ def populate_template_maps_from_snapshot(snapshot_data: dict) -> Tuple[dict, dic
     return assignment_map, crew_map
 
 
+RU_MONTHS_NOM = {
+    1: "Январь", 2: "Февраль", 3: "Март", 4: "Апрель",
+    5: "Май", 6: "Июнь", 7: "Июль", 8: "Август",
+    9: "Сентябрь", 10: "Октябрь", 11: "Ноябрь", 12: "Декабрь",
+}
+
+
 @login_required
+@my_schedule_access_required
 def my_schedule_view(request):
     """Отображает страницу личного графика для текущего пилота или бортмеханика.
 
@@ -299,22 +312,185 @@ def my_schedule_view(request):
 
     # Генерируем даты выбранного месяца для навигации
     first_day = datetime(year, month, 1).date()
+    last_day = datetime(year, month, calendar.monthrange(year, month)[1]).date()
+    today = timezone.now().date()
     prev_month_date = first_day - timedelta(days=1)
     if month == 12:
         next_month_date = datetime(year + 1, 1, 1).date()
     else:
         next_month_date = datetime(year, month + 1, 1).date()
 
+    # Данные из матрицы планирования за выбранный месяц (по дням)
+    from flight_planning.services_matrix import format_minutes_to_hhmm
+    from flight_planning.views_matrix import REPORT_CARD_TO_MATRIX
+
+    matrix_cells_qs = (
+        PilotDayCell.objects.select_related("mpd", "psr_point")
+        .filter(pilot=request.user, date__gte=first_day, date__lte=last_day)
+        .order_by("date")
+    )
+    check_types_by_code = {
+        (c.code or "").strip().upper(): c.name
+        for c in PeriodicCheckType.objects.all()
+        if c.code
+    }
+    status_types_by_code = {
+        (s.matrix_code or "").strip().upper(): s.name
+        for s in EmployeeStatusType.objects.all()
+        if s.matrix_code
+    }
+    static_code_labels = {
+        "1": "Полёты",
+        "ПСР": "Поисково-спасательные работы (ПСР)",
+        "Х": "Дорога",
+        "X": "Дорога",
+        "РЕЗ": "Резерв",
+        "В": "Выходной",
+        "ОТ": "Планируемый отпуск",
+        "УО": "Учебный отпуск",
+        "Б/С": "Отпуск без сохранения заработной платы",
+        "Б": "Больничный",
+        "ВЛ": "ВЛЭК",
+        "ПЛ": "Полугодовая проверка",
+        "КВ": "Квартальная проверка",
+        "ТПЛ": "Проверка техники пилотирования",
+        "ППР": "Проверка практической работы БМ",
+        "ПР.": "Проверяющий",
+        "ТРН": "Тренажёр",
+        "НАС": "1 модуль КПК (2 часа)",
+        "УЧ": "Обучение по охране труда",
+        "СП": "Служебная поездка",
+        "К": "Командировка",
+    }
+
+    def _resolve_full_label(raw_code: str, dc_obj: Optional[PilotDayCell] = None) -> str:
+        c_raw = (raw_code or "").strip()
+        c_up = c_raw.upper()
+        if c_raw == "от":
+            return "Отпуск (проведённый)"
+        if c_raw == "ОТ":
+            return "Планируемый отпуск"
+        if c_up in check_types_by_code:
+            return check_types_by_code[c_up]
+        if c_up in status_types_by_code:
+            return status_types_by_code[c_up]
+        if c_up in static_code_labels:
+            return static_code_labels[c_up]
+        if dc_obj and dc_obj.psr_point:
+            return "Поисково-спасательные работы (ПСР)"
+        if dc_obj and dc_obj.mpd:
+            return "Полёты"
+        return c_raw or "—"
+
+    matrix_days = []
+    planned_checks = []
+    total_flight_minutes = 0
+    for dc in matrix_cells_qs:
+        total_flight_minutes += dc.flight_minutes or 0
+        code_up = (dc.code or "").strip().upper()
+        full_label = _resolve_full_label(dc.code, dc)
+        if not dc.mpd_id and not dc.psr_point_id and code_up in check_types_by_code:
+            planned_checks.append({
+                "date": dc.date,
+                "name": full_label,
+                "comment": dc.comment or "",
+            })
+        col = dc.color or (
+            dc.psr_point.color if dc.psr_point and dc.psr_point.color else (dc.mpd.color if dc.mpd and dc.mpd.color else "")
+        )
+        matrix_days.append({
+            "date": dc.date,
+            "label": full_label,
+            "color": col,
+            "mpd_name": dc.mpd.name if dc.mpd else "",
+            "psr_name": dc.psr_point.name if dc.psr_point else "",
+            "flight_hhmm": format_minutes_to_hhmm(dc.flight_minutes) if dc.flight_minutes else "",
+            "comment": dc.comment or "",
+        })
+
+    # Актуальные периодические мероприятия сотрудника
+    latest_checks_map = {}
+    all_user_checks = (
+        PeriodicCheckRecord.objects.select_related("check_type", "aircraft_type")
+        .filter(employee=request.user)
+        .order_by("check_type_id", "aircraft_type_id", "-end_date", "-start_date")
+    )
+    for rec in all_user_checks:
+        key = (rec.check_type_id, rec.aircraft_type_id or 0)
+        if key not in latest_checks_map:
+            latest_checks_map[key] = rec
+    my_checks = []
+    checks_issue_count = 0
+    for rec in sorted(latest_checks_map.values(), key=lambda r: r.end_date):
+        days_left = (rec.end_date - today).days
+        if days_left < 0:
+            st = "expired"
+            left_text = f"просрочено {abs(days_left)} дн."
+            checks_issue_count += 1
+        elif days_left <= 30:
+            st = "warning"
+            left_text = f"ост. {days_left} дн."
+            checks_issue_count += 1
+        else:
+            st = "ok"
+            left_text = f"ост. {days_left} дн."
+        my_checks.append({
+            "code": (rec.check_type.code or rec.check_type.name[:6]).strip(),
+            "name": rec.check_type.name,
+            "aircraft_type": str(rec.aircraft_type) if rec.aircraft_type else "",
+            "start_date": rec.start_date,
+            "end_date": rec.end_date,
+            "days_left": days_left,
+            "status": st,
+            "left_text": left_text,
+            "document_number": rec.document_number,
+            "issued_by": rec.issued_by,
+        })
+
+    # Личные состояния сотрудника (EmployeeStatusRecord + Табель ReportCard за выбранный месяц)
+    my_status_records = list(
+        EmployeeStatusRecord.objects.select_related("status_type")
+        .filter(employee=request.user, start_date__lte=last_day, end_date__gte=first_day)
+        .order_by("start_date")
+    )
+    my_report_cards = []
+    rc_qs = (
+        ReportCard.objects.filter(
+            employee=request.user,
+            report_card_day__gte=first_day,
+            report_card_day__lte=last_day,
+            record_type__in=list(REPORT_CARD_TO_MATRIX.keys()),
+        )
+        .order_by("report_card_day")
+    )
+    for rc in rc_qs:
+        m_code, m_col, m_label = REPORT_CARD_TO_MATRIX[rc.record_type]
+        clean_label = m_label.replace("Табель: ", "").strip()
+        my_report_cards.append({
+            "date": rc.report_card_day,
+            "color": m_col,
+            "label": clean_label,
+            "comment": rc.reason_adjustment or "",
+        })
+
     context = {
         'grouped_schedule': grouped_schedule,
+        'matrix_days': matrix_days,
+        'total_flight_hhmm': format_minutes_to_hhmm(total_flight_minutes) if total_flight_minutes else "",
+        'my_checks': my_checks,
+        'planned_checks': planned_checks,
+        'checks_issue_count': checks_issue_count,
+        'my_status_records': my_status_records,
+        'my_report_cards': my_report_cards,
         'year': year,
         'month': month,
         'prev_year': prev_month_date.year,
         'prev_month': prev_month_date.month,
         'next_year': next_month_date.year,
         'next_month': next_month_date.month,
-        'month_name': first_day.strftime('%B %Y'),
+        'month_name': f"{RU_MONTHS_NOM.get(month, month)} {year}",
         'is_planner': is_planner,
+        'can_view_lpk_general': can_view_flight_planning(request.user),
         'can_view_reports': can_view_flight_reports(request.user),
         'latest_approved_doc': doc_info,
         'is_official': is_official,
@@ -522,7 +698,7 @@ def planning_table(request):
         'prev_month': prev_month_date.month,
         'next_year': next_month_date.year,
         'next_month': next_month_date.month,
-        'month_name': first_day.strftime('%B %Y'),
+        'month_name': RU_MONTHS_NOM.get(month, str(month)),
         'assignment_map': assignment_map,
         'crew_map': crew_map,
         'crew_map_json': json.dumps(crew_map),
@@ -634,7 +810,6 @@ def document_detail_view(request, pk: int):
 
 
 @login_required
-@flight_planning_view_required
 def document_print_view(request, pk: int):
     """Отображает официальную печатную форму документа расстановки экипажей (формат А4).
 
@@ -653,6 +828,9 @@ def document_print_view(request, pk: int):
         ),
         pk=pk
     )
+    if not can_view_flight_planning(request.user):
+        if not (can_view_my_schedule(request.user) and document.status == "approved"):
+            raise PermissionDenied("У вас нет прав для просмотра данного документа.")
 
     author_job = ""
     if hasattr(document.author, 'user_work_profile') and document.author and document.author.user_work_profile and document.author.user_work_profile.job:
@@ -3364,7 +3542,7 @@ def employee_status_list_view(request):
         'type_form': type_form,
         'year': year,
         'month': month,
-        'month_name': start_of_month.strftime('%B %Y'),
+        'month_name': f"{RU_MONTHS_NOM.get(month, month)} {year}",
         'month_display': month_name_ru,
         'current_date': start_of_month,
         'current_month_input': f"{year:04d}-{month:02d}",
@@ -3809,6 +3987,7 @@ def download_check_template_view(request):
 
 
 @login_required
+@flight_planning_view_required
 def weather_hub_view(request: HttpRequest) -> HttpResponse:
     """Главный вход в Метеоцентр планирования полетов.
 
