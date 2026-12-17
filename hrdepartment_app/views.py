@@ -2441,13 +2441,15 @@ class ReportApprovalOficialMemoProcessList(
                     "e8ef2a",
                     "fafafa",
                 ]
+                from django.utils.html import escape as html_escape
                 rows_html = []
                 for key, value in dict_obj.items():
-                    row_cells = [f'<tr><td><strong>{key}</strong></td>']
-                    for unit in value:
+                    key_esc = html_escape(key)
+                    row_cells = [f'<tr><td><strong>{key_esc}</strong></td>']
+                    for day_idx, unit in enumerate(value, start=1):
                         match unit[0]:
                             case "1":
-                                place = unit[1].replace('"', "")
+                                place = html_escape(unit[1].replace('"', ""))
                                 match unit[2]:
                                     case "1":
                                         place_short, cnt = "Я", 12
@@ -2472,10 +2474,11 @@ class ReportApprovalOficialMemoProcessList(
                                     case _:
                                         place_short, cnt = "", 8
                                 row_cells.append(
-                                    f'<td style="background-color: #{color[cnt]};" class="position-4-success bpmemo-filled-cell" fio="{key}" title="{place}">{place_short}</td>'
+                                    f'<td style="background-color: #{color[cnt]};" class="position-4-success bpmemo-filled-cell" '
+                                    f'data-fio="{key_esc}" data-day="{day_idx}" data-code="{place_short}" data-status="По табелю" data-detail="{place}">{place_short}</td>'
                                 )
                             case "2":
-                                place = unit[1].replace('"', "")
+                                place = html_escape(unit[1].replace('"', ""))
                                 match unit[2]:
                                     case "14":
                                         place_short, cnt = "СП", 1
@@ -2484,10 +2487,11 @@ class ReportApprovalOficialMemoProcessList(
                                     case _:
                                         place_short, cnt = "", 1
                                 row_cells.append(
-                                    f'<td style="background-color: #{color[cnt]};" class="position-4-success bpmemo-filled-cell" fio="{key}" title="{place}"><strong>{place_short}</strong></td>'
+                                    f'<td style="background-color: #{color[cnt]};" class="position-4-success bpmemo-filled-cell" '
+                                    f'data-fio="{key_esc}" data-day="{day_idx}" data-code="{place_short}" data-status="Подтверждено" data-detail="{place}"><strong>{place_short}</strong></td>'
                                 )
                             case "3":
-                                place = unit[1].replace('"', "")
+                                place = html_escape(unit[1].replace('"', ""))
                                 place_short = ""
                                 match unit[2]:
                                     case "1; 13; " | "13; 1; " | "1; 2; " | "2; 1; ":
@@ -2505,7 +2509,8 @@ class ReportApprovalOficialMemoProcessList(
                                     case _:
                                         cnt = 2
                                 row_cells.append(
-                                    f'<td style="background-color: #{color[cnt]};" class="position-4-success bpmemo-filled-cell" fio="{key}" title="{place}"><strong>{place_short}</strong></td>'
+                                    f'<td style="background-color: #{color[cnt]};" class="position-4-success bpmemo-filled-cell" '
+                                    f'data-fio="{key_esc}" data-day="{day_idx}" data-code="{place_short}" data-status="Несколько записей" data-detail="{place}"><strong>{place_short}</strong></td>'
                                 )
                             case _:
                                 row_cells.append('<td class="bpmemo-empty-cell"></td>')
@@ -2525,19 +2530,20 @@ class ReportApprovalOficialMemoProcessList(
                     f'<strong>{report_item}</strong></span>'
                     for counter, report_item in enumerate(report)
                 )
-                report_item_obj = f'<td colspan="{total_days + 1}" class="bpmemo-summary-cell"><div class="bpmemo-summary-bar">{report_badges}</div></td>'
-                html_obj = f"""<table class="table table-hover align-middle mb-0 bpmemo-report-table" id="id_datatable">
-                                <thead>
-                                <tr>{report_item_obj}</tr>
-                                <tr>
-                                    <th class="report-th-sticky bpmemo-fio-th">ФИО</th>
-                                    {html_table_count}
-                                </tr>
-                                </thead>
-                                <tbody>
-                                {html_table_set}
-                                </tbody>
-                            </table>"""
+                html_obj = f"""<div class="bpmemo-summary-bar mb-2">{report_badges}</div>
+                            <div class="bpmemo-table-scroll rounded-3">
+                                <table class="table table-hover align-middle mb-0 bpmemo-report-table" id="id_datatable">
+                                    <thead>
+                                    <tr>
+                                        <th class="report-th-sticky bpmemo-fio-th">ФИО</th>
+                                        {html_table_count}
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    {html_table_set}
+                                    </tbody>
+                                </table>
+                            </div>"""
 
             return JsonResponse(html_obj, safe=False)
         return super().get(request, *args, **kwargs)
