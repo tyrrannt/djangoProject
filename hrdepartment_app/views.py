@@ -2359,88 +2359,73 @@ class ReportApprovalOficialMemoProcessList(
             date_end = datetime.strptime(
                 f"{current_year}-{current_month}-{days}", "%Y-%m-%d"
             )
-            current_person_list = current_person.split("&")
-            if self.request.user.user_work_profile.divisions.type_of_role == "2":
-                if len(current_person) > 0:
-                    report_query = ReportCard.objects.filter(
-                        Q(report_card_day__gte=date_start)
-                        & Q(report_card_day__lte=date_end)
-                        & Q(employee__pk__in=current_person_list)
-                    ).order_by("employee__last_name")
-                else:
-                    report_query = ReportCard.objects.filter(
-                        Q(report_card_day__gte=date_start)
-                        & Q(report_card_day__lte=date_end)
-                    ).order_by("employee__last_name")
-                # for item in range(0, 4):
-                #     count_obj = ApprovalOficialMemoProcess.objects.filter(
-                #         (Q(start_date_trip__lte=date_start) | Q(start_date_trip__lte=date_end))
-                #         & Q(end_date_trip__gte=date_start) & Q(
-                #             document__person__user_work_profile__job__type_of_job=str(item))).exclude(
-                #         cancellation=True).order_by(
-                #         'document__responsible').count()
-                #     report.append(count_obj)
+            current_person_list = [p for p in (current_person or "").split("&") if str(p).strip().isdigit()]
+            u_profile = getattr(self.request.user, "user_work_profile", None)
+            u_div = getattr(u_profile, "divisions", None)
+            is_hr_div = getattr(u_div, "type_of_role", None) == "2"
+
+            if is_hr_div:
+                base_q = Q(report_card_day__gte=date_start) & Q(report_card_day__lte=date_end)
             else:
-                report_query = ReportCard.objects.filter(
-                    Q(
-                        employee__user_work_profile__job__division_affiliation__pk=self.request.user.user_work_profile.job.division_affiliation.pk
-                    )
+                u_job = getattr(u_profile, "job", None)
+                u_aff_pk = getattr(getattr(u_job, "division_affiliation", None), "pk", None)
+                base_q = (
+                    Q(employee__user_work_profile__job__division_affiliation__pk=u_aff_pk)
                     & Q(report_card_day__gte=date_start)
                     & Q(report_card_day__lte=date_end)
-                    & Q(employee__pk__in=current_person_list)
-                ).order_by("employee__last_name")
-            dict_obj = dict()
-            dist = report_query.values("employee__title").distinct()
-            for rec in dist:
-                list_obj = []
-                selected_record = report_query.filter(
-                    employee__title=rec["employee__title"]
                 )
-                person = format_name_initials(rec["employee__title"])
-                if person not in dict_obj:
-                    dict_obj[person] = []
-                for days_count in range(0, (date_end - date_start).days + 1):
-                    place, place_short = "", ""
-                    curent_day = date_start + timedelta(days_count)
-                    if selected_record.filter(
-                            report_card_day=curent_day.date()
-                    ).exists():
-                        if (
-                                selected_record.filter(
-                                    report_card_day=curent_day.date()
-                                ).count()
-                                == 1
-                        ):
-                            obj = selected_record.filter(
-                                report_card_day=curent_day.date()
-                            ).first()
-                            place = "; ".join(
-                                [item.name for item in obj.place_report_card.all()]
-                            )
-                            if place == "":
-                                place = obj.get_record_type_display()
-                            trigger = "2" if obj.confirmed else "1"
-                            list_obj.append([trigger, place, obj.record_type])
-                        else:
-                            for item in selected_record.filter(
-                                    report_card_day=curent_day.date()
-                            ):
-                                place += item.get_record_type_display() + "; "
-                                place_short += item.record_type + "; "
-                            trigger = "3"
-                            list_obj.append([trigger, place, place_short])
-                            # print(place_short)
-                    else:
-                        list_obj.append(["0", "", ""])
+            if current_person_list:
+                base_q &= Q(employee__pk__in=current_person_list)
 
+            report_records = list(
+                ReportCard.objects.filter(base_q)
+                .select_related("employee")
+                .prefetch_related("place_report_card")
+                .order_by("employee__last_name", "report_card_day")
+            )
+
+            records_by_emp_day: Dict[tuple, List[ReportCard]] = {}
+            ordered_emp_titles: List[str] = []
+            seen_titles = set()
+            for rc in report_records:
+                emp_title = rc.employee.title if rc.employee else ""
+                if not emp_title:
+                    continue
+                if emp_title not in seen_titles:
+                    seen_titles.add(emp_title)
+                    ordered_emp_titles.append(emp_title)
+                key_ed = (emp_title, rc.report_card_day)
+                records_by_emp_day.setdefault(key_ed, []).append(rc)
+
+            total_days = (date_end - date_start).days + 1
+            dict_obj = {}
+            for emp_title in ordered_emp_titles:
+                person = format_name_initials(emp_title)
+                list_obj = []
+                for days_count in range(total_days):
+                    curent_day = (date_start + timedelta(days_count)).date()
+                    day_recs = records_by_emp_day.get((emp_title, curent_day), [])
+                    if not day_recs:
+                        list_obj.append(["0", "", ""])
+                    elif len(day_recs) == 1:
+                        obj = day_recs[0]
+                        place = "; ".join(item.name for item in obj.place_report_card.all())
+                        if not place:
+                            place = obj.get_record_type_display()
+                        trigger = "2" if obj.confirmed else "1"
+                        list_obj.append([trigger, place, obj.record_type])
+                    else:
+                        place = "; ".join(item.get_record_type_display() for item in day_recs) + "; "
+                        place_short = "; ".join(item.record_type for item in day_recs) + "; "
+                        list_obj.append(["3", place, place_short])
                 dict_obj[person] = list_obj
 
-                table_set = dict_obj
-                html_table_count = ""
-                table_count = range(1, (date_end - date_start).days + 2)
-                for item in table_count:
-                    html_table_count += f'<th width="2%" style="position: -webkit-sticky;  position: sticky;  top: -3px; z-index: 2; background: #ffffff"><span style="color: #0a53be">{item}</span></th>'
-                html_table_set = ""
+            if dict_obj:
+                table_count = range(1, total_days + 1)
+                html_table_count = "".join(
+                    f'<th class="report-th-sticky text-center">{item}</th>'
+                    for item in table_count
+                )
                 color = [
                     "f5f5dc",
                     "49c144",
@@ -2456,103 +2441,96 @@ class ReportApprovalOficialMemoProcessList(
                     "e8ef2a",
                     "fafafa",
                 ]
-                for key, value in table_set.items():
-                    html_table_set += f'<tr><td width="14%" style="position: -webkit-sticky;  position: sticky;"><strong>{key}</strong></td>'
+                rows_html = []
+                for key, value in dict_obj.items():
+                    row_cells = [f'<tr><td><strong>{key}</strong></td>']
                     for unit in value:
                         match unit[0]:
                             case "1":
                                 place = unit[1].replace('"', "")
                                 match unit[2]:
                                     case "1":
-                                        place_short = "Я"
-                                        cnt = 12
+                                        place_short, cnt = "Я", 12
                                     case "4":
-                                        place_short = "БС"
-                                        cnt = 10
+                                        place_short, cnt = "БС", 10
                                     case "13":
-                                        place_short = "Р"
-                                        cnt = 12
+                                        place_short, cnt = "Р", 12
                                     case "14":
-                                        place_short = "СП"
-                                        cnt = 3
+                                        place_short, cnt = "СП", 3
                                     case "15":
-                                        place_short = "К"
-                                        cnt = 3
+                                        place_short, cnt = "К", 3
                                     case "2":
-                                        place_short = "О"
-                                        cnt = 9
+                                        place_short, cnt = "О", 9
                                     case "3" | "5" | "7" | "10" | "11":
-                                        place_short = "ДО"
-                                        cnt = 10
+                                        place_short, cnt = "ДО", 10
                                     case "16":
-                                        place_short = "Б"
-                                        cnt = 6
+                                        place_short, cnt = "Б", 6
                                     case "17":
-                                        place_short = "М"
-                                        cnt = 7
+                                        place_short, cnt = "М", 7
                                     case "18":
-                                        place_short = "ГО"
-                                        cnt = 4
+                                        place_short, cnt = "ГО", 4
                                     case _:
-                                        place_short = ""
-                                        cnt = 8
-                                html_table_set += f'<td width="2%" style="background-color: #{color[cnt]}; border-color:#4670ad;border-style:dashed;border-width:1px;" class="position-4-success" fio="{key}" title="{place}">{place_short}</td>'
+                                        place_short, cnt = "", 8
+                                row_cells.append(
+                                    f'<td style="background-color: #{color[cnt]};" class="position-4-success bpmemo-filled-cell" fio="{key}" title="{place}">{place_short}</td>'
+                                )
                             case "2":
                                 place = unit[1].replace('"', "")
                                 match unit[2]:
                                     case "14":
-                                        place_short = "СП"
-                                        cnt = 1
+                                        place_short, cnt = "СП", 1
                                     case "15":
-                                        place_short = "К"
-                                        cnt = 1
-                                html_table_set += f'<td width="2%" style="background-color: #{color[cnt]}; border-color:#4670ad;border-style:dashed;border-width:1px;" class="position-4-success" fio="{key}" title="{place}"><strong>{place_short}</strong></td>'
+                                        place_short, cnt = "К", 1
+                                    case _:
+                                        place_short, cnt = "", 1
+                                row_cells.append(
+                                    f'<td style="background-color: #{color[cnt]};" class="position-4-success bpmemo-filled-cell" fio="{key}" title="{place}"><strong>{place_short}</strong></td>'
+                                )
                             case "3":
                                 place = unit[1].replace('"', "")
                                 place_short = ""
                                 match unit[2]:
                                     case "1; 13; " | "13; 1; " | "1; 2; " | "2; 1; ":
-                                        place_short = "Я"
-                                        cnt = 12
+                                        place_short, cnt = "Я", 12
                                     case "2; 18; " | "18; 2; ":
-                                        place_short = "О"
-                                        cnt = 9
+                                        place_short, cnt = "О", 9
                                     case "1; 16; " | "16; 1; ":
-                                        place_short = "Б"
-                                        cnt = 6
+                                        place_short, cnt = "Б", 6
                                     case "17; 14; " | "17; 15; " | "15; 17; " | "14; 17; ":
-                                        place_short = "М"
-                                        cnt = 7
+                                        place_short, cnt = "М", 7
                                     case "1; 14; " | "14; 1; " | "13; 14; " | "14; 13; ":
-                                        place_short = "СП"
-                                        cnt = 1
+                                        place_short, cnt = "СП", 1
                                     case "1; 15; " | "15; 1; " | "13; 15; " | "15; 13; ":
-                                        place_short = "К"
-                                        cnt = 1
+                                        place_short, cnt = "К", 1
                                     case _:
                                         cnt = 2
-                                html_table_set += f'<td width="2%" style="background-color: #{color[cnt]}; border-color:#4670ad;border-style:dashed;border-width:1px;" class="position-4-success" fio="{key}" title="{place}"><strong>{place_short}</strong></td>'
+                                row_cells.append(
+                                    f'<td style="background-color: #{color[cnt]};" class="position-4-success bpmemo-filled-cell" fio="{key}" title="{place}"><strong>{place_short}</strong></td>'
+                                )
                             case _:
-                                html_table_set += f'<td width="2%" style="background-color: #{color[0]}; border-color:#4670ad;border-style:dashed;border-width:1px;"></td>'
-                    html_table_set += "</tr>"
+                                row_cells.append('<td class="bpmemo-empty-cell"></td>')
+                    row_cells.append("</tr>")
+                    rows_html.append("".join(row_cells))
 
+                html_table_set = "".join(rows_html)
                 job_type = {
                     "0": "Общий состав",
                     "1": "Летный состав",
                     "2": "Инженерный состав",
                     "3": "Транспортный отдел",
                 }
-                report_item_obj = f'<td colspan="{len(table_count) + 1}"><h4>'
-                counter = 0
-                for report_item in report:
-                    report_item_obj += f"{job_type[str(counter)]}: {report_item};&nbsp;"
-                    counter += 1
-                report_item_obj += "</h4></td>"
-                html_obj = f"""<table class="table table-ecommerce-simple table-striped mb-0" id="id_datatable" style="min-width: 1000px; display: block; overflow: auto;">
+                report_badges = "".join(
+                    f'<span class="bpmemo-summary-pill">'
+                    f'<span class="text-muted">{job_type[str(counter)]}:</span> '
+                    f'<strong>{report_item}</strong></span>'
+                    for counter, report_item in enumerate(report)
+                )
+                report_item_obj = f'<td colspan="{total_days + 1}" class="bpmemo-summary-cell"><div class="bpmemo-summary-bar">{report_badges}</div></td>'
+                html_obj = f"""<table class="table table-hover align-middle mb-0 bpmemo-report-table" id="id_datatable">
                                 <thead>
                                 <tr>{report_item_obj}</tr>
                                 <tr>
-                                    <th width="14%" style="position: -webkit-sticky;  position: sticky;  top: -3px; z-index: 2; background: #ffffff"><span style="color: #0a53be">ФИО</span></th>
+                                    <th class="report-th-sticky bpmemo-fio-th">ФИО</th>
                                     {html_table_count}
                                 </tr>
                                 </thead>
@@ -2583,10 +2561,9 @@ class ReportApprovalOficialMemoProcessList(
             f"{current_year}-{current_month}-{days}", "%Y-%m-%d"
         )
 
-        # qs = ApprovalOficialMemoProcess.objects.filter(Q(person_executor__pk=self.request.user.pk) & (
-        #         Q(document__period_from__lte=date_start) | Q(document__period_from__lte=date_end)) & Q(
-        #     document__period_for__gte=date_start)).order_by('document__period_from')
-        if self.request.user.user_work_profile.divisions.type_of_role == "2":
+        u_profile = getattr(self.request.user, "user_work_profile", None)
+        u_div = getattr(u_profile, "divisions", None)
+        if getattr(u_div, "type_of_role", None) == "2":
             qs = (
                 ApprovalOficialMemoProcess.objects.filter(
                     (
@@ -2599,11 +2576,11 @@ class ReportApprovalOficialMemoProcessList(
                 .order_by("document__responsible")
             )
         else:
+            u_job = getattr(u_profile, "job", None)
+            u_aff_pk = getattr(getattr(u_job, "division_affiliation", None), "pk", None)
             qs = (
                 ApprovalOficialMemoProcess.objects.filter(
-                    Q(
-                        person_executor__user_work_profile__job__division_affiliation__pk=self.request.user.user_work_profile.job.division_affiliation.pk
-                    )
+                    Q(person_executor__user_work_profile__job__division_affiliation__pk=u_aff_pk)
                     & (
                             Q(start_date_trip__lte=date_start)
                             | Q(start_date_trip__lte=date_end)

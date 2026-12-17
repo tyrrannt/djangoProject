@@ -63,8 +63,374 @@
         .table-responsive td:first-child {
             position: sticky;
             left: 0;
-            background-color: #fff;
-            z-index: 1;
+            background-color: var(--portal-surface, #ffffff);
+            z-index: 2;
+            box-shadow: 2px 0 6px rgba(15, 23, 42, 0.06);
+        }
+        .bpmemo-report-table {
+            width: 100%;
+            min-width: 1080px;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 0.8rem;
+        }
+        .bpmemo-report-table th,
+        .bpmemo-report-table td {
+            border-right: 1px solid var(--portal-border, #e2e8f0) !important;
+            border-bottom: 1px solid var(--portal-border, #e2e8f0) !important;
+            padding: 6px 5px;
+            vertical-align: middle;
+        }
+        .bpmemo-report-table thead tr:first-child td {
+            border-top: 1px solid var(--portal-border, #e2e8f0) !important;
+        }
+        .bpmemo-report-table th:first-child,
+        .bpmemo-report-table td:first-child {
+            border-left: 1px solid var(--portal-border, #e2e8f0) !important;
+            padding: 7px 12px;
+            min-width: 195px;
+            white-space: nowrap;
+            font-weight: 600;
+            text-align: left;
+        }
+        .bpmemo-report-table td.bpmemo-filled-cell {
+            text-align: center;
+            min-width: 32px;
+            font-weight: 600;
+            color: #0f172a !important;
+            cursor: default;
+            transition: filter 0.15s ease;
+        }
+        .bpmemo-report-table td.bpmemo-filled-cell:hover {
+            filter: brightness(0.95);
+        }
+        .bpmemo-report-table td.bpmemo-empty-cell {
+            min-width: 32px;
+            background: transparent;
+        }
+        .bpmemo-summary-cell {
+            background: var(--portal-surface-subtle, #f8fafc) !important;
+            padding: 10px 12px !important;
+        }
+        html[data-bs-theme="dark"] .bpmemo-summary-cell {
+            background: rgba(15, 23, 42, 0.72) !important;
+        }
+        .bpmemo-summary-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+        .bpmemo-summary-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 0.78rem;
+            background: var(--portal-surface, #ffffff);
+            border: 1px solid var(--portal-border, #e2e8f0);
+        }
+        html[data-bs-theme="dark"] .bpmemo-summary-pill {
+            background: rgba(30, 41, 59, 0.85);
+            border-color: rgba(148, 163, 184, 0.25);
+        }
+        .bpmemo-legend-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 14px;
+            padding: 8px 12px;
+            border-radius: 10px;
+            font-size: 0.76rem;
+            background: var(--portal-surface-subtle, #f8fafc);
+            border: 1px solid var(--portal-border, #e2e8f0);
+            margin-bottom: 12px;
+        }
+        html[data-bs-theme="dark"] .bpmemo-legend-bar {
+            background: rgba(15, 23, 42, 0.55);
+            border-color: rgba(148, 163, 184, 0.22);
+        }
+        .report-th-sticky {
+            position: -webkit-sticky;
+            position: sticky;
+            top: 0;
+            z-index: 3;
+            background: var(--portal-surface-subtle, #f8fafc) !important;
+            color: #0a53be;
+            font-weight: 700;
+            min-width: 32px;
+        }
+        .bpmemo-fio-th {
+            z-index: 4 !important;
+        }
+        html[data-bs-theme="dark"] .report-th-sticky {
+            background: #111b2e !important;
+            color: #38bdf8;
+        }
+        /* Корпоративный лоадер 2026 (Standard/Glass + Light/Dark) */
+        .portal-inline-loader {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 36px 16px;
+        }
+        .portal-inline-loader.is-active {
+            display: flex;
+        }
+        .portal-loader-card {
+            display: inline-flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 24px;
+            border-radius: 14px;
+            background: var(--portal-surface, #ffffff);
+            border: 1px solid var(--portal-border, #e2e8f0);
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.1);
+            color: var(--portal-text, #0f172a);
+        }
+        html[data-portal-style="glass"] .portal-loader-card {
+            background: var(--glass-surface, rgba(255, 255, 255, 0.72));
+            backdrop-filter: blur(var(--glass-blur, 14px)) saturate(140%);
+            -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(140%);
+            border-color: var(--glass-border, rgba(255, 255, 255, 0.55));
+        }
+        html[data-bs-theme="dark"] .portal-loader-card {
+            background: var(--portal-surface, #111b2e);
+            border-color: var(--portal-border, #24334d);
+            color: var(--portal-text, #e2e8f0);
+        }
+        html[data-portal-style="glass"][data-bs-theme="dark"] .portal-loader-card {
+            background: rgba(15, 23, 42, 0.72);
+            border-color: rgba(148, 163, 184, 0.25);
+        }
+        .portal-loader-ring {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 3px solid rgba(2, 132, 199, 0.2);
+            border-top-color: #0284c7;
+            animation: portalSpin 0.8s linear infinite;
+            flex-shrink: 0;
+        }
+        html[data-bs-theme="dark"] .portal-loader-ring {
+            border-color: rgba(56, 189, 248, 0.22);
+            border-top-color: #38bdf8;
+        }
+        @keyframes portalSpin {
+            to { transform: rotate(360deg); }
+        }
+        /* Эргономичная панель фильтров отчёта */
+        .bpmemo-filter-bar {
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: var(--portal-surface-subtle, #f8fafc);
+            border: 1px solid var(--portal-border, #e2e8f0);
+            margin-bottom: 12px;
+        }
+        html[data-bs-theme="dark"] .bpmemo-filter-bar {
+            background: rgba(15, 23, 42, 0.55);
+            border-color: rgba(148, 163, 184, 0.22);
+        }
+        .bpmemo-filter-bar .form-label {
+            font-size: 0.74rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--portal-text-muted, #64748b);
+            margin-bottom: 4px;
+        }
+        .bpmemo-filter-bar .form-select,
+        .bpmemo-filter-bar .multiselect-native-select .btn-group,
+        .bpmemo-filter-bar .multiselect-native-select .multiselect {
+            width: 100% !important;
+            min-height: 38px;
+        }
+        .bpmemo-filter-bar .multiselect-native-select .multiselect {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 28px 6px 12px !important;
+            text-align: left;
+            background: var(--portal-surface, #ffffff);
+            border: 1px solid var(--portal-border, #cbd5e1);
+            color: var(--portal-text, #0f172a);
+            border-radius: 8px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        html[data-bs-theme="dark"] .bpmemo-filter-bar .multiselect-native-select .multiselect {
+            background: rgba(30, 41, 59, 0.85);
+            border-color: rgba(148, 163, 184, 0.3);
+            color: #e2e8f0;
+        }
+        .bpmemo-action-btn {
+            min-height: 38px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-weight: 600;
+            border-radius: 8px;
+            white-space: nowrap;
+            padding: 6px 16px;
+        }
+        /* Красивый и удобный выпадающий список сотрудников (bootstrap-multiselect) */
+        .bpmemo-filter-bar .multiselect-container.dropdown-menu {
+            width: 100%;
+            min-width: 300px;
+            padding: 8px !important;
+            border-radius: 12px !important;
+            border: 1px solid var(--portal-border, #cbd5e1) !important;
+            background: var(--portal-surface, #ffffff) !important;
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14) !important;
+            z-index: 1055 !important;
+            margin-top: 4px !important;
+        }
+        html[data-portal-style="glass"] .bpmemo-filter-bar .multiselect-container.dropdown-menu {
+            background: rgba(255, 255, 255, 0.9) !important;
+            backdrop-filter: blur(14px) saturate(140%);
+            -webkit-backdrop-filter: blur(14px) saturate(140%);
+        }
+        html[data-bs-theme="dark"] .bpmemo-filter-bar .multiselect-container.dropdown-menu {
+            background: #111b2e !important;
+            border-color: #24334d !important;
+            color: #e2e8f0 !important;
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45) !important;
+        }
+        html[data-portal-style="glass"][data-bs-theme="dark"] .bpmemo-filter-bar .multiselect-container.dropdown-menu {
+            background: rgba(15, 23, 42, 0.9) !important;
+        }
+        .bpmemo-filter-bar .multiselect-container .multiselect-filter {
+            position: sticky;
+            top: -8px;
+            z-index: 2;
+            background: inherit;
+            padding: 2px 0 8px 0 !important;
+            margin-bottom: 4px;
+            border-bottom: 1px solid var(--portal-border, #e2e8f0);
+        }
+        .bpmemo-filter-bar .multiselect-container .multiselect-filter .input-group {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            flex-wrap: nowrap;
+        }
+        .bpmemo-filter-bar .multiselect-container .multiselect-filter .input-group-text,
+        .bpmemo-filter-bar .multiselect-container .multiselect-filter .input-group-addon {
+            height: 34px;
+            padding: 0 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--portal-surface-subtle, #f8fafc);
+            border: 1px solid var(--portal-border, #cbd5e1);
+            border-right: 0;
+            border-radius: 8px 0 0 8px;
+            color: #64748b;
+        }
+        .bpmemo-filter-bar .multiselect-container .multiselect-filter .multiselect-search {
+            height: 34px !important;
+            min-height: 34px !important;
+            font-size: 0.84rem !important;
+            padding: 4px 10px !important;
+            border-radius: 0 8px 8px 0 !important;
+            border: 1px solid var(--portal-border, #cbd5e1) !important;
+            box-shadow: none !important;
+        }
+        .bpmemo-filter-bar .multiselect-container .multiselect-filter .multiselect-clear-filter {
+            display: none !important;
+        }
+        html[data-bs-theme="dark"] .bpmemo-filter-bar .multiselect-container .multiselect-filter .input-group-text,
+        html[data-bs-theme="dark"] .bpmemo-filter-bar .multiselect-container .multiselect-filter .input-group-addon {
+            background: #1e293b;
+            border-color: #334155;
+            color: #94a3b8;
+        }
+        html[data-bs-theme="dark"] .bpmemo-filter-bar .multiselect-container .multiselect-filter .multiselect-search {
+            background: #0f172a !important;
+            border-color: #334155 !important;
+            color: #e2e8f0 !important;
+        }
+        .bpmemo-filter-bar .multiselect-container > li > a,
+        .bpmemo-filter-bar .multiselect-container .multiselect-option,
+        .bpmemo-filter-bar .multiselect-container .multiselect-all {
+            display: flex !important;
+            align-items: center;
+            width: 100%;
+            padding: 6px 10px !important;
+            border-radius: 8px !important;
+            font-size: 0.84rem !important;
+            color: inherit !important;
+            background: transparent !important;
+            border: none !important;
+            text-align: left;
+            transition: background-color 0.12s ease;
+        }
+        .bpmemo-filter-bar .multiselect-container > li > a:hover,
+        .bpmemo-filter-bar .multiselect-container .multiselect-option:hover,
+        .bpmemo-filter-bar .multiselect-container .multiselect-all:hover {
+            background: rgba(2, 132, 199, 0.1) !important;
+        }
+        .bpmemo-filter-bar .multiselect-container .active > a,
+        .bpmemo-filter-bar .multiselect-container .multiselect-option.active {
+            background: rgba(2, 132, 199, 0.14) !important;
+            color: #0369a1 !important;
+            font-weight: 600;
+        }
+        html[data-bs-theme="dark"] .bpmemo-filter-bar .multiselect-container .active > a,
+        html[data-bs-theme="dark"] .bpmemo-filter-bar .multiselect-container .multiselect-option.active {
+            background: rgba(56, 189, 248, 0.16) !important;
+            color: #7dd3fc !important;
+        }
+        .bpmemo-filter-bar .multiselect-container label.checkbox,
+        .bpmemo-filter-bar .multiselect-container .form-check {
+            display: flex !important;
+            align-items: center;
+            gap: 8px;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100%;
+            cursor: pointer;
+            font-weight: inherit;
+        }
+        .bpmemo-filter-bar .multiselect-container input[type="checkbox"] {
+            position: static !important;
+            margin: 0 !important;
+            width: 15px;
+            height: 15px;
+            flex-shrink: 0;
+            accent-color: #0284c7;
+            cursor: pointer;
+        }
+        .bpmemo-filter-bar .multiselect-container .multiselect-all {
+            border-bottom: 1px solid var(--portal-border, #e2e8f0) !important;
+            margin-bottom: 4px;
+            padding-bottom: 8px !important;
+            font-weight: 600;
+        }
+        @media print {
+            body * { visibility: hidden !important; }
+            #id_tables, #id_tables * { visibility: visible !important; }
+            #id_tables {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                overflow: visible !important;
+            }
+            .bpmemo-report-table {
+                min-width: 0 !important;
+                font-size: 9px !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .bpmemo-report-table th,
+            .bpmemo-report-table td {
+                position: static !important;
+                box-shadow: none !important;
+                padding: 2px 3px !important;
+            }
         }
     </style>
 
@@ -73,172 +439,136 @@
         <div class="col">
             <div class="card card-modern">
                 <div class="card-body">
-                    <div class="datatables-header-footer-wrapper">
-                        <div class="datatable-header">
-                            <div class="row align-items-center mb-3">
-                                <div class="col-sm-12 col-lg-4 mb-1">
-                                    <select class="form-control select-style-1 filter-by" name="filter_month"
-                                            id="id_filter_month">
-                                        {% for key, value in month_dict.items %}
-                                            <option value="{{ key }}"
-                                                    {% if current_month == key %}selected{% endif %}> {{ value }}
-                                            </option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <div class="col-sm-12 col-lg-4 mb-1">
-                                    <select class="form-control select-style-1 filter-by" name="filter_year"
-                                            id="id_filter_year">
-                                        {% for key, value in year_dict.items %}
-                                            <option value="{{ key }}"
-                                                    {% if current_year == key %}selected{% endif %}> {{ value }}
-                                            </option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <div class="col-sm-12 col-lg-4 mb-1">
-                                    <select class="form-control select-style-1 filter-by multi" name="filter_person"
-                                            id="id_filter_person" multiple data-plugin-multiselect
-                                            data-plugin-options='{"maxHeight": 200,  "includeSelectAllOption": true, "enableCaseInsensitiveFiltering": true }'>
-                                        {% for key, value in all_person.items %}
-                                            <option value="{{ key }}">{{ value }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <div class="col-sm-12 col-lg-3 mb-2 mt-2">
-                                    <button class="btn btn-primary btn-touch font-weight-bold w-100" onclick="filter_date()">
-                                        <i class="bx bx-refresh me-1"></i> Сформировать
-                                    </button>
-                                </div>
-                                <div class="col-sm-12 col-lg-3 mb-2 mt-2">
-                                    <button class="btn btn-outline-secondary btn-touch font-weight-bold w-100" id="print">
-                                        <i class="bx bx-printer me-1"></i> Печать таблицы
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                        <style>
-                            #ajaxSpinnerImage {
-                                display: none;
-                                width: auto;
-                                height: auto;
-                                max-height: 100%;
-                                max-width: 100%;
-                            }
-                        </style>
-
-                        <div id="ajaxSpinnerContainer" style="align-items:center; justify-content: center;">
-                            <img src="{% static 'admin/img/spinner.gif' %}" id="ajaxSpinnerImage"
-                                 title="working..."/>
-                        </div>
-                        <div id="id_tables" class="table-responsive">
-                            <table class="table table-ecommerce-simple table-striped mb-0" id="id_datatable"
-                                   style="min-width: 1000px; display: block; overflow: auto;">
-                                <thead>
-                                <tr>
-                                    <th width="14%"
-                                        style="position: -webkit-sticky;  position: sticky;  top: -3px; z-index: 2; background: #ffffff">
-                                        <span style="color: #0a53be;">ФИО</span></th>
-                                    {% for item in table_count %}
-                                        <th width="2%"
-                                            style="position: -webkit-sticky;  position: sticky;  top: -3px; z-index: 2; background: #ffffff">
-                                            <span style="color: #0a53be">{{ item }}</span></th>
+                    <div class="bpmemo-filter-bar">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-6 col-md-2">
+                                <label for="id_filter_month" class="form-label">Месяц</label>
+                                <select class="form-select form-select-sm filter-by" name="filter_month" id="id_filter_month">
+                                    {% for key, value in month_dict.items %}
+                                        <option value="{{ key }}" {% if current_month == key %}selected{% endif %}>{{ value }}</option>
                                     {% endfor %}
-                                </tr>
-                                </thead>
-                            </table>
-                        </div>
-                        <hr class="solid mt-5 opacity-4">
-                        <div class="datatable-footer">
-                            <div class="row align-items-center justify-content-between mt-3">
-                                <div class="col-md-auto order-1 mb-3 mb-lg-0">
-                                    <div class="d-flex align-items-stretch">
-                                        {#                                            ToDo: Тут можно в подвал что то вывести #}
-                                    </div>
-                                </div>
-                                <div class="col-lg-auto text-center order-3 order-lg-2">
-                                    <div class="results-info-wrapper"></div>
-                                </div>
-                                <div class="col-lg-auto order-2 order-lg-3 mb-3 mb-lg-0">
-                                    <div class="pagination-wrapper"></div>
-                                </div>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label for="id_filter_year" class="form-label">Год</label>
+                                <select class="form-select form-select-sm filter-by" name="filter_year" id="id_filter_year">
+                                    {% for key, value in year_dict.items %}
+                                        <option value="{{ key }}" {% if current_year == key %}selected{% endif %}>{{ value }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label for="id_filter_person" class="form-label">Сотрудники</label>
+                                <select class="form-control select-style-1 filter-by multi" name="filter_person"
+                                        id="id_filter_person" multiple data-plugin-multiselect
+                                        data-plugin-options='{"maxHeight": 260, "includeSelectAllOption": true, "enableCaseInsensitiveFiltering": true, "filterPlaceholder": "Поиск сотрудника...", "nonSelectedText": "Все сотрудники", "nSelectedText": "выбрано", "allSelectedText": "Все сотрудники", "selectAllText": "Выбрать всех"}'>
+                                    {% for key, value in all_person.items %}
+                                        <option value="{{ key }}">{{ value }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-4 d-flex flex-wrap gap-2 justify-content-md-end">
+                                <button type="button" class="btn btn-primary btn-sm bpmemo-action-btn flex-grow-1 flex-md-grow-0" id="btnBuildReport">
+                                    <i class="bx bx-refresh"></i> <span>Сформировать</span>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm bpmemo-action-btn flex-grow-1 flex-md-grow-0" id="print">
+                                    <i class="bx bx-printer"></i> <span>Печать</span>
+                                </button>
                             </div>
                         </div>
+                    </div>
+                    <div class="bpmemo-legend-bar">
+                        <span><strong>К</strong> — Командировка</span>
+                        <span><strong>СП</strong> — Служебная поездка</span>
+                        <span><strong>О</strong> — Отпуск</span>
+                        <span><strong>ДО</strong> — Доп. отпуск</span>
+                        <span><strong>Б</strong> — Больничный</span>
+                        <span><strong>М</strong> — Медосмотр</span>
+                        <span><strong>ГО</strong> — Гос. обязанности</span>
+                        <span><strong>Я</strong> — Явка</span>
+                    </div>
+                    <div id="ajaxSpinnerContainer" class="portal-inline-loader" role="status" aria-live="polite">
+                        <div class="portal-loader-card">
+                            <span class="portal-loader-ring" aria-hidden="true"></span>
+                            <div>
+                                <div class="fw-semibold small">Формирование отчёта...</div>
+                                <div class="text-muted" style="font-size: 0.75rem;">Подготовка данных по согласованию</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="id_tables" class="table-responsive rounded-3">
+                        <table class="table table-hover align-middle mb-0 bpmemo-report-table" id="id_datatable">
+                            <thead>
+                            <tr>
+                                <th class="report-th-sticky bpmemo-fio-th">ФИО</th>
+                                {% for item in table_count %}
+                                    <th class="report-th-sticky text-center">{{ item }}</th>
+                                {% endfor %}
+                            </tr>
+                            </thead>
+                        </table>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
-
-    <script type="text/javascript">
-
-
-        function reloadScript() {
-            console.log('Перезагрузка')
-            $('#myAdminOrderScript').remove();
-            $.getScript("{% static 'admin_templates/js/examples/report_card.js' %}", function () {
-                $('script:last').attr('id', 'myAdminOrderScript');
-            });
-        };
-
-        function filter_date() {
-            current_year = $("#id_filter_year").val();
-            current_month = $("#id_filter_month").val();
-            current_person = $("#id_filter_person").serialize();
-            var regex = /filter_person=/g;
-
-            var $el = $('#LoadingOverlayApi');
-
-            $.ajax({
-                type: "GET",
-                url: '{% url 'hrdepartment_app:bpmemo_report' %}',
-                data: {
-                    "CY": current_year,
-                    "CM": current_month,
-                    "CP": current_person.replace(regex, ''),
-                },
-                dataType: "json",
-                beforeSend: function () {
-                    $("#ajaxSpinnerImage").show();
-                    var ref = $('#id_tables').html('');
-                },
-                success: function (data) {
-                    // var ref = $('#id_tables').html('');
-                    var ref = $('#id_tables').html(data);
-                    if (data === 'ok') {
-                        console.log("success");
-                    }
-                    reloadScript();
-                    $("#ajaxSpinnerImage").hide();
-                },
-                failure: function (data) {
-                    console.log("failure");
-                }
-            });
-        };
-    </script>
-
 </div>
 {% endblock %}
 
 {% block SpecificPageVendor %}
-    <script id="myAdminOrderScript" src="{% static 'admin_templates/js/examples/report_card.js' %}"></script>
-    {#    <script src="{% static 'admin_templates/vendor/datatables/media/js/jquery.dataTables.min.js' %}"></script>#}
-    {#    <script src="{% static 'admin_templates/vendor/datatables/media/js/dataTables.bootstrap5.min.js' %}"></script>#}
     <script>
+        (function () {
+            const reportUrl = "{% url 'hrdepartment_app:bpmemo_report' %}";
+            const loaderEl = document.getElementById("ajaxSpinnerContainer");
+            const tablesEl = document.getElementById("id_tables");
+            const buildBtn = document.getElementById("btnBuildReport");
+            const printBtn = document.getElementById("print");
 
-        function printData() {
-            var divToPrint = document.getElementById("id_datatable");
-            newWin = window.open("");
-            newWin.document.write(divToPrint.outerHTML);
-            newWin.print();
-            newWin.close();
-        }
+            async function loadReport() {
+                const yearVal = document.getElementById("id_filter_year")?.value || "";
+                const monthVal = document.getElementById("id_filter_month")?.value || "";
+                const personSelect = document.getElementById("id_filter_person");
+                const selectedPersons = personSelect
+                    ? Array.from(personSelect.selectedOptions).map((o) => o.value).filter(Boolean)
+                    : [];
 
-        $('#print').on('click', function () {
-            printData();
-            window.location = '/hr/bpmemo/report/';
-        })
+                const params = new URLSearchParams({
+                    CY: yearVal,
+                    CM: monthVal,
+                    CP: selectedPersons.join("&"),
+                });
+
+                if (loaderEl) loaderEl.classList.add("is-active");
+                if (tablesEl) tablesEl.innerHTML = "";
+                if (buildBtn) buildBtn.disabled = true;
+
+                try {
+                    const resp = await fetch(`${reportUrl}?${params.toString()}`, {
+                        headers: { "X-Requested-With": "XMLHttpRequest" },
+                    });
+                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                    const html = await resp.json();
+                    if (tablesEl) {
+                        tablesEl.innerHTML = html || (
+                            '<div class="text-center py-4 text-muted small">' +
+                            '<i class="bx bx-info-circle fs-4 d-block mb-1"></i>' +
+                            'За выбранный период данных табеля не найдено.' +
+                            '</div>'
+                        );
+                    }
+                } catch (err) {
+                    if (window.PortalToast) {
+                        window.PortalToast.error("Не удалось сформировать отчёт. Попробуйте повторить запрос.");
+                    }
+                } finally {
+                    if (loaderEl) loaderEl.classList.remove("is-active");
+                    if (buildBtn) buildBtn.disabled = false;
+                }
+            }
+
+            if (buildBtn) buildBtn.addEventListener("click", loadReport);
+            if (printBtn) printBtn.addEventListener("click", () => window.print());
+            window.filter_date = loadReport;
+        })();
     </script>
 {% endblock %}
