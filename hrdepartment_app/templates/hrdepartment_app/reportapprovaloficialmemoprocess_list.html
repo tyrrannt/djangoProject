@@ -59,8 +59,20 @@
             position: relative;
         }
 
-        .table-responsive th:first-child,
-        .table-responsive td:first-child {
+        .bpmemo-table-scroll {
+            max-height: calc(100vh - 280px);
+            max-height: calc(100dvh - 280px);
+            min-height: 340px;
+            overflow: auto;
+            -webkit-overflow-scrolling: touch;
+            border: 1px solid var(--portal-border, #e2e8f0);
+            position: relative;
+        }
+        html[data-bs-theme="dark"] .bpmemo-table-scroll {
+            border-color: rgba(148, 163, 184, 0.22);
+        }
+        .bpmemo-table-scroll th:first-child,
+        .bpmemo-table-scroll td:first-child {
             position: sticky;
             left: 0;
             background-color: var(--portal-surface, #ffffff);
@@ -412,12 +424,18 @@
         @media print {
             body * { visibility: hidden !important; }
             #id_tables, #id_tables * { visibility: visible !important; }
-            #id_tables {
-                position: absolute;
-                left: 0;
-                top: 0;
+            #id_tables, .bpmemo-table-scroll {
+                position: static !important;
+                max-height: none !important;
+                min-height: 0 !important;
                 width: 100%;
                 overflow: visible !important;
+                border: none !important;
+            }
+            #id_tables {
+                position: absolute !important;
+                left: 0;
+                top: 0;
             }
             .bpmemo-report-table {
                 min-width: 0 !important;
@@ -472,6 +490,61 @@
         html[data-bs-theme="dark"] .bpmemo-report-table.has-crosshair td.is-crosshair-cell {
             outline-color: #38bdf8;
             box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+        }
+        /* Красивая подробная подсказка ячейки */
+        .bpmemo-cell-tooltip {
+            position: fixed;
+            z-index: 10920;
+            pointer-events: none;
+            min-width: 240px;
+            max-width: 340px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: var(--portal-surface, #ffffff);
+            border: 1px solid var(--portal-border, #cbd5e1);
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+            color: var(--portal-text, #0f172a);
+            font-size: 0.8rem;
+            line-height: 1.4;
+        }
+        html[data-portal-style="glass"] .bpmemo-cell-tooltip {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(12px) saturate(140%);
+            -webkit-backdrop-filter: blur(12px) saturate(140%);
+        }
+        html[data-bs-theme="dark"] .bpmemo-cell-tooltip {
+            background: #111b2e;
+            border-color: #24334d;
+            color: #e2e8f0;
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.48);
+        }
+        html[data-portal-style="glass"][data-bs-theme="dark"] .bpmemo-cell-tooltip {
+            background: rgba(15, 23, 42, 0.88);
+        }
+        .bpmemo-tt-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-bottom: 6px;
+            margin-bottom: 6px;
+            border-bottom: 1px solid var(--portal-border, #e2e8f0);
+        }
+        html[data-bs-theme="dark"] .bpmemo-tt-head {
+            border-bottom-color: rgba(148, 163, 184, 0.2);
+        }
+        .bpmemo-tt-code {
+            display: inline-block;
+            padding: 1px 7px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 0.74rem;
+            background: #0284c7;
+            color: #ffffff;
+        }
+        .bpmemo-tt-list {
+            margin: 4px 0 0 0;
+            padding-left: 16px;
         }
     </style>
 
@@ -543,23 +616,26 @@
                             </div>
                         </div>
                     </div>
-                    <div id="id_tables" class="table-responsive rounded-3">
-                        <table class="table table-hover align-middle mb-0 bpmemo-report-table" id="id_datatable">
-                            <thead>
-                            <tr>
-                                <th class="report-th-sticky bpmemo-fio-th">ФИО</th>
-                                {% for item in table_count %}
-                                    <th class="report-th-sticky text-center">{{ item }}</th>
-                                {% endfor %}
-                            </tr>
-                            </thead>
-                        </table>
+                    <div id="id_tables">
+                        <div class="bpmemo-table-scroll rounded-3">
+                            <table class="table table-hover align-middle mb-0 bpmemo-report-table" id="id_datatable">
+                                <thead>
+                                <tr>
+                                    <th class="report-th-sticky bpmemo-fio-th">ФИО</th>
+                                    {% for item in table_count %}
+                                        <th class="report-th-sticky text-center">{{ item }}</th>
+                                    {% endfor %}
+                                </tr>
+                                </thead>
+                            </table>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
+<div id="bpmemoCellTooltip" class="bpmemo-cell-tooltip d-none" role="tooltip"></div>
 {% endblock %}
 
 {% block SpecificPageVendor %}
@@ -679,6 +755,82 @@
                     }
                 });
                 tablesEl.addEventListener("mouseleave", clearCrosshair);
+            }
+
+            // --- Подробная плавающая подсказка при наведении на заполненную ячейку ---
+            const ttEl = document.getElementById("bpmemoCellTooltip");
+            function escHtml(s) {
+                return String(s || "")
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;");
+            }
+            function hideTooltip() {
+                if (ttEl) ttEl.classList.add("d-none");
+            }
+            function positionTooltip(clientX, clientY) {
+                if (!ttEl || ttEl.classList.contains("d-none")) return;
+                const pad = 14;
+                const rect = ttEl.getBoundingClientRect();
+                let left = clientX + 14;
+                let top = clientY + 14;
+                if (left + rect.width + pad > window.innerWidth) {
+                    left = Math.max(pad, clientX - rect.width - 14);
+                }
+                if (top + rect.height + pad > window.innerHeight) {
+                    top = Math.max(pad, clientY - rect.height - 14);
+                }
+                ttEl.style.left = left + "px";
+                ttEl.style.top = top + "px";
+            }
+            if (tablesEl && ttEl) {
+                tablesEl.addEventListener("mousemove", (e) => {
+                    const td = e.target.closest("#id_datatable tbody td.bpmemo-filled-cell");
+                    if (!td) {
+                        hideTooltip();
+                        return;
+                    }
+                    const fio = td.dataset.fio || "";
+                    const day = td.dataset.day || "";
+                    const code = td.dataset.code || "";
+                    const status = td.dataset.status || "";
+                    const detailRaw = td.dataset.detail || "";
+                    if (!fio && !detailRaw) {
+                        hideTooltip();
+                        return;
+                    }
+                    const mSel = document.getElementById("id_filter_month");
+                    const ySel = document.getElementById("id_filter_year");
+                    const monthText = mSel && mSel.selectedOptions[0] ? mSel.selectedOptions[0].textContent.trim() : "";
+                    const yearText = ySel ? ySel.value : "";
+                    const dateStr = day ? `${day} ${monthText} ${yearText}`.trim() : "";
+
+                    let statusBadge = "bg-primary-subtle text-primary";
+                    if (status === "Подтверждено") statusBadge = "bg-success-subtle text-success";
+                    else if (status === "Несколько записей") statusBadge = "bg-warning-subtle text-warning-emphasis";
+
+                    const items = detailRaw.split(";").map((x) => x.trim()).filter(Boolean);
+                    const detailHtml = items.length > 1
+                        ? `<ul class="bpmemo-tt-list">${items.map((i) => `<li>${escHtml(i)}</li>`).join("")}</ul>`
+                        : `<div>${escHtml(items[0] || "Без дополнительного описания")}</div>`;
+
+                    ttEl.innerHTML =
+                        `<div class="bpmemo-tt-head">` +
+                        `  <div>` +
+                        `    <div class="fw-bold">${escHtml(fio)}</div>` +
+                        `    <div class="text-muted" style="font-size: 0.72rem;">${escHtml(dateStr)}</div>` +
+                        `  </div>` +
+                        (code ? `<span class="bpmemo-tt-code">${escHtml(code)}</span>` : "") +
+                        `</div>` +
+                        (status ? `<div class="mb-1"><span class="badge ${statusBadge}">${escHtml(status)}</span></div>` : "") +
+                        `<div class="small">${detailHtml}</div>`;
+
+                    ttEl.classList.remove("d-none");
+                    positionTooltip(e.clientX, e.clientY);
+                });
+                tablesEl.addEventListener("mouseleave", hideTooltip);
+                tablesEl.addEventListener("scroll", hideTooltip, true);
             }
         })();
     </script>
