@@ -28,10 +28,62 @@
             transform: translateY(-2px);
             box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
         }
-        .kpi-card.kpi-total { background: linear-gradient(135deg, #1e293b 0%, #334155 100%); }
-        .kpi-card.kpi-valid { background: linear-gradient(135deg, #059669 0%, #10b981 100%); }
-        .kpi-card.kpi-warning { background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%); }
-        .kpi-card.kpi-expired { background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%); }
+        .kpi-card.kpi-total,
+        html[data-portal-style="glass"] .kpi-card.kpi-total,
+        html[data-bs-theme="dark"] .kpi-card.kpi-total {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%) !important;
+            color: #ffffff !important;
+        }
+        .kpi-card.kpi-valid,
+        html[data-portal-style="glass"] .kpi-card.kpi-valid,
+        html[data-bs-theme="dark"] .kpi-card.kpi-valid {
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%) !important;
+            color: #ffffff !important;
+        }
+        .kpi-card.kpi-warning,
+        html[data-portal-style="glass"] .kpi-card.kpi-warning,
+        html[data-bs-theme="dark"] .kpi-card.kpi-warning {
+            background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%) !important;
+            color: #ffffff !important;
+        }
+        .kpi-card.kpi-expired,
+        html[data-portal-style="glass"] .kpi-card.kpi-expired,
+        html[data-bs-theme="dark"] .kpi-card.kpi-expired {
+            background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%) !important;
+            color: #ffffff !important;
+        }
+        .kpi-card .kpi-title,
+        .kpi-card .kpi-value {
+            color: #ffffff !important;
+        }
+        html[data-bs-theme="dark"] .filter-panel {
+            background: rgba(15, 23, 42, 0.55);
+            border-color: rgba(148, 163, 184, 0.22);
+        }
+        html[data-bs-theme="dark"] .modal-custom-box {
+            background: var(--portal-surface, #111b2e);
+            color: var(--portal-text, #e2e8f0);
+            border: 1px solid var(--portal-border, #24334d);
+        }
+        html[data-bs-theme="dark"] .matrix-table th {
+            background: #1e293b;
+            color: #e2e8f0;
+            border-color: #334155;
+        }
+        html[data-bs-theme="dark"] .matrix-table td {
+            border-color: #334155;
+        }
+        html[data-bs-theme="dark"] .matrix-table td.pilot-name-cell {
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        html[data-bs-theme="dark"] .nav-tabs .nav-link {
+            color: #94a3b8;
+        }
+        html[data-bs-theme="dark"] .nav-tabs .nav-link.active {
+            color: #38bdf8;
+            border-bottom-color: #38bdf8;
+        }
 
         .kpi-title {
             font-size: 0.78rem;
@@ -440,7 +492,7 @@
 
     <!-- Основная карточка с вкладками -->
     <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header bg-white border-bottom-0 pb-0">
+        <div class="card-header bg-transparent border-bottom-0 pb-0">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <ul class="nav nav-tabs border-bottom-0" id="checkTabs" role="tablist">
                     <li class="nav-item" role="presentation">
@@ -456,6 +508,11 @@
                     <li class="nav-item" role="presentation">
                         <a class="nav-link {% if active_tab == 'types' %}active{% endif %}" href="?tab=types">
                             <i class='bx bx-category me-1'></i> Виды мероприятий (Справочник)
+                        </a>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <a class="nav-link {% if active_tab == 'jobs' %}active{% endif %}" href="?tab=jobs">
+                            <i class='bx bx-briefcase me-1'></i> По должностям
                         </a>
                     </li>
                 </ul>
@@ -847,6 +904,71 @@
                         </tbody>
                     </table>
                 </div>
+            {% elif active_tab == 'jobs' %}
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div class="small text-muted">
+                        Показывает, какие периодические мероприятия закреплены за каждой должностью по умолчанию (используются для сотрудников без индивидуальных настроек и при нажатии «По должности»).
+                    </div>
+                    <div style="min-width: 260px;">
+                        <input type="text" id="jobMatrixSearchInput" class="form-control form-control-sm" placeholder="Поиск по должности или мероприятию...">
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" id="jobsChecksTable">
+                        <thead>
+                            <tr>
+                                <th>Должность</th>
+                                <th class="text-center">Сотрудников</th>
+                                <th>Закреплённые мероприятия</th>
+                                {% if is_planner %}<th class="text-end">Действия</th>{% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for jm in jobs_matrix %}
+                                <tr class="job-matrix-row">
+                                    <td class="fw-semibold" style="min-width: 220px;">{{ jm.job.name }}</td>
+                                    <td class="text-center">
+                                        <span class="badge bg-secondary-subtle text-body">{{ jm.employees_count }}</span>
+                                    </td>
+                                    <td>
+                                        {% if jm.assigned_checks %}
+                                            <div class="d-flex flex-wrap gap-1">
+                                                {% for chk in jm.assigned_checks %}
+                                                    <span class="badge {% if chk.mode == 'job' %}bg-primary-subtle text-primary border border-primary-subtle{% else %}bg-light text-dark border{% endif %} fw-normal py-1 px-2"
+                                                          title="Периодичность: {{ chk.validity_months }} мес. | Источник: {% if chk.mode == 'job' %}явно для должности{% else %}категория «{{ chk.applies_to_display }}»{% endif %}">
+                                                        {{ chk.name }}{% if chk.aircraft_display != '*' %} [{{ chk.aircraft_display }}]{% endif %}
+                                                        <span class="opacity-75 ms-1">({{ chk.validity_months }}м)</span>
+                                                    </span>
+                                                {% endfor %}
+                                            </div>
+                                        {% else %}
+                                            <span class="text-muted small">Мероприятия не закреплены</span>
+                                        {% endif %}
+                                    </td>
+                                    {% if is_planner %}
+                                        <td class="text-end text-nowrap">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary btn-edit-job-checks py-1 px-2 btn-touch"
+                                                    data-job-id="{{ jm.job.id }}"
+                                                    data-job-name="{{ jm.job.name }}"
+                                                    data-assigned-ids="{{ jm.assigned_ids|join:',' }}"
+                                                    title="Настроить мероприятия для должности">
+                                                <i class='bx bx-sliders me-1'></i> Настроить
+                                            </button>
+                                        </td>
+                                    {% endif %}
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center py-5 text-muted">
+                                        <i class='bx bx-briefcase fs-1 d-block mb-2'></i>
+                                        Должности для отображения не найдены.
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             {% endif %}
         </div>
     </div>
@@ -964,6 +1086,53 @@
             <button type="button" class="btn btn-secondary btn-sm btn-touch px-3" id="cancelAssignChecksBtn">Отмена</button>
             <button type="submit" class="btn btn-primary btn-sm font-weight-bold btn-touch px-3" id="submitAssignChecksBtn">
                 <i class='bx bx-save me-1'></i> Сохранить закрепление
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Модальное окно настройки мероприятий для должности -->
+<div class="modal-custom-overlay" id="assignJobChecksOverlay"></div>
+<div class="modal-custom-box p-4" id="assignJobChecksModal" style="max-width: 720px;">
+    <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+        <div>
+            <h5 class="m-0 font-weight-bold text-primary">
+                <i class='bx bx-briefcase me-1'></i> Мероприятия для должности
+            </h5>
+            <small class="text-muted" id="assignJobChecksModalSubtitle">Должность: —</small>
+        </div>
+        <button type="button" class="btn-close" id="closeAssignJobChecksBtn" aria-label="Закрыть"></button>
+    </div>
+    <form id="assignJobChecksForm">
+        <input type="hidden" id="assignJobIdInput">
+        <div class="mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="small text-muted">Отметьте мероприятия, обязательные по умолчанию для этой должности:</span>
+            <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary" id="btnJobSelectAllChecks">Выбрать все</button>
+                <button type="button" class="btn btn-outline-secondary" id="btnJobDeselectAllChecks">Снять все</button>
+            </div>
+        </div>
+        <div class="border rounded p-2 mb-3" style="max-height: 380px; overflow-y: auto;" id="assignJobChecksListContainer">
+            {% for ct in active_check_types %}
+                <div class="assign-check-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <input type="checkbox" class="form-check-input job-check-type-cb me-2" id="job_check_cb_{{ ct.id }}" value="{{ ct.id }}">
+                        <label class="form-check-label font-weight-bold mb-0 cursor-pointer" for="job_check_cb_{{ ct.id }}">
+                            {{ ct.name }}
+                        </label>
+                        <span class="badge bg-light text-dark border ms-1">{{ ct.aircraft_display }}</span>
+                    </div>
+                    <div class="small text-muted">
+                        <span class="badge bg-secondary opacity-75">{{ ct.get_applies_to_display }}</span>
+                        <span class="ms-1">{{ ct.validity_months }} мес.</span>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm btn-touch" id="cancelAssignJobChecksBtn">Отмена</button>
+            <button type="submit" class="btn btn-primary btn-sm font-weight-bold btn-touch px-3" id="submitAssignJobChecksBtn">
+                <i class='bx bx-save me-1'></i> Сохранить для должности
             </button>
         </div>
     </form>
@@ -1297,7 +1466,7 @@ $(document).ready(function() {
     // ========================================================
     // ЗАКРЕПЛЕНИЕ ОБЯЗАТЕЛЬНЫХ МЕРОПРИЯТИЙ ЗА СОТРУДНИКОМ
     // ========================================================
-    function openAssignChecksModal(employeeId, employeeName) {
+    function openAssignChecksModal(employeeId, employeeName, forceJobDefaults = false) {
         $('#assignEmployeeIdInput').val(employeeId);
         $('#assignChecksModalSubtitle').text(`Сотрудник: ${employeeName}`);
         $('#assignChecksListContainer').html(`
@@ -1310,8 +1479,12 @@ $(document).ready(function() {
         $('#assignChecksOverlay').show();
         $('#assignChecksModal').show();
 
+        const reqUrl = forceJobDefaults
+            ? `/flight/api/employee-checks/${employeeId}/assignments/?defaults=1`
+            : `/flight/api/employee-checks/${employeeId}/assignments/`;
+
         $.ajax({
-            url: `/flight/api/employee-checks/${employeeId}/assignments/`,
+            url: reqUrl,
             method: 'GET',
             success: function(res) {
                 if (res.status === 'success') {
@@ -1339,6 +1512,9 @@ $(document).ready(function() {
                     });
 
                     $('#assignChecksListContainer').html(listHtml);
+                    if (forceJobDefaults && window.PortalToast) {
+                        window.PortalToast.info('Галочки выставлены по правилам должности. Нажмите «Сохранить закрепление» для применения.');
+                    }
                 } else {
                     $('#assignChecksListContainer').html(`<div class="alert alert-danger mb-0">${res.error || 'Ошибка загрузки мероприятий.'}</div>`);
                 }
@@ -1377,9 +1553,84 @@ $(document).ready(function() {
         e.preventDefault();
         const empId = $('#assignEmployeeIdInput').val();
         if (empId) {
-            // Перезагружаем дефолтные мероприятия
-            openAssignChecksModal(empId, $('#assignChecksModalSubtitle').text().replace('Сотрудник: ', ''));
+            openAssignChecksModal(empId, $('#assignChecksModalSubtitle').text().replace('Сотрудник: ', ''), true);
         }
+    });
+
+    // ========================================================
+    // МАТРИЦА ПО ДОЛЖНОСТЯМ (ПОИСК И НАСТРОЙКА)
+    // ========================================================
+    $('#jobMatrixSearchInput').on('input', function() {
+        const q = $(this).val().trim().toLowerCase();
+        $('#jobsChecksTable tbody tr.job-matrix-row').each(function() {
+            const txt = $(this).text().toLowerCase();
+            $(this).toggle(!q || txt.includes(q));
+        });
+    });
+
+    $(document).on('click', '.btn-edit-job-checks', function(e) {
+        e.preventDefault();
+        const jobId = $(this).data('job-id');
+        const jobName = $(this).data('job-name');
+        const rawIds = String($(this).data('assigned-ids') || '').split(',').filter(Boolean).map(Number);
+        const assignedSet = new Set(rawIds);
+
+        $('#assignJobIdInput').val(jobId);
+        $('#assignJobChecksModalSubtitle').text(`Должность: ${jobName}`);
+        $('.job-check-type-cb').each(function() {
+            $(this).prop('checked', assignedSet.has(parseInt($(this).val(), 10)));
+        });
+        $('#assignJobChecksOverlay').show();
+        $('#assignJobChecksModal').show();
+    });
+
+    $('#closeAssignJobChecksBtn, #cancelAssignJobChecksBtn, #assignJobChecksOverlay').on('click', function(e) {
+        e.preventDefault();
+        $('#assignJobChecksOverlay').hide();
+        $('#assignJobChecksModal').hide();
+    });
+
+    $('#btnJobSelectAllChecks').on('click', function(e) {
+        e.preventDefault();
+        $('.job-check-type-cb').prop('checked', true);
+    });
+
+    $('#btnJobDeselectAllChecks').on('click', function(e) {
+        e.preventDefault();
+        $('.job-check-type-cb').prop('checked', false);
+    });
+
+    $('#assignJobChecksForm').on('submit', function(e) {
+        e.preventDefault();
+        const jobId = $('#assignJobIdInput').val();
+        const selectedIds = [];
+        $('.job-check-type-cb:checked').each(function() {
+            selectedIds.push(parseInt($(this).val(), 10));
+        });
+        const submitBtn = $('#submitAssignJobChecksBtn');
+        submitBtn.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1"></i> Сохранение...');
+        $.ajax({
+            url: '/flight/api/job-checks/assignments/save/',
+            method: 'POST',
+            contentType: 'application/json',
+            headers: { 'X-CSRFToken': $('input[name="csrfmiddlewaretoken"]').val() },
+            data: JSON.stringify({ job_id: jobId, check_type_ids: selectedIds }),
+            success: function(res) {
+                if (res.status === 'success') {
+                    $('#assignJobChecksOverlay').hide();
+                    $('#assignJobChecksModal').hide();
+                    if (window.PortalToast) window.PortalToast.success(res.message || 'Сохранено');
+                    setTimeout(() => location.reload(), 400);
+                } else {
+                    if (window.PortalToast) window.PortalToast.error(res.error || 'Ошибка сохранения');
+                    submitBtn.prop('disabled', false).html('<i class="bx bx-save me-1"></i> Сохранить для должности');
+                }
+            },
+            error: function() {
+                if (window.PortalToast) window.PortalToast.error('Ошибка сети при сохранении.');
+                submitBtn.prop('disabled', false).html('<i class="bx bx-save me-1"></i> Сохранить для должности');
+            }
+        });
     });
 
     $('#assignChecksForm').on('submit', function(e) {
@@ -1410,12 +1661,12 @@ $(document).ready(function() {
                     $('#assignChecksModal').hide();
                     location.reload();
                 } else {
-                    alert(res.error || 'Ошибка при сохранении закреплений.');
+                    if (window.PortalToast) window.PortalToast.error(res.error || 'Ошибка при сохранении закреплений.');
                     submitBtn.prop('disabled', false).html('<i class="bx bx-save me-1"></i> Сохранить закрепление');
                 }
             },
             error: function() {
-                alert('Произошла ошибка при сохранении закреплений.');
+                if (window.PortalToast) window.PortalToast.error('Произошла ошибка при сохранении закреплений.');
                 submitBtn.prop('disabled', false).html('<i class="bx bx-save me-1"></i> Сохранить закрепление');
             }
         });
@@ -1471,9 +1722,9 @@ $(document).ready(function() {
             error: function(xhr) {
                 let errText = 'Ошибка валидации формы.';
                 if (xhr.responseJSON && xhr.responseJSON.errors) {
-                    errText = Object.values(xhr.responseJSON.errors).flat().join('<br>');
+                    errText = Object.values(xhr.responseJSON.errors).flat().join('; ');
                 }
-                alert(errText);
+                if (window.PortalToast) window.PortalToast.error(errText);
             }
         });
     });
@@ -1482,8 +1733,15 @@ $(document).ready(function() {
     $('.btn-delete-record').on('click', function() {
         const recordId = $(this).data('id');
         const recordName = $(this).data('name');
-        if (confirm(`Вы действительно хотите удалить запись мероприятия «${recordName}»?`)) {
-            window.location.href = `/flight/checks/${recordId}/delete/`;
+        if (window.PortalConfirm) {
+            window.PortalConfirm.ask({
+                title: 'Удаление записи мероприятия',
+                text: `Вы действительно хотите удалить запись мероприятия «${recordName}»?`,
+                confirmText: 'Удалить',
+                variant: 'danger'
+            }).then(function(ok) {
+                if (ok) window.location.href = `/flight/checks/${recordId}/delete/`;
+            });
         }
     });
 
@@ -1491,8 +1749,15 @@ $(document).ready(function() {
     $('.btn-delete-type').on('click', function() {
         const typeId = $(this).data('id');
         const typeName = $(this).data('name');
-        if (confirm(`Вы действительно хотите удалить вид мероприятия «${typeName}»?`)) {
-            window.location.href = `/flight/checks/types/${typeId}/delete/`;
+        if (window.PortalConfirm) {
+            window.PortalConfirm.ask({
+                title: 'Удаление вида мероприятия',
+                text: `Вы действительно хотите удалить вид мероприятия «${typeName}»?`,
+                confirmText: 'Удалить',
+                variant: 'danger'
+            }).then(function(ok) {
+                if (ok) window.location.href = `/flight/checks/types/${typeId}/delete/`;
+            });
         }
     });
 
@@ -1641,8 +1906,9 @@ $(document).ready(function() {
     });
 
     // Отправка формы объединения
-    $('#mergeTypesForm').on('submit', function(e) {
+    $('#mergeTypesForm').on('submit', async function(e) {
         e.preventDefault();
+        const formEl = this;
         const sourceName = $('#mergeSourceTypeSelect option:selected').data('name') || $('#mergeSourceTypeSelect option:selected').text().trim();
         const targetName = $('#mergeTargetTypeSelect option:selected').data('name') || $('#mergeTargetTypeSelect option:selected').text().trim();
         const deleteSource = $('#mergeDeleteSourceCheckbox').is(':checked');
@@ -1651,17 +1917,25 @@ $(document).ready(function() {
             (deleteSource ? ` Исходный вид «${sourceName}» будет удален.` : '') +
             `\n\nВы подтверждаете объединение?`;
 
-        if (!confirm(confirmMsg)) {
+        const ok = window.PortalConfirm
+            ? await window.PortalConfirm.ask({
+                title: 'Объединение видов мероприятий',
+                text: confirmMsg,
+                confirmText: 'Объединить',
+                variant: 'warning'
+            })
+            : false;
+        if (!ok) {
             return;
         }
 
         const submitBtn = $('#submitMergeTypesBtn');
         submitBtn.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1"></i> Объединение...');
 
-        const formData = new FormData(this);
+        const formData = new FormData(formEl);
 
         $.ajax({
-            url: $(this).attr('action'),
+            url: $(formEl).attr('action'),
             method: 'POST',
             data: formData,
             processData: false,
@@ -1671,10 +1945,10 @@ $(document).ready(function() {
                 if (res.status === 'success') {
                     $('#mergeTypesOverlay').hide();
                     $('#mergeTypesModal').hide();
-                    alert(res.message || 'Виды мероприятий успешно объединены!');
-                    window.location.href = window.location.pathname + '?tab=types';
+                    if (window.PortalToast) window.PortalToast.success(res.message || 'Виды мероприятий успешно объединены!');
+                    setTimeout(() => { window.location.href = window.location.pathname + '?tab=types'; }, 500);
                 } else {
-                    alert(res.error || 'Произошла ошибка при объединении видов мероприятий.');
+                    if (window.PortalToast) window.PortalToast.error(res.error || 'Произошла ошибка при объединении видов мероприятий.');
                     submitBtn.prop('disabled', false).html('<i class="bx bx-git-merge me-1"></i> Выполнить объединение');
                 }
             },
@@ -1683,7 +1957,7 @@ $(document).ready(function() {
                 if (xhr.responseJSON && xhr.responseJSON.error) {
                     errText = xhr.responseJSON.error;
                 }
-                alert(errText);
+                if (window.PortalToast) window.PortalToast.error(errText);
                 submitBtn.prop('disabled', false).html('<i class="bx bx-git-merge me-1"></i> Выполнить объединение');
             }
         });

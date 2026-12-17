@@ -226,59 +226,162 @@
     .mct-code-pill.is-ok { background: #16a34a; color: #fff; }
     .matrix-radar-panel {
         margin-top: 10px;
-        padding: 10px 12px;
-        border-radius: 10px;
-        background: var(--bs-tertiary-bg, #f8fafc);
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: #f8fafc;
         border: 1px solid rgba(217, 119, 6, 0.35);
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
     }
     html[data-portal-style="glass"] .matrix-radar-panel {
-        background: rgba(255, 251, 235, 0.68);
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
+        background: rgba(255, 255, 255, 0.72);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-color: rgba(245, 158, 11, 0.42);
     }
     [data-bs-theme="dark"] .matrix-radar-panel {
-        background: rgba(30, 41, 59, 0.85);
-        border-color: rgba(245, 158, 11, 0.35);
+        background: rgba(15, 23, 42, 0.92);
+        border-color: rgba(245, 158, 11, 0.38);
     }
     html[data-portal-style="glass"][data-bs-theme="dark"] .matrix-radar-panel {
-        background: rgba(15, 23, 42, 0.62);
+        background: rgba(15, 23, 42, 0.72);
     }
-    .radar-chips-wrap {
+    .radar-toolbar {
         display: flex;
         flex-wrap: wrap;
-        gap: 6px;
-        max-height: 112px;
-        overflow-y: auto;
-    }
-    .radar-chip {
-        display: inline-flex;
         align-items: center;
-        gap: 5px;
-        padding: 3px 8px;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+    }
+    .radar-filter-group {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+    .radar-filter-btn {
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        background: transparent;
+        color: inherit;
         border-radius: 8px;
-        font-size: 0.75rem;
+        padding: 3px 9px;
+        font-size: 0.74rem;
         font-weight: 600;
         cursor: pointer;
-        border: 1px solid transparent;
-        transition: transform 0.12s ease, box-shadow 0.12s ease;
-        text-decoration: none;
+        transition: all 0.15s ease;
+    }
+    .radar-filter-btn.active {
+        background: #0f172a;
+        color: #ffffff;
+        border-color: #0f172a;
+    }
+    [data-bs-theme="dark"] .radar-filter-btn.active {
+        background: #38bdf8;
+        color: #0f172a;
+        border-color: #38bdf8;
+    }
+    .radar-chips-wrap {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+        gap: 8px;
+        max-height: 210px;
+        overflow-y: auto;
+        padding-right: 4px;
+    }
+    .radar-chip {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+        padding: 8px 10px;
+        border-radius: 9px;
+        font-size: 0.76rem;
+        cursor: pointer;
+        background: #ffffff;
+        color: #0f172a;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        border-left: 4px solid transparent;
+        transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+        text-align: left;
+    }
+    html[data-portal-style="glass"] .radar-chip {
+        background: rgba(255, 255, 255, 0.82);
+    }
+    [data-bs-theme="dark"] .radar-chip {
+        background: rgba(30, 41, 59, 0.92);
+        color: #f1f5f9;
+        border-color: rgba(148, 163, 184, 0.24);
+    }
+    html[data-portal-style="glass"][data-bs-theme="dark"] .radar-chip {
+        background: rgba(30, 41, 59, 0.72);
     }
     .radar-chip:hover {
         transform: translateY(-1px);
-        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
     }
     .radar-chip.is-expired {
-        background: rgba(220, 38, 38, 0.12);
-        border-color: rgba(220, 38, 38, 0.35);
-        color: #b91c1c;
+        border-left-color: #dc2626;
     }
     .radar-chip.is-warning {
-        background: rgba(245, 158, 11, 0.14);
-        border-color: rgba(217, 119, 6, 0.38);
+        border-left-color: #d97706;
+    }
+    .radar-chip-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+    }
+    .radar-chip-fio {
+        font-weight: 700;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .radar-chip-code {
+        font-size: 0.7rem;
+        font-weight: 700;
+        padding: 1px 6px;
+        border-radius: 5px;
+        background: #1e293b;
+        color: #ffffff;
+        flex-shrink: 0;
+    }
+    [data-bs-theme="dark"] .radar-chip-code {
+        background: #0f172a;
+        color: #e2e8f0;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    .radar-chip-bottom {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        font-size: 0.72rem;
+    }
+    .radar-chip-date {
+        opacity: 0.78;
+    }
+    .radar-chip-left {
+        font-weight: 700;
+        padding: 1px 6px;
+        border-radius: 5px;
+        white-space: nowrap;
+    }
+    .radar-chip.is-expired .radar-chip-left {
+        background: rgba(220, 38, 38, 0.14);
+        color: #b91c1c;
+    }
+    .radar-chip.is-warning .radar-chip-left {
+        background: rgba(217, 119, 6, 0.16);
         color: #b45309;
     }
-    [data-bs-theme="dark"] .radar-chip.is-expired { color: #fca5a5; }
-    [data-bs-theme="dark"] .radar-chip.is-warning { color: #fcd34d; }
+    [data-bs-theme="dark"] .radar-chip.is-expired .radar-chip-left {
+        background: rgba(239, 68, 68, 0.22);
+        color: #fca5a5;
+    }
+    [data-bs-theme="dark"] .radar-chip.is-warning .radar-chip-left {
+        background: rgba(245, 158, 11, 0.22);
+        color: #fcd34d;
+    }
     .radar-focus-row td.sc-4 {
         background: #dbeafe !important;
         box-shadow: inset 3px 0 0 #2563eb;
@@ -733,31 +836,50 @@
         </div>
 
         <div class="matrix-radar-panel d-none" id="matrixRadarPanel">
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                <div class="small fw-bold d-flex align-items-center gap-2">
+            <div class="radar-toolbar">
+                <div class="small fw-bold d-flex flex-wrap align-items-center gap-2">
                     <i class="bx bx-radar text-warning fs-5"></i>
-                    <span>Радар сроков (просроченные и ближайшие 30 дней)</span>
-                    {% if radar_expired_count %}
-                        <span class="badge bg-danger">Просрочено: {{ radar_expired_count }}</span>
-                    {% endif %}
-                    {% if radar_warning_count %}
-                        <span class="badge bg-warning text-dark">Истекает ≤30 дн.: {{ radar_warning_count }}</span>
-                    {% endif %}
+                    <span>Радар сроков</span>
+                    <div class="radar-filter-group">
+                        <button type="button" class="radar-filter-btn active" data-radar-filter="all">
+                            Все ({{ radar_items|length }})
+                        </button>
+                        {% if radar_expired_count %}
+                            <button type="button" class="radar-filter-btn" data-radar-filter="expired">
+                                <span class="text-danger">●</span> Просрочено ({{ radar_expired_count }})
+                            </button>
+                        {% endif %}
+                        {% if radar_warning_count %}
+                            <button type="button" class="radar-filter-btn" data-radar-filter="warning">
+                                <span class="text-warning">●</span> Истекает ≤30 дн. ({{ radar_warning_count }})
+                            </button>
+                        {% endif %}
+                    </div>
                 </div>
-                <span class="small text-muted">Нажмите на карточку, чтобы перейти к сотруднику</span>
+                <div class="d-flex align-items-center gap-2">
+                    {% if radar_items %}
+                        <input type="text" id="radarSearchInput" class="form-control form-control-sm" style="width: 210px;" placeholder="Поиск по ФИО или коду...">
+                    {% endif %}
+                    <span class="small text-muted d-none d-lg-inline">Клик — переход к сотруднику</span>
+                </div>
             </div>
             {% if radar_items %}
-                <div class="radar-chips-wrap">
+                <div class="radar-chips-wrap" id="radarChipsWrap">
                     {% for r in radar_items %}
                         <button type="button" class="radar-chip is-{{ r.status }}"
                                 data-pilot-id="{{ r.pilot_id }}"
                                 data-date-iso="{{ r.end_date_iso }}"
+                                data-radar-status="{{ r.status }}"
+                                data-radar-search="{{ r.fio_short|lower }} {{ r.code|lower }} {{ r.name|lower }}"
                                 title="{{ r.fio_short }} — {{ r.name }} (до {{ r.end_date_str }}, {{ r.left_text }})">
-                            <span class="fw-bold">{{ r.fio_short }}</span>
-                            <span>·</span>
-                            <span class="badge bg-dark bg-opacity-10 text-reset">{{ r.code }}</span>
-                            <span>до {{ r.end_date_str }}</span>
-                            <span class="opacity-75">({{ r.left_text }})</span>
+                            <span class="radar-chip-top">
+                                <span class="radar-chip-fio">{{ r.fio_short }}</span>
+                                <span class="radar-chip-code">{{ r.code }}</span>
+                            </span>
+                            <span class="radar-chip-bottom">
+                                <span class="radar-chip-date">до {{ r.end_date_str }}</span>
+                                <span class="radar-chip-left">{{ r.left_text }}</span>
+                            </span>
                         </button>
                     {% endfor %}
                 </div>
@@ -2045,6 +2167,30 @@
             } catch (e) {}
             applyRadarState();
         });
+    }
+
+    let currentRadarFilter = "all";
+    const radarSearchInp = document.getElementById("radarSearchInput");
+    function filterRadarChips() {
+        const q = (radarSearchInp ? radarSearchInp.value : "").trim().toLowerCase();
+        document.querySelectorAll("#radarChipsWrap .radar-chip").forEach((chip) => {
+            const st = chip.dataset.radarStatus || "";
+            const hay = chip.dataset.radarSearch || "";
+            const matchSt = currentRadarFilter === "all" || st === currentRadarFilter;
+            const matchQ = !q || hay.includes(q);
+            chip.classList.toggle("d-none", !(matchSt && matchQ));
+        });
+    }
+    document.querySelectorAll(".radar-filter-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            currentRadarFilter = btn.dataset.radarFilter || "all";
+            document.querySelectorAll(".radar-filter-btn").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            filterRadarChips();
+        });
+    });
+    if (radarSearchInp) {
+        radarSearchInp.addEventListener("input", filterRadarChips);
     }
 
     document.querySelectorAll(".radar-chip").forEach((chip) => {

@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 from django.db import models
 from django.core.exceptions import ValidationError
 from django.utils import timezone
-from customers_app.models import DataBaseUser
+from customers_app.models import DataBaseUser, Job
 from hrdepartment_app.models import PlaceProductionActivity
 from contracts_app.models import Estate, TypeProperty
 
@@ -556,6 +556,13 @@ class PeriodicCheckType(models.Model):
         choices=CHECK_APPLIES_TO,
         default='crew',
         verbose_name="Категория персонала"
+    )
+    target_jobs = models.ManyToManyField(
+        Job,
+        blank=True,
+        related_name="periodic_check_types",
+        verbose_name="Конкретные должности",
+        help_text="Если указаны, мероприятие закрепляется по умолчанию именно за этими должностями (вместо общей категории)"
     )
     description = models.TextField(
         blank=True,

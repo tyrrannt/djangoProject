@@ -97,6 +97,7 @@ from .services import (
     get_employee_check_assignments,
     save_employee_check_assignments,
     get_batch_employee_check_assignments,
+    is_check_type_applicable_for_job,
     get_pilot_schedule_from_snapshot,
     get_month_employee_statuses_map,
     get_pilot_employee_statuses,
@@ -2799,7 +2800,7 @@ def periodic_check_list_view(request):
         r._successor_cached = successor
 
     # Список типов проверок
-    check_types = PeriodicCheckType.objects.all().select_related('aircraft_type').order_by('order', 'name')
+    check_types = PeriodicCheckType.objects.all().select_related('aircraft_type').prefetch_related('target_jobs').order_by('order', 'name')
 
     # Формирование данных сводной матрицы персонала
     active_check_types = [ct for ct in check_types if ct.is_active]
@@ -2818,16 +2819,19 @@ def periodic_check_list_view(request):
     # Пакетная выгрузка закрепленных проверок для отображения в матрице
     pilot_ids = [p.id for p in pilots_list]
     assignments_map = get_batch_employee_check_assignments(pilot_ids)
+    ct_target_jobs_map = {
+        ct.id: {j.id for j in ct.target_jobs.all()}
+        for ct in active_check_types
+    }
 
     for p in pilots_list:
         row_cells = []
         pilot_has_expired = False
         pilot_has_warning = False
 
-        job_name = (p.user_work_profile.job.name.lower()) if (hasattr(p, 'user_work_profile') and p.user_work_profile and p.user_work_profile.job) else ''
-        is_pilot = ('пилот' in job_name or 'командир' in job_name or 'квс' in job_name)
-        is_fe = ('механик' in job_name or 'инженер' in job_name or 'бм' in job_name)
-        is_tech = ('техник' in job_name)
+        job_obj = p.user_work_profile.job if (hasattr(p, 'user_work_profile') and p.user_work_profile and p.user_work_profile.job) else None
+        job_id = job_obj.id if job_obj else None
+        job_name = job_obj.name if job_obj else ''
 
         has_custom_assignments = (p.id in assignments_map)
         assigned_type_ids = assignments_map.get(p.id)
@@ -2836,16 +2840,9 @@ def periodic_check_list_view(request):
             if has_custom_assignments:
                 is_required = (assigned_type_ids is not None and ct.id in assigned_type_ids)
             else:
-                # По умолчанию согласно категории должности
-                is_required = True
-                if ct.applies_to == 'pilots' and not is_pilot and (is_fe or is_tech):
-                    is_required = False
-                elif ct.applies_to == 'flight_engineers' and not is_fe and (is_pilot or is_tech):
-                    is_required = False
-                elif ct.applies_to == 'technicians' and not is_tech and (is_pilot or is_fe):
-                    is_required = False
-                elif ct.applies_to == 'crew' and not is_pilot and not is_fe and is_tech:
-                    is_required = False
+                is_required = is_check_type_applicable_for_job(
+                    ct, job_id, job_name, target_job_ids=ct_target_jobs_map.get(ct.id, set())
+                )
 
             rec = pilot_check_dict.get(p.id, {}).get(ct.id)
             if not is_required:
@@ -2903,6 +2900,48 @@ def periodic_check_list_view(request):
             'has_custom_assignments': has_custom_assignments
         })
 
+    # Сводная матрица «Должности -> Мероприятия»
+    jobs_counts: Dict[int, Dict[str, Any]] = {}
+    for p in pilots_list:
+        j_obj = p.user_work_profile.job if (hasattr(p, 'user_work_profile') and p.user_work_profile and p.user_work_profile.job) else None
+        if not j_obj:
+            continue
+        if j_obj.id not in jobs_counts:
+            jobs_counts[j_obj.id] = {'job': j_obj, 'employees_count': 0}
+        jobs_counts[j_obj.id]['employees_count'] += 1
+
+    # Также включаем должности, уже явно привязанные к видам мероприятий
+    for ct in active_check_types:
+        for j_obj in ct.target_jobs.all():
+            if j_obj.id not in jobs_counts:
+                jobs_counts[j_obj.id] = {'job': j_obj, 'employees_count': 0}
+
+    jobs_matrix = []
+    for j_info in sorted(jobs_counts.values(), key=lambda x: x['job'].name):
+        j_obj = j_info['job']
+        assigned_checks = []
+        assigned_ids = []
+        for ct in active_check_types:
+            t_ids = ct_target_jobs_map.get(ct.id, set())
+            is_app = is_check_type_applicable_for_job(ct, j_obj.id, j_obj.name, target_job_ids=t_ids)
+            if is_app:
+                assigned_ids.append(ct.id)
+                assigned_checks.append({
+                    'id': ct.id,
+                    'name': ct.name,
+                    'code': ct.code or '',
+                    'aircraft_display': ct.aircraft_display,
+                    'validity_months': ct.validity_months,
+                    'mode': 'job' if t_ids else 'category',
+                    'applies_to_display': ct.get_applies_to_display(),
+                })
+        jobs_matrix.append({
+            'job': j_obj,
+            'employees_count': j_info['employees_count'],
+            'assigned_checks': assigned_checks,
+            'assigned_ids': assigned_ids,
+        })
+
     # Формы для модальных окон быстрого добавления
     record_form = PeriodicCheckRecordForm(user=request.user)
     type_form = PeriodicCheckTypeForm()
@@ -2915,6 +2954,7 @@ def periodic_check_list_view(request):
         'records': records_qs,
         'check_types': check_types,
         'matrix_data': matrix_data,
+        'jobs_matrix': jobs_matrix,
         'active_check_types': active_check_types,
         'aircraft_types': aircraft_types,
         'pilots_list': pilots_list,
@@ -3532,16 +3572,64 @@ def get_employee_check_assignments_api(request, employee_id: int):
     """API получения перечня закрепленных за сотрудником обязательных мероприятий.
 
     Args:
-        request (HttpRequest): HTTP-запрос.
+        request (HttpRequest): HTTP-запрос (опционально ?defaults=1 для сброса к должностным правилам).
         employee_id (int): Идентификатор сотрудника.
 
     Returns:
         JsonResponse: JSON с текущими закреплениями и всеми доступными видами мероприятий.
     """
-    data = get_employee_check_assignments(employee_id)
+    force_defaults = str(request.GET.get('defaults', '')).lower() in ('1', 'true', 'yes')
+    data = get_employee_check_assignments(employee_id, force_job_defaults=force_defaults)
     if data.get('status') == 'error':
         return JsonResponse(data, status=404)
     return JsonResponse(data)
+
+
+@login_required
+@flight_planner_required
+@require_http_methods(["POST"])
+def save_job_check_assignments_api(request):
+    """API сохранения перечня обязательных периодических мероприятий для должности (Job)."""
+    from customers_app.models import Job
+    try:
+        body = json.loads(request.body)
+        job_id = int(body.get('job_id'))
+        selected_ids = {int(cid) for cid in (body.get('check_type_ids') or [])}
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return JsonResponse({'status': 'error', 'error': 'Некорректные параметры запроса.'}, status=400)
+
+    job_obj = Job.objects.filter(pk=job_id).first()
+    if not job_obj:
+        return JsonResponse({'status': 'error', 'error': 'Должность не найдена.'}, status=404)
+
+    pilots_qs = get_allowed_staff_queryset(user=request.user)
+    relevant_jobs_map: Dict[int, Job] = {job_obj.id: job_obj}
+    for p in pilots_qs:
+        j = p.user_work_profile.job if (hasattr(p, 'user_work_profile') and p.user_work_profile and p.user_work_profile.job) else None
+        if j:
+            relevant_jobs_map[j.id] = j
+
+    active_types = list(PeriodicCheckType.objects.filter(is_active=True).prefetch_related('target_jobs'))
+    for ct in active_types:
+        current_target_ids = {j.id for j in ct.target_jobs.all()}
+        should_have_job = ct.id in selected_ids
+        if not current_target_ids:
+            # Сравниваем с текущим поведением по категории; переводим в явный режим только если для этой должности меняется
+            was_applicable = is_check_type_applicable_for_job(ct, job_obj.id, job_obj.name, target_job_ids=set())
+            if was_applicable == should_have_job:
+                continue
+            for rj in relevant_jobs_map.values():
+                if is_check_type_applicable_for_job(ct, rj.id, rj.name, target_job_ids=set()):
+                    ct.target_jobs.add(rj)
+        if should_have_job:
+            ct.target_jobs.add(job_obj)
+        else:
+            ct.target_jobs.remove(job_obj)
+
+    return JsonResponse({
+        'status': 'success',
+        'message': f'Мероприятия для должности «{job_obj.name}» обновлены ({len(selected_ids)} шт.).',
+    })
 
 
 @login_required

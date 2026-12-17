@@ -93,6 +93,7 @@ urlpatterns = [
     path('api/check-history/', views.get_check_history_api, name='get_check_history_api'),
     path('api/employee-checks/<int:employee_id>/assignments/', views.get_employee_check_assignments_api, name='get_employee_check_assignments_api'),
     path('api/employee-checks/assignments/save/', views.save_employee_check_assignments_api, name='save_employee_check_assignments_api'),
+    path('api/job-checks/assignments/save/', views.save_job_check_assignments_api, name='save_job_check_assignments_api'),
 
     # API для работы с экипажами
     path('api/crew/save/', views.save_crew_api, name='save_crew_api'),

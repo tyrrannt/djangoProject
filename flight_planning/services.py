@@ -2110,18 +2110,62 @@ def calculate_check_end_date(
     return res_date
 
 
-def get_employee_check_assignments(employee_id: int) -> Dict[str, Any]:
+def is_check_type_applicable_for_job(
+        ct: Any,
+        job_id: Optional[int],
+        job_name: str,
+        target_job_ids: Optional[Set[int]] = None,
+) -> bool:
+    """Определяет, относится ли вид периодического мероприятия к указанной должности по умолчанию.
+
+    Приоритет: если у вида мероприятия заполнены конкретные должности (target_jobs),
+    проверяется точное совпадение по job_id; иначе используется категория applies_to.
+    """
+    if target_job_ids is None:
+        target_job_ids = set(ct.target_jobs.values_list('id', flat=True))
+    if target_job_ids:
+        return bool(job_id and job_id in target_job_ids)
+
+    jn = (job_name or "").lower()
+    is_pilot = ('пилот' in jn or 'командир' in jn or 'квс' in jn)
+    is_fe = ('механик' in jn or 'инженер' in jn or 'бм' in jn)
+    is_tech = ('техник' in jn)
+
+    if ct.applies_to == 'pilots' and not is_pilot and (is_fe or is_tech):
+        return False
+    if ct.applies_to == 'flight_engineers' and not is_fe and (is_pilot or is_tech):
+        return False
+    if ct.applies_to == 'technicians' and not is_tech and (is_pilot or is_fe):
+        return False
+    if ct.applies_to == 'crew' and not is_pilot and not is_fe and is_tech:
+        return False
+    return True
+
+
+def get_default_check_type_ids_for_job(
+        job_obj: Optional[Any],
+        all_types: Optional[Sequence[Any]] = None,
+) -> Set[int]:
+    """Возвращает множество ID активных мероприятий по умолчанию для заданной должности."""
+    from .models import PeriodicCheckType
+    if all_types is None:
+        all_types = PeriodicCheckType.objects.filter(is_active=True).prefetch_related('target_jobs')
+    job_id = job_obj.id if job_obj else None
+    job_name = job_obj.name if job_obj else ""
+    result: Set[int] = set()
+    for ct in all_types:
+        t_ids = {j.id for j in ct.target_jobs.all()}
+        if is_check_type_applicable_for_job(ct, job_id, job_name, target_job_ids=t_ids):
+            result.add(ct.id)
+    return result
+
+
+def get_employee_check_assignments(employee_id: int, force_job_defaults: bool = False) -> Dict[str, Any]:
     """Возвращает информацию о закрепленных за сотрудником обязательных периодических проверках.
 
     Args:
         employee_id (int): Идентификатор сотрудника (DataBaseUser.id).
-
-    Returns:
-        Dict[str, Any]: Словарь с ключами:
-            - 'employee_id' (int): ID сотрудника;
-            - 'employee_name' (str): ФИО сотрудника;
-            - 'assigned_check_type_ids' (List[int]): Список ID закрепленных проверок;
-            - 'all_check_types' (List[Dict[str, Any]]): Список всех активных проверок с метаданными.
+        force_job_defaults (bool): Если True, возвращает подбор строго по должности (игнорируя индивидуальные галочки).
     """
     from customers_app.models import DataBaseUser
     from .models import PeriodicCheckType, EmployeeRequiredCheck
@@ -2131,36 +2175,26 @@ def get_employee_check_assignments(employee_id: int) -> Dict[str, Any]:
         return {'status': 'error', 'error': 'Сотрудник не найден.'}
 
     # Все активные типы проверок
-    all_types = PeriodicCheckType.objects.filter(is_active=True).select_related('aircraft_type').order_by('order',
-                                                                                                          'name')
+    all_types = list(
+        PeriodicCheckType.objects.filter(is_active=True)
+        .select_related('aircraft_type')
+        .prefetch_related('target_jobs')
+        .order_by('order', 'name')
+    )
+
+    job_obj = employee.user_work_profile.job if (
+        hasattr(employee, 'user_work_profile') and employee.user_work_profile and employee.user_work_profile.job
+    ) else None
+    default_job_ids = get_default_check_type_ids_for_job(job_obj, all_types=all_types)
 
     # Текущие закрепления
     assigned_records = EmployeeRequiredCheck.objects.filter(employee_id=employee_id)
     has_custom_assignments = assigned_records.exists()
 
-    if has_custom_assignments:
+    if has_custom_assignments and not force_job_defaults:
         assigned_ids = set(assigned_records.filter(is_required=True).values_list('check_type_id', flat=True))
     else:
-        # По умолчанию определяем подходящие проверки по должности
-        job_name = ""
-        if hasattr(employee, 'user_work_profile') and employee.user_work_profile and employee.user_work_profile.job:
-            job_name = employee.user_work_profile.job.name.lower()
-
-        is_pilot = ('пилот' in job_name or 'командир' in job_name or 'квс' in job_name)
-        is_fe = ('механик' in job_name or 'инженер' in job_name or 'бм' in job_name)
-        is_tech = ('техник' in job_name)
-
-        assigned_ids = set()
-        for ct in all_types:
-            if ct.applies_to == 'pilots' and not is_pilot and (is_fe or is_tech):
-                continue
-            if ct.applies_to == 'flight_engineers' and not is_fe and (is_pilot or is_tech):
-                continue
-            if ct.applies_to == 'technicians' and not is_tech and (is_pilot or is_fe):
-                continue
-            if ct.applies_to == 'crew' and not is_pilot and not is_fe and is_tech:
-                continue
-            assigned_ids.add(ct.id)
+        assigned_ids = set(default_job_ids)
 
     types_data = []
     for ct in all_types:
@@ -2173,6 +2207,7 @@ def get_employee_check_assignments(employee_id: int) -> Dict[str, Any]:
             'validity_days': ct.validity_days,
             'applies_to': ct.applies_to,
             'applies_to_display': ct.get_applies_to_display(),
+            'is_job_default': ct.id in default_job_ids,
             'is_assigned': ct.id in assigned_ids
         })
 
@@ -2180,10 +2215,10 @@ def get_employee_check_assignments(employee_id: int) -> Dict[str, Any]:
         'status': 'success',
         'employee_id': employee.id,
         'employee_name': employee.title or f"{employee.last_name} {employee.first_name}".strip() or employee.username,
-        'employee_job': employee.user_work_profile.job.name if hasattr(employee,
-                                                                       'user_work_profile') and employee.user_work_profile and employee.user_work_profile.job else "",
+        'employee_job': job_obj.name if job_obj else "",
         'has_custom_assignments': has_custom_assignments,
         'assigned_check_type_ids': list(assigned_ids),
+        'default_check_type_ids': list(default_job_ids),
         'all_check_types': types_data
     }
 
@@ -2315,16 +2350,18 @@ def get_pilot_periodic_check_status(
             'summary_text': 'Сотрудник не активен / уволен (контроль проверок отключен)'
         }
 
-    job_name = ""
-    if hasattr(pilot, 'user_work_profile') and pilot.user_work_profile and pilot.user_work_profile.job:
-        job_name = pilot.user_work_profile.job.name.lower()
+    job_obj = pilot.user_work_profile.job if (
+        hasattr(pilot, 'user_work_profile') and pilot.user_work_profile and pilot.user_work_profile.job
+    ) else None
+    job_id = job_obj.id if job_obj else None
+    job_name = job_obj.name if job_obj else ""
 
-    is_pilot = ('пилот' in job_name or 'командир' in job_name or 'квс' in job_name)
-    is_fe = ('механик' in job_name or 'инженер' in job_name or 'бм' in job_name)
-    is_tech = ('техник' in job_name)
-
-    check_types_qs = PeriodicCheckType.objects.filter(is_active=True).select_related('aircraft_type').order_by('order',
-                                                                                                               'name')
+    check_types_qs = (
+        PeriodicCheckType.objects.filter(is_active=True)
+        .select_related('aircraft_type')
+        .prefetch_related('target_jobs')
+        .order_by('order', 'name')
+    )
 
     # Проверяем наличие индивидуальных закреплений проверок за сотрудником
     custom_assignments_exist = EmployeeRequiredCheck.objects.filter(employee_id=pilot_id).exists()
@@ -2345,14 +2382,8 @@ def get_pilot_periodic_check_status(
             if ct.id not in required_check_ids:
                 continue
         else:
-            # Дефолтная логика по категории должности
-            if ct.applies_to == 'pilots' and not is_pilot and (is_fe or is_tech):
-                continue
-            if ct.applies_to == 'flight_engineers' and not is_fe and (is_pilot or is_tech):
-                continue
-            if ct.applies_to == 'technicians' and not is_tech and (is_pilot or is_fe):
-                continue
-            if ct.applies_to == 'crew' and not is_pilot and not is_fe and is_tech:
+            t_ids = {j.id for j in ct.target_jobs.all()}
+            if not is_check_type_applicable_for_job(ct, job_id, job_name, target_job_ids=t_ids):
                 continue
 
         if ct.aircraft_type_id:
