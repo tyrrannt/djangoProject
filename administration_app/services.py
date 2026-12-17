@@ -25,7 +25,7 @@ from django.utils import timezone
 
 from .models import TemplateDocument
 import os
-from docxtpl import DocxTemplate
+from docform import DocxTemplate
 from openpyxl import load_workbook
 import io
 

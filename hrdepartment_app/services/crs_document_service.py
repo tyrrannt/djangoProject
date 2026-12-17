@@ -18,7 +18,7 @@ from typing import Any, Dict, Optional, Tuple, Union
 
 from django.conf import settings
 from django.utils import timezone
-from docxtpl import DocxTemplate
+from docform import DocxTemplate
 
 from hrdepartment_app.models import OutfitCard
 
