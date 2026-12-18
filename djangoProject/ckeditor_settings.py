@@ -189,6 +189,7 @@ CKEDITOR_5_CONFIGS = {
         },
     },
     "mailbox": {
+        "language": "ru",
         "toolbar": [
             "heading",
             "|",
@@ -231,7 +232,20 @@ CKEDITOR_5_CONFIGS = {
             "supportAllValues": True,
         },
         "fontSize": {
-            "options": [10, 11, 12, 13, 14, "default", 16, 18, 20, 24, 28, 36],
+            "options": [
+                {"title": "10", "model": "10pt"},
+                {"title": "11", "model": "11pt"},
+                "default",
+                {"title": "12", "model": "12pt"},
+                {"title": "13", "model": "13pt"},
+                {"title": "14", "model": "14pt"},
+                {"title": "16", "model": "16pt"},
+                {"title": "18", "model": "18pt"},
+                {"title": "20", "model": "20pt"},
+                {"title": "24", "model": "24pt"},
+                {"title": "28", "model": "28pt"},
+                {"title": "36", "model": "36pt"},
+            ],
             "supportAllValues": True,
         },
         "alignment": {

@@ -760,7 +760,7 @@ class MailboxComposeView(HtmxResponseMixin, MailboxBaseMixin, FormView):
             signature = signature.replace("\n", "<br>")
 
         default_paragraph = (
-            '<p style="font-family: \'Times New Roman\', Times, serif; font-size: 14pt; color: #000000; line-height: 1.5;"><br></p>'
+            '<p style="margin: 0; font-family: \'Times New Roman\', Times, serif; font-size: 13pt; color: #000000; line-height: 1.0;"><br></p>'
         )
 
         if not reply_uid and not forward_uid and not draft_uid:

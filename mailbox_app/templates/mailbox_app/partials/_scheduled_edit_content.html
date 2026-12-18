@@ -121,7 +121,35 @@
 
             <!-- Поле Текст сообщения (CKEditor 5) -->
             <div class="mailbox-form-row mb-4">
-                <label class="fw-semibold text-body mb-1">Сообщение:</label>
+                <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                    <label class="m-0 fw-semibold text-body">Сообщение:</label>
+                    <div class="dropdown">
+                        <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle d-flex align-items-center gap-1 shadow-none py-1 px-2"
+                                id="mailSpacingDropdownBtn" data-bs-toggle="dropdown" aria-expanded="false"
+                                style="font-size: 12px; border-radius: 6px;"
+                                title="Межстрочный интервал и отступ после абзаца"
+                                onmousedown="event.preventDefault()">
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="text-primary flex-shrink-0">
+                                <path d="M3.5 3v10M2 4.5 3.5 3 5 4.5M2 11.5 3.5 13 5 11.5M8 4h6M8 8h6M8 12h6"/>
+                            </svg>
+                            <span>Интервал: <strong id="mailSpacingLabel">1.0</strong></span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow border-0 py-2 mt-1" style="min-width: 210px; z-index: 1060; border-radius: 10px;">
+                            <li class="dropdown-header text-uppercase text-muted fw-bold py-1" style="font-size: 10.5px;">Межстрочный интервал</li>
+                            <li><a class="dropdown-item d-flex align-items-center py-1 px-3 cursor-pointer" data-mail-line-height="1.0" onmousedown="event.preventDefault()" onclick="setMailLineHeight('1.0')"><span>1.0 — одинарный</span><i class="bx bx-check text-primary ms-auto spacing-check"></i></a></li>
+                            <li><a class="dropdown-item d-flex align-items-center py-1 px-3 cursor-pointer" data-mail-line-height="1.15" onmousedown="event.preventDefault()" onclick="setMailLineHeight('1.15')"><span>1.15</span><i class="bx bx-check text-primary ms-auto d-none spacing-check"></i></a></li>
+                            <li><a class="dropdown-item d-flex align-items-center py-1 px-3 cursor-pointer" data-mail-line-height="1.25" onmousedown="event.preventDefault()" onclick="setMailLineHeight('1.25')"><span>1.25</span><i class="bx bx-check text-primary ms-auto d-none spacing-check"></i></a></li>
+                            <li><a class="dropdown-item d-flex align-items-center py-1 px-3 cursor-pointer" data-mail-line-height="1.5" onmousedown="event.preventDefault()" onclick="setMailLineHeight('1.5')"><span>1.5 — полуторный</span><i class="bx bx-check text-primary ms-auto d-none spacing-check"></i></a></li>
+                            <li><a class="dropdown-item d-flex align-items-center py-1 px-3 cursor-pointer" data-mail-line-height="2.0" onmousedown="event.preventDefault()" onclick="setMailLineHeight('2.0')"><span>2.0 — двойной</span><i class="bx bx-check text-primary ms-auto d-none spacing-check"></i></a></li>
+                            <li><hr class="dropdown-divider my-1"></li>
+                            <li class="dropdown-header text-uppercase text-muted fw-bold py-1" style="font-size: 10.5px;">Отступ после абзаца</li>
+                            <li><a class="dropdown-item d-flex align-items-center py-1 px-3 cursor-pointer" data-mail-para-margin="0" onmousedown="event.preventDefault()" onclick="setMailParagraphSpacing('0')"><span>Без отступа (0)</span><i class="bx bx-check text-primary ms-auto spacing-check"></i></a></li>
+                            <li><a class="dropdown-item d-flex align-items-center py-1 px-3 cursor-pointer" data-mail-para-margin="4pt" onmousedown="event.preventDefault()" onclick="setMailParagraphSpacing('4pt')"><span>Малый (4 pt)</span><i class="bx bx-check text-primary ms-auto d-none spacing-check"></i></a></li>
+                            <li><a class="dropdown-item d-flex align-items-center py-1 px-3 cursor-pointer" data-mail-para-margin="8pt" onmousedown="event.preventDefault()" onclick="setMailParagraphSpacing('8pt')"><span>Средний (8 pt)</span><i class="bx bx-check text-primary ms-auto d-none spacing-check"></i></a></li>
+                            <li><a class="dropdown-item d-flex align-items-center py-1 px-3 cursor-pointer" data-mail-para-margin="12pt" onmousedown="event.preventDefault()" onclick="setMailParagraphSpacing('12pt')"><span>Обычный (12 pt)</span><i class="bx bx-check text-primary ms-auto d-none spacing-check"></i></a></li>
+                        </ul>
+                    </div>
+                </div>
                 <div class="ckeditor5-compose-wrapper">
                     {{ form.body_html }}
                 </div>

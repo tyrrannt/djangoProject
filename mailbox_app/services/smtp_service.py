@@ -21,6 +21,55 @@ from mailbox_app.services.imap_service import ImapMailService
 logger = logging.getLogger(__name__)
 
 
+def _normalize_outgoing_paragraph_spacing(html: str) -> str:
+    """Нормализует отступы и межстрочный интервал у абзацев <p> в исходящем письме.
+
+    Для всех <p>, не находящихся внутри корпоративной подписи (.barkol-email-signature)
+    или цитаты (<blockquote>), добавляет ``margin: 0;`` и ``line-height: 1.0;`` при их
+    отсутствии, чтобы почтовые клиенты (Outlook, Thunderbird, Gmail, Яндекс) не вставляли
+    лишние отступы между абзацами.
+    """
+    if not html or "<p" not in html.lower():
+        return html
+    try:
+        from bs4 import BeautifulSoup
+
+        soup = BeautifulSoup(html, "html.parser")
+        for p_tag in soup.find_all("p"):
+            if p_tag.find_parent("blockquote") is not None:
+                continue
+            if p_tag.find_parent(class_="barkol-email-signature") is not None:
+                continue
+
+            raw_style = (p_tag.get("style") or "").strip()
+            existing_props = set()
+            for decl in raw_style.split(";"):
+                if ":" in decl:
+                    prop = decl.split(":", 1)[0].strip().lower()
+                    if prop:
+                        existing_props.add(prop)
+
+            prefixes: List[str] = []
+            if not (existing_props & {"margin", "margin-top", "margin-bottom"}):
+                prefixes.append("margin: 0;")
+            if "line-height" not in existing_props:
+                prefixes.append("line-height: 1.0;")
+
+            if prefixes:
+                prefix_str = " ".join(prefixes)
+                if raw_style:
+                    if not raw_style.endswith(";"):
+                        raw_style += ";"
+                    p_tag["style"] = f"{prefix_str} {raw_style}"
+                else:
+                    p_tag["style"] = prefix_str
+
+        return str(soup)
+    except Exception as exc:
+        logger.warning("[SMTP] Не удалось нормализовать отступы абзацев: %s", exc)
+        return html
+
+
 def format_recipient_addresses(
     recipients: Union[str, List[str], Tuple[str, ...], None]
 ) -> Tuple[str, List[str]]:
@@ -237,10 +286,11 @@ class SmtpMailService:
                     flags=re.IGNORECASE,
                 )
 
-            # Гарантируем стандартный корпоративный стиль Times New Roman, 14pt, black для всех почтовых клиентов
+            # Гарантируем стандартный корпоративный стиль Times New Roman, 13pt, line-height 1.0, black для всех почтовых клиентов
             if not clean_html.lower().startswith("<!doctype") and not clean_html.lower().startswith("<html"):
+                clean_html = _normalize_outgoing_paragraph_spacing(clean_html)
                 formatted_html = (
-                    f'<div style="font-family: \'Times New Roman\', Times, serif; font-size: 14pt; color: #000000; line-height: 1.5;">\n'
+                    f'<div style="font-family: \'Times New Roman\', Times, serif; font-size: 13pt; color: #000000; line-height: 1.0;">\n'
                     f'{clean_html}\n'
                     f'</div>'
                 )
