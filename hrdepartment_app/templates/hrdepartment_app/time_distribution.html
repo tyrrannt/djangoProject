@@ -1,206 +1,211 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
-{% load static_version %}
 {% load custom %}
 
-{% block title %}
-    Распределение типов рабочего времени // Отдел кадров
-{% endblock %}
+{% block title %}Распределение типов рабочего времени // Отдел кадров{% endblock %}
 
 {% block custom_css %}
-<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
-<style>
-    .hrdoc-page .card-modern,
-    .hrdoc-page .card {
-        background: var(--portal-surface, #ffffff);
-        border: 1px solid var(--portal-border, #e2e8f0) !important;
-        border-radius: var(--portal-radius-lg, 16px);
-        box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06)) !important;
-    }
-    .hrdoc-page .card-modern > .card-header,
-    .hrdoc-page .card > .card-header {
-        background: var(--portal-surface-subtle, #f8fafc) !important;
-        border-bottom: 1px solid var(--portal-border, #e2e8f0) !important;
-        border-radius: var(--portal-radius-lg, 16px) var(--portal-radius-lg, 16px) 0 0;
-    }
-</style>
-
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2/css/select2.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2-bootstrap-theme/select2-bootstrap.min.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/pnotify/pnotify.custom.css' %}"/>
-    <style>
-        :root {
-            --touch-target-size: 42px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-            font-size: 0.875rem;
-            border-radius: 6px;
-            transition: all 0.2s ease;
-        }
-        .btn-touch:hover {
-            transform: translateY(-1px);
-        }
-    </style>
-{% endblock %}
-
-{% block custom_script %}
-    <script src="{% static 'admin_templates/vendor/select2/js/select2.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/pnotify/pnotify.custom.js' %}"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            var canvas = document.getElementById('timeDistributionChart');
-            if (canvas) {
-                var ctx = canvas.getContext('2d');
-                new Chart(ctx, {
-                    type: 'bar',
-                    data: {
-                        labels: {{ time_types|safe }},
-                        datasets: [{
-                            label: 'Количество записей',
-                            data: {{ time_counts|safe }},
-                            backgroundColor: 'rgba(0, 136, 204, 0.5)',
-                            borderColor: '#0088cc',
-                            borderWidth: 1
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: {
-                            y: {
-                                beginAtZero: true
-                            }
-                        }
-                    }
-                });
-            }
-        });
-    </script>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/portal_reports.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
-    <div class="portal-hero-banner mb-4">
-        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
-                <h2 class="h4 fw-bold text-white mb-1"><i class="bx bx-pie-chart-alt-2 me-2"></i>Распределение типов рабочего времени</h2>
-                <p class="text-white-50 small mb-0">Структура отработанного времени, отпусков и отсутствий</p>
+<div class="rep-page">
+  <div class="rep-hero">
+    <div>
+      <h1 class="rep-hero-title"><i class="bx bx-pie-chart-alt-2"></i>Распределение типов рабочего времени ({{ selected_year }})</h1>
+      <p class="rep-hero-sub">Структура явок, командировок, отпусков и отсутствий за выбранный год</p>
+    </div>
+    <div class="rep-hero-actions">
+      {% if request.user|can_export_report:"time_distribution" %}
+      <a href="{% url 'hrdepartment_app:export_time_distribution' %}?year={{ selected_year }}" class="btn btn-light btn-sm text-success fw-semibold">
+        <i class="bx bx-download me-1"></i>CSV
+      </a>
+      {% endif %}
+      <button type="button" class="btn btn-outline-light btn-sm" onclick="window.print()">
+        <i class="bx bx-printer me-1"></i>Печать
+      </button>
+    </div>
+  </div>
+
+  <!-- Фильтр -->
+  <div class="rep-card mb-3 no-print">
+    <form method="get" action="" class="rep-filter-bar">
+      <div class="rep-filter-group">
+        <label class="rep-filter-label" for="year">Год</label>
+        <select name="year" id="year" class="form-select form-select-sm">
+          {% for year in years %}
+            <option value="{{ year }}" {% if selected_year == year %}selected{% endif %}>{{ year }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="rep-filter-group flex-grow-1">
+        <label class="rep-filter-label" for="tdSearch">Поиск сотрудника</label>
+        <input id="tdSearch" type="text" class="form-control form-control-sm" placeholder="Введите ФИО...">
+      </div>
+      <div class="rep-filter-actions">
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bx bx-check me-1"></i>Применить</button>
+        <a href="{% url 'hrdepartment_app:time_distribution' %}" class="btn btn-outline-secondary btn-sm">Сбросить</a>
+      </div>
+    </form>
+  </div>
+
+  <!-- KPI -->
+  <div class="rep-kpi-grid">
+    <div class="rep-kpi-card rep-kpi-primary">
+      <div class="rep-kpi-label">Всего записей в табеле</div>
+      <div class="rep-kpi-val">{{ total_records }}</div>
+      <div class="rep-kpi-sub">За {{ selected_year }} год</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-info">
+      <div class="rep-kpi-label">Типов событий</div>
+      <div class="rep-kpi-val">{{ time_types|length }}</div>
+      <div class="rep-kpi-sub">Уникальных категорий времени</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-success">
+      <div class="rep-kpi-label">Сотрудников в выборке</div>
+      <div class="rep-kpi-val">{{ employees_count }}</div>
+      <div class="rep-kpi-sub">По данным табеля РВ</div>
+    </div>
+  </div>
+
+  <!-- Вкладки -->
+  <ul class="nav nav-tabs rep-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-td-charts" type="button" role="tab">
+        <i class="bx bx-bar-chart-alt-2 me-1"></i>Диаграммы и сводка
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-td-table" type="button" role="tab">
+        <i class="bx bx-table me-1"></i>Детализация по сотрудникам ({{ employees_count }})
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <div class="tab-pane fade show active" id="tab-td-charts" role="tabpanel">
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-lg-8">
+          <div class="rep-card h-100">
+            <h2 class="rep-card-title"><i class="bx bx-bar-chart text-primary"></i>Распределение по типам времени</h2>
+            <div class="rep-chart-wrap rep-chart-lg">
+              <canvas id="timeDistributionChart"></canvas>
             </div>
-            <a href="javascript:history.back()" class="btn btn-outline-light btn-sm">
-                <i class="bx bx-arrow-back me-1"></i> Назад
-            </a>
+          </div>
         </div>
+        <div class="col-12 col-lg-4">
+          <div class="rep-card h-100">
+            <h2 class="rep-card-title"><i class="bx bx-list-ul text-primary"></i>Сводка по типам</h2>
+            <div class="rep-table-scroll rep-table-compact">
+              <table class="rep-table js-crosshair">
+                <thead>
+                  <tr>
+                    <th>Тип времени</th>
+                    <th class="rep-num">Записей</th>
+                    <th class="rep-num">%</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in summary_rows %}
+                  <tr>
+                    <td>{{ row.label }}</td>
+                    <td class="rep-num fw-semibold">{{ row.count }}</td>
+                    <td class="rep-num">{{ row.share }}%</td>
+                  </tr>
+                  {% empty %}
+                  <tr><td colspan="3" class="text-center text-muted py-3">Нет данных</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <!-- Header -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                <div>
-                    <h3 class="font-weight-bold text-dark mb-1">
-                        <i class="bx bx-time-five text-primary me-2"></i>Распределение типов рабочего времени
-                    </h3>
-                    <p class="text-muted small mb-0">Структура явок, часов работы, переработок и отпусков за выбранный год</p>
-                </div>
-                <div class="d-flex gap-2">
-                    <a href="{% url 'hrdepartment_app:export_time_distribution' %}?year={{ selected_year }}" class="btn btn-success btn-touch font-weight-semibold">
-                        <i class="bx bx-download me-2"></i> Экспорт в CSV
-                    </a>
-                </div>
-            </div>
-
-            <!-- Filter Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3 px-4">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
-                        <i class="bx bx-filter-alt text-primary me-2"></i>Период
-                    </h5>
-                </header>
-                <div class="card-body p-4">
-                    <form method="GET" action="{% url 'hrdepartment_app:time_distribution' %}" class="m-0">
-                        <div class="row g-3 align-items-end">
-                            <div class="col-12 col-md-4">
-                                <label for="year" class="form-label font-weight-semibold text-dark small">Год</label>
-                                <select name="year" id="year" class="form-control form-control-modern">
-                                    {% for year in years %}
-                                        <option value="{{ year }}" {% if selected_year == year %}selected{% endif %}>{{ year }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-12 col-md-4 d-flex gap-2">
-                                <button type="submit" class="btn btn-primary btn-touch font-weight-semibold">
-                                    <i class="bx bx-check me-2"></i> Применить
-                                </button>
-                                <a href="{% url 'hrdepartment_app:time_distribution' %}" class="btn btn-outline-secondary btn-touch font-weight-semibold">
-                                    <i class="bx bx-reset me-2"></i> Сбросить
-                                </a>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Chart Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3 px-4">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
-                        <i class="bx bx-bar-chart-alt-2 text-primary me-2"></i>Диаграмма распределения типов времени
-                    </h5>
-                </header>
-                <div class="card-body p-4">
-                    <div style="position: relative; height: 350px;">
-                        <canvas id="timeDistributionChart"></canvas>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Details Table Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3 px-4">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
-                        <i class="bx bx-table text-primary me-2"></i>Детализация по сотрудникам
-                    </h5>
-                </header>
-                <div class="card-body p-3">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Сотрудник</th>
-                                    {% for time_type in time_types %}
-                                        <th>{{ time_type }}</th>
-                                    {% endfor %}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for employee, data in employee_data.items %}
-                                    <tr>
-                                        <td class="fw-semibold text-dark">{{ employee }}</td>
-                                        {% for time_type in time_types %}
-                                            <td>{{ data|get_key:time_type }}</td>
-                                        {% endfor %}
-                                    </tr>
-                                {% empty %}
-                                    <tr>
-                                        <td colspan="10" class="text-center text-muted py-4">Данных не найдено</td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+    <div class="tab-pane fade" id="tab-td-table" role="tabpanel">
+      <div class="rep-card">
+        <div class="rep-table-scroll">
+          <table class="rep-table has-sticky-col" id="timeDistTable">
+            <thead>
+              <tr>
+                <th>Сотрудник</th>
+                {% for time_type in time_types %}
+                  <th class="rep-num">{{ time_type }}</th>
+                {% endfor %}
+                <th class="rep-num">Итого</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in employee_rows %}
+              <tr>
+                <td class="fw-semibold">{{ row.employee_name }}</td>
+                {% for val in row.counts_list %}
+                  <td class="rep-num">{% if val %}{{ val }}{% else %}<span class="text-muted">·</span>{% endif %}</td>
+                {% endfor %}
+                <td class="rep-num fw-bold">{{ row.total }}</td>
+              </tr>
+              {% empty %}
+              <tr data-no-filter="1">
+                <td colspan="20" class="text-center text-muted py-4">Данных не найдено</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
+      </div>
     </div>
-    <!-- end: page -->
-
+  </div>
 </div>
+{% endblock %}
+
+{% block custom_script %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  PortalReports.initCrosshair("#timeDistTable");
+  PortalReports.initCrosshair(".js-crosshair");
+  PortalReports.initTableSearch("#tdSearch", "#timeDistTable");
+
+  const labels = {{ time_types_json|safe }};
+  const counts = {{ time_counts|safe }};
+  const manager = PortalReports.createChartManager();
+
+  manager.register("#timeDistributionChart", function (c) {
+    return {
+      type: "bar",
+      data: {
+        labels: labels.map(function (l) { return PortalReports.shortLabel(l, 28); }),
+        datasets: [{
+          label: "Количество записей",
+          data: counts,
+          backgroundColor: labels.map(function (_, i) { return c.palette[i % c.palette.length]; }),
+          borderRadius: 5
+        }]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: c.tooltipBg,
+            titleColor: c.tooltipText,
+            bodyColor: c.tooltipText,
+            callbacks: {
+              title: function (items) { return labels[items[0].dataIndex]; }
+            }
+          }
+        },
+        scales: {
+          x: { beginAtZero: true, ticks: { color: c.text }, grid: { color: c.grid } },
+          y: { ticks: { color: c.text }, grid: { color: c.grid } }
+        }
+      }
+    };
+  });
+});
+</script>
 {% endblock %}

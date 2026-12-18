@@ -1,106 +1,201 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
-{% load static_version %}
 {% load custom %}
 
-{% block title %}
-    Неактивные пользователи // КОРПОРАТИВНЫЙ ПОРТАЛ
-{% endblock %}
+{% block title %}Неактивные пользователи // Корпоративный портал{% endblock %}
 
 {% block custom_css %}
-    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
-    <style>
-        .hrdoc-page .card-modern {
-            background: var(--portal-surface, #ffffff);
-            border: 1px solid var(--portal-border, #e2e8f0) !important;
-            border-radius: var(--portal-radius-lg, 16px);
-            box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06)) !important;
-            overflow: hidden;
-        }
-        :root {
-            --touch-target-size: 44px;
-        }
-
-        .action-bar-responsive {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 20px;
-        }
-
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 16px;
-            font-weight: 600;
-        }
-    </style>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/portal_reports.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
-    <div class="portal-hero-banner mb-4">
-        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
-                <h2 class="h4 fw-bold text-white mb-1">
-                    <i class="fas fa-user-clock me-2"></i>Пользователи без авторизации
-                </h2>
-                <p class="text-white-50 small mb-0 d-none d-md-block">Отчет по сотрудникам, которые зарегистрированы в системе, но ни разу не выполняли вход</p>
-            </div>
-            <a href="{% url 'customers_app:staff_list' %}" class="btn btn-outline-light btn-touch">
-                <i class="bx bx-arrow-back me-1"></i> К списку сотрудников
-            </a>
+<div class="rep-page">
+  <div class="rep-hero">
+    <div>
+      <h1 class="rep-hero-title"><i class="bx bx-user-minus"></i>Пользователи без авторизации</h1>
+      <p class="rep-hero-sub">Активные сотрудники, зарегистрированные на портале, но ни разу не выполнявшие вход</p>
+    </div>
+    <div class="rep-hero-actions">
+      <button type="button" class="btn btn-outline-light btn-sm" onclick="window.print()">
+        <i class="bx bx-printer me-1"></i>Печать
+      </button>
+      <a href="{% url 'customers_app:staff_list' %}" class="btn btn-light btn-sm fw-semibold">
+        <i class="bx bx-group me-1"></i>К сотрудникам
+      </a>
+    </div>
+  </div>
+
+  <!-- KPI -->
+  <div class="rep-kpi-grid">
+    <div class="rep-kpi-card rep-kpi-warning">
+      <div class="rep-kpi-label">Всего без входа</div>
+      <div class="rep-kpi-val">{{ total_inactive }}</div>
+      <div class="rep-kpi-sub">Активные учётные записи</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-primary">
+      <div class="rep-kpi-label">Категорий должностей</div>
+      <div class="rep-kpi-val">{{ categories_count }}</div>
+      <div class="rep-kpi-sub">Групп в распределении</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-info">
+      <div class="rep-kpi-label">Без указанной должности</div>
+      <div class="rep-kpi-val">{{ without_job_count }}</div>
+      <div class="rep-kpi-sub">Требуют проверки профиля</div>
+    </div>
+  </div>
+
+  <!-- Поиск -->
+  <div class="rep-card mb-3 no-print">
+    <div class="rep-filter-bar">
+      <div class="rep-filter-group flex-grow-1">
+        <label class="rep-filter-label" for="inactiveSearch">Быстрый поиск</label>
+        <input id="inactiveSearch" type="text" class="form-control form-control-sm" placeholder="ФИО, должность или категория...">
+      </div>
+    </div>
+  </div>
+
+  <!-- Вкладки -->
+  <ul class="nav nav-tabs rep-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-iu-flat" type="button" role="tab">
+        <i class="bx bx-table me-1"></i>Общий список ({{ total_inactive }})
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-iu-grouped" type="button" role="tab">
+        <i class="bx bx-layer me-1"></i>По категориям ({{ categories_count }})
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-iu-chart" type="button" role="tab">
+        <i class="bx bx-bar-chart-alt-2 me-1"></i>Диаграмма
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <div class="tab-pane fade show active" id="tab-iu-flat" role="tabpanel">
+      <div class="rep-card">
+        <div class="rep-table-scroll">
+          <table class="rep-table" id="inactiveFlatTable">
+            <thead>
+              <tr>
+                <th>ФИО сотрудника</th>
+                <th>Категория</th>
+                <th>Должность</th>
+                <th class="rep-center">Дата регистрации</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in flat_rows %}
+              <tr>
+                <td class="fw-semibold">{{ row.full_name }}</td>
+                <td><span class="badge bg-secondary-subtle text-secondary">{{ row.job_type }}</span></td>
+                <td>{{ row.job_name }}</td>
+                <td class="rep-center text-muted">{{ row.registration_date|date:"d.m.Y" }}</td>
+              </tr>
+              {% empty %}
+              <tr data-no-filter="1">
+                <td colspan="4" class="text-center py-4 text-success">
+                  <i class="bx bx-user-check fs-2 d-block mb-1"></i>
+                  Все активные пользователи выполняли вход на портал.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
+      </div>
     </div>
 
-    <div class="row">
-        <div class="col-12">
-
-            {% for job_type, users in report.items %}
-                <div class="card card-modern shadow-sm border-0 mb-4">
-                    <header class="card-header bg-light py-3">
-                        <h5 class="card-title text-dark mb-0 font-weight-bold">
-                            <i class="fas fa-layer-group text-primary me-2"></i>{{ job_type|default:"Без категории" }}
-                            <span class="badge bg-secondary ms-2">{{ users|length }}</span>
-                        </h5>
-                    </header>
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-hover align-middle mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th style="width: 40%;">ФИО сотрудника</th>
-                                        <th style="width: 25%;">Дата регистрации</th>
-                                        <th style="width: 35%;">Должность</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for user in users %}
-                                        <tr>
-                                            <td class="fw-semibold text-dark">{{ user.full_name }}</td>
-                                            <td class="text-muted">{{ user.registration_date|date:"d.m.Y" }}</td>
-                                            <td>{{ user.job_name|default:"—" }}</td>
-                                        </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            {% empty %}
-                <div class="card card-modern shadow-sm border-0">
-                    <div class="card-body p-5 text-center text-muted">
-                        <i class="fas fa-user-check fa-3x mb-3 text-success opacity-75 d-block"></i>
-                        <h5>Все зарегистрированные пользователи активны</h5>
-                        <p class="small mb-0">В системе нет пользователей, ни разу не входивших на корпоративный портал.</p>
-                    </div>
-                </div>
-            {% endfor %}
+    <div class="tab-pane fade" id="tab-iu-grouped" role="tabpanel">
+      {% for job_type, users in report.items %}
+      <div class="rep-card mb-3">
+        <h2 class="rep-card-title">
+          <i class="bx bx-layer text-primary"></i>{{ job_type|default:"Без категории" }}
+          <span class="badge bg-primary-subtle text-primary ms-1">{{ users|length }}</span>
+        </h2>
+        <div class="rep-table-scroll rep-table-compact">
+          <table class="rep-table js-crosshair">
+            <thead>
+              <tr>
+                <th>ФИО сотрудника</th>
+                <th class="rep-center">Дата регистрации</th>
+                <th>Должность</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for u in users %}
+              <tr>
+                <td class="fw-semibold">{{ u.full_name }}</td>
+                <td class="rep-center text-muted">{{ u.registration_date|date:"d.m.Y" }}</td>
+                <td>{{ u.job_name }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
+      </div>
+      {% empty %}
+      <div class="rep-card text-center py-4 text-success">Все пользователи активны.</div>
+      {% endfor %}
     </div>
+
+    <div class="tab-pane fade" id="tab-iu-chart" role="tabpanel">
+      <div class="rep-card">
+        <h2 class="rep-card-title"><i class="bx bx-bar-chart text-primary"></i>Неактивные пользователи по категориям должностей</h2>
+        <div class="rep-chart-wrap">
+          <canvas id="inactiveUsersChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
+{% endblock %}
+
+{% block custom_script %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  PortalReports.initCrosshair("#inactiveFlatTable");
+  PortalReports.initCrosshair(".js-crosshair");
+  PortalReports.initTableSearch("#inactiveSearch", "#inactiveFlatTable");
+
+  const data = {{ chart_json|safe }};
+  const manager = PortalReports.createChartManager();
+  manager.register("#inactiveUsersChart", function (c) {
+    return {
+      type: "bar",
+      data: {
+        labels: data.labels.map(function (l) { return PortalReports.shortLabel(l, 28); }),
+        datasets: [{
+          label: "Пользователей без входа",
+          data: data.counts,
+          backgroundColor: data.labels.map(function (_, i) { return c.palette[i % c.palette.length]; }),
+          borderRadius: 6
+        }]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: c.tooltipBg,
+            titleColor: c.tooltipText,
+            bodyColor: c.tooltipText,
+            callbacks: { title: function (items) { return data.labels[items[0].dataIndex]; } }
+          }
+        },
+        scales: {
+          x: { beginAtZero: true, ticks: { color: c.text }, grid: { color: c.grid } },
+          y: { ticks: { color: c.text }, grid: { color: c.grid } }
+        }
+      }
+    };
+  });
+});
+</script>
 {% endblock %}

@@ -1,471 +1,331 @@
 {% extends 'customers_app/main.html' %}
-{% load custom %}
 {% load static %}
-{% load static_version %}
+{% load custom %}
 
-{% block title %}
-    Анализ сезонности отпусков // Отдел кадров
-{% endblock %}
+{% block title %}Анализ сезонности отпусков // Отдел кадров{% endblock %}
 
 {% block custom_css %}
-<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
-<style>
-    .hrdoc-page .card-modern,
-    .hrdoc-page .card {
-        background: var(--portal-surface, #ffffff);
-        border: 1px solid var(--portal-border, #e2e8f0) !important;
-        border-radius: var(--portal-radius-lg, 16px);
-        box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06)) !important;
-    }
-    .hrdoc-page .card-modern > .card-header,
-    .hrdoc-page .card > .card-header {
-        background: var(--portal-surface-subtle, #f8fafc) !important;
-        border-bottom: 1px solid var(--portal-border, #e2e8f0) !important;
-        border-radius: var(--portal-radius-lg, 16px) var(--portal-radius-lg, 16px) 0 0;
-    }
-</style>
-
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2/css/select2.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2-bootstrap-theme/select2-bootstrap.min.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/pnotify/pnotify.custom.css' %}"/>
-    <style>
-        :root {
-            --touch-target-size: 42px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-            font-size: 0.875rem;
-            border-radius: 6px;
-            transition: all 0.2s ease;
-        }
-        .btn-touch:hover {
-            transform: translateY(-1px);
-        }
-    </style>
-{% endblock %}
-
-{% block custom_script %}
-    <script src="{% static 'admin_templates/vendor/select2/js/select2.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/pnotify/pnotify.custom.js' %}"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            var monthLabels = {{ months|safe }};
-            var chartInstances = [];
-
-            function buildBarChart(canvasId, plannedData, mainData, otherData) {
-                var canvas = document.getElementById(canvasId);
-                if (!canvas) return null;
-                var ctx = canvas.getContext('2d');
-                var chart = new Chart(ctx, {
-                    type: 'bar',
-                    data: {
-                        labels: monthLabels,
-                        datasets: [
-                            {
-                                label: 'План отпусков',
-                                data: plannedData,
-                                backgroundColor: 'rgba(0, 136, 204, 0.4)',
-                                borderColor: '#0088cc',
-                                borderWidth: 1
-                            },
-                            {
-                                label: 'Основные отпуска (факт)',
-                                data: mainData,
-                                backgroundColor: 'rgba(71, 164, 71, 0.6)',
-                                borderColor: '#47a447',
-                                borderWidth: 1
-                            },
-                            {
-                                label: 'Прочие отпуска (факт)',
-                                data: otherData,
-                                backgroundColor: 'rgba(237, 156, 40, 0.6)',
-                                borderColor: '#ed9c28',
-                                borderWidth: 1
-                            }
-                        ]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: {
-                            y: {
-                                beginAtZero: true
-                            }
-                        }
-                    }
-                });
-                chartInstances.push(chart);
-                return chart;
-            }
-
-            buildBarChart(
-                'vacationChart',
-                {{ planned_counts|safe }},
-                {{ main_counts|safe }},
-                {{ other_counts|safe }}
-            );
-
-            var categoryChartsData = {{ category_charts_json|safe }};
-            categoryChartsData.forEach(function (item) {
-                buildBarChart('vacationChartCat_' + item.id, item.planned, item.main, item.other);
-            });
-
-            function resizeAllCharts() {
-                chartInstances.forEach(function (ch) {
-                    if (ch) ch.resize();
-                });
-            }
-
-            var tabEls = document.querySelectorAll('#seasonalityTabs button[data-bs-toggle="tab"]');
-            tabEls.forEach(function (tabEl) {
-                tabEl.addEventListener('shown.bs.tab', function () {
-                    resizeAllCharts();
-                });
-            });
-
-            // Фильтр карточек категорий на второй вкладке
-            var catFilterButtons = document.querySelectorAll('.cat-filter-btn');
-            var catCards = document.querySelectorAll('.category-report-card');
-            catFilterButtons.forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    var target = this.getAttribute('data-cat-target');
-                    catFilterButtons.forEach(function (b) {
-                        b.classList.remove('btn-primary', 'active');
-                        b.classList.add('btn-outline-primary');
-                    });
-                    this.classList.remove('btn-outline-primary');
-                    this.classList.add('btn-primary', 'active');
-
-                    catCards.forEach(function (card) {
-                        if (target === 'all' || card.getAttribute('data-cat-id') === target) {
-                            card.classList.remove('d-none');
-                        } else {
-                            card.classList.add('d-none');
-                        }
-                    });
-                    resizeAllCharts();
-                });
-            });
-        });
-    </script>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/portal_reports.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
-    <div class="portal-hero-banner mb-4">
-        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
-                <h2 class="h4 fw-bold text-white mb-1"><i class="bx bx-line-chart me-2"></i>Анализ сезонности отпусков</h2>
-                <p class="text-white-50 small mb-0">Распределение отпусков и нагрузок по месяцам года</p>
-            </div>
-            <a href="javascript:history.back()" class="btn btn-outline-light btn-sm">
-                <i class="bx bx-arrow-back me-1"></i> Назад
-            </a>
+<div class="rep-page">
+  <div class="rep-hero">
+    <div>
+      <h1 class="rep-hero-title"><i class="bx bx-sun"></i>Анализ сезонности отпусков ({{ selected_year }})</h1>
+      <p class="rep-hero-sub">Соотношение плановых и фактических отпусков, выявление перегрузок по месяцам и категориям персонала</p>
+    </div>
+    <div class="rep-hero-actions">
+      {% if request.user|can_export_report:"seasonality_report" %}
+      <a href="{% url 'hrdepartment_app:export_seasonality_data' %}?year={{ selected_year }}" class="btn btn-light btn-sm text-success fw-semibold">
+        <i class="bx bx-download me-1"></i>CSV
+      </a>
+      {% endif %}
+      <button type="button" class="btn btn-outline-light btn-sm" onclick="window.print()">
+        <i class="bx bx-printer me-1"></i>Печать
+      </button>
+    </div>
+  </div>
+
+  <!-- Фильтр -->
+  <div class="rep-card mb-3 no-print">
+    <form method="get" action="" class="rep-filter-bar">
+      <div class="rep-filter-group">
+        <label class="rep-filter-label" for="year">Год</label>
+        <select name="year" id="year" class="form-select form-select-sm">
+          {% for year in years %}
+            <option value="{{ year }}" {% if selected_year == year %}selected{% endif %}>{{ year }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="rep-filter-actions">
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bx bx-check me-1"></i>Применить</button>
+        <a href="{% url 'hrdepartment_app:seasonality-report' %}" class="btn btn-outline-secondary btn-sm">Сбросить</a>
+      </div>
+    </form>
+  </div>
+
+  <!-- KPI -->
+  <div class="rep-kpi-grid">
+    <div class="rep-kpi-card rep-kpi-primary">
+      <div class="rep-kpi-label">План (чел.-дн.)</div>
+      <div class="rep-kpi-val">{{ total_planned }}</div>
+      <div class="rep-kpi-sub">Запланировано на {{ selected_year }} г.</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-success">
+      <div class="rep-kpi-label">Основной отпуск (факт)</div>
+      <div class="rep-kpi-val">{{ total_main }}</div>
+      <div class="rep-kpi-sub">Среднее в мес.: {{ avg_main }}</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-warning">
+      <div class="rep-kpi-label">Прочие отпуска (факт)</div>
+      <div class="rep-kpi-val">{{ total_other }}</div>
+      <div class="rep-kpi-sub">Среднее в мес.: {{ avg_other }}</div>
+    </div>
+    <div class="rep-kpi-card {% if total_overloads > 0 %}rep-kpi-danger{% else %}rep-kpi-info{% endif %}">
+      <div class="rep-kpi-label">Месяцев с перегрузкой</div>
+      <div class="rep-kpi-val">{{ total_overloads }}</div>
+      <div class="rep-kpi-sub">Итого факт: {{ total_actual }} чел.-дн.</div>
+    </div>
+  </div>
+
+  <!-- Вкладки -->
+  <ul class="nav nav-tabs rep-tabs mb-3" id="seasonalityTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="tab-general-btn" data-bs-toggle="tab" data-bs-target="#tab-general" type="button" role="tab">
+        <i class="bx bx-bar-chart-alt-2 me-1"></i>Общий отчёт
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="tab-categories-btn" data-bs-toggle="tab" data-bs-target="#tab-categories" type="button" role="tab">
+        <i class="bx bx-group me-1"></i>По категориям персонала
+        <span class="badge bg-primary-subtle text-primary ms-1">{{ category_reports|length }}</span>
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <!-- Вкладка 1: Общий отчёт -->
+    <div class="tab-pane fade show active" id="tab-general" role="tabpanel">
+      <div class="rep-card mb-3">
+        <h2 class="rep-card-title"><i class="bx bx-line-chart text-primary"></i>Распределение отпусков по месяцам</h2>
+        <div class="rep-chart-wrap">
+          <canvas id="vacationChart"></canvas>
         </div>
+      </div>
+
+      <div class="rep-card">
+        <h2 class="rep-card-title"><i class="bx bx-table text-primary"></i>Анализ загрузки по месяцам</h2>
+        <div class="rep-table-scroll">
+          <table class="rep-table js-crosshair">
+            <thead>
+              <tr>
+                <th>Месяц</th>
+                <th class="rep-num">План</th>
+                <th class="rep-num">Основной</th>
+                <th class="rep-num">Прочий</th>
+                <th class="rep-num">Итого / План</th>
+                <th>Статус</th>
+                <th>Анализ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in overload_analysis %}
+              <tr>
+                <td class="fw-semibold">{{ item.month }}</td>
+                <td class="rep-num">{{ item.planned }}</td>
+                <td class="rep-num">{{ item.main }}</td>
+                <td class="rep-num">{{ item.other }}</td>
+                <td class="rep-num">
+                  {% if item.planned > 0 %}
+                    {{ item.main|add:item.other }} / {{ item.planned }} ({{ item.main|add:item.other|div:item.planned|floatformat:1 }}x)
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+                <td>
+                  {% if 'перегруз' in item.status %}
+                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle">{{ item.status }}</span>
+                  {% elif 'Нет плана' in item.status %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ item.status }}</span>
+                  {% else %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">{{ item.status }}</span>
+                  {% endif %}
+                </td>
+                <td class="small text-muted">{{ item.reason }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <!-- Header -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                <div>
-                    <h3 class="font-weight-bold text-dark mb-1">
-                        <i class="bx bx-calendar-star text-primary me-2"></i>Анализ сезонности отпусков
-                    </h3>
-                    <p class="text-muted small mb-0">Соотношение плановых и фактических отпусков, выявление периодов перегрузки</p>
-                </div>
-            </div>
-
-            <!-- Filter Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3 px-4">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
-                        <i class="bx bx-filter-alt text-primary me-2"></i>Выбор периода
-                    </h5>
-                </header>
-                <div class="card-body p-4">
-                    <form method="GET" action="{% url 'hrdepartment_app:seasonality-report' %}" class="m-0">
-                        <div class="row g-3 align-items-end">
-                            <div class="col-12 col-md-4">
-                                <label for="year" class="form-label font-weight-semibold text-dark small">Год</label>
-                                <select name="year" id="year" class="form-control form-control-modern">
-                                    {% for year in years %}
-                                        <option value="{{ year }}" {% if selected_year == year %}selected{% endif %}>{{ year }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-12 col-md-4 d-flex gap-2">
-                                <button type="submit" class="btn btn-primary btn-touch font-weight-semibold">
-                                    <i class="bx bx-check me-2"></i> Применить
-                                </button>
-                                <a href="{% url 'hrdepartment_app:seasonality-report' %}" class="btn btn-outline-secondary btn-touch font-weight-semibold">
-                                    <i class="bx bx-reset me-2"></i> Сбросить
-                                </a>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Вкладки отчета -->
-            <ul class="nav nav-tabs mb-4" id="seasonalityTabs" role="tablist">
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link active fw-semibold"
-                            id="tab-general-btn"
-                            data-bs-toggle="tab"
-                            data-bs-target="#tab-general"
-                            type="button"
-                            role="tab"
-                            aria-controls="tab-general"
-                            aria-selected="true">
-                        <i class="bx bx-bar-chart-alt-2 me-1"></i>Общий отчёт
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link fw-semibold"
-                            id="tab-categories-btn"
-                            data-bs-toggle="tab"
-                            data-bs-target="#tab-categories"
-                            type="button"
-                            role="tab"
-                            aria-controls="tab-categories"
-                            aria-selected="false">
-                        <i class="bx bx-group me-1"></i>По категориям персонала
-                        <span class="badge bg-primary ms-1">{{ category_reports|length }}</span>
-                    </button>
-                </li>
-            </ul>
-
-            <div class="tab-content" id="seasonalityTabsContent">
-                <!-- Вкладка 1: Общий отчёт -->
-                <div class="tab-pane fade show active" id="tab-general" role="tabpanel" aria-labelledby="tab-general-btn">
-                    <!-- Chart Card -->
-                    <div class="card card-modern shadow-sm border-0 mb-4">
-                        <header class="card-header bg-light py-3 px-4">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="bx bx-line-chart text-primary me-2"></i>График распределения отпусков
-                            </h5>
-                        </header>
-                        <div class="card-body p-4">
-                            <div style="position: relative; height: 350px;">
-                                <canvas id="vacationChart"></canvas>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Overload Analysis Table -->
-                    <div class="card card-modern shadow-sm border-0 mb-4">
-                        <header class="card-header bg-light py-3 px-4">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="bx bx-table text-primary me-2"></i>Анализ загрузки по месяцам
-                            </h5>
-                        </header>
-                        <div class="card-body p-3">
-                            <div class="table-responsive">
-                                <table class="table table-hover align-middle mb-0">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Месяц</th>
-                                            <th>План</th>
-                                            <th>Основной</th>
-                                            <th>Прочий</th>
-                                            <th>Итого / План</th>
-                                            <th>Статус</th>
-                                            <th>Анализ</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for item in overload_analysis %}
-                                            <tr class="{% if 'перегруз' in item.status %}table-warning{% elif 'Нет плана' in item.status %}table-danger{% endif %}">
-                                                <td class="fw-semibold text-dark">{{ item.month }}</td>
-                                                <td>{{ item.planned }}</td>
-                                                <td>{{ item.main }}</td>
-                                                <td>{{ item.other }}</td>
-                                                <td class="font-monospace">
-                                                    {% if item.planned > 0 %}
-                                                        {{ item.main|add:item.other }} / {{ item.planned }} ({{ item.main|add:item.other|div:item.planned|floatformat:1 }}x)
-                                                    {% else %}
-                                                        —
-                                                    {% endif %}
-                                                </td>
-                                                <td>
-                                                    {% if 'перегруз' in item.status %}
-                                                        <span class="badge bg-warning text-dark">{{ item.status }}</span>
-                                                    {% elif 'Нет плана' in item.status %}
-                                                        <span class="badge bg-danger">{{ item.status }}</span>
-                                                    {% else %}
-                                                        <span class="badge bg-success">{{ item.status }}</span>
-                                                    {% endif %}
-                                                </td>
-                                                <td class="small text-muted">{{ item.reason }}</td>
-                                            </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Stats alert -->
-                    <div class="alert alert-info border-0 shadow-sm p-3">
-                        <i class="bx bx-info-circle me-1"></i> Всего проблемных месяцев с перегрузкой: <strong>{{ total_overloads }}</strong> &bull;
-                        Среднее за год: Основные: <strong>{{ avg_main }}</strong>, Прочие: <strong>{{ avg_other }}</strong>
-                    </div>
-                </div>
-
-                <!-- Вкладка 2: По категориям персонала -->
-                <div class="tab-pane fade" id="tab-categories" role="tabpanel" aria-labelledby="tab-categories-btn">
-                    {% if category_reports %}
-                        <!-- Сводная таблица по всем категориям -->
-                        <div class="card card-modern shadow-sm border-0 mb-4">
-                            <header class="card-header bg-light py-3 px-4">
-                                <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                    <i class="bx bx-grid-alt text-primary me-2"></i>Сводка по категориям персонала за {{ selected_year }} г.
-                                </h5>
-                            </header>
-                            <div class="card-body p-3">
-                                <div class="table-responsive">
-                                    <table class="table table-hover align-middle mb-0">
-                                        <thead class="table-light">
-                                            <tr>
-                                                <th>Категория</th>
-                                                <th>План (чел.-дн.)</th>
-                                                <th>Основной (факт)</th>
-                                                <th>Прочий (факт)</th>
-                                                <th>Итого (факт)</th>
-                                                <th>Среднее в мес. (осн. / проч.)</th>
-                                                <th>Месяцев с перегрузкой</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for cat in category_reports %}
-                                                <tr>
-                                                    <td>
-                                                        <span class="fw-bold text-dark">{{ cat.short_name }}</span>
-                                                        {% if cat.name and cat.name != cat.short_name %}
-                                                            <div class="small text-muted">{{ cat.name }}</div>
-                                                        {% endif %}
-                                                    </td>
-                                                    <td>{{ cat.total_planned }}</td>
-                                                    <td>{{ cat.total_main }}</td>
-                                                    <td>{{ cat.total_other }}</td>
-                                                    <td class="fw-semibold">{{ cat.total_actual }}</td>
-                                                    <td class="font-monospace small">{{ cat.avg_main }} / {{ cat.avg_other }}</td>
-                                                    <td>
-                                                        {% if cat.total_overloads > 0 %}
-                                                            <span class="badge bg-warning text-dark">{{ cat.total_overloads }}</span>
-                                                        {% else %}
-                                                            <span class="badge bg-success">0</span>
-                                                        {% endif %}
-                                                    </td>
-                                                </tr>
-                                            {% endfor %}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Быстрый фильтр по категории -->
-                        <div class="d-flex flex-wrap gap-2 mb-4 align-items-center">
-                            <span class="text-muted small fw-semibold me-1">Показать:</span>
-                            <button type="button" class="btn btn-primary btn-sm active cat-filter-btn" data-cat-target="all">
-                                Все категории
-                            </button>
-                            {% for cat in category_reports %}
-                                <button type="button" class="btn btn-outline-primary btn-sm cat-filter-btn" data-cat-target="{{ cat.id }}">
-                                    {{ cat.short_name }}
-                                </button>
-                            {% endfor %}
-                        </div>
-
-                        <!-- Детализация по каждой категории -->
-                        {% for cat in category_reports %}
-                            <div class="card card-modern shadow-sm border-0 mb-4 category-report-card" data-cat-id="{{ cat.id }}">
-                                <header class="card-header bg-light py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                    <div>
-                                        <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                            <i class="bx bx-user-check text-primary me-2"></i>{{ cat.short_name }}
-                                            {% if cat.name and cat.name != cat.short_name %}
-                                                <span class="text-muted fw-normal small ms-1">— {{ cat.name }}</span>
-                                            {% endif %}
-                                        </h5>
-                                    </div>
-                                    <div class="d-flex flex-wrap gap-2">
-                                        <span class="badge bg-info text-dark">План: {{ cat.total_planned }}</span>
-                                        <span class="badge bg-success">Осн.: {{ cat.total_main }}</span>
-                                        <span class="badge bg-warning text-dark">Проч.: {{ cat.total_other }}</span>
-                                        <span class="badge {% if cat.total_overloads > 0 %}bg-danger{% else %}bg-secondary{% endif %}">
-                                            Перегрузок: {{ cat.total_overloads }}
-                                        </span>
-                                    </div>
-                                </header>
-                                <div class="card-body p-4">
-                                    <div style="position: relative; height: 280px;" class="mb-4">
-                                        <canvas id="vacationChartCat_{{ cat.id }}"></canvas>
-                                    </div>
-                                    <div class="table-responsive">
-                                        <table class="table table-sm table-hover align-middle mb-0">
-                                            <thead class="table-light">
-                                                <tr>
-                                                    <th>Месяц</th>
-                                                    <th>План</th>
-                                                    <th>Основной</th>
-                                                    <th>Прочий</th>
-                                                    <th>Итого / План</th>
-                                                    <th>Статус</th>
-                                                    <th>Анализ</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {% for item in cat.overload_analysis %}
-                                                    <tr class="{% if 'перегруз' in item.status %}table-warning{% elif 'Нет плана' in item.status %}table-danger{% endif %}">
-                                                        <td class="fw-semibold text-dark">{{ item.month }}</td>
-                                                        <td>{{ item.planned }}</td>
-                                                        <td>{{ item.main }}</td>
-                                                        <td>{{ item.other }}</td>
-                                                        <td class="font-monospace">
-                                                            {% if item.planned > 0 %}
-                                                                {{ item.main|add:item.other }} / {{ item.planned }} ({{ item.main|add:item.other|div:item.planned|floatformat:1 }}x)
-                                                            {% else %}
-                                                                —
-                                                            {% endif %}
-                                                        </td>
-                                                        <td>
-                                                            {% if 'перегруз' in item.status %}
-                                                                <span class="badge bg-warning text-dark">{{ item.status }}</span>
-                                                            {% elif 'Нет плана' in item.status %}
-                                                                <span class="badge bg-danger">{{ item.status }}</span>
-                                                            {% else %}
-                                                                <span class="badge bg-success">{{ item.status }}</span>
-                                                            {% endif %}
-                                                        </td>
-                                                        <td class="small text-muted">{{ item.reason }}</td>
-                                                    </tr>
-                                                {% endfor %}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            </div>
-                        {% endfor %}
-                    {% else %}
-                        <div class="alert alert-warning border-0 shadow-sm p-3">
-                            <i class="bx bx-info-circle me-1"></i> Активные категории персонала не настроены. Перейдите в <a href="{% url 'customers_app:staff_categories_manage' %}">управление категориями</a>.
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
+    <!-- Вкладка 2: По категориям -->
+    <div class="tab-pane fade" id="tab-categories" role="tabpanel">
+      {% if category_reports %}
+      <div class="rep-card mb-3">
+        <h2 class="rep-card-title"><i class="bx bx-grid-alt text-primary"></i>Сводка по категориям персонала за {{ selected_year }} г.</h2>
+        <div class="rep-table-scroll rep-table-compact">
+          <table class="rep-table js-crosshair">
+            <thead>
+              <tr>
+                <th>Категория</th>
+                <th class="rep-num">План</th>
+                <th class="rep-num">Основной</th>
+                <th class="rep-num">Прочий</th>
+                <th class="rep-num">Итого (факт)</th>
+                <th class="rep-num">Среднее (осн./проч.)</th>
+                <th class="rep-center">Перегрузок</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for cat in category_reports %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ cat.short_name }}</div>
+                  {% if cat.name and cat.name != cat.short_name %}
+                    <div class="small text-muted">{{ cat.name }}</div>
+                  {% endif %}
+                </td>
+                <td class="rep-num">{{ cat.total_planned }}</td>
+                <td class="rep-num">{{ cat.total_main }}</td>
+                <td class="rep-num">{{ cat.total_other }}</td>
+                <td class="rep-num fw-semibold">{{ cat.total_actual }}</td>
+                <td class="rep-num">{{ cat.avg_main }} / {{ cat.avg_other }}</td>
+                <td class="rep-center">
+                  {% if cat.total_overloads > 0 %}
+                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle">{{ cat.total_overloads }}</span>
+                  {% else %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">0</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
-    </div>
-    <!-- end: page -->
+      </div>
 
+      <div class="d-flex flex-wrap gap-2 mb-3 align-items-center no-print">
+        <span class="small text-muted fw-semibold">Категория:</span>
+        <button type="button" class="btn btn-primary btn-sm active cat-filter-btn" data-cat-target="all">Все категории</button>
+        {% for cat in category_reports %}
+          <button type="button" class="btn btn-outline-primary btn-sm cat-filter-btn" data-cat-target="{{ cat.id }}">{{ cat.short_name }}</button>
+        {% endfor %}
+      </div>
+
+      {% for cat in category_reports %}
+      <div class="rep-card mb-3 category-report-card" data-cat-id="{{ cat.id }}">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h3 class="rep-card-title mb-0">
+            <i class="bx bx-user-check text-primary"></i>{{ cat.short_name }}
+            {% if cat.name and cat.name != cat.short_name %}<span class="fw-normal small text-muted">— {{ cat.name }}</span>{% endif %}
+          </h3>
+          <div class="d-flex flex-wrap gap-1">
+            <span class="badge bg-primary-subtle text-primary">План: {{ cat.total_planned }}</span>
+            <span class="badge bg-success-subtle text-success">Осн.: {{ cat.total_main }}</span>
+            <span class="badge bg-warning-subtle text-warning">Проч.: {{ cat.total_other }}</span>
+            <span class="badge {% if cat.total_overloads > 0 %}bg-danger-subtle text-danger{% else %}bg-secondary-subtle text-secondary{% endif %}">Перегрузок: {{ cat.total_overloads }}</span>
+          </div>
+        </div>
+        <div class="rep-chart-wrap rep-chart-sm mb-3">
+          <canvas id="vacationChartCat_{{ cat.id }}"></canvas>
+        </div>
+        <div class="rep-table-scroll rep-table-compact">
+          <table class="rep-table js-crosshair">
+            <thead>
+              <tr>
+                <th>Месяц</th>
+                <th class="rep-num">План</th>
+                <th class="rep-num">Основной</th>
+                <th class="rep-num">Прочий</th>
+                <th class="rep-num">Итого / План</th>
+                <th>Статус</th>
+                <th>Анализ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in cat.overload_analysis %}
+              <tr>
+                <td class="fw-semibold">{{ item.month }}</td>
+                <td class="rep-num">{{ item.planned }}</td>
+                <td class="rep-num">{{ item.main }}</td>
+                <td class="rep-num">{{ item.other }}</td>
+                <td class="rep-num">
+                  {% if item.planned > 0 %}
+                    {{ item.main|add:item.other }} / {{ item.planned }} ({{ item.main|add:item.other|div:item.planned|floatformat:1 }}x)
+                  {% else %}—{% endif %}
+                </td>
+                <td>
+                  {% if 'перегруз' in item.status %}
+                    <span class="badge bg-warning-subtle text-warning">{{ item.status }}</span>
+                  {% elif 'Нет плана' in item.status %}
+                    <span class="badge bg-danger-subtle text-danger">{{ item.status }}</span>
+                  {% else %}
+                    <span class="badge bg-success-subtle text-success">{{ item.status }}</span>
+                  {% endif %}
+                </td>
+                <td class="small text-muted">{{ item.reason }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endfor %}
+      {% else %}
+      <div class="rep-warning-banner">
+        <i class="bx bx-info-circle fs-5"></i>
+        <div>Активные категории персонала не настроены. Перейдите в <a href="{% url 'customers_app:staff_categories_manage' %}">управление категориями</a>.</div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
 </div>
+{% endblock %}
+
+{% block custom_script %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  PortalReports.initCrosshair(".js-crosshair");
+  const monthLabels = {{ months_json|safe }};
+  const manager = PortalReports.createChartManager();
+
+  function makeBarConfig(plannedData, mainData, otherData) {
+    return function (c) {
+      return {
+        type: "bar",
+        data: {
+          labels: monthLabels,
+          datasets: [
+            { label: "План отпусков", data: plannedData, backgroundColor: "rgba(13, 110, 253, 0.45)", borderColor: "#0d6efd", borderWidth: 1, borderRadius: 4 },
+            { label: "Основные отпуска (факт)", data: mainData, backgroundColor: "rgba(25, 135, 84, 0.65)", borderColor: "#198754", borderWidth: 1, borderRadius: 4 },
+            { label: "Прочие отпуска (факт)", data: otherData, backgroundColor: "rgba(245, 158, 11, 0.65)", borderColor: "#f59e0b", borderWidth: 1, borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: c.text } },
+            tooltip: { backgroundColor: c.tooltipBg, titleColor: c.tooltipText, bodyColor: c.tooltipText }
+          },
+          scales: {
+            x: { ticks: { color: c.text }, grid: { color: c.grid } },
+            y: { beginAtZero: true, ticks: { color: c.text }, grid: { color: c.grid } }
+          }
+        }
+      };
+    };
+  }
+
+  manager.register("#vacationChart", makeBarConfig({{ planned_counts|safe }}, {{ main_counts|safe }}, {{ other_counts|safe }}));
+
+  const categoryChartsData = {{ category_charts_json|safe }};
+  categoryChartsData.forEach(function (item) {
+    manager.register("#vacationChartCat_" + item.id, makeBarConfig(item.planned, item.main, item.other));
+  });
+
+  const catBtns = document.querySelectorAll(".cat-filter-btn");
+  const catCards = document.querySelectorAll(".category-report-card");
+  catBtns.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const target = this.dataset.catTarget;
+      catBtns.forEach(function (b) {
+        b.classList.remove("btn-primary", "active");
+        b.classList.add("btn-outline-primary");
+      });
+      this.classList.remove("btn-outline-primary");
+      this.classList.add("btn-primary", "active");
+      catCards.forEach(function (card) {
+        card.classList.toggle("d-none", target !== "all" && card.dataset.catId !== target);
+      });
+      setTimeout(manager.resizeAll, 40);
+    });
+  });
+});
+</script>
 {% endblock %}

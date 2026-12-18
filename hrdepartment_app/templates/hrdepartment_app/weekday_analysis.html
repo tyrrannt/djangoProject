@@ -1,184 +1,162 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
-{% load static_version %}
 {% load custom %}
 
-{% block title %}
-    Анализ распределения отгулов по дням недели // Отдел кадров
-{% endblock %}
+{% block title %}Влияние дня недели на отгулы // Отдел кадров{% endblock %}
 
 {% block custom_css %}
-<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
-<style>
-    .hrdoc-page .card-modern,
-    .hrdoc-page .card {
-        background: var(--portal-surface, #ffffff);
-        border: 1px solid var(--portal-border, #e2e8f0) !important;
-        border-radius: var(--portal-radius-lg, 16px);
-        box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06)) !important;
-    }
-    .hrdoc-page .card-modern > .card-header,
-    .hrdoc-page .card > .card-header {
-        background: var(--portal-surface-subtle, #f8fafc) !important;
-        border-bottom: 1px solid var(--portal-border, #e2e8f0) !important;
-        border-radius: var(--portal-radius-lg, 16px) var(--portal-radius-lg, 16px) 0 0;
-    }
-</style>
-
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2/css/select2.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2-bootstrap-theme/select2-bootstrap.min.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/pnotify/pnotify.custom.css' %}"/>
-    <style>
-        :root {
-            --touch-target-size: 42px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-            font-size: 0.875rem;
-            border-radius: 6px;
-            transition: all 0.2s ease;
-        }
-        .btn-touch:hover {
-            transform: translateY(-1px);
-        }
-    </style>
-{% endblock %}
-
-{% block custom_script %}
-    <script src="{% static 'admin_templates/vendor/select2/js/select2.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/pnotify/pnotify.custom.js' %}"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            var canvas = document.getElementById('weekdayChart');
-            if (canvas) {
-                var ctx = canvas.getContext('2d');
-                new Chart(ctx, {
-                    type: 'bar',
-                    data: {
-                        labels: {{ weekdays|safe }},
-                        datasets: [{
-                            label: 'Количество отгулов',
-                            data: {{ leave_counts|safe }},
-                            backgroundColor: 'rgba(0, 136, 204, 0.5)',
-                            borderColor: '#0088cc',
-                            borderWidth: 1
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: {
-                            y: {
-                                beginAtZero: true
-                            }
-                        }
-                    }
-                });
-            }
-        });
-    </script>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/portal_reports.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
-    <div class="portal-hero-banner mb-4">
-        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
-                <h2 class="h4 fw-bold text-white mb-1"><i class="bx bx-calendar-event me-2"></i>Анализ отгулов по дням недели</h2>
-                <p class="text-white-50 small mb-0">Статистика распределения отгулов и отсутствий</p>
-            </div>
-            <a href="javascript:history.back()" class="btn btn-outline-light btn-sm">
-                <i class="bx bx-arrow-back me-1"></i> Назад
-            </a>
+<div class="rep-page">
+  <div class="rep-hero">
+    <div>
+      <h1 class="rep-hero-title"><i class="bx bx-calendar-week"></i>Влияние дня недели на отгулы ({{ selected_year }})</h1>
+      <p class="rep-hero-sub">Статистика обращений и распределения отгулов по дням недели</p>
+    </div>
+    <div class="rep-hero-actions">
+      <button type="button" class="btn btn-outline-light btn-sm" onclick="window.print()">
+        <i class="bx bx-printer me-1"></i>Печать
+      </button>
+    </div>
+  </div>
+
+  <!-- Фильтр -->
+  <div class="rep-card mb-3 no-print">
+    <form method="get" action="" class="rep-filter-bar">
+      <div class="rep-filter-group">
+        <label class="rep-filter-label" for="year">Год</label>
+        <select name="year" id="year" class="form-select form-select-sm">
+          {% for year in years %}
+            <option value="{{ year }}" {% if selected_year == year %}selected{% endif %}>{{ year }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="rep-filter-actions">
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bx bx-check me-1"></i>Применить</button>
+        <a href="{% url 'hrdepartment_app:weekday-analysis' %}" class="btn btn-outline-secondary btn-sm">Сбросить</a>
+      </div>
+    </form>
+  </div>
+
+  <!-- KPI -->
+  <div class="rep-kpi-grid">
+    <div class="rep-kpi-card rep-kpi-primary">
+      <div class="rep-kpi-label">Всего отгулов за год</div>
+      <div class="rep-kpi-val">{{ total_leaves }}</div>
+      <div class="rep-kpi-sub">Активные сотрудники</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-info">
+      <div class="rep-kpi-label">Среднее на день недели</div>
+      <div class="rep-kpi-val">{{ avg_leave_per_weekday }}</div>
+      <div class="rep-kpi-sub">Отгулов в среднем</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-success">
+      <div class="rep-kpi-label">Пиковый день недели</div>
+      <div class="rep-kpi-val">{{ most_popular_day }}</div>
+      <div class="rep-kpi-sub">Наибольшая частота отгулов</div>
+    </div>
+  </div>
+
+  <!-- Вкладки -->
+  <ul class="nav nav-tabs rep-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-wd-chart" type="button" role="tab">
+        <i class="bx bx-bar-chart-alt-2 me-1"></i>График распределения
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-wd-table" type="button" role="tab">
+        <i class="bx bx-table me-1"></i>Таблица по дням недели
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <div class="tab-pane fade show active" id="tab-wd-chart" role="tabpanel">
+      <div class="rep-card">
+        <h2 class="rep-card-title"><i class="bx bx-bar-chart text-primary"></i>Распределение отгулов по дням недели</h2>
+        <div class="rep-chart-wrap">
+          <canvas id="weekdayChart"></canvas>
         </div>
+      </div>
     </div>
 
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <!-- Header -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                <div>
-                    <h3 class="font-weight-bold text-dark mb-1">
-                        <i class="bx bx-calendar-event text-primary me-2"></i>Анализ распределения отгулов по дням недели
-                    </h3>
-                    <p class="text-muted small mb-0">Статистика обращений и популярности дней недели для оформления отгулов</p>
-                </div>
-            </div>
-
-            <!-- Filter Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3 px-4">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
-                        <i class="bx bx-filter-alt text-primary me-2"></i>Период
-                    </h5>
-                </header>
-                <div class="card-body p-4">
-                    <form method="GET" action="{% url 'hrdepartment_app:weekday_analysis' %}" class="m-0">
-                        <div class="row g-3 align-items-end">
-                            <div class="col-12 col-md-4">
-                                <label for="year" class="form-label font-weight-semibold text-dark small">Год</label>
-                                <select name="year" id="year" class="form-control form-control-modern">
-                                    {% for year in years %}
-                                        <option value="{{ year }}" {% if selected_year == year %}selected{% endif %}>{{ year }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-12 col-md-4 d-flex gap-2">
-                                <button type="submit" class="btn btn-primary btn-touch font-weight-semibold">
-                                    <i class="bx bx-check me-2"></i> Применить
-                                </button>
-                                <a href="{% url 'hrdepartment_app:weekday_analysis' %}" class="btn btn-outline-secondary btn-touch font-weight-semibold">
-                                    <i class="bx bx-reset me-2"></i> Сбросить
-                                </a>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Chart Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3 px-4">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
-                        <i class="bx bx-bar-chart text-primary me-2"></i>Распределение по дням недели
-                    </h5>
-                </header>
-                <div class="card-body p-4">
-                    <div style="position: relative; height: 350px;">
-                        <canvas id="weekdayChart"></canvas>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Stats KPI / Info -->
-            <div class="row g-3 mb-4">
-                <div class="col-12 col-md-6">
-                    <div class="card card-modern shadow-sm border-0">
-                        <div class="card-body p-4">
-                            <div class="text-muted small text-uppercase font-weight-bold mb-1">Среднее количество отгулов в день недели</div>
-                            <div class="fs-3 fw-bold text-primary">{{ avg_leave_per_weekday }}</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-12 col-md-6">
-                    <div class="card card-modern shadow-sm border-0">
-                        <div class="card-body p-4">
-                            <div class="text-muted small text-uppercase font-weight-bold mb-1">Наиболее популярный день для отгулов</div>
-                            <div class="fs-3 fw-bold text-success">{{ most_popular_day }}</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <div class="tab-pane fade" id="tab-wd-table" role="tabpanel">
+      <div class="rep-card">
+        <div class="rep-table-scroll rep-table-compact">
+          <table class="rep-table" id="weekdayTable">
+            <thead>
+              <tr>
+                <th>День недели</th>
+                <th class="rep-num">Количество отгулов</th>
+                <th class="rep-num">Доля, %</th>
+                <th>Оценка</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in weekday_rows %}
+              <tr>
+                <td class="fw-semibold">{{ row.full }} ({{ row.short }})</td>
+                <td class="rep-num fw-semibold">{{ row.count }}</td>
+                <td class="rep-num">{{ row.share }}%</td>
+                <td>
+                  {% if row.is_peak %}
+                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Пик отгулов</span>
+                  {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary">Обычный уровень</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
+      </div>
     </div>
-    <!-- end: page -->
-
+  </div>
 </div>
+{% endblock %}
+
+{% block custom_script %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  PortalReports.initCrosshair("#weekdayTable");
+  const manager = PortalReports.createChartManager();
+  const counts = {{ leave_counts|safe }};
+  const maxVal = Math.max.apply(null, counts.concat([0]));
+
+  manager.register("#weekdayChart", function (c) {
+    return {
+      type: "bar",
+      data: {
+        labels: {{ weekdays_json|safe }},
+        datasets: [{
+          label: "Количество отгулов",
+          data: counts,
+          backgroundColor: counts.map(function (v) {
+            return v === maxVal && maxVal > 0 ? "rgba(245, 158, 11, 0.82)" : "rgba(13, 110, 253, 0.68)";
+          }),
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: c.text } },
+          tooltip: { backgroundColor: c.tooltipBg, titleColor: c.tooltipText, bodyColor: c.tooltipText }
+        },
+        scales: {
+          x: { ticks: { color: c.text }, grid: { color: c.grid } },
+          y: { beginAtZero: true, ticks: { color: c.text }, grid: { color: c.grid } }
+        }
+      }
+    };
+  });
+});
+</script>
 {% endblock %}

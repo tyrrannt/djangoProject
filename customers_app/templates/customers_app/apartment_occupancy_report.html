@@ -1,203 +1,201 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
-{% load static_version %}
 {% load custom %}
 
-{% block title %}
-    Отчет занятости квартир на дату // КОРПОРАТИВНЫЙ ПОРТАЛ
-{% endblock %}
+{% block title %}Занятость квартир на дату // Корпоративный портал{% endblock %}
 
 {% block custom_css %}
-    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
-    <style>
-        .hrdoc-page .card-modern {
-            background: var(--portal-surface, #ffffff);
-            border: 1px solid var(--portal-border, #e2e8f0) !important;
-            border-radius: var(--portal-radius-lg, 16px);
-            box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06)) !important;
-            overflow: hidden;
-        }
-        :root {
-            --touch-target-size: 44px;
-        }
-
-        .action-bar-responsive {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 20px;
-        }
-
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 16px;
-            font-weight: 600;
-        }
-
-        .stat-card-kpi {
-            background: #fff;
-            border-radius: 12px;
-            padding: 20px;
-            border: 1px solid #e2e8f0;
-            text-align: center;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-
-        .stat-card-kpi:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-        }
-    </style>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/portal_reports.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
-    <div class="portal-hero-banner mb-4">
-        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
-                <h2 class="h4 fw-bold text-white mb-1">
-                    <i class="fas fa-hotel me-2"></i>Отчет занятости квартир
-                </h2>
-                <p class="text-white-50 small mb-0">Оперативная сводка проживания сотрудников на {{ selected_date|date:"d.m.Y" }}</p>
-            </div>
-            <a href="{% url 'customers_app:apartment_occupancy_report' %}" class="btn btn-outline-light btn-sm">
-                <i class="fas fa-history me-1"></i> На сегодня
-            </a>
+<div class="rep-page">
+  <div class="rep-hero">
+    <div>
+      <h1 class="rep-hero-title"><i class="bx bx-hotel"></i>Занятость квартир на {{ selected_date|date:"d.m.Y" }}</h1>
+      <p class="rep-hero-sub">Оперативная сводка проживания сотрудников, свободных мест и ближайших выездов</p>
+    </div>
+    <div class="rep-hero-actions">
+      <a href="{% url 'customers_app:apartment_occupancy_report' %}" class="btn btn-light btn-sm fw-semibold">
+        <i class="bx bx-calendar-event me-1"></i>На сегодня
+      </a>
+      <button type="button" class="btn btn-outline-light btn-sm" onclick="window.print()">
+        <i class="bx bx-printer me-1"></i>Печать
+      </button>
+    </div>
+  </div>
+
+  <!-- Фильтр -->
+  <div class="rep-card mb-3 no-print">
+    <form method="get" class="rep-filter-bar">
+      <div class="rep-filter-group">
+        <label class="rep-filter-label" for="id_date">Дата проверки</label>
+        <input type="date" name="date" id="id_date" class="form-control form-control-sm" value="{{ selected_date|date:'Y-m-d' }}">
+      </div>
+      <div class="rep-filter-group flex-grow-1">
+        <label class="rep-filter-label" for="occSearch">Быстрый поиск</label>
+        <input id="occSearch" type="text" class="form-control form-control-sm" placeholder="Квартира, адрес, МПД или жилец...">
+      </div>
+      <div class="rep-filter-actions">
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bx bx-check me-1"></i>Показать</button>
+        <a href="{% url 'customers_app:apartment_occupancy_report' %}" class="btn btn-outline-secondary btn-sm">Сегодня</a>
+      </div>
+    </form>
+  </div>
+
+  <!-- KPI -->
+  <div class="rep-kpi-grid">
+    <div class="rep-kpi-card rep-kpi-primary">
+      <div class="rep-kpi-label">Всего спальных мест</div>
+      <div class="rep-kpi-val">{{ total_beds }}</div>
+      <div class="rep-kpi-sub">Квартир: {{ report_data|length }}</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-danger">
+      <div class="rep-kpi-label">Занято</div>
+      <div class="rep-kpi-val text-danger">{{ total_occupied }}</div>
+      <div class="rep-kpi-sub">На {{ selected_date|date:"d.m.Y" }}</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-success">
+      <div class="rep-kpi-label">Свободно</div>
+      <div class="rep-kpi-val text-success">{{ total_free }}</div>
+      <div class="rep-kpi-sub">Доступно к заселению</div>
+    </div>
+    <div class="rep-kpi-card {% if avg_occupancy > 80 %}rep-kpi-danger{% elif avg_occupancy > 50 %}rep-kpi-warning{% else %}rep-kpi-success{% endif %}">
+      <div class="rep-kpi-label">Загруженность</div>
+      <div class="rep-kpi-val">{{ avg_occupancy|floatformat:1 }}%</div>
+      <div class="rep-kpi-sub">По всему фонду</div>
+    </div>
+  </div>
+
+  <!-- Вкладки -->
+  <ul class="nav nav-tabs rep-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-ao-table" type="button" role="tab">
+        <i class="bx bx-table me-1"></i>Сводка по квартирам ({{ report_data|length }})
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-ao-chart" type="button" role="tab">
+        <i class="bx bx-bar-chart-alt-2 me-1"></i>Занятость по МПД
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <div class="tab-pane fade show active" id="tab-ao-table" role="tabpanel">
+      <div class="rep-card">
+        <div class="rep-table-scroll">
+          <table class="rep-table" id="aptOccTable">
+            <thead>
+              <tr>
+                <th>Квартира / Адрес</th>
+                <th>Место (МПД)</th>
+                <th class="rep-center">Мест</th>
+                <th class="rep-center">Свободно</th>
+                <th class="rep-center">Ближ. выезд</th>
+                <th class="rep-center">Освободится</th>
+                <th>Текущие жильцы</th>
+                <th style="min-width: 130px;">Загрузка</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in report_data %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ item.apartment.title|default:"Без названия" }}</div>
+                  <div class="small text-muted">{{ item.apartment.address|default:"—" }}</div>
+                </td>
+                <td>{{ item.apartment.place.name|default:"—" }}</td>
+                <td class="rep-center">{{ item.total_beds }}</td>
+                <td class="rep-center">
+                  <span class="badge {% if item.free_beds > 0 %}bg-success-subtle text-success border border-success-subtle{% else %}bg-secondary-subtle text-secondary{% endif %}">
+                    {{ item.free_beds }}
+                  </span>
+                </td>
+                <td class="rep-center">
+                  {% if item.next_release_date %}{{ item.next_release_date|date:"d.m.Y" }}{% else %}<span class="text-muted">—</span>{% endif %}
+                </td>
+                <td class="rep-center">{% if item.beds_to_release %}{{ item.beds_to_release }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                <td class="small">
+                  {% if item.current_tenants %}
+                    {% for t in item.current_tenants %}
+                      <div><i class="bx bx-user text-muted me-1"></i>{{ t }}</div>
+                    {% endfor %}
+                  {% else %}
+                    <span class="text-muted">Свободно</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="progress" style="height: 16px;">
+                    <div class="progress-bar {% if item.occupancy_rate > 80 %}bg-danger{% elif item.occupancy_rate > 50 %}bg-warning text-dark{% else %}bg-success{% endif %}"
+                         style="width: {{ item.occupancy_rate|floatformat:0 }}%;">
+                      {{ item.occupancy_rate|floatformat:0 }}%
+                    </div>
+                  </div>
+                </td>
+              </tr>
+              {% empty %}
+              <tr data-no-filter="1">
+                <td colspan="8" class="text-center py-4 text-muted">Данные о квартирах не найдены</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
+      </div>
     </div>
 
-    <div class="row">
-        <div class="col-12">
-
-            <!-- Фильтр по дате -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <div class="card-body p-4">
-                    <form method="get" class="row g-3 align-items-end">
-                        <div class="col-12 col-md-5">
-                            <label for="id_date" class="form-label font-weight-semibold">Выберите дату для проверки</label>
-                            <input type="date" name="date" id="id_date" class="form-control" value="{{ selected_date|date:'Y-m-d' }}">
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <button type="submit" class="btn btn-primary btn-touch w-100">
-                                <i class="fas fa-calendar-check me-2"></i> Показать отчет
-                            </button>
-                        </div>
-                        <div class="col-12 col-md-3">
-                            <a href="{% url 'customers_app:apartment_occupancy_report' %}" class="btn btn-outline-secondary btn-touch w-100">
-                                <i class="fas fa-history me-1"></i> На сегодня
-                            </a>
-                        </div>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Сводные KPI карточки -->
-            <div class="row g-3 mb-4">
-                <div class="col-6 col-lg-3">
-                    <div class="stat-card-kpi">
-                        <h6 class="text-muted text-uppercase small mb-2">Всего мест</h6>
-                        <p class="h3 font-weight-bold mb-0 text-dark">{{ total_beds }}</p>
-                    </div>
-                </div>
-                <div class="col-6 col-lg-3">
-                    <div class="stat-card-kpi">
-                        <h6 class="text-muted text-uppercase small mb-2">Занято</h6>
-                        <p class="h3 font-weight-bold mb-0 text-danger">{{ total_occupied }}</p>
-                    </div>
-                </div>
-                <div class="col-6 col-lg-3">
-                    <div class="stat-card-kpi">
-                        <h6 class="text-muted text-uppercase small mb-2">Свободно</h6>
-                        <p class="h3 font-weight-bold mb-0 text-success">{{ total_free }}</p>
-                    </div>
-                </div>
-                <div class="col-6 col-lg-3">
-                    <div class="stat-card-kpi">
-                        <h6 class="text-muted text-uppercase small mb-2">Загруженность</h6>
-                        <p class="h3 font-weight-bold mb-0 {% if avg_occupancy > 80 %}text-danger{% elif avg_occupancy > 50 %}text-warning{% else %}text-success{% endif %}">
-                            {{ avg_occupancy|floatformat:1 }}%
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Таблица отчета -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th class="ps-4">Квартира / Адрес</th>
-                                    <th>Место</th>
-                                    <th class="text-center">Всего мест</th>
-                                    <th class="text-center">Свободно</th>
-                                    <th>Ближайшее освобождение</th>
-                                    <th class="text-center">Освободится мест</th>
-                                    <th>Текущие жильцы</th>
-                                    <th style="width: 160px;">Загруженность</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for item in report_data %}
-                                    <tr>
-                                        <td class="ps-4">
-                                            <div class="fw-bold text-dark">{{ item.apartment.title|default:"Без названия" }}</div>
-                                            <small class="text-muted">{{ item.apartment.address|default:"—" }}</small>
-                                        </td>
-                                        <td>{{ item.apartment.place.name|default:"—" }}</td>
-                                        <td class="text-center">{{ item.total_beds }}</td>
-                                        <td class="text-center">
-                                            <span class="badge {% if item.free_beds > 0 %}bg-success{% else %}bg-secondary{% endif %}">
-                                                {{ item.free_beds }}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            {% if item.next_release_date %}
-                                                {{ item.next_release_date|date:"d.m.Y" }}
-                                            {% else %}
-                                                <span class="text-muted">—</span>
-                                            {% endif %}
-                                        </td>
-                                        <td class="text-center">{{ item.beds_to_release|default:"—" }}</td>
-                                        <td>
-                                            {% if item.current_tenants %}
-                                                <ul class="list-unstyled mb-0 small">
-                                                    {% for t in item.current_tenants %}
-                                                        <li><i class="fas fa-user-circle text-muted me-1"></i>{{ t }}</li>
-                                                    {% endfor %}
-                                                </ul>
-                                            {% else %}
-                                                <span class="text-muted small">Свободно</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            <div class="progress" style="height: 18px;">
-                                                <div class="progress-bar {% if item.occupancy_rate > 80 %}bg-danger{% elif item.occupancy_rate > 50 %}bg-warning{% else %}bg-success{% endif %}"
-                                                     role="progressbar" style="width: {{ item.occupancy_rate }}%;">
-                                                    {{ item.occupancy_rate|floatformat:0 }}%
-                                                </div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                {% empty %}
-                                    <tr>
-                                        <td colspan="8" class="text-center py-4 text-muted">
-                                            Данные о квартирах не найдены
-                                        </td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+    <div class="tab-pane fade" id="tab-ao-chart" role="tabpanel">
+      <div class="rep-card">
+        <h2 class="rep-card-title"><i class="bx bx-bar-chart text-primary"></i>Занятые и свободные места по МПД</h2>
+        <div class="rep-chart-wrap rep-chart-lg">
+          <canvas id="aptOccChart"></canvas>
         </div>
+      </div>
     </div>
+  </div>
 </div>
+{% endblock %}
+
+{% block custom_script %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  PortalReports.initCrosshair("#aptOccTable");
+  PortalReports.initTableSearch("#occSearch", "#aptOccTable");
+
+  const data = {{ chart_json|safe }};
+  const manager = PortalReports.createChartManager();
+  manager.register("#aptOccChart", function (c) {
+    return {
+      type: "bar",
+      data: {
+        labels: data.labels.map(function (l) { return PortalReports.shortLabel(l, 26); }),
+        datasets: [
+          { label: "Занято", data: data.occupied, backgroundColor: "rgba(220, 53, 69, 0.78)", borderRadius: 4 },
+          { label: "Свободно", data: data.free, backgroundColor: "rgba(25, 135, 84, 0.72)", borderRadius: 4 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: c.text } },
+          tooltip: {
+            backgroundColor: c.tooltipBg,
+            titleColor: c.tooltipText,
+            bodyColor: c.tooltipText,
+            callbacks: { title: function (items) { return data.labels[items[0].dataIndex]; } }
+          }
+        },
+        scales: {
+          x: { stacked: true, ticks: { color: c.text }, grid: { color: c.grid } },
+          y: { stacked: true, beginAtZero: true, ticks: { color: c.text }, grid: { color: c.grid } }
+        }
+      }
+    };
+  });
+});
+</script>
 {% endblock %}

@@ -687,6 +687,26 @@ def money_fmt(value: Any, decimals: int = 2) -> str:
     return f"{num:,.{dec}f}".replace(",", "\u00a0")
 
 
+@register.filter(name="can_view_report")
+def can_view_report_filter(user, report_code: str) -> bool:
+    """Проверяет, имеет ли пользователь доступ к просмотру отчёта по его коду."""
+    try:
+        from customers_app.services.report_access import ReportAccessService
+        return ReportAccessService.can_view_report(user, str(report_code))
+    except Exception:
+        return bool(user and getattr(user, "is_superuser", False))
+
+
+@register.filter(name="can_export_report")
+def can_export_report_filter(user, report_code: str) -> bool:
+    """Проверяет, имеет ли пользователь право экспорта отчёта по его коду."""
+    try:
+        from customers_app.services.report_access import ReportAccessService
+        return ReportAccessService.can_export_report(user, str(report_code))
+    except Exception:
+        return bool(user and getattr(user, "is_superuser", False))
+
+
 register.filter("has_group", has_group)
 register.filter("multiply", multiply)
 register.filter("empty_item", empty_item)

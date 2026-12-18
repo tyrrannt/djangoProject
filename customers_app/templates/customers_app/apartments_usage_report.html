@@ -1,246 +1,243 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
-{% load static_version %}
 {% load custom %}
 
-{% block title %}
-    Отчет использования квартир // КОРПОРАТИВНЫЙ ПОРТАЛ
-{% endblock %}
+{% block title %}Использование квартир // Корпоративный портал{% endblock %}
 
 {% block custom_css %}
-    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
-    <style>
-        .hrdoc-page .card-modern {
-            background: var(--portal-surface, #ffffff);
-            border: 1px solid var(--portal-border, #e2e8f0) !important;
-            border-radius: var(--portal-radius-lg, 16px);
-            box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06)) !important;
-            overflow: hidden;
-        }
-        :root {
-            --touch-target-size: 44px;
-        }
-
-        .action-bar-responsive {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 20px;
-        }
-
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 16px;
-            font-weight: 600;
-        }
-
-        .stat-card-kpi {
-            background: #fff;
-            border-radius: 12px;
-            padding: 20px;
-            border: 1px solid #e2e8f0;
-            text-align: center;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-
-        .stat-card-kpi:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-        }
-    </style>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/portal_reports.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
-    <div class="portal-hero-banner mb-4">
-        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
-                <h2 class="h4 fw-bold text-white mb-1">
-                    <i class="fas fa-building me-2"></i>Отчет использования жилого фонда
-                </h2>
-                <p class="text-white-50 small mb-0">Аналитика бронирования и загрузки квартир за выбранный период</p>
-            </div>
+<div class="rep-page">
+  <div class="rep-hero">
+    <div>
+      <h1 class="rep-hero-title"><i class="bx bx-building-house"></i>Отчёт использования жилого фонда</h1>
+      <p class="rep-hero-sub">Бронирование и загруженность квартир за период {{ date_start|date:"d.m.Y" }} — {{ date_end|date:"d.m.Y" }}</p>
+    </div>
+    <div class="rep-hero-actions">
+      {% if request.user|can_export_report:"apartments_usage" %}
+      <a href="?date_start={{ date_start|date:'Y-m-d' }}&date_end={{ date_end|date:'Y-m-d' }}{% if place_id %}&place={{ place_id }}{% endif %}&export=csv"
+         class="btn btn-light btn-sm text-success fw-semibold">
+        <i class="bx bx-download me-1"></i>CSV
+      </a>
+      {% endif %}
+      <button type="button" class="btn btn-outline-light btn-sm" onclick="window.print()">
+        <i class="bx bx-printer me-1"></i>Печать
+      </button>
+    </div>
+  </div>
+
+  <!-- Фильтр -->
+  <div class="rep-card mb-3 no-print">
+    <form method="get" class="rep-filter-bar">
+      <div class="rep-filter-group">
+        <label class="rep-filter-label" for="id_date_start">Дата начала</label>
+        <input type="date" name="date_start" id="id_date_start" class="form-control form-control-sm" value="{{ date_start|date:'Y-m-d' }}">
+      </div>
+      <div class="rep-filter-group">
+        <label class="rep-filter-label" for="id_date_end">Дата окончания</label>
+        <input type="date" name="date_end" id="id_date_end" class="form-control form-control-sm" value="{{ date_end|date:'Y-m-d' }}">
+      </div>
+      <div class="rep-filter-group">
+        <label class="rep-filter-label" for="id_place">МПД / локация</label>
+        <select name="place" id="id_place" class="form-select form-select-sm">
+          <option value="">Все места</option>
+          {% for place in places %}
+            <option value="{{ place.id }}" {% if place.id == place_id %}selected{% endif %}>{{ place.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="rep-filter-group flex-grow-1">
+        <label class="rep-filter-label" for="aptUsageSearch">Поиск квартиры</label>
+        <input id="aptUsageSearch" type="text" class="form-control form-control-sm" placeholder="Название, адрес, договор...">
+      </div>
+      <div class="rep-filter-actions">
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bx bx-check me-1"></i>Применить</button>
+        <a href="{% url 'customers_app:apartments_usage_report' %}" class="btn btn-outline-secondary btn-sm">Сбросить</a>
+      </div>
+    </form>
+  </div>
+
+  <!-- KPI -->
+  <div class="rep-kpi-grid">
+    <div class="rep-kpi-card rep-kpi-primary">
+      <div class="rep-kpi-label">Всего квартир</div>
+      <div class="rep-kpi-val">{{ total_apartments }}</div>
+      <div class="rep-kpi-sub">В выборке</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-info">
+      <div class="rep-kpi-label">Спальных мест</div>
+      <div class="rep-kpi-val">{{ total_beds }}</div>
+      <div class="rep-kpi-sub">Свободно: {{ total_available }}</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-danger">
+      <div class="rep-kpi-label">Занято мест</div>
+      <div class="rep-kpi-val text-danger">{{ total_occupied }}</div>
+      <div class="rep-kpi-sub">Активных бронирований</div>
+    </div>
+    <div class="rep-kpi-card {% if occupancy_rate > 80 %}rep-kpi-danger{% elif occupancy_rate > 50 %}rep-kpi-warning{% else %}rep-kpi-success{% endif %}">
+      <div class="rep-kpi-label">Загруженность фонда</div>
+      <div class="rep-kpi-val">{{ occupancy_rate|floatformat:1 }}%</div>
+      <div class="rep-kpi-sub">За выбранный период</div>
+    </div>
+  </div>
+
+  <!-- Вкладки -->
+  <ul class="nav nav-tabs rep-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-au-table" type="button" role="tab">
+        <i class="bx bx-table me-1"></i>Детализация по квартирам ({{ total_apartments }})
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-au-chart" type="button" role="tab">
+        <i class="bx bx-bar-chart-alt-2 me-1"></i>Загрузка по МПД
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <div class="tab-pane fade show active" id="tab-au-table" role="tabpanel">
+      <div class="rep-card">
+        <div class="rep-table-scroll">
+          <table class="rep-table" id="aptUsageTable">
+            <thead>
+              <tr>
+                <th style="width: 34px;"></th>
+                <th>Наименование</th>
+                <th>Адрес</th>
+                <th>Место (МПД)</th>
+                <th>Договор</th>
+                <th class="rep-center">Мест</th>
+                <th class="rep-center">Занято</th>
+                <th class="rep-center">Свободно</th>
+                <th style="min-width: 130px;">Загрузка</th>
+                <th>Периоды занятости</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for apartment in apartments %}
+              <tr data-bs-toggle="collapse" data-bs-target="#collapseApt{{ apartment.id }}" style="cursor: pointer;">
+                <td class="rep-center"><i class="bx bx-chevron-down text-muted"></i></td>
+                <td class="fw-semibold">{{ apartment.title|default:"Без названия" }}</td>
+                <td class="small">{{ apartment.address|default:"—" }}</td>
+                <td>{{ apartment.place.name|default:"—" }}</td>
+                <td class="small">{{ apartment.contracts.contract_number|default:"—" }}</td>
+                <td class="rep-center">{{ apartment.beds_number }}</td>
+                <td class="rep-center text-danger fw-bold">{{ apartment.occupied_beds }}</td>
+                <td class="rep-center text-success fw-bold">{{ apartment.available_beds }}</td>
+                <td>
+                  <div class="progress" style="height: 16px;">
+                    <div class="progress-bar {% if apartment.occupancy_rate > 80 %}bg-danger{% elif apartment.occupancy_rate > 50 %}bg-warning text-dark{% else %}bg-success{% endif %}"
+                         style="width: {{ apartment.occupancy_rate|floatformat:0 }}%;">
+                      {{ apartment.occupancy_rate|floatformat:0 }}%
+                    </div>
+                  </div>
+                </td>
+                <td class="small text-muted">
+                  {% if apartment.busy_periods %}
+                    {% for period in apartment.busy_periods %}
+                      {{ period.start|date:"d.m" }}–{{ period.end|date:"d.m" }}{% if not forloop.last %}, {% endif %}
+                    {% endfor %}
+                  {% else %}—{% endif %}
+                </td>
+              </tr>
+              <tr data-no-filter="1">
+                <td colspan="10" class="p-0 border-0">
+                  <div class="collapse" id="collapseApt{{ apartment.id }}">
+                    <div class="p-3" style="background: var(--rep-surface-alt);">
+                      <div class="small fw-semibold mb-2"><i class="bx bx-user me-1 text-primary"></i>Бронирования за период:</div>
+                      {% if apartment.bookings_detail %}
+                      <table class="rep-table">
+                        <thead>
+                          <tr>
+                            <th>ФИО сотрудника</th>
+                            <th>Должность</th>
+                            <th class="rep-center">Заезд</th>
+                            <th class="rep-center">Выезд</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {% for b in apartment.bookings_detail %}
+                          <tr>
+                            <td class="fw-semibold">{{ b.employee_fio }}</td>
+                            <td class="small">{{ b.employee_position }}</td>
+                            <td class="rep-center">{{ b.date_start|date:"d.m.Y" }}</td>
+                            <td class="rep-center">{{ b.date_end|date:"d.m.Y" }}</td>
+                          </tr>
+                          {% endfor %}
+                        </tbody>
+                      </table>
+                      {% else %}
+                      <div class="small text-muted">Нет активных бронирований за выбранный период.</div>
+                      {% endif %}
+                    </div>
+                  </div>
+                </td>
+              </tr>
+              {% empty %}
+              <tr data-no-filter="1">
+                <td colspan="10" class="text-center py-4 text-muted">Квартиры не найдены</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
+      </div>
     </div>
 
-    <div class="row">
-        <div class="col-12">
-
-            <!-- Фильтры -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <div class="card-body p-4">
-                    <form method="get" class="row g-3 align-items-end">
-                        <div class="col-12 col-md-3">
-                            <label for="id_date_start" class="form-label font-weight-semibold">Дата начала</label>
-                            <input type="date" name="date_start" id="id_date_start" class="form-control" value="{{ date_start|date:'Y-m-d'|default:'' }}">
-                        </div>
-                        <div class="col-12 col-md-3">
-                            <label for="id_date_end" class="form-label font-weight-semibold">Дата окончания</label>
-                            <input type="date" name="date_end" id="id_date_end" class="form-control" value="{{ date_end|date:'Y-m-d'|default:'' }}">
-                        </div>
-                        <div class="col-12 col-md-3">
-                            <label for="id_place" class="form-label font-weight-semibold">Местоположение</label>
-                            <select name="place" id="id_place" class="form-select">
-                                <option value="">Все места</option>
-                                {% for place in places %}
-                                    <option value="{{ place.id }}" {% if place.id == place_id %}selected{% endif %}>
-                                        {{ place.name }}
-                                    </option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-12 col-md-3">
-                            <button type="submit" class="btn btn-primary btn-touch w-100">
-                                <i class="fas fa-filter me-2"></i> Применить фильтр
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Сводные KPI карточки -->
-            <div class="row g-3 mb-4">
-                <div class="col-6 col-lg-3">
-                    <div class="stat-card-kpi">
-                        <h6 class="text-muted text-uppercase small mb-2">Всего квартир</h6>
-                        <p class="h3 font-weight-bold mb-0 text-dark">{{ total_apartments }}</p>
-                    </div>
-                </div>
-                <div class="col-6 col-lg-3">
-                    <div class="stat-card-kpi">
-                        <h6 class="text-muted text-uppercase small mb-2">Всего спальных мест</h6>
-                        <p class="h3 font-weight-bold mb-0 text-dark">{{ total_beds }}</p>
-                    </div>
-                </div>
-                <div class="col-6 col-lg-3">
-                    <div class="stat-card-kpi">
-                        <h6 class="text-muted text-uppercase small mb-2">Занято мест</h6>
-                        <p class="h3 font-weight-bold mb-0 text-danger">{{ total_occupied }}</p>
-                    </div>
-                </div>
-                <div class="col-6 col-lg-3">
-                    <div class="stat-card-kpi">
-                        <h6 class="text-muted text-uppercase small mb-2">Загруженность фонда</h6>
-                        <p class="h3 font-weight-bold mb-0 {% if occupancy_rate > 80 %}text-danger{% elif occupancy_rate > 50 %}text-warning{% else %}text-success{% endif %}">
-                            {{ occupancy_rate|floatformat:1 }}%
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Таблица детализации -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
-                        <i class="fas fa-list text-primary me-2"></i>Детализация по квартирам
-                    </h5>
-                </header>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th style="width: 40px;"></th>
-                                    <th>Наименование</th>
-                                    <th>Адрес</th>
-                                    <th>Место</th>
-                                    <th>Договор</th>
-                                    <th class="text-center">Всего мест</th>
-                                    <th class="text-center">Занято</th>
-                                    <th class="text-center">Свободно</th>
-                                    <th style="width: 150px;">Загруженность</th>
-                                    <th>Периоды занятости</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for apartment in apartments %}
-                                    <tr data-bs-toggle="collapse" data-bs-target="#collapseApt{{ apartment.id }}" 
-                                        aria-expanded="false" aria-controls="collapseApt{{ apartment.id }}"
-                                        style="cursor: pointer;">
-                                        <td class="text-center">
-                                            <i class="fas fa-chevron-down text-muted small"></i>
-                                        </td>
-                                        <td class="fw-semibold text-dark">{{ apartment.title|default:"Без названия" }}</td>
-                                        <td class="small">{{ apartment.address|default:"—" }}</td>
-                                        <td>{{ apartment.place.name|default:"—" }}</td>
-                                        <td class="small">{{ apartment.contracts.contract_number|default:"—" }}</td>
-                                        <td class="text-center">{{ apartment.beds_number }}</td>
-                                        <td class="text-center text-danger fw-bold">{{ apartment.occupied_beds }}</td>
-                                        <td class="text-center text-success fw-bold">{{ apartment.available_beds }}</td>
-                                        <td>
-                                            <div class="progress" style="height: 18px;">
-                                                <div class="progress-bar {% if apartment.occupancy_rate > 80 %}bg-danger{% elif apartment.occupancy_rate > 50 %}bg-warning{% else %}bg-success{% endif %}"
-                                                     role="progressbar" style="width: {{ apartment.occupancy_rate }}%;">
-                                                    {{ apartment.occupancy_rate|floatformat:0 }}%
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td class="small text-muted">
-                                            {% if apartment.busy_periods %}
-                                                {% for period in apartment.busy_periods %}
-                                                    {{ period.start|date:"d.m" }} - {{ period.end|date:"d.m" }}{% if not forloop.last %}, {% endif %}
-                                                {% endfor %}
-                                            {% else %}
-                                                <span class="text-success">—</span>
-                                            {% endif %}
-                                        </td>
-                                    </tr>
-                                    <!-- Детализация бронирований -->
-                                    <tr>
-                                        <td colspan="10" class="p-0 border-0">
-                                            <div class="collapse" id="collapseApt{{ apartment.id }}">
-                                                <div class="p-3 bg-light border-bottom">
-                                                    <h6 class="font-weight-bold text-dark mb-2">
-                                                        <i class="fas fa-users text-primary me-2"></i>Текущие бронирования:
-                                                    </h6>
-                                                    {% if apartment.bookings_detail %}
-                                                        <div class="table-responsive">
-                                                            <table class="table table-sm table-bordered bg-white mb-0">
-                                                                <thead class="table-light">
-                                                                    <tr>
-                                                                        <th>ФИО сотрудника</th>
-                                                                        <th>Должность</th>
-                                                                        <th>Дата начала</th>
-                                                                        <th>Дата окончания</th>
-                                                                    </tr>
-                                                                </thead>
-                                                                <tbody>
-                                                                    {% for booking in apartment.bookings_detail %}
-                                                                        <tr>
-                                                                            <td class="fw-semibold">{{ booking.employee_fio }}</td>
-                                                                            <td>{{ booking.employee_position }}</td>
-                                                                            <td>{{ booking.date_start|date:"d.m.Y" }}</td>
-                                                                            <td>{{ booking.date_end|date:"d.m.Y" }}</td>
-                                                                        </tr>
-                                                                    {% endfor %}
-                                                                </tbody>
-                                                            </table>
-                                                        </div>
-                                                    {% else %}
-                                                        <p class="text-muted small mb-0">Нет активных бронирований на выбранный период</p>
-                                                    {% endif %}
-                                                </div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                {% empty %}
-                                    <tr>
-                                        <td colspan="10" class="text-center text-muted py-4">
-                                            Квартиры не найдены
-                                        </td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+    <div class="tab-pane fade" id="tab-au-chart" role="tabpanel">
+      <div class="rep-card">
+        <h2 class="rep-card-title"><i class="bx bx-bar-chart text-primary"></i>Спальные места и занятость по МПД</h2>
+        <div class="rep-chart-wrap rep-chart-lg">
+          <canvas id="aptUsageChart"></canvas>
         </div>
+      </div>
     </div>
+  </div>
 </div>
+{% endblock %}
+
+{% block custom_script %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  PortalReports.initCrosshair("#aptUsageTable");
+  PortalReports.initTableSearch("#aptUsageSearch", "#aptUsageTable");
+
+  const data = {{ chart_json|safe }};
+  const manager = PortalReports.createChartManager();
+  manager.register("#aptUsageChart", function (c) {
+    return {
+      type: "bar",
+      data: {
+        labels: data.place_labels.map(function (l) { return PortalReports.shortLabel(l, 26); }),
+        datasets: [
+          { label: "Всего мест", data: data.place_beds, backgroundColor: "rgba(13, 110, 253, 0.45)", borderColor: "#0d6efd", borderWidth: 1, borderRadius: 4 },
+          { label: "Занято", data: data.place_occupied, backgroundColor: "rgba(220, 53, 69, 0.75)", borderColor: "#dc3545", borderWidth: 1, borderRadius: 4 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: c.text } },
+          tooltip: {
+            backgroundColor: c.tooltipBg,
+            titleColor: c.tooltipText,
+            bodyColor: c.tooltipText,
+            callbacks: { title: function (items) { return data.place_labels[items[0].dataIndex]; } }
+          }
+        },
+        scales: {
+          x: { ticks: { color: c.text }, grid: { color: c.grid } },
+          y: { beginAtZero: true, ticks: { color: c.text }, grid: { color: c.grid } }
+        }
+      }
+    };
+  });
+});
+</script>
 {% endblock %}

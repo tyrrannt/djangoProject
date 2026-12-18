@@ -1,0 +1,110 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+{% load custom %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/portal_reports.css' %}">
+<style>
+  .ra-checklist {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 6px 14px;
+    padding: 12px;
+    border: 1px solid var(--rep-border);
+    border-radius: 10px;
+    background: var(--rep-surface-alt);
+    max-height: 280px;
+    overflow-y: auto;
+  }
+  .ra-checklist label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 0.85rem; margin: 0; cursor: pointer; color: var(--rep-text);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="rep-page">
+  <div class="rep-hero">
+    <div>
+      <h1 class="rep-hero-title">
+        <i class="bx bx-user-check"></i>
+        {{ title }}
+      </h1>
+      <p class="rep-hero-sub">Настройка персональных прав доступа сотрудника к отчётам портала.</p>
+    </div>
+    <div class="rep-hero-actions">
+      <a href="{% url 'customers_app:report_access_list' %}" class="btn btn-outline-light btn-sm">
+        <i class="bx bx-arrow-back me-1"></i>К списку
+      </a>
+    </div>
+  </div>
+
+  <div class="rep-card">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">{{ form.user.label }}</label>
+          {{ form.user }}
+          {% if form.user.errors %}<div class="text-danger small mt-1">{{ form.user.errors }}</div>{% endif %}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold">{{ form.access_scope.label }}</label>
+          {{ form.access_scope }}
+          {% if form.access_scope.errors %}<div class="text-danger small mt-1">{{ form.access_scope.errors }}</div>{% endif %}
+        </div>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <div class="form-check form-switch">
+            {{ form.is_active }}
+            <label class="form-check-label fw-semibold" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-check form-switch">
+            {{ form.can_export }}
+            <label class="form-check-label fw-semibold" for="{{ form.can_export.id_for_label }}">{{ form.can_export.label }}</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold">{{ form.allowed_reports.label }}</label>
+        <div class="small text-muted mb-1">Используется при области доступа «Только выбранные отчёты».</div>
+        <div class="ra-checklist">
+          {{ form.allowed_reports }}
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold">{{ form.denied_reports.label }}</label>
+        <div class="small text-muted mb-1">Явный запрет имеет высший приоритет (перекрывает даже политику «Открыт всем» и группы).</div>
+        <div class="ra-checklist">
+          {{ form.denied_reports }}
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <label class="form-label fw-semibold">{{ form.comment.label }}</label>
+        {{ form.comment }}
+      </div>
+
+      <div class="d-flex justify-content-end gap-2">
+        <a href="{% url 'customers_app:report_access_list' %}" class="btn btn-outline-secondary btn-sm">Отмена</a>
+        <button type="submit" class="btn btn-primary btn-sm px-4">
+          <i class="bx bx-save me-1"></i>Сохранить
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

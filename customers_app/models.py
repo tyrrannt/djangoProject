@@ -2810,4 +2810,142 @@ class TariffSnapshotLine(models.Model):
         return f"{self.division_code} {self.job_name} — {self.employee_name or 'Вакансия'}"
 
 
+class ReportAccessItem(models.Model):
+    """Реестр отчётов портала для централизованного управления правами доступа."""
+
+    POLICY_DENIED = "denied"
+    POLICY_ALL = "all"
+    POLICY_CHOICES = [
+        (POLICY_DENIED, "Только суперпользователи и назначенные сотрудники/группы"),
+        (POLICY_ALL, "Открыт всем авторизованным сотрудникам"),
+    ]
+
+    code = models.SlugField(
+        verbose_name="Код отчёта",
+        max_length=80,
+        unique=True,
+        db_index=True,
+        help_text="Уникальный идентификатор отчёта (например, seasonality_report).",
+    )
+    name = models.CharField(
+        verbose_name="Наименование отчёта",
+        max_length=200,
+    )
+    category = models.CharField(
+        verbose_name="Категория",
+        max_length=120,
+        default="Персонал",
+    )
+    url_name = models.CharField(
+        verbose_name="URL-имя маршрута",
+        max_length=150,
+        blank=True,
+        default="",
+        help_text="Например: hrdepartment_app:seasonality-report",
+    )
+    default_policy = models.CharField(
+        verbose_name="Политика доступа по умолчанию",
+        max_length=16,
+        choices=POLICY_CHOICES,
+        default=POLICY_DENIED,
+    )
+    default_groups = models.ManyToManyField(
+        "auth.Group",
+        verbose_name="Разрешённые группы по умолчанию",
+        blank=True,
+        related_name="accessible_report_items",
+    )
+    sort_order = models.PositiveIntegerField(
+        verbose_name="Порядок сортировки",
+        default=100,
+    )
+    is_active = models.BooleanField(
+        verbose_name="Активен в реестре",
+        default=True,
+    )
+    updated_at = models.DateTimeField(
+        verbose_name="Обновлён",
+        auto_now=True,
+    )
+
+    class Meta:
+        verbose_name = "Отчёт в реестре доступа"
+        verbose_name_plural = "Реестр доступа к отчётам"
+        ordering = ["sort_order", "category", "name"]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.code})"
+
+
+class ReportUserAccess(models.Model):
+    """Персональный профиль доступа сотрудника к отчётам портала."""
+
+    SCOPE_ALL = "all"
+    SCOPE_ONLY_SELECTED = "only_selected"
+    SCOPE_CHOICES = [
+        (SCOPE_ONLY_SELECTED, "Только выбранные отчёты"),
+        (SCOPE_ALL, "Все отчёты портала (кроме запрещённых)"),
+    ]
+
+    user = models.OneToOneField(
+        DataBaseUser,
+        verbose_name="Сотрудник",
+        on_delete=models.CASCADE,
+        related_name="report_access_profile",
+    )
+    is_active = models.BooleanField(
+        verbose_name="Профиль активен",
+        default=True,
+    )
+    access_scope = models.CharField(
+        verbose_name="Область доступа",
+        max_length=24,
+        choices=SCOPE_CHOICES,
+        default=SCOPE_ONLY_SELECTED,
+    )
+    allowed_reports = models.ManyToManyField(
+        ReportAccessItem,
+        verbose_name="Разрешённые отчёты",
+        blank=True,
+        related_name="user_access_allowed",
+    )
+    denied_reports = models.ManyToManyField(
+        ReportAccessItem,
+        verbose_name="Запрещённые отчёты (исключения)",
+        blank=True,
+        related_name="user_access_denied",
+    )
+    can_export = models.BooleanField(
+        verbose_name="Разрешить экспорт (Excel / CSV)",
+        default=True,
+    )
+    comment = models.CharField(
+        verbose_name="Примечание / основание",
+        max_length=300,
+        blank=True,
+        default="",
+    )
+    updated_by = models.ForeignKey(
+        DataBaseUser,
+        verbose_name="Кем изменён",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="updated_report_access_profiles",
+    )
+    updated_at = models.DateTimeField(
+        verbose_name="Обновлён",
+        auto_now=True,
+    )
+
+    class Meta:
+        verbose_name = "Персональный доступ к отчётам"
+        verbose_name_plural = "Персональный доступ к отчётам"
+        ordering = ["-is_active", "user__last_name", "user__first_name"]
+
+    def __str__(self) -> str:
+        return f"Доступ к отчётам: {self.user}"
+
+
+
 

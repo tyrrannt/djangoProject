@@ -53,6 +53,7 @@ from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 
 from administration_app.models import PortalProperty, Notification
+from customers_app.services.report_access import ReportAccessMixin, report_access_required
 from administration_app.utils import (
     change_session_context,
     change_session_get,
@@ -1715,7 +1716,7 @@ class ApprovalOficialMemoProcessReportList(LoginRequiredMixin, ListView):
         return context
 
 
-class ExpenseReportView(LoginRequiredMixin, TemplateView):
+class ExpenseReportView(ReportAccessMixin, LoginRequiredMixin, TemplateView):
     """Отображает аналитический отчет по командировочным расходам сотрудников.
 
     Анализирует согласованные служебные записки с расходами (суточные, проезд,
@@ -1725,6 +1726,7 @@ class ExpenseReportView(LoginRequiredMixin, TemplateView):
     Attributes:
         template_name (str): Путь к шаблону отчета.
     """
+    report_code = 'expense_report'
     template_name = 'hrdepartment_app/expense_report.html'
 
     def get_context_data(self, **kwargs):
@@ -2118,8 +2120,11 @@ class ExpenseReportView(LoginRequiredMixin, TemplateView):
         return context
 
 
-class ExportExpenseReportView(LoginRequiredMixin, View):
+class ExportExpenseReportView(ReportAccessMixin, LoginRequiredMixin, View):
     """View для экспорта отчета в Excel"""
+
+    report_code = 'expense_report'
+    report_action = 'export'
 
     def get(self, request, *args, **kwargs):
         # Получаем параметры фильтрации (те же что и в основном view)
@@ -2434,15 +2439,15 @@ class BusinessProcessRoutesUpdate(
 
 
 class ReportApprovalOficialMemoProcessList(
-    PermissionRequiredMixin, LoginRequiredMixin, ListView
+    ReportAccessMixin, LoginRequiredMixin, ListView
 ):
     """
     Отчет по сотрудникам
     """
 
+    report_code = "bpmemo_report"
     model = ApprovalOficialMemoProcess
     template_name = "hrdepartment_app/reportapprovaloficialmemoprocess_list.html"
-    permission_required = "hrdepartment_app.view_approvaloficialmemoprocess"
 
     def post(self, request):  # ***** this method required! ******
         self.object_list = self.get_queryset()
@@ -3646,8 +3651,158 @@ def generate_report_card_year_excel(report_year: int, pivot_df: pd.DataFrame) ->
     return wb
 
 
-class ReportCardDetailYearXLS(LoginRequiredMixin, View):
+def _resolve_production_calendar_month(current_day):
+    """Возвращает (norm_hours, working_days, days_off, calendar_missing) без падения 500."""
+    target_date = current_day.date() if isinstance(current_day, datetime) else current_day
+    norm_obj = ProductionCalendar.objects.filter(calendar_month=target_date).first()
+    if norm_obj is not None:
+        return (
+            norm_obj.get_norm_time(),
+            norm_obj.number_working_days,
+            norm_obj.number_days_off_and_holidays,
+            False,
+        )
+    # Fallback расчёт по стандартной 5-дневке (Пн–Пт), если месяц не занесён в ProductionCalendar
+    days_in_month = monthrange(target_date.year, target_date.month)[1]
+    working_days = sum(
+        1 for d in range(1, days_in_month + 1)
+        if date(target_date.year, target_date.month, d).weekday() < 5
+    )
+    days_off = days_in_month - working_days
+    norm_hours = working_days * 8
+    return (norm_hours, working_days, days_off, True)
+
+
+def _build_reportcard_month_context(request, mode: str, title: str) -> dict:
+    """Единый оптимизированный расчёт контекста для Табелей РВ (detail / fact / ias)."""
+    month = request.GET.get("report_month")
+    year = request.GET.get("report_year")
+
+    try:
+        if month and year:
+            current_day = datetime(int(year), int(month), 1)
+        else:
+            current_day = datetime.today() + relativedelta(day=1)
+    except (ValueError, TypeError):
+        current_day = datetime.today() + relativedelta(day=1)
+
+    first_day = current_day + relativedelta(day=1)
+    last_day = current_day + relativedelta(day=31)
+
+    base_qs = ReportCard.objects.filter(
+        report_card_day__gte=first_day.date(),
+        report_card_day__lte=last_day.date(),
+    )
+    if mode == "ias":
+        base_qs = base_qs.filter(sign_report_card=True)
+        state = 1
+    elif mode == "fact":
+        base_qs = base_qs.filter(record_type__in=["1", "13"])
+        state = 2
+    else:
+        base_qs = base_qs.filter(record_type__in=["1", "13"])
+        state = 1
+
+    emp_ids = list(base_qs.values_list("employee_id", flat=True).distinct())
+    users_bulk = DataBaseUser.objects.in_bulk(emp_ids)
+    sorted_users = sorted(
+        (u for u in users_bulk.values() if u is not None),
+        key=lambda u: (u.last_name or "", u.first_name or "", u.surname or ""),
+    )
+
+    month_obj = get_month(current_day)
+    norm_hours, norm_days, norm_holidays, calendar_missing = _resolve_production_calendar_month(current_day)
+
+    all_dict = {}
+    total_absences_sum = 0
+    underhours_count = 0
+    total_days_sum = 0
+    chart_rows = []
+
+    for user_obj in sorted_users:
+        (
+            data_dict,
+            total_score,
+            all_days_count,
+            all_vacation_days,
+            all_vacation_time,
+            holiday_delta,
+        ) = get_working_hours(user_obj.pk, current_day, state=state)
+
+        absences_raw = all_days_count - (norm_days - all_vacation_days)
+        absences = abs(absences_raw) if absences_raw < 0 else 0
+        worked_plus_vac_hours = (all_vacation_time + total_score) / 3600.0
+        absences_delta = norm_hours - worked_plus_vac_hours
+
+        hour1, minute1 = divmod(total_score / 60, 60)
+        if absences_delta < 0:
+            time_count_hour = "{0:3.0f}&nbspч&nbsp{1:2.0f}&nbspм".format(hour1, minute1)
+        else:
+            hour2, minute2 = divmod(absences_delta * 60, 60)
+            time_count_hour = "{0:3.0f}&nbspч&nbsp{1:2.0f}&nbspм<br>-{2:3.0f}&nbspч&nbsp{3:2.0f}&nbspм".format(
+                hour1, minute1, hour2, minute2
+            )
+
+        if worked_plus_vac_hours < norm_hours:
+            underhours_count += 1
+        total_absences_sum += absences
+        total_days_sum += all_days_count
+
+        all_dict[user_obj] = {
+            "dict_count": data_dict,
+            "days_count": all_days_count,
+            "time_count_day": timedelta(seconds=total_score).days,
+            "time_count_hour": time_count_hour,
+            "absences": absences,
+            "vacation_time": worked_plus_vac_hours,
+            "holidays": norm_holidays - holiday_delta,
+        }
+        chart_rows.append((
+            f"{user_obj.last_name} {(user_obj.first_name or '')[:1]}.".strip() or user_obj.username,
+            round(total_score / 3600.0, 1),
+        ))
+
+    chart_rows.sort(key=lambda x: x[1], reverse=True)
+    top_chart = chart_rows[:18]
+    chart_payload = {
+        "labels": [r[0] for r in top_chart],
+        "hours": [r[1] for r in top_chart],
+        "norm_hours": float(norm_hours),
+    }
+
+    month_dict, year_dict = get_year_interval(2020)
+    emp_count = len(all_dict)
+
+    return {
+        "all_dict": all_dict,
+        "range": list(range(1, 17)),
+        "range2": list(range(16, 32)),
+        "year_dict": year_dict,
+        "month_dict": month_dict,
+        "month_obj": month_obj,
+        "first_day": first_day,
+        "last_day": last_day,
+        "norm_time": norm_hours,
+        "norm_day": norm_days,
+        "holidays": norm_holidays,
+        "calendar_missing": calendar_missing,
+        "current_year": current_day.year,
+        "current_month": str(current_day.month),
+        "tabel_month": first_day,
+        "employees_count": emp_count,
+        "avg_days": round(total_days_sum / emp_count, 1) if emp_count else 0,
+        "underhours_count": underhours_count,
+        "total_absences_sum": total_absences_sum,
+        "chart_json": json.dumps(chart_payload, ensure_ascii=False),
+        "title": title,
+    }
+
+
+class ReportCardDetailYearXLS(ReportAccessMixin, LoginRequiredMixin, View):
     """Выгрузка сводного годового отчета учета рабочего времени в красивый Excel-документ."""
+
+    report_code = "reportcard_detail_year"
+    report_action = "export"
 
     def get(self, request, *args, **kwargs):
         year = kwargs.get("year")
@@ -3672,341 +3827,138 @@ class ReportCardDetailYearXLS(LoginRequiredMixin, View):
         return response
 
 
-class ReportCardDetailYear(LoginRequiredMixin, ListView):
+class ReportCardDetailYear(ReportAccessMixin, LoginRequiredMixin, ListView):
     # Табель учета рабочего времени - таблица по месяцам
+    report_code = "reportcard_detail_year"
     model = ReportCard
     template_name = "hrdepartment_app/reportcard_detail_year.html"
 
-    def post(self, request):  # ***** this method required! ******
+    def post(self, request):
         self.object_list = self.get_queryset()
         return HttpResponseRedirect(reverse("hrdepartment_app:reportcard_detail_year"))
 
     def get_queryset(self):
-        queryset = ReportCard.objects.all()
-        return queryset
+        return ReportCard.objects.none()
 
     def get_context_data(self, *, object_list=None, **kwargs):
         context = super().get_context_data(**kwargs)
         year = self.request.GET.get("report_year", None)
-        if year:
-            report_year = int(year)
-        else:
+        try:
+            report_year = int(year) if year else datetime.now().year
+        except (ValueError, TypeError):
             report_year = datetime.now().year
-        # Получить уникальные годы как список чисел
-        years = sorted(
-            set(ReportCard.objects.values_list('report_card_day__year', flat=True)),
-            reverse=True  # от новых к старым
+
+        years_dates = ReportCard.objects.dates("report_card_day", "year", order="DESC")
+        years = [d.year for d in years_dates]
+        if report_year not in years:
+            years = sorted(set(years + [report_year]), reverse=True)
+
+        monthly_qs = (
+            ReportCard.objects.filter(
+                report_card_day__range=(date(report_year, 1, 1), date(report_year, 12, 31))
+            )
+            .annotate(m=ExtractMonth("report_card_day"))
+            .values("m")
+            .annotate(
+                total=Count("id"),
+                work=Count("id", filter=Q(record_type__in=["1", "13"])),
+                vac=Count("id", filter=Q(record_type__in=["2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "19"])),
+            )
         )
+        work_by_m = [0] * 12
+        vac_by_m = [0] * 12
+        total_records = 0
+        for row in monthly_qs:
+            m = row["m"]
+            if m and 1 <= m <= 12:
+                work_by_m[m - 1] = row["work"] or 0
+                vac_by_m[m - 1] = row["vac"] or 0
+                total_records += row["total"] or 0
+
+        month_names = [
+            "Янв", "Фев", "Мар", "Апр", "Май", "Июн",
+            "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек",
+        ]
         context["years"] = years
         context["selected_year"] = str(report_year)
+        context["report_year_int"] = report_year
+        context["total_records"] = total_records
+        context["total_work_records"] = sum(work_by_m)
+        context["total_vac_records"] = sum(vac_by_m)
+        context["chart_json"] = json.dumps(
+            {"labels": month_names, "work": work_by_m, "vac": vac_by_m},
+            ensure_ascii=False,
+        )
         context["table"] = get_year_report(report_year=report_year)
         return context
 
 
-class ReportCardDetailFact(LoginRequiredMixin, ListView):
-    # Табель учета рабочего времени - таблица по месяцам
+class ReportCardDetailFact(ReportAccessMixin, LoginRequiredMixin, ListView):
+    # Табель учета рабочего времени - фактический
+    report_code = "reportcard_detail_fact"
     model = ReportCard
     template_name = "hrdepartment_app/reportcard_detail_fact.html"
 
-    def post(self, request):  # ***** this method required! ******
+    def post(self, request):
         self.object_list = self.get_queryset()
-        return HttpResponseRedirect(reverse("hrdepartment_app:reportcard_detail"))
+        return HttpResponseRedirect(reverse("hrdepartment_app:reportcard_detail_fact"))
 
     def get_queryset(self):
-        queryset = ReportCard.objects.all()
-        return queryset
+        return ReportCard.objects.none()
 
     def get_context_data(self, *, object_list=None, **kwargs):
         context = super().get_context_data(**kwargs)
-        month = self.request.GET.get("report_month", None)
-        year = self.request.GET.get("report_year", None)
-
-        if month and year:
-            current_day = datetime(int(year), int(month), 1)
-        else:
-            current_day = datetime.today() + relativedelta(day=1)
-
-        first_day = current_day + relativedelta(day=1)
-        last_day = current_day + relativedelta(day=31)
-        # Выбираем пользователей, кто отмечался в течении интервала
-        report_obj_list = (
-            ReportCard.objects.filter(
-                Q(report_card_day__gte=first_day)
-                & Q(record_type__in=["1", "13"])
-                & Q(report_card_day__lte=last_day)
+        context.update(
+            _build_reportcard_month_context(
+                self.request, mode="fact", title="Табель учета рабочего времени (факт)"
             )
-            .values("employee")
-            .order_by("employee__last_name")
         )
-        users_obj_list = []
-        for item in report_obj_list:
-            if item["employee"] not in users_obj_list:
-                users_obj_list.append(item["employee"])
-        users_obj_set = dict()
-        for item in users_obj_list:
-            users_obj_set[item] = DataBaseUser.objects.get(pk=item)
-
-        month_obj = get_month(current_day)
-        all_dict = dict()
-        norm_time = ProductionCalendar.objects.get(calendar_month=current_day)
-        # Итерируемся по списку сотрудников
-        for user_obj in users_obj_set:
-            (
-                data_dict,
-                total_score,
-                all_days_count,
-                all_vacation_days,
-                all_vacation_time,
-                holiday_delta,
-            ) = get_working_hours(user_obj, current_day, state=2)
-            absences = all_days_count - (
-                    norm_time.number_working_days - all_vacation_days
-            )
-            absences_delta = (
-                    norm_time.get_norm_time() - (all_vacation_time + total_score) / 3600
-            )
-            if absences_delta < 0:
-                hour1, minute1 = divmod(total_score / 60, 60)
-                time_count_hour = "{0:3.0f}&nbspч&nbsp{1:2.0f}&nbspм".format(
-                    hour1, minute1
-                )
-            else:
-                hour1, minute1 = divmod(total_score / 60, 60)
-                hour2, minute2 = divmod(absences_delta * 60, 60)
-                time_count_hour = "{0:3.0f}&nbspч&nbsp{1:2.0f}&nbspм<br>-{2:3.0f}&nbspч&nbsp{3:2.0f}&nbspм".format(
-                    hour1, minute1, hour2, minute2
-                )
-            all_dict[users_obj_set[user_obj]] = {
-                "dict_count": data_dict,
-                "days_count": all_days_count,  # days_count,
-                "time_count_day": timedelta(seconds=total_score).days,
-                # time_count.days, # Итого отмечено часов за месяц # Итого отмечено дней за месяц
-                "time_count_hour": time_count_hour,
-                # (time_count.total_seconds() / 3600),# Итого отмечено часов за месяц
-                "absences": abs(absences) if absences < 0 else 0,  # Количество неявок
-                "vacation_time": (all_vacation_time + total_score) / 3600,
-                "holidays": norm_time.number_days_off_and_holidays - holiday_delta,
-            }
-        month_dict, year_dict = get_year_interval(2020)
-        context["range"] = [item for item in range(1, 17)]
-        context["range2"] = [item for item in range(16, 32)]
-        context["year_dict"] = year_dict
-        context["month_dict"] = month_dict
-        context["all_dict"] = all_dict
-        context["month_obj"] = month_obj
-        context["first_day"] = first_day
-        context["norm_time"] = norm_time.get_norm_time()
-        context["norm_day"] = norm_time.number_working_days
-        context["holidays"] = norm_time.number_days_off_and_holidays
-        context["last_day"] = last_day
-        context["current_year"] = datetime.today().year
-        context["current_month"] = str(datetime.today().month)
-        context["tabel_month"] = first_day
-        context["title"] = f"Табель учета рабочего времени (факт)"
         return context
 
 
-class ReportCardDetailIAS(LoginRequiredMixin, ListView):
-    # Табель учета рабочего времени - таблица по месяцам
+class ReportCardDetailIAS(ReportAccessMixin, LoginRequiredMixin, ListView):
+    # Табель учета рабочего времени - ИАС
+    report_code = "reportcard_detail_ias"
     model = ReportCard
     template_name = "hrdepartment_app/reportcard_detail_ias.html"
 
-    def post(self, request):  # ***** this method required! ******
+    def post(self, request):
         self.object_list = self.get_queryset()
-        return HttpResponseRedirect(reverse("hrdepartment_app:reportcard_detail"))
+        return HttpResponseRedirect(reverse("hrdepartment_app:reportcard_detail_ias"))
 
     def get_queryset(self):
-        queryset = ReportCard.objects.all()
-        return queryset
+        return ReportCard.objects.none()
 
     def get_context_data(self, *, object_list=None, **kwargs):
         context = super().get_context_data(**kwargs)
-        month = self.request.GET.get("report_month", None)
-        year = self.request.GET.get("report_year", None)
-
-        if month and year:
-            current_day = datetime(int(year), int(month), 1)
-        else:
-            current_day = datetime.today() + relativedelta(day=1)
-
-        first_day = current_day + relativedelta(day=1)
-        last_day = current_day + relativedelta(day=31)
-        # Выбираем пользователей, кто отмечался в течении интервала
-        report_obj_list = (
-            ReportCard.objects.filter(
-                Q(report_card_day__gte=first_day)
-                & Q(sign_report_card=True)
-                & Q(report_card_day__lte=last_day)
+        context.update(
+            _build_reportcard_month_context(
+                self.request, mode="ias", title="Табель учета рабочего времени (ИАС)"
             )
-            .values("employee")
-            .order_by("employee__last_name")
         )
-        users_obj_list = []
-        for item in report_obj_list:
-            if item["employee"] not in users_obj_list:
-                users_obj_list.append(item["employee"])
-        users_obj_set = dict()
-        for item in users_obj_list:
-            users_obj_set[item] = DataBaseUser.objects.get(pk=item)
-
-        month_obj = get_month(current_day)
-        all_dict = dict()
-        norm_time = ProductionCalendar.objects.get(calendar_month=current_day)
-        # Итерируемся по списку сотрудников
-        for user_obj in users_obj_set:
-            (
-                data_dict,
-                total_score,
-                all_days_count,
-                all_vacation_days,
-                all_vacation_time,
-                holiday_delta,
-            ) = get_working_hours(user_obj, current_day, state=1)
-            absences = all_days_count - (
-                    norm_time.number_working_days - all_vacation_days
-            )
-            absences_delta = (
-                    norm_time.get_norm_time() - (all_vacation_time + total_score) / 3600
-            )
-            if absences_delta < 0:
-                hour1, minute1 = divmod(total_score / 60, 60)
-                time_count_hour = "{0:3.0f}&nbspч&nbsp{1:2.0f}&nbspм".format(
-                    hour1, minute1
-                )
-            else:
-                hour1, minute1 = divmod(total_score / 60, 60)
-                hour2, minute2 = divmod(absences_delta * 60, 60)
-                time_count_hour = "{0:3.0f}&nbspч&nbsp{1:2.0f}&nbspм<br>-{2:3.0f}&nbspч&nbsp{3:2.0f}&nbspм".format(
-                    hour1, minute1, hour2, minute2
-                )
-            all_dict[users_obj_set[user_obj]] = {
-                "dict_count": data_dict,
-                "days_count": all_days_count,
-                "time_count_day": timedelta(seconds=total_score).days,
-                "time_count_hour": time_count_hour,
-                "absences": abs(absences) if absences < 0 else 0,
-                "vacation_time": (all_vacation_time + total_score) / 3600,
-                "holidays": norm_time.number_days_off_and_holidays - holiday_delta,
-            }
-
-        month_dict, year_dict = get_year_interval(2020)
-        context["all_dict"] = all_dict
-        context["range"] = [item for item in range(1, 17)]
-        context["range2"] = [item for item in range(16, 32)]
-        context["year_dict"] = year_dict
-        context["month_dict"] = month_dict
-        context["month_obj"] = month_obj
-        context["first_day"] = first_day
-        context["norm_time"] = norm_time.get_norm_time()
-        context["norm_day"] = norm_time.number_working_days
-        context["holidays"] = norm_time.number_days_off_and_holidays
-        context["last_day"] = last_day
-        context["current_year"] = datetime.today().year
-        context["current_month"] = str(datetime.today().month)
-        context["tabel_month"] = first_day
-        context["title"] = "Табель учета рабочего времени (ИАС)"
         return context
 
 
-class ReportCardDetail(LoginRequiredMixin, ListView):
+class ReportCardDetail(ReportAccessMixin, LoginRequiredMixin, ListView):
     # Табель учета рабочего времени - таблица по месяцам
+    report_code = "reportcard_detail"
     model = ReportCard
     template_name = "hrdepartment_app/reportcard_detail.html"
 
-    def post(self, request):  # ***** this method required! ******
+    def post(self, request):
         self.object_list = self.get_queryset()
         return HttpResponseRedirect(reverse("hrdepartment_app:reportcard_detail"))
 
     def get_queryset(self):
-        queryset = ReportCard.objects.all()
-        return queryset
+        return ReportCard.objects.none()
 
     def get_context_data(self, *, object_list=None, **kwargs):
         context = super().get_context_data(**kwargs)
-        month = self.request.GET.get("report_month", None)
-        year = self.request.GET.get("report_year", None)
-
-        if month and year:
-            current_day = datetime(int(year), int(month), 1)
-        else:
-            current_day = datetime.today() + relativedelta(day=1)
-
-        first_day = current_day + relativedelta(day=1)
-        last_day = current_day + relativedelta(day=31)
-        # Выбираем пользователей, кто отмечался в течении интервала
-        report_obj_list = (
-            ReportCard.objects.filter(
-                Q(report_card_day__gte=first_day)
-                & Q(record_type__in=["1", "13"])
-                & Q(report_card_day__lte=last_day)
+        context.update(
+            _build_reportcard_month_context(
+                self.request, mode="detail", title="Табель учета рабочего времени"
             )
-            .values("employee")
-            .order_by("employee__last_name")
         )
-        users_obj_list = []
-        for item in report_obj_list:
-            if item["employee"] not in users_obj_list:
-                users_obj_list.append(item["employee"])
-        users_obj_set = dict()
-        for item in users_obj_list:
-            users_obj_set[item] = DataBaseUser.objects.get(pk=item)
-
-        month_obj = get_month(current_day)
-        all_dict = dict()
-        norm_time = ProductionCalendar.objects.get(calendar_month=current_day)
-        # Итерируемся по списку сотрудников
-        for user_obj in users_obj_set:
-            (
-                data_dict,
-                total_score,
-                all_days_count,
-                all_vacation_days,
-                all_vacation_time,
-                holiday_delta,
-            ) = get_working_hours(user_obj, current_day, state=1)
-            absences = all_days_count - (
-                    norm_time.number_working_days - all_vacation_days
-            )
-            absences_delta = (
-                    norm_time.get_norm_time() - (all_vacation_time + total_score) / 3600
-            )
-            if absences_delta < 0:
-                hour1, minute1 = divmod(total_score / 60, 60)
-                time_count_hour = "{0:3.0f}&nbspч&nbsp{1:2.0f}&nbspм".format(
-                    hour1, minute1
-                )
-            else:
-                hour1, minute1 = divmod(total_score / 60, 60)
-                hour2, minute2 = divmod(absences_delta * 60, 60)
-                time_count_hour = "{0:3.0f}&nbspч&nbsp{1:2.0f}&nbspм<br>-{2:3.0f}&nbspч&nbsp{3:2.0f}&nbspм".format(
-                    hour1, minute1, hour2, minute2
-                )
-            all_dict[users_obj_set[user_obj]] = {
-                "dict_count": data_dict,
-                "days_count": all_days_count,  # days_count,
-                "time_count_day": timedelta(seconds=total_score).days,
-                # time_count.days, # Итого отмечено часов за месяц # Итого отмечено дней за месяц
-                "time_count_hour": time_count_hour,
-                # (time_count.total_seconds() / 3600),# Итого отмечено часов за месяц
-                "absences": abs(absences) if absences < 0 else 0,  # Количество неявок
-                "vacation_time": (all_vacation_time + total_score) / 3600,
-                "holidays": norm_time.number_days_off_and_holidays - holiday_delta,
-            }
-        month_dict, year_dict = get_year_interval(2020)
-
-        context["year_dict"] = year_dict
-        context["month_dict"] = month_dict
-        context["all_dict"] = all_dict
-        context["month_obj"] = month_obj
-        context["first_day"] = first_day
-        context["norm_time"] = norm_time.get_norm_time()
-        context["norm_day"] = norm_time.number_working_days
-        context["holidays"] = norm_time.number_days_off_and_holidays
-        context["last_day"] = last_day
-        context["current_year"] = datetime.today().year
-        context["current_month"] = str(datetime.today().month)
-        context["tabel_month"] = first_day
-        context["title"] = f"Табель учета рабочего времени"
         return context
 
 
@@ -5829,19 +5781,9 @@ def _build_seasonality_metrics(
 
 
 @login_required
+@report_access_required("seasonality_report")
 def seasonality_report(request):
-    """Формирует отчет по сезонности отпусков и перегрузкам по месяцам года.
-
-    Анализирует фактические (основные и прочие) и запланированные отпуска
-    сотрудников за выбранный год как в целом по организации, так и в разрезе
-    категорий персонала (StaffCategory).
-
-    Args:
-        request: HttpRequest объект с опциональным GET-параметром 'year'.
-
-    Returns:
-        HttpResponse: Отрендеренная страница отчета с двумя вкладками.
-    """
+    """Формирует отчет по сезонности отпусков и перегрузкам по месяцам года."""
     selected_year = request.GET.get("year")
     current_year = datetime.now().year
     years = list(range(current_year - 5, current_year + 2))
@@ -5881,24 +5823,35 @@ def seasonality_report(request):
     other_counts = [0] * 12
     planned_counts = [0] * 12
 
-    cards_rows = (
+    year_start = date(selected_year, 1, 1)
+    year_end = date(selected_year, 12, 31)
+
+    grouped_rows = (
         ReportCard.objects.filter(
-            report_card_day__year=selected_year,
+            report_card_day__range=(year_start, year_end),
             record_type__in=all_codes,
         )
-        .values_list(
-            "report_card_day",
+        .annotate(m=ExtractMonth("report_card_day"))
+        .values(
+            "m",
             "record_type",
             "employee__user_work_profile__staff_category_id",
             "employee__user_work_profile__job__staff_category_id",
         )
+        .annotate(cnt=Count("id"))
     )
 
-    for day, rtype, ind_cat_id, job_cat_id in cards_rows:
-        if not day:
+    for row in grouped_rows:
+        m = row["m"]
+        if not m or not (1 <= m <= 12):
             continue
-        m_idx = day.month - 1
-        resolved_cat_id = ind_cat_id or job_cat_id
+        m_idx = m - 1
+        rtype = row["record_type"]
+        cnt = row["cnt"] or 0
+        resolved_cat_id = (
+            row["employee__user_work_profile__staff_category_id"]
+            or row["employee__user_work_profile__job__staff_category_id"]
+        )
         if resolved_cat_id in cat_buckets:
             target_bucket = cat_buckets[resolved_cat_id]
         elif other_cat is not None:
@@ -5907,14 +5860,14 @@ def seasonality_report(request):
             target_bucket = unassigned_bucket
 
         if rtype in main_codes:
-            main_counts[m_idx] += 1
-            target_bucket["main"][m_idx] += 1
+            main_counts[m_idx] += cnt
+            target_bucket["main"][m_idx] += cnt
         elif rtype in other_codes:
-            other_counts[m_idx] += 1
-            target_bucket["other"][m_idx] += 1
+            other_counts[m_idx] += cnt
+            target_bucket["other"][m_idx] += cnt
         elif rtype == planned_code:
-            planned_counts[m_idx] += 1
-            target_bucket["planned"][m_idx] += 1
+            planned_counts[m_idx] += cnt
+            target_bucket["planned"][m_idx] += cnt
 
     month_names_ru = [
         "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
@@ -5960,414 +5913,386 @@ def seasonality_report(request):
     context = {
         "months": month_names_ru,
         "months_labels": month_names_ru,
+        "months_json": json.dumps(month_names_ru, ensure_ascii=False),
         "years": years,
         "selected_year": selected_year,
         **overall_metrics,
         "category_reports": category_reports,
-        "category_charts_json": json.dumps(category_charts_payload),
+        "category_charts_json": json.dumps(category_charts_payload, ensure_ascii=False),
     }
     return render(request, "hrdepartment_app/seasonality_report.html", context)
 
 
-# def seasonality_report(request):
-#     # Получение выбранного года из GET-параметров
-#     selected_year = request.GET.get("year")
-#     current_year = datetime.now().year
-#
-#     # Определение списка доступных лет
-#     years = list(range(current_year - 5, current_year + 1))  # Последние 5 лет + текущий год
-#
-#     if selected_year and selected_year.isdigit():
-#         selected_year = int(selected_year)
-#     else:
-#         selected_year = current_year
-#
-#     # Фильтрация данных по выбранному году и типу записи "Отпуск"
-#     report_cards = ReportCard.objects.filter(
-#         report_card_day__year=selected_year,
-#         record_type__in=["2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "19"]
-#     )
-#
-#     # Подсчет количества отпусков по месяцам
-#     vacation_counts = [0] * 12
-#     for card in report_cards:
-#         month = card.report_card_day.month
-#         vacation_counts[month - 1] += 1
-#
-#     # Статистический анализ
-#     df = pd.DataFrame({"Months": range(1, 13), "Vacations": vacation_counts})
-#     avg_vacations = df["Vacations"].mean()
-#     std_deviation = df["Vacations"].std()
-#
-#     # Передача данных в шаблон
-#     context = {
-#         "months": [f"{i}-й месяц" for i in range(1, 13)],
-#         "vacation_counts": vacation_counts,
-#         "years": years,
-#         "selected_year": selected_year,
-#         "avg_vacations": round(avg_vacations, 2),
-#         "std_deviation": round(std_deviation, 2),
-#     }
-#
-#     return render(request, "hrdepartment_app/seasonality_report.html", context)
-
 @login_required
+@report_access_required("seasonality_report", action="export")
 def export_seasonality_data(request):
-    # Получение выбранного года из GET-параметров
     selected_year = request.GET.get("year")
     if not selected_year or not selected_year.isdigit():
         selected_year = datetime.now().year
     else:
         selected_year = int(selected_year)
 
-    # Фильтрация данных по выбранному году и типу записи "Отпуск"
-    report_cards = ReportCard.objects.filter(
-        report_card_day__year=selected_year,
-        record_type__in=["2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "19"]
+    year_start = date(selected_year, 1, 1)
+    year_end = date(selected_year, 12, 31)
+
+    grouped = (
+        ReportCard.objects.filter(
+            report_card_day__range=(year_start, year_end),
+            record_type__in=["2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "19"],
+        )
+        .annotate(m=ExtractMonth("report_card_day"))
+        .values("m")
+        .annotate(cnt=Count("id"))
     )
-
-    # Создание CSV-файла
-    output = StringIO()
-    writer = csv.writer(output)
-    writer.writerow(["Month", "Vacation Count"])
-
     vacation_counts = [0] * 12
-    for card in report_cards:
-        month = card.report_card_day.month
-        vacation_counts[month - 1] += 1
+    for row in grouped:
+        if row["m"] and 1 <= row["m"] <= 12:
+            vacation_counts[row["m"] - 1] = row["cnt"]
 
-    for month, count in enumerate(vacation_counts, start=1):
-        writer.writerow([month, count])
+    output = StringIO()
+    output.write("\ufeff")
+    writer = csv.writer(output, delimiter=";")
+    writer.writerow(["Месяц", "Количество отпусков (чел.-дн.)"])
+    month_names_ru = [
+        "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+        "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
+    ]
+    for idx, count in enumerate(vacation_counts):
+        writer.writerow([month_names_ru[idx], count])
 
-    # Возвращение файла
-    response = HttpResponse(output.getvalue(), content_type="text/csv")
+    response = HttpResponse(output.getvalue(), content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="vacation_seasonality_{selected_year}.csv"'
     return response
 
 
-# def absence_analysis(request):
-#     # Типы записей, которые считаются пропусками
-#     absence_types = ["4", "7", "9", "16", "17"]
-#
-#     # Фильтруем записи по типам пропусков
-#     absences = ReportCard.objects.filter(record_type__in=absence_types).exclude(employee__is_active=False)
-#
-#     # Группируем данные по сотрудникам и считаем количество пропусков
-#     employee_absences = absences.values(
-#         'employee__username', 'employee__first_name', 'employee__last_name'
-#     ).annotate(
-#         total_absences=Count('id')
-#     ).order_by('-total_absences')
-#
-#     # Подготовка данных для графика
-#     employee_names = [f"{emp['employee__first_name']} {emp['employee__last_name']}" for emp in employee_absences]
-#     absence_counts = [emp['total_absences'] for emp in employee_absences]
-#
-#     # Передаем данные в шаблон
-#     context = {
-#         'employee_absences': employee_absences,
-#         'employee_names': employee_names,
-#         'absence_counts': absence_counts,
-#     }
-#     return render(request, 'hrdepartment_app/absence_analysis.html', context)
-
 @login_required
+@report_access_required("absence_analysis")
 def absence_analysis(request):
-    """Формирует сводный отчет по пропускам работы, больничным и отгулам сотрудников.
-
-    Анализирует типы записей табеля, соответствующие неявкам (болезнь, отгулы, отсутствие),
-    группирует по сотрудникам и считает общее количество пропусков, больничных и отгулов.
-
-    Args:
-        request: HttpRequest объект с опциональными GET-параметрами 'year' и 'month'.
-
-    Returns:
-        HttpResponse: Отрендеренная страница аналитики пропусков.
-    """
-    # Типы записей, которые считаются пропусками
+    """Формирует сводный отчет по пропускам работы, больничным и отгулам сотрудников."""
     absence_types = ["4", "7", "9", "16", "17", "20"]
 
-    # Получаем выбранный год и месяц из запроса
-    selected_year = request.GET.get('year', '')
-    selected_month = request.GET.get('month', '')
+    selected_year = (request.GET.get("year") or "").strip()
+    selected_month = (request.GET.get("month") or "").strip()
 
-    # Фильтруем записи по типам пропусков и выбранному периоду
     absences = ReportCard.objects.filter(record_type__in=absence_types).exclude(employee__is_active=False)
-    if selected_year:
-        absences = absences.filter(report_card_day__year=selected_year)
-    if selected_month:
-        absences = absences.filter(report_card_day__month=selected_month)
+    if selected_year.isdigit():
+        y_int = int(selected_year)
+        if selected_month.isdigit() and 1 <= int(selected_month) <= 12:
+            m_int = int(selected_month)
+            first_day, last_day = get_first_and_last_day(y_int, m_int)
+            absences = absences.filter(report_card_day__range=(first_day, last_day))
+        else:
+            absences = absences.filter(report_card_day__range=(date(y_int, 1, 1), date(y_int, 12, 31)))
+    elif selected_month.isdigit() and 1 <= int(selected_month) <= 12:
+        absences = absences.filter(report_card_day__month=int(selected_month))
 
-    # Группируем данные по сотрудникам и считаем количество пропусков, больничных и отгулов
-    employee_absences = absences.values(
-        'employee__username', 'employee__first_name', 'employee__last_name'
-    ).annotate(
-        total_absences=Count('id'),
-        sick_leaves=Count('id', filter=Q(record_type='4')),
-        time_offs=Count('id', filter=Q(record_type__in=["7", "9", "16", "17", "20"]))
-    ).order_by('-total_absences')
+    employee_absences = list(
+        absences.values(
+            "employee__username", "employee__first_name", "employee__last_name", "employee__surname"
+        )
+        .annotate(
+            total_absences=Count("id"),
+            sick_leaves=Count("id", filter=Q(record_type="4")),
+            time_offs=Count("id", filter=Q(record_type__in=["7", "9", "16", "17", "20"])),
+        )
+        .order_by("-total_absences")
+    )
 
-    # Подготовка данных для графика
-    employee_names = [f"{emp['employee__first_name']} {emp['employee__last_name']}" for emp in employee_absences]
-    absence_counts = [emp['total_absences'] for emp in employee_absences]
+    total_absences_sum = sum(e["total_absences"] for e in employee_absences)
+    total_sick_sum = sum(e["sick_leaves"] for e in employee_absences)
+    total_timeoff_sum = sum(e["time_offs"] for e in employee_absences)
 
-    # Месяцы для выпадающего списка
-    months = [
-        {'value': '1', 'name': 'Январь'},
-        {'value': '2', 'name': 'Февраль'},
-        {'value': '3', 'name': 'Март'},
-        {'value': '4', 'name': 'Апрель'},
-        {'value': '5', 'name': 'Май'},
-        {'value': '6', 'name': 'Июнь'},
-        {'value': '7', 'name': 'Июль'},
-        {'value': '8', 'name': 'Август'},
-        {'value': '9', 'name': 'Сентябрь'},
-        {'value': '10', 'name': 'Октябрь'},
-        {'value': '11', 'name': 'Ноябрь'},
-        {'value': '12', 'name': 'Декабрь'},
-    ]
-
-    # Передаем данные в шаблон
-    context = {
-        'employee_absences': employee_absences,
-        'employee_names': employee_names,
-        'absence_counts': absence_counts,
-        'selected_year': selected_year,
-        'selected_month': selected_month,
-        'months': months,
+    top_15 = employee_absences[:15]
+    top_chart_payload = {
+        "labels": [
+            f"{e['employee__last_name'] or ''} {(e['employee__first_name'] or '')[:1]}.".strip()
+            or e["employee__username"]
+            for e in top_15
+        ],
+        "sick": [e["sick_leaves"] for e in top_15],
+        "timeoff": [e["time_offs"] for e in top_15],
     }
-    return render(request, 'hrdepartment_app/absence_analysis.html', context)
+
+    months = [
+        {"value": "1", "name": "Январь"},
+        {"value": "2", "name": "Февраль"},
+        {"value": "3", "name": "Март"},
+        {"value": "4", "name": "Апрель"},
+        {"value": "5", "name": "Май"},
+        {"value": "6", "name": "Июнь"},
+        {"value": "7", "name": "Июль"},
+        {"value": "8", "name": "Август"},
+        {"value": "9", "name": "Сентябрь"},
+        {"value": "10", "name": "Октябрь"},
+        {"value": "11", "name": "Ноябрь"},
+        {"value": "12", "name": "Декабрь"},
+    ]
+    current_year = datetime.now().year
+    years = list(range(current_year - 5, current_year + 2))
+
+    context = {
+        "employee_absences": employee_absences,
+        "employees_count": len(employee_absences),
+        "total_absences_sum": total_absences_sum,
+        "total_sick_sum": total_sick_sum,
+        "total_timeoff_sum": total_timeoff_sum,
+        "top_chart_json": json.dumps(top_chart_payload, ensure_ascii=False),
+        "selected_year": selected_year,
+        "selected_month": selected_month,
+        "months": months,
+        "years": years,
+    }
+    return render(request, "hrdepartment_app/absence_analysis.html", context)
 
 
 @login_required
+@report_access_required("absence_analysis", action="export")
 def export_absence_data(request):
-    """Экспортирует данные по пропускам сотрудников в CSV-файл.
-
-    Args:
-        request: HttpRequest объект с параметрами фильтрации 'year' и 'month'.
-
-    Returns:
-        HttpResponse: CSV-файл с выгрузкой количества пропусков по сотрудникам.
-    """
-    # Типы записей, которые считаются пропусками
+    """Экспортирует данные по пропускам сотрудников в CSV-файл."""
     absence_types = ["4", "7", "9", "16", "17", "20"]
 
-    # Получаем выбранный год и месяц из запроса
-    selected_year = request.GET.get('year', '')
-    selected_month = request.GET.get('month', '')
+    selected_year = (request.GET.get("year") or "").strip()
+    selected_month = (request.GET.get("month") or "").strip()
 
-    # Фильтруем записи по типам пропусков и выбранному периоду
     absences = ReportCard.objects.filter(record_type__in=absence_types).exclude(employee__is_active=False)
-    if selected_year:
-        absences = absences.filter(report_card_day__year=selected_year)
-    if selected_month:
-        absences = absences.filter(report_card_day__month=selected_month)
+    if selected_year.isdigit():
+        y_int = int(selected_year)
+        if selected_month.isdigit() and 1 <= int(selected_month) <= 12:
+            first_day, last_day = get_first_and_last_day(y_int, int(selected_month))
+            absences = absences.filter(report_card_day__range=(first_day, last_day))
+        else:
+            absences = absences.filter(report_card_day__range=(date(y_int, 1, 1), date(y_int, 12, 31)))
+    elif selected_month.isdigit() and 1 <= int(selected_month) <= 12:
+        absences = absences.filter(report_card_day__month=int(selected_month))
 
-    # Создаем HTTP-ответ с типом содержимого CSV
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = f'attachment; filename="absence_data_{selected_year}_{selected_month}.csv"'
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="absence_data_{selected_year}_{selected_month}.csv"'
+    response.write("\ufeff")
 
-    # Создаем CSV-писатель
-    writer = csv.writer(response)
-    writer.writerow(['ФИО', 'Количество пропусков', 'Больничные', 'Отгулы'])
+    writer = csv.writer(response, delimiter=";")
+    writer.writerow(["ФИО", "Количество пропусков", "Больничные", "Отгулы"])
 
-    # Группируем данные по сотрудникам и записываем в CSV
-    employee_absences = absences.values(
-        'employee__username', 'employee__first_name', 'employee__last_name'
-    ).annotate(
-        total_absences=Count('id'),
-        sick_leaves=Count('id', filter=Q(record_type='4')),
-        time_offs=Count('id', filter=Q(record_type__in=["7", "9", "16", "17", "20"]))
-    ).order_by('-total_absences')
+    employee_absences = (
+        absences.values("employee__username", "employee__first_name", "employee__last_name", "employee__surname")
+        .annotate(
+            total_absences=Count("id"),
+            sick_leaves=Count("id", filter=Q(record_type="4")),
+            time_offs=Count("id", filter=Q(record_type__in=["7", "9", "16", "17", "20"])),
+        )
+        .order_by("-total_absences")
+    )
 
     for emp in employee_absences:
-        writer.writerow([
-            f"{emp['employee__first_name']} {emp['employee__last_name']}",
-            emp['total_absences'],
-            emp['sick_leaves'],
-            emp['time_offs']
-        ])
+        fio = " ".join(p for p in [emp["employee__last_name"], emp["employee__first_name"], emp["employee__surname"]] if p)
+        writer.writerow([fio or emp["employee__username"], emp["total_absences"], emp["sick_leaves"], emp["time_offs"]])
 
     return response
 
 
 @login_required
+@report_access_required("absence_analysis")
 def employee_absence_details(request, username):
-    """Отображает детальную историю пропусков конкретного сотрудника.
-
-    Args:
-        request: HttpRequest объект с параметрами фильтрации 'year' и 'month'.
-        username (str): Имя пользователя (username) сотрудника.
-
-    Returns:
-        HttpResponse: Отрендеренная страница детализации пропусков сотрудника.
-    """
-    # Типы записей, которые считаются пропусками
+    """Отображает детальную историю пропусков конкретного сотрудника."""
     absence_types = ["4", "7", "9", "16", "17", "20"]
 
-    # Получаем выбранный год и месяц из запроса
-    selected_year = request.GET.get('year', '')
-    selected_month = request.GET.get('month', '')
+    selected_year = (request.GET.get("year") or "").strip()
+    selected_month = (request.GET.get("month") or "").strip()
 
-    # Фильтруем записи по сотруднику и типам пропусков
-    absences = ReportCard.objects.filter(
-        employee__username=username,
-        record_type__in=absence_types
-    ).exclude(employee__is_active=False)
-    if selected_year:
-        absences = absences.filter(report_card_day__year=selected_year)
-    if selected_month:
-        absences = absences.filter(report_card_day__month=selected_month)
+    absences = (
+        ReportCard.objects.select_related("employee")
+        .filter(employee__username=username, record_type__in=absence_types)
+        .exclude(employee__is_active=False)
+        .order_by("-report_card_day")
+    )
+    if selected_year.isdigit():
+        y_int = int(selected_year)
+        if selected_month.isdigit() and 1 <= int(selected_month) <= 12:
+            first_day, last_day = get_first_and_last_day(y_int, int(selected_month))
+            absences = absences.filter(report_card_day__range=(first_day, last_day))
+        else:
+            absences = absences.filter(report_card_day__range=(date(y_int, 1, 1), date(y_int, 12, 31)))
+    elif selected_month.isdigit() and 1 <= int(selected_month) <= 12:
+        absences = absences.filter(report_card_day__month=int(selected_month))
 
-    # Передаем данные в шаблон
+    absences_list = list(absences)
     context = {
-        'absences': absences,
-        'employee': absences.first().employee if absences.exists() else None,
+        "absences": absences_list,
+        "employee": absences_list[0].employee if absences_list else None,
     }
-    return render(request, 'hrdepartment_app/employee_absence_details.html', context)
+    return render(request, "hrdepartment_app/employee_absence_details.html", context)
 
 
 @login_required
+@report_access_required("weekday_analysis")
 def weekday_analysis(request):
-    # Получение выбранного года из GET-параметров
+    """Анализ распределения отгулов по дням недели за выбранный год."""
+    from django.db.models.functions import ExtractWeekDay
+
     selected_year = request.GET.get("year")
     current_year = datetime.now().year
+    years = list(range(current_year - 5, current_year + 2))
+    selected_year = int(selected_year) if selected_year and selected_year.isdigit() else current_year
 
-    # Определение списка доступных лет
-    years = list(range(current_year - 5, current_year + 1))  # Последние 5 лет + текущий год
+    # Django ExtractWeekDay: 1=Вс, 2=Пн, 3=Вт, 4=Ср, 5=Чт, 6=Пт, 7=Сб
+    iso_map = {2: 0, 3: 1, 4: 2, 5: 3, 6: 4, 7: 5, 1: 6}
+    leave_counts = [0] * 7
 
-    if selected_year and selected_year.isdigit():
-        selected_year = int(selected_year)
-    else:
-        selected_year = current_year
+    grouped = (
+        ReportCard.objects.filter(
+            report_card_day__range=(date(selected_year, 1, 1), date(selected_year, 12, 31)),
+            record_type="20",
+        )
+        .exclude(employee__is_active=False)
+        .annotate(wd=ExtractWeekDay("report_card_day"))
+        .values("wd")
+        .annotate(cnt=Count("id"))
+    )
+    for row in grouped:
+        idx = iso_map.get(row["wd"])
+        if idx is not None:
+            leave_counts[idx] = row["cnt"] or 0
 
-    # Фильтрация данных по выбранному году и типу записи "Отгул"
-    report_cards = ReportCard.objects.filter(
-        report_card_day__year=selected_year,
-        record_type="20"  # Тип записи "Отгул"
-    ).exclude(employee__is_active=False)
+    weekdays_short = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+    weekdays_full = [
+        "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"
+    ]
+    total_leaves = sum(leave_counts)
+    avg_leave_per_weekday = round(total_leaves / 7.0, 2) if total_leaves else 0.0
+    max_cnt = max(leave_counts) if leave_counts else 0
+    most_popular_idx = leave_counts.index(max_cnt) if max_cnt > 0 else 0
+    most_popular_day = weekdays_full[most_popular_idx] if max_cnt > 0 else "—"
 
-    # Подсчет количества отгулов по дням недели
-    leave_counts = [0] * 7  # Понедельник (0) - Воскресенье (6)
-    for card in report_cards:
-        day_of_week = card.report_card_day.weekday()
-        leave_counts[day_of_week] += 1
+    weekday_rows = [
+        {
+            "short": weekdays_short[i],
+            "full": weekdays_full[i],
+            "count": leave_counts[i],
+            "share": round((leave_counts[i] / total_leaves) * 100, 1) if total_leaves else 0.0,
+            "is_peak": max_cnt > 0 and leave_counts[i] == max_cnt,
+        }
+        for i in range(7)
+    ]
 
-    # Создание DataFrame для статистического анализа
-    df = pd.DataFrame({
-        "Weekday": ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
-        "Leave Counts": leave_counts
-    })
-
-    # Статистический анализ
-    avg_leave_per_weekday = df["Leave Counts"].mean()
-    most_popular_day = df.loc[df["Leave Counts"].idxmax()]["Weekday"]
-
-    # Передача данных в шаблон
     context = {
-        "weekdays": ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
+        "weekdays": weekdays_short,
+        "weekdays_json": json.dumps(weekdays_short, ensure_ascii=False),
         "leave_counts": leave_counts,
+        "weekday_rows": weekday_rows,
+        "total_leaves": total_leaves,
         "years": years,
         "selected_year": selected_year,
-        "avg_leave_per_weekday": round(avg_leave_per_weekday, 2),
+        "avg_leave_per_weekday": avg_leave_per_weekday,
         "most_popular_day": most_popular_day,
     }
-
     return render(request, "hrdepartment_app/weekday_analysis.html", context)
 
 
 @login_required
+@report_access_required("time_distribution")
 def time_distribution(request):
-    """Формирует отчет и диаграмму распределения типов рабочего времени.
-
-    Анализирует все события табеля за выбранный год, подсчитывает частоту
-    каждого типа события (явки, командировки, отпуска, отгулы) и агрегирует данные по сотрудникам.
-
-    Args:
-        request: HttpRequest объект с опциональным GET-параметром 'year'.
-
-    Returns:
-        HttpResponse: Отрендеренная страница с диаграммой и таблицей распределения времени.
-    """
-    # Получение выбранного года из GET-параметров
+    """Формирует отчет и диаграмму распределения типов рабочего времени (SQL-агрегация без N+1)."""
     selected_year = request.GET.get("year")
     current_year = datetime.now().year
+    years = list(range(current_year - 5, current_year + 2))
+    selected_year = int(selected_year) if selected_year and selected_year.isdigit() else current_year
 
-    # Определение списка доступных лет
-    years = list(range(current_year - 5, current_year + 1))  # Последние 5 лет + текущий год
+    year_start = date(selected_year, 1, 1)
+    year_end = date(selected_year, 12, 31)
 
-    if selected_year and selected_year.isdigit():
-        selected_year = int(selected_year)
-    else:
-        selected_year = current_year
+    record_type_labels = dict(ReportCard._meta.get_field("record_type").choices)
 
-    # Фильтрация данных по выбранному году
-    report_cards = ReportCard.objects.filter(report_card_day__year=selected_year)
+    grouped = list(
+        ReportCard.objects.filter(report_card_day__range=(year_start, year_end))
+        .values("employee_id", "record_type")
+        .annotate(cnt=Count("id"))
+    )
 
-    # Подсчет количества событий по типам времени
     time_counts = defaultdict(int)
-    employee_data = defaultdict(lambda: defaultdict(list))
+    emp_counts = defaultdict(dict)
+    emp_ids = set()
 
-    for card in report_cards:
-        time_type = card.get_record_type_display()  # Человекочитаемое название типа времени
-        time_counts[time_type] += 1
-        employee_data[card.employee][time_type].append(1)
+    for row in grouped:
+        rtype_code = row["record_type"]
+        label = record_type_labels.get(rtype_code, str(rtype_code))
+        cnt = row["cnt"] or 0
+        time_counts[label] += cnt
+        emp_id = row["employee_id"]
+        if emp_id:
+            emp_ids.add(emp_id)
+            emp_counts[emp_id][label] = emp_counts[emp_id].get(label, 0) + cnt
 
-    # Преобразование данных в списки для передачи в шаблон
-    time_types = list(time_counts.keys())
-    counts = [time_counts[time_type] for time_type in time_types]
+    sorted_types = sorted(time_counts.items(), key=lambda kv: kv[1], reverse=True)
+    time_types = [k for k, _ in sorted_types]
+    counts = [v for _, v in sorted_types]
+    total_records = sum(counts)
 
-    # Преобразуем списки в суммы для отображения
-    formatted_employee_data = {}
-    for employee, data in employee_data.items():
-        formatted_employee_data[employee] = {k: sum(v) for k, v in data.items()}
+    users_map = DataBaseUser.objects.in_bulk(emp_ids)
+    employee_rows = []
+    for emp_id, data in emp_counts.items():
+        user_obj = users_map.get(emp_id)
+        if not user_obj:
+            continue
+        row_total = sum(data.values())
+        employee_rows.append({
+            "employee_name": str(user_obj),
+            "counts_list": [data.get(t, 0) for t in time_types],
+            "total": row_total,
+        })
+    employee_rows.sort(key=lambda r: r["employee_name"])
+
+    summary_rows = [
+        {
+            "label": t,
+            "count": c,
+            "share": round((c / total_records) * 100, 1) if total_records else 0.0,
+        }
+        for t, c in sorted_types
+    ]
 
     context = {
         "time_types": time_types,
+        "time_types_json": json.dumps(time_types, ensure_ascii=False),
         "time_counts": counts,
         "counts": counts,
+        "summary_rows": summary_rows,
+        "total_records": total_records,
+        "employees_count": len(employee_rows),
         "years": years,
         "selected_year": selected_year,
-        "employee_data": formatted_employee_data,
+        "employee_rows": employee_rows,
     }
-    return render(request, 'hrdepartment_app/time_distribution.html', context)
+    return render(request, "hrdepartment_app/time_distribution.html", context)
 
 
 @login_required
+@report_access_required("time_distribution", action="export")
 def export_time_distribution(request):
-    """Экспортирует агрегированное распределение типов рабочего времени в CSV-файл.
-
-    Args:
-        request: HttpRequest объект с опциональным GET-параметром 'year'.
-
-    Returns:
-        HttpResponse: CSV-файл со структурой типов рабочего времени.
-    """
-    # Получение выбранного года из GET-параметров
+    """Экспортирует агрегированное распределение типов рабочего времени в CSV-файл."""
     selected_year = request.GET.get("year")
     if not selected_year or not selected_year.isdigit():
         selected_year = datetime.now().year
     else:
         selected_year = int(selected_year)
 
-    # Фильтрация данных по выбранному году
-    report_cards = ReportCard.objects.filter(report_card_day__year=selected_year)
+    record_type_labels = dict(ReportCard._meta.get_field("record_type").choices)
+    grouped = (
+        ReportCard.objects.filter(
+            report_card_day__range=(date(selected_year, 1, 1), date(selected_year, 12, 31))
+        )
+        .values("record_type")
+        .annotate(cnt=Count("id"))
+        .order_by("-cnt")
+    )
 
-    # Создание CSV-файла
     output = StringIO()
-    writer = csv.writer(output)
+    output.write("\ufeff")
+    writer = csv.writer(output, delimiter=";")
     writer.writerow(["Тип времени", "Количество событий"])
+    for row in grouped:
+        label = record_type_labels.get(row["record_type"], str(row["record_type"]))
+        writer.writerow([label, row["cnt"]])
 
-    time_counts = defaultdict(int)
-    for card in report_cards:
-        time_type = card.get_record_type_display()
-        time_counts[time_type] += 1
-
-    for time_type, count in time_counts.items():
-        writer.writerow([time_type, count])
-
-    # Возвращение файла
-    response = HttpResponse(output.getvalue(), content_type="text/csv")
+    response = HttpResponse(output.getvalue(), content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="time_distribution_{selected_year}.csv"'
     return response
 
@@ -6470,7 +6395,7 @@ def export_time_distribution(request):
 
 
 @login_required
-@login_required
+@report_access_required('management_dashboard')
 def management_dashboard(request):
     now = timezone.now()
     today = now.date()
@@ -6635,6 +6560,7 @@ def management_dashboard(request):
 
 
 @login_required
+@report_access_required('management_dashboard', action='export')
 def export_trips_csv(request):
     """Экспортирует данные о командировках и служебных поездках в Excel (.xlsx) или CSV (UTF-8 BOM)."""
     now = timezone.now()
@@ -7335,7 +7261,8 @@ def generate_student_agreement(request, pk):
         return HttpResponse("Произошла ошибка при генерации документа. Подробности в логах.", status=500)
 
 
-@staff_member_required
+@login_required
+@report_access_required('training_debt')
 def training_debt_report(request):
     """
     Отчет о задолженности сотрудника за обучение при увольнении
@@ -7429,10 +7356,27 @@ def training_debt_report(request):
                     'debt': debt,
                 })
 
+            total_cost = sum((r['training_cost'] for r in report_rows), Decimal('0'))
+            total_debt_q = total_debt.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+            worked_off_amount = max(Decimal('0'), total_cost - total_debt_q).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+            chart_payload = {
+                'labels': [
+                    f"Договор от {r['training_start_date'].strftime('%d.%m.%Y')}"
+                    for r in report_rows
+                ],
+                'costs': [float(r['training_cost']) for r in report_rows],
+                'debts': [float(r['debt']) for r in report_rows],
+                'worked': [float(max(Decimal('0'), r['training_cost'] - r['debt'])) for r in report_rows],
+            }
+
             report_data = {
                 'rows': report_rows,
-                'total_debt': total_debt.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP),
+                'total_debt': total_debt_q,
+                'total_cost': total_cost.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP),
+                'worked_off_amount': worked_off_amount,
+                'agreements_count': len(report_rows),
                 'dismissal_date': dismissal_date,
+                'chart_json': json.dumps(chart_payload, ensure_ascii=False),
             }
 
     context = {
@@ -7445,7 +7389,8 @@ def training_debt_report(request):
     return render(request, 'hrdepartment_app/training_debt_report.html', context)
 
 
-@staff_member_required
+@login_required
+@report_access_required('training_debt', action='export')
 def export_training_debt_excel(request):
     """
     Экспорт отчета о задолженности за обучение в Excel

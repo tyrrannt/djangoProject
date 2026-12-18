@@ -13,6 +13,7 @@ from . import views_payroll_reports
 from . import views_staff_categories
 from . import views_tariffication
 from . import views_command_search
+from . import views_report_access
 from .views import lock_screen, DataBaseUserViewSet, ApartmentsUsageReportView, BiometricConsentListView, \
     BiometricConsentDetailView, BiometricConsentCreateView, BiometricConsentUpdateView, BiometricConsentDeleteView, \
     BiometricConsentRevokeView, EmployeeBiometricConsentsListView, ApiGetEmployeeConsentStatusView, \
@@ -189,6 +190,16 @@ urlpatterns = [
     # Справочник категорий персонала (АУП, ИТП, ЧЛЭ, Прочий персонал)
     path('staff-categories/', views_staff_categories.staff_categories_manage, name='staff_categories_manage'),
     path('staff-categories/save/', views_staff_categories.staff_categories_save_action, name='staff_categories_save'),
+
+    # Управление доступом к отчётам портала
+    path('reports-access/', views_report_access.ReportAccessListView.as_view(), name='report_access_list'),
+    path('reports-access/add/', views_report_access.ReportAccessCreateView.as_view(), name='report_access_add'),
+    path('reports-access/<int:pk>/edit/', views_report_access.ReportAccessUpdateView.as_view(), name='report_access_edit'),
+    path('reports-access/<int:pk>/toggle/', views_report_access.ReportAccessToggleView.as_view(), name='report_access_toggle'),
+    path('reports-access/<int:pk>/delete/', views_report_access.ReportAccessDeleteView.as_view(), name='report_access_delete'),
+    path('reports-access/item/<int:pk>/policy/', views_report_access.ReportItemPolicyUpdateView.as_view(), name='report_item_policy'),
+    path('reports-access/items/bulk-policy/', views_report_access.ReportItemsBulkPolicyView.as_view(), name='report_items_bulk_policy'),
+    path('reports-access/items/add/', views_report_access.ReportItemCreateView.as_view(), name='report_item_add'),
 ]
 
 # Нативное мобильное REST API (Android/iOS) и JWT — подключается только при ENABLE_MOBILE_API=True

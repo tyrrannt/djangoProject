@@ -125,19 +125,23 @@
                                             </a>
                                         </li>
                                     {% endif %}
-                                    {% if user|has_group:"Отчеты РВ" %}
+                                    {% if user|can_view_report:"reportcard_detail" %}
                                         <li>
                                             <a class="nav-link" href="{% url 'hrdepartment_app:reportcard_detail' %}">
                                                 <i class="bx bx-table me-1" aria-hidden="true"></i>
                                                 <span>Табель РВ</span>
                                             </a>
                                         </li>
+                                    {% endif %}
+                                    {% if user|can_view_report:"reportcard_detail_year" %}
                                         <li>
                                             <a class="nav-link" href="{% url 'hrdepartment_app:reportcard_detail_year' %}">
                                                 <i class="bx bx-calendar me-1" aria-hidden="true"></i>
                                                 <span>Табель РВ (годовой)</span>
                                             </a>
                                         </li>
+                                    {% endif %}
+                                    {% if user|can_view_report:"reportcard_detail_fact" %}
                                         <li>
                                             <a class="nav-link" href="{% url 'hrdepartment_app:reportcard_detail_fact' %}">
                                                 <i class="bx bx-calendar-check me-1" aria-hidden="true"></i>
@@ -145,12 +149,14 @@
                                             </a>
                                         </li>
                                     {% endif %}
-                                    <li>
-                                        <a class="nav-link" href="{% url 'hrdepartment_app:reportcard_detail_ias' %}">
-                                            <i class="bx bx-grid-alt me-1" aria-hidden="true"></i>
-                                            <span>Табель РВ (ИАС)</span>
-                                        </a>
-                                    </li>
+                                    {% if user|can_view_report:"reportcard_detail_ias" %}
+                                        <li>
+                                            <a class="nav-link" href="{% url 'hrdepartment_app:reportcard_detail_ias' %}">
+                                                <i class="bx bx-grid-alt me-1" aria-hidden="true"></i>
+                                                <span>Табель РВ (ИАС)</span>
+                                            </a>
+                                        </li>
+                                    {% endif %}
                                 </ul>
                             </li>
 
@@ -167,30 +173,36 @@
                                             <span>Служебные поездки (контроль)</span>
                                         </a>
                                     </li>
-                                    <li>
-                                        <a class="nav-link" href="{% url 'hrdepartment_app:bpmemo_report' %}">
-                                            <i class="bx bx-user-voice me-1" aria-hidden="true"></i>
-                                            <span>Отчет по сотрудникам</span>
-                                        </a>
-                                    </li>
+                                    {% if user|can_view_report:"bpmemo_report" %}
+                                        <li>
+                                            <a class="nav-link" href="{% url 'hrdepartment_app:bpmemo_report' %}">
+                                                <i class="bx bx-user-voice me-1" aria-hidden="true"></i>
+                                                <span>Отчет по сотрудникам</span>
+                                            </a>
+                                        </li>
+                                    {% endif %}
                                     <li>
                                         <a class="nav-link" href="{% url 'hrdepartment_app:pso_memo_report' %}">
                                             <i class="bx bx-note me-1" aria-hidden="true"></i>
                                             <span>Служебная записка ПСО</span>
                                         </a>
                                     </li>
-                                    <li>
-                                        <a class="nav-link" href="{% url 'hrdepartment_app:management_dashboard' %}">
-                                            <i class="bx bx-line-chart me-1" aria-hidden="true"></i>
-                                            <span>Отчеты для руководства</span>
-                                        </a>
-                                    </li>
-                                    <li>
-                                        <a class="nav-link" href="{% url 'hrdepartment_app:expense_report' %}">
-                                            <i class="bx bx-briefcase me-1" aria-hidden="true"></i>
-                                            <span>Отчет по служебным поездкам</span>
-                                        </a>
-                                    </li>
+                                    {% if user|can_view_report:"management_dashboard" %}
+                                        <li>
+                                            <a class="nav-link" href="{% url 'hrdepartment_app:management_dashboard' %}">
+                                                <i class="bx bx-line-chart me-1" aria-hidden="true"></i>
+                                                <span>Отчеты для руководства</span>
+                                            </a>
+                                        </li>
+                                    {% endif %}
+                                    {% if user|can_view_report:"expense_report" %}
+                                        <li>
+                                            <a class="nav-link" href="{% url 'hrdepartment_app:expense_report' %}">
+                                                <i class="bx bx-briefcase me-1" aria-hidden="true"></i>
+                                                <span>Отчет по служебным поездкам</span>
+                                            </a>
+                                        </li>
+                                    {% endif %}
                                 </ul>
                             </li>
 
@@ -201,37 +213,47 @@
                                     <span>Персонал</span>
                                 </a>
                                 <ul class="nav nav-children">
-                                    {% if user.is_staff %}
+                                    {% if user|can_view_report:"seasonality_report" %}
                                         <li>
                                             <a class="nav-link" href="{% url 'hrdepartment_app:seasonality-report' %}">
                                                 <i class="bx bx-sun me-1" aria-hidden="true"></i>
                                                 <span>Сезонность отпусков</span>
                                             </a>
                                         </li>
+                                    {% endif %}
+                                    {% if user|can_view_report:"absence_analysis" %}
                                         <li>
                                             <a class="nav-link" href="{% url 'hrdepartment_app:absence_analysis' %}">
                                                 <i class="bx bx-user-x me-1" aria-hidden="true"></i>
                                                 <span>Анализ пропусков работы</span>
                                             </a>
                                         </li>
+                                    {% endif %}
+                                    {% if user|can_view_report:"weekday_analysis" %}
                                         <li>
                                             <a class="nav-link" href="{% url 'hrdepartment_app:weekday-analysis' %}">
                                                 <i class="bx bx-calendar-week me-1" aria-hidden="true"></i>
                                                 <span>Влияние дня недели на отгулы</span>
                                             </a>
                                         </li>
+                                    {% endif %}
+                                    {% if user|can_view_report:"time_distribution" %}
                                         <li>
                                             <a class="nav-link" href="{% url 'hrdepartment_app:time_distribution' %}">
                                                 <i class="bx bx-pie-chart-alt-2 me-1" aria-hidden="true"></i>
                                                 <span>Распределение типов времени</span>
                                             </a>
                                         </li>
+                                    {% endif %}
+                                    {% if user|can_view_report:"inactive_users" %}
                                         <li>
                                             <a class="nav-link" href="{% url 'customers_app:inactive_users_report' %}">
                                                 <i class="bx bx-user-minus me-1" aria-hidden="true"></i>
                                                 <span>Неактивные пользователи</span>
                                             </a>
                                         </li>
+                                    {% endif %}
+                                    {% if user|can_view_report:"training_debt" %}
                                         <li>
                                             <a class="nav-link" href="{% url 'hrdepartment_app:training_debt_report' %}">
                                                 <i class="bx bx-money me-1" aria-hidden="true"></i>
@@ -239,18 +261,22 @@
                                             </a>
                                         </li>
                                     {% endif %}
-                                    <li>
-                                        <a class="nav-link" href="{% url 'customers_app:apartments_usage_report' %}">
-                                            <i class="bx bx-building-house me-1" aria-hidden="true"></i>
-                                            <span>Использование квартир</span>
-                                        </a>
-                                    </li>
-                                    <li>
-                                        <a class="nav-link" href="{% url 'customers_app:apartment_occupancy_report' %}">
-                                            <i class="bx bx-hotel me-1" aria-hidden="true"></i>
-                                            <span>Занятость квартир на дату</span>
-                                        </a>
-                                    </li>
+                                    {% if user|can_view_report:"apartments_usage" %}
+                                        <li>
+                                            <a class="nav-link" href="{% url 'customers_app:apartments_usage_report' %}">
+                                                <i class="bx bx-building-house me-1" aria-hidden="true"></i>
+                                                <span>Использование квартир</span>
+                                            </a>
+                                        </li>
+                                    {% endif %}
+                                    {% if user|can_view_report:"apartment_occupancy" %}
+                                        <li>
+                                            <a class="nav-link" href="{% url 'customers_app:apartment_occupancy_report' %}">
+                                                <i class="bx bx-hotel me-1" aria-hidden="true"></i>
+                                                <span>Занятость квартир на дату</span>
+                                            </a>
+                                        </li>
+                                    {% endif %}
                                     {% if user.is_superuser or user|has_group:"Аналитика начислений (полный доступ)" or user|has_group:"Аналитика начислений (чтение)" %}
                                         <li>
                                             <a class="nav-link" href="{% url 'customers_app:payroll_reports_dashboard' %}">
@@ -596,6 +622,7 @@
                             <ul class="nav nav-children">
                                 <li><a class="nav-link" href="{% url 'administration_app:property_list' %}"><i class="bx bx-slider-alt me-1" aria-hidden="true"></i><span>Настройки портала</span></a></li>
                                 <li><a class="nav-link" href="{% url 'contracts_app:access_list' %}"><i class="bx bx-lock-alt me-1" aria-hidden="true"></i><span>Доступ к договорам</span></a></li>
+                                <li><a class="nav-link" href="{% url 'customers_app:report_access_list' %}"><i class="bx bx-shield-alt-2 me-1" aria-hidden="true"></i><span>Доступ к отчётам</span></a></li>
                                 <li><a class="nav-link" href="{% url 'administration_app:template_list' %}"><i class="bx bx-file-blank me-1" aria-hidden="true"></i><span>Шаблоны документов</span></a></li>
                                 <li><a class="nav-link" href="{% url 'hrdepartment_app:business_process_routes_list' %}"><i class="bx bx-git-repo-forked me-1" aria-hidden="true"></i><span>Настройки бизнес-процессов</span></a></li>
                                 <li><a class="nav-link" href="{% url 'customers_app:group_list' %}"><i class="bx bx-group me-1" aria-hidden="true"></i><span>Группы</span></a></li>

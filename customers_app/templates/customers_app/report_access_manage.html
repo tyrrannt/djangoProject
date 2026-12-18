@@ -1,0 +1,379 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+{% load custom %}
+
+{% block title %}{{ title|default:"Настройка доступа к отчётам" }}{% endblock %}
+
+{% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/portal_reports.css' %}">
+<style>
+  .ra-group-pills { display: flex; flex-wrap: wrap; gap: 4px; max-width: 340px; }
+  .ra-group-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 500;
+    background: var(--rep-chip-bg); border: 1px solid var(--rep-border); color: var(--rep-text);
+  }
+  .ra-policy-select { min-width: 240px; font-size: 0.82rem; }
+  .ra-groups-select { min-width: 220px; max-height: 76px; font-size: 0.78rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="rep-page">
+  <div class="rep-hero">
+    <div>
+      <h1 class="rep-hero-title">
+        <i class="bx bx-shield-alt-2"></i>
+        Настройка доступа к отчётам
+      </h1>
+      <p class="rep-hero-sub">
+        Политика по умолчанию: доступ только суперпользователям и явно назначенным сотрудникам/группам. Можно открыть любой или все отчёты сразу всем авторизованным сотрудникам.
+      </p>
+    </div>
+    <div class="rep-hero-actions">
+      <a href="{% url 'customers_app:report_access_add' %}" class="btn btn-light btn-sm fw-semibold">
+        <i class="bx bx-user-plus me-1"></i>Добавить сотрудника
+      </a>
+      <button type="button" class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#addReportModal">
+        <i class="bx bx-plus-circle me-1"></i>Добавить отчёт
+      </button>
+    </div>
+  </div>
+
+  <!-- KPI -->
+  <div class="rep-kpi-grid">
+    <div class="rep-kpi-card">
+      <div class="rep-kpi-label">Всего отчётов в реестре</div>
+      <div class="rep-kpi-val">{{ stats.total_reports }}</div>
+      <div class="rep-kpi-sub">Управляются политикой доступа</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-success">
+      <div class="rep-kpi-label">Открыты всем</div>
+      <div class="rep-kpi-val">{{ stats.open_reports }}</div>
+      <div class="rep-kpi-sub">Политика «Открыт всем»</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-primary">
+      <div class="rep-kpi-label">Персональных профилей</div>
+      <div class="rep-kpi-val">{{ stats.total_profiles }}</div>
+      <div class="rep-kpi-sub">Активных: {{ stats.active_profiles }}</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-warning">
+      <div class="rep-kpi-label">По назначению</div>
+      <div class="rep-kpi-val">{{ stats.restricted_reports }}</div>
+      <div class="rep-kpi-sub">Суперпользователи имеют полный доступ</div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <ul class="nav nav-tabs rep-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link {% if active_tab != 'catalog' %}active{% endif %}"
+              id="tab-profiles-btn" data-bs-toggle="tab" data-bs-target="#tab-profiles"
+              type="button" role="tab">
+        <i class="bx bx-user-check me-1"></i>Персональные профили ({{ stats.total_profiles }})
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link {% if active_tab == 'catalog' %}active{% endif %}"
+              id="tab-catalog-btn" data-bs-toggle="tab" data-bs-target="#tab-catalog"
+              type="button" role="tab">
+        <i class="bx bx-list-check me-1"></i>Реестр отчётов и групповые политики ({{ stats.total_reports }})
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <!-- TAB 1: Персональные профили -->
+    <div class="tab-pane fade {% if active_tab != 'catalog' %}show active{% endif %}" id="tab-profiles" role="tabpanel">
+      <div class="rep-card mb-3">
+        <form method="get" class="rep-filter-bar">
+          <input type="hidden" name="tab" value="profiles">
+          <div class="rep-filter-group flex-grow-1">
+            <label class="rep-filter-label" for="raSearch">Поиск сотрудника</label>
+            <input id="raSearch" type="text" name="q" value="{{ search_query }}"
+                   class="form-control form-control-sm"
+                   placeholder="ФИО, логин или примечание...">
+          </div>
+          <div class="rep-filter-actions">
+            <button type="submit" class="btn btn-primary btn-sm">
+              <i class="bx bx-search me-1"></i>Найти
+            </button>
+            {% if search_query %}
+              <a href="{% url 'customers_app:report_access_list' %}" class="btn btn-outline-secondary btn-sm">Сбросить</a>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+
+      <div class="rep-card">
+        <div class="rep-table-scroll">
+          <table class="rep-table" id="raProfilesTable">
+            <thead>
+              <tr>
+                <th>Сотрудник</th>
+                <th>Статус</th>
+                <th>Область доступа</th>
+                <th>Экспорт</th>
+                <th>Разрешённые / запрещённые</th>
+                <th>Примечание</th>
+                <th class="text-end">Действия</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in access_profiles %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ p.user }}</div>
+                  <div class="small text-muted">
+                    {% if p.user.user_work_profile and p.user.user_work_profile.job %}
+                      {{ p.user.user_work_profile.job.name }}
+                    {% else %}
+                      {{ p.user.username }}
+                    {% endif %}
+                  </div>
+                </td>
+                <td>
+                  {% if p.is_active %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">Активен</span>
+                  {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Отключён</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if p.access_scope == 'all' %}
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Все отчёты</span>
+                  {% else %}
+                    <span class="badge bg-info-subtle text-info border border-info-subtle">Выбранные</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if p.can_export %}
+                    <span class="text-success fw-semibold"><i class="bx bx-check-circle"></i> Да</span>
+                  {% else %}
+                    <span class="text-muted"><i class="bx bx-x-circle"></i> Нет</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="ra-group-pills">
+                    {% for r in p.allowed_reports.all %}
+                      <span class="ra-group-pill text-success"><i class="bx bx-check"></i>{{ r.name }}</span>
+                    {% endfor %}
+                    {% for r in p.denied_reports.all %}
+                      <span class="ra-group-pill text-danger"><i class="bx bx-block"></i>{{ r.name }}</span>
+                    {% empty %}
+                      {% if p.access_scope == 'all' %}
+                        <span class="small text-muted">Без исключений</span>
+                      {% elif not p.allowed_reports.all %}
+                        <span class="small text-muted">Не выбраны</span>
+                      {% endif %}
+                    {% endfor %}
+                  </div>
+                </td>
+                <td class="small text-muted">{{ p.comment|default:"—" }}</td>
+                <td class="text-end text-nowrap">
+                  <a href="{% url 'customers_app:report_access_edit' p.pk %}" class="btn btn-outline-primary btn-sm" title="Редактировать">
+                    <i class="bx bx-edit-alt"></i>
+                  </a>
+                  <form method="post" action="{% url 'customers_app:report_access_toggle' p.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-secondary btn-sm" title="{% if p.is_active %}Приостановить{% else %}Активировать{% endif %}">
+                      <i class="bx {% if p.is_active %}bx-pause-circle{% else %}bx-play-circle{% endif %}"></i>
+                    </button>
+                  </form>
+                  <button type="button" class="btn btn-outline-danger btn-sm js-delete-profile"
+                          data-url="{% url 'customers_app:report_access_delete' p.pk %}"
+                          data-name="{{ p.user }}" title="Удалить">
+                    <i class="bx bx-trash"></i>
+                  </button>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="7" class="text-center py-4 text-muted">
+                  Персональные профили ещё не созданы. Нажмите «Добавить сотрудника», чтобы выдать доступ.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: Реестр отчётов -->
+    <div class="tab-pane fade {% if active_tab == 'catalog' %}show active{% endif %}" id="tab-catalog" role="tabpanel">
+      <div class="rep-card mb-3">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div class="small text-muted">
+            <i class="bx bx-info-circle me-1"></i>
+            Массовое управление политикой по умолчанию для всех активных отчётов реестра:
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <form method="post" action="{% url 'customers_app:report_items_bulk_policy' %}" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="default_policy" value="all">
+              <button type="submit" class="btn btn-success btn-sm">
+                <i class="bx bx-lock-open-alt me-1"></i>Открыть все отчёты всем
+              </button>
+            </form>
+            <form method="post" action="{% url 'customers_app:report_items_bulk_policy' %}" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="default_policy" value="denied">
+              <button type="submit" class="btn btn-outline-danger btn-sm">
+                <i class="bx bx-lock-alt me-1"></i>Закрыть все по умолчанию
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div class="rep-card">
+        <div class="rep-table-scroll">
+          <table class="rep-table" id="raCatalogTable">
+            <thead>
+              <tr>
+                <th>Отчёт</th>
+                <th>Категория</th>
+                <th>Код</th>
+                <th>Политика по умолчанию</th>
+                <th>Разрешённые группы (Ctrl+клик)</th>
+                <th class="text-end">Сохранить</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in report_items %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ item.name }}</div>
+                  {% if item.url_name %}
+                    <div class="small text-muted"><code>{{ item.url_name }}</code></div>
+                  {% endif %}
+                </td>
+                <td><span class="badge bg-secondary-subtle text-secondary">{{ item.category }}</span></td>
+                <td><code>{{ item.code }}</code></td>
+                <td>
+                  <select name="default_policy" form="report-item-form-{{ item.pk }}" class="form-select form-select-sm ra-policy-select">
+                    {% for val, label in policy_choices %}
+                      <option value="{{ val }}" {% if item.default_policy == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td>
+                  <select name="default_groups" form="report-item-form-{{ item.pk }}" class="form-select form-select-sm ra-groups-select" multiple size="3">
+                    {% with selected_groups=item.default_groups.all %}
+                      {% for grp in all_groups %}
+                        <option value="{{ grp.pk }}" {% if grp in selected_groups %}selected{% endif %}>{{ grp.name }}</option>
+                      {% endfor %}
+                    {% endwith %}
+                  </select>
+                </td>
+                <td class="text-end">
+                  <form id="report-item-form-{{ item.pk }}" method="post" action="{% url 'customers_app:report_item_policy' item.pk %}" class="d-none">
+                    {% csrf_token %}
+                  </form>
+                  <button type="submit" form="report-item-form-{{ item.pk }}" class="btn btn-primary btn-sm">
+                    <i class="bx bx-save me-1"></i>Сохранить
+                  </button>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Добавить отчёт в реестр -->
+<div class="modal fade" id="addReportModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{% url 'customers_app:report_item_add' %}">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bx bx-plus-circle me-1"></i>Добавить отчёт в реестр</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Код отчёта (slug) *</label>
+            <input type="text" name="code" class="form-control" required placeholder="например: custom_hr_report">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Наименование отчёта *</label>
+            <input type="text" name="name" class="form-control" required placeholder="Например: Сводка по обучению">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Категория</label>
+            <input type="text" name="category" class="form-control" value="Персонал">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">URL-имя маршрута (необязательно)</label>
+            <input type="text" name="url_name" class="form-control" placeholder="hrdepartment_app:...">
+          </div>
+          <div class="mb-0">
+            <label class="form-label fw-semibold">Политика по умолчанию</label>
+            <select name="default_policy" class="form-select">
+              {% for val, label in policy_choices %}
+                <option value="{{ val }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-primary btn-sm">Добавить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Подтверждение удаления профиля -->
+<div class="modal fade" id="deleteProfileModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <form method="post" id="deleteProfileForm">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h6 class="modal-title">Удаление профиля</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+        </div>
+        <div class="modal-body small">
+          Удалить персональный профиль доступа для <strong id="deleteProfileName"></strong>?
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-danger btn-sm">Удалить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block custom_script %}
+<script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  if (window.PortalReports) {
+    PortalReports.initCrosshair('#raProfilesTable');
+    PortalReports.initCrosshair('#raCatalogTable');
+  }
+  const modalEl = document.getElementById('deleteProfileModal');
+  const formEl = document.getElementById('deleteProfileForm');
+  const nameEl = document.getElementById('deleteProfileName');
+  if (modalEl && formEl && nameEl) {
+    const bsModal = new bootstrap.Modal(modalEl);
+    document.querySelectorAll('.js-delete-profile').forEach(btn => {
+      btn.addEventListener('click', () => {
+        formEl.action = btn.dataset.url;
+        nameEl.textContent = btn.dataset.name;
+        bsModal.show();
+      });
+    });
+  }
+});
+</script>
+{% endblock %}

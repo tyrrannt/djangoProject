@@ -1,228 +1,216 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
-{% load static_version %}
 {% load custom %}
 
-{% block title %}
-    Табель учета рабочего времени (ИАС) // Отдел кадров
-{% endblock %}
+{% block title %}Табель учета рабочего времени (ИАС) // Отдел кадров{% endblock %}
 
 {% block custom_css %}
-<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/portal_reports.css' %}">
 <style>
-    .hrdoc-page .card-modern,
-    .hrdoc-page .card {
-        background: var(--portal-surface, #ffffff);
-        border: 1px solid var(--portal-border, #e2e8f0) !important;
-        border-radius: var(--portal-radius-lg, 16px);
-        box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06)) !important;
-    }
-    .hrdoc-page .card-modern > .card-header,
-    .hrdoc-page .card > .card-header {
-        background: var(--portal-surface-subtle, #f8fafc) !important;
-        border-bottom: 1px solid var(--portal-border, #e2e8f0) !important;
-        border-radius: var(--portal-radius-lg, 16px) var(--portal-radius-lg, 16px) 0 0;
-    }
+  .rc-cell-weekend { background-color: rgba(148, 163, 184, 0.16) !important; color: var(--rep-text-muted); font-weight: 600; }
+  .rc-cell-absence { background-color: rgba(220, 53, 69, 0.16) !important; color: #dc3545 !important; font-weight: 700; }
+  .rc-cell-under { background-color: rgba(220, 53, 69, 0.14) !important; color: #dc3545 !important; font-weight: 700; }
+  .rc-day-col { min-width: 34px; padding: 4px 3px !important; text-align: center; }
 </style>
-
-    <style>
-        :root {
-            --touch-target-size: 42px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-            font-size: 0.875rem;
-            border-radius: 6px;
-            transition: all 0.2s ease;
-        }
-        .btn-touch:hover {
-            transform: translateY(-1px);
-        }
-        .badge-soft-primary {
-            background-color: #e6f3fa !important;
-            color: #0077b5 !important;
-            border: 1px solid #b3dcf1 !important;
-            font-weight: 600;
-        }
-        .cell-absence {
-            background-color: #fce8e6 !important;
-            color: #c92a2a !important;
-            font-weight: 700 !important;
-        }
-        .cell-weekend {
-            background-color: #f1f3f5 !important;
-            color: #495057 !important;
-            font-weight: 600;
-        }
-        .cell-underhours {
-            background-color: #fce8e6 !important;
-            color: #c92a2a !important;
-            font-weight: 700 !important;
-        }
-        .cell-summary {
-            background-color: #f8f9fa !important;
-            color: #212529 !important;
-        }
-        .table-reportcard thead th {
-            background-color: #f1f3f5 !important;
-            color: #212529 !important;
-            font-weight: 600;
-            vertical-align: middle;
-            border-bottom: 2px solid #dee2e6 !important;
-        }
-        .table-reportcard td {
-            vertical-align: middle;
-            color: #212529;
-        }
-    </style>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
-    <div class="portal-hero-banner mb-4">
-        <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
-                <h2 class="h4 fw-bold text-white mb-1"><i class="bx bx-calendar-check me-2"></i>Табель учета рабочего времени (ИАС)</h2>
-                <p class="text-white-50 small mb-0">Учет рабочего времени инженерно-авиационной службы</p>
-            </div>
-            <a href="javascript:history.back()" class="btn btn-outline-light btn-sm">
-                <i class="bx bx-arrow-back me-1"></i> Назад
-            </a>
+<div class="rep-page">
+  <div class="rep-hero">
+    <div>
+      <h1 class="rep-hero-title"><i class="bx bx-grid-alt"></i>Табель учета рабочего времени (ИАС)</h1>
+      <p class="rep-hero-sub">Период: {{ tabel_month|date:"F Y" }} г. &bull; Инженерно-авиационная служба &bull; Норма: {{ norm_day }} дн. / {{ norm_time }} ч.</p>
+    </div>
+    <div class="rep-hero-actions">
+      <button type="button" class="btn btn-outline-light btn-sm" onclick="window.print()">
+        <i class="bx bx-printer me-1"></i>Печать
+      </button>
+    </div>
+  </div>
+
+  {% if calendar_missing %}
+  <div class="rep-warning-banner">
+    <i class="bx bx-error-circle fs-5 text-warning"></i>
+    <div>
+      <strong>Производственный календарь за {{ tabel_month|date:"F Y" }} г. не заполнен.</strong>
+      Использован расчётный норматив по 5-дневной неделе ({{ norm_day }} раб. дн., {{ norm_time }} ч., {{ holidays }} вых.).
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Фильтр -->
+  <div class="rep-card mb-3 no-print">
+    <form action="{% url 'hrdepartment_app:reportcard_detail_ias' %}" method="get" class="rep-filter-bar">
+      <div class="rep-filter-group">
+        <label class="rep-filter-label" for="id_report_month">Месяц</label>
+        <select class="form-select form-select-sm" name="report_month" id="id_report_month">
+          {% for key, value in month_dict.items %}
+            <option value="{{ key }}" {% if current_month == key %}selected{% endif %}>{{ value }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="rep-filter-group">
+        <label class="rep-filter-label" for="id_report_year">Год</label>
+        <select class="form-select form-select-sm" name="report_year" id="id_report_year">
+          {% for key, value in year_dict.items %}
+            <option value="{{ key }}" {% if current_year == key %}selected{% endif %}>{{ value }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="rep-filter-group flex-grow-1">
+        <label class="rep-filter-label" for="rcIasSearch">Поиск сотрудника</label>
+        <input id="rcIasSearch" type="text" class="form-control form-control-sm" placeholder="Введите фамилию...">
+      </div>
+      <div class="rep-filter-actions">
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bx bx-check me-1"></i>Сформировать</button>
+        <a href="{% url 'hrdepartment_app:reportcard_detail_ias' %}" class="btn btn-outline-secondary btn-sm">Сбросить</a>
+      </div>
+    </form>
+  </div>
+
+  <!-- KPI -->
+  <div class="rep-kpi-grid">
+    <div class="rep-kpi-card rep-kpi-primary">
+      <div class="rep-kpi-label">Сотрудников ИАС</div>
+      <div class="rep-kpi-val">{{ employees_count }}</div>
+      <div class="rep-kpi-sub">Среднее явок: {{ avg_days }} дн.</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-info">
+      <div class="rep-kpi-label">Норма месяца</div>
+      <div class="rep-kpi-val">{{ norm_day }} дн. / {{ norm_time }} ч.</div>
+      <div class="rep-kpi-sub">Выходных и праздников: {{ holidays }}</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-warning">
+      <div class="rep-kpi-label">Ниже нормы часов</div>
+      <div class="rep-kpi-val">{{ underhours_count }}</div>
+      <div class="rep-kpi-sub">Сотрудников с недоработкой</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-danger">
+      <div class="rep-kpi-label">Неявок суммарно</div>
+      <div class="rep-kpi-val">{{ total_absences_sum }} дн.</div>
+      <div class="rep-kpi-sub">За выбранный месяц</div>
+    </div>
+  </div>
+
+  <!-- Вкладки -->
+  <ul class="nav nav-tabs rep-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-rci-table" type="button" role="tab">
+        <i class="bx bx-table me-1"></i>Табель ИАС ({{ employees_count }})
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-rci-chart" type="button" role="tab">
+        <i class="bx bx-bar-chart-alt-2 me-1"></i>Отработанные часы (Топ)
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <div class="tab-pane fade show active" id="tab-rci-table" role="tabpanel">
+      <div class="rep-card">
+        <div class="small text-muted mb-2">
+          <strong>Сокращения:</strong> Я — Явка; СП — Служ. поездка; К — Командировка; О — Отпуск; Б — Больничный; М — Медосмотр; В — Выходной; П — Праздник; <span class="text-danger fw-semibold">Н — Отсутствие</span>.
         </div>
+        <div class="rep-table-scroll">
+          <table class="rep-table has-sticky-col" id="rcIasTable">
+            <thead>
+              <tr>
+                <th>ФИО сотрудника</th>
+                {% for key, value in month_obj %}
+                  <th class="rc-day-col">{{ key|date:"d" }}</th>
+                {% endfor %}
+                <th class="rep-center">Дней</th>
+                <th class="rep-center">Часов</th>
+                <th class="rep-center">Неявки</th>
+                <th class="rep-center">ВХ/ПР</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for key, value in all_dict.items %}
+              <tr data-emp-name="{{ key|lower }}">
+                <td class="fw-semibold" rowspan="2">{{ key }}</td>
+                {% for item1, item2, item3 in value.dict_count %}
+                  <td class="rc-day-col {% if item2 == 'В' or item2 == 'П' %}rc-cell-weekend{% elif item2 == 'Н' %}rc-cell-absence{% endif %}">{{ item2 }}</td>
+                {% endfor %}
+                <td class="rep-center fw-bold" rowspan="2">{{ value.days_count }}</td>
+                <td class="rep-center fw-bold {% if value.vacation_time < norm_time %}rc-cell-under{% endif %}" rowspan="2">{{ value.time_count_hour|safe }}</td>
+                <td class="rep-center">{{ value.absences }} дн.</td>
+                <td class="rep-center" rowspan="2">{{ value.holidays }}</td>
+              </tr>
+              <tr data-emp-name="{{ key|lower }}">
+                {% for item1, item2, item3 in value.dict_count %}
+                  <td class="rc-day-col small {% if item2 == 'В' or item2 == 'П' %}rc-cell-weekend{% elif item2 == 'Н' %}rc-cell-absence{% endif %}">{{ item3 }}</td>
+                {% endfor %}
+                <td class="rep-center small text-muted">{{ value.absences|multiply:8 }} ч.</td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="40" class="text-center text-muted py-4">Данных за выбранный период не найдено</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <!-- Header -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                <div>
-                    <h3 class="font-weight-bold text-dark mb-1">
-                        <i class="bx bx-calendar-check text-primary me-2"></i>Табель учета рабочего времени (ИАС)
-                    </h3>
-                    <p class="text-muted small mb-0">Сводная ведомость по инженерно-авиационной службе</p>
-                </div>
-            </div>
-
-            <!-- Filter Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3 px-4">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
-                        <i class="bx bx-filter-alt text-primary me-2"></i>Параметры периода
-                    </h5>
-                </header>
-                <div class="card-body p-4">
-                    <form action="{% url 'hrdepartment_app:reportcard_detail_ias' %}" method="get" class="m-0">
-                        <div class="row g-3 align-items-end">
-                            <div class="col-12 col-md-4">
-                                <label for="id_report_month" class="form-label font-weight-semibold text-dark small">Месяц</label>
-                                <select class="form-control form-control-modern" name="report_month" id="id_report_month">
-                                    {% for key, value in month_dict.items %}
-                                        <option value="{{ key }}" {% if current_month == key %}selected{% endif %}>
-                                            {{ value }}
-                                        </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label for="id_report_year" class="form-label font-weight-semibold text-dark small">Год</label>
-                                <select class="form-control form-control-modern" name="report_year" id="id_report_year">
-                                    {% for key, value in year_dict.items %}
-                                        <option value="{{ key }}" {% if current_year == key %}selected{% endif %}>
-                                            {{ value }}
-                                        </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-12 col-md-4 d-flex gap-2">
-                                <button type="submit" class="btn btn-primary btn-touch font-weight-semibold flex-grow-1">
-                                    <i class="bx bx-check me-2"></i> Сформировать
-                                </button>
-                                <a href="{% url 'hrdepartment_app:reportcard_detail_ias' %}" class="btn btn-outline-secondary btn-touch font-weight-semibold">
-                                    <i class="bx bx-reset me-2"></i> Сбросить
-                                </a>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Table Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3 px-4">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <h5 class="card-title text-dark mb-0 font-weight-bold">
-                            <i class="bx bx-table text-primary me-2"></i>Табель ИАС за {{ tabel_month|date:"F Y" }} г.
-                        </h5>
-                        <span class="badge badge-soft-primary fs-6 p-2">
-                            Норма дней: <strong>{{ norm_day }}</strong> &bull; Норма часов: <strong>{{ norm_time }}</strong>
-                        </span>
-                    </div>
-                </header>
-                <div class="card-body p-4">
-                    <div class="alert alert-info py-2 px-3 mb-3 small">
-                        <strong>Сокращения:</strong>
-                        <span>Я&nbsp;-&nbsp;Явка; СП&nbsp;-&nbsp;Служебная поездка; К&nbsp;-&nbsp;Командировка; О&nbsp;-&nbsp;Отпуск; Б&nbsp;-&nbsp;Больничный; М&nbsp;-&nbsp;Мед осмотр; В&nbsp;-&nbsp;Выходной; П&nbsp;-&nbsp;Праздник; </span>
-                        <span class="text-danger font-weight-bold">Н&nbsp;-&nbsp;Отсутствие.</span>
-                    </div>
-
-                    <div id="id_tables" class="table-responsive">
-                        <table class="table table-bordered table-hover table-reportcard align-middle text-center mb-0" id="id_datatable" style="min-width: 1100px;">
-                            <thead>
-                                <tr>
-                                    <th style="width: 220px; text-align: left;">ФИО сотрудника</th>
-                                    {% for key, value in month_obj %}
-                                        <th style="width: 28px; padding: 4px 2px;">{{ key|date:"d" }}</th>
-                                    {% endfor %}
-                                    <th style="width: 70px;">Итого дней</th>
-                                    <th style="width: 70px;">Итого часов</th>
-                                    <th style="width: 90px;">Неявки (дней/ч)</th>
-                                    <th style="width: 80px;">ВХ и ПР</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for key, value in all_dict.items %}
-                                    <tr>
-                                        <td class="text-start fw-semibold text-dark" rowspan="2">{{ key }}</td>
-                                        {% for item1, item2, item3 in value.dict_count %}
-                                            <td class="{% if item2 == 'В' or item2 == 'П' %}cell-weekend{% elif item2 == 'Н' %}cell-absence{% endif %}" style="padding: 4px 2px;">
-                                                {{ item2 }}
-                                            </td>
-                                        {% endfor %}
-
-                                        <td class="cell-summary fw-bold" rowspan="2">{{ value.days_count }}</td>
-                                        <td class="{% if value.vacation_time < norm_time %}cell-underhours{% else %}cell-summary text-dark{% endif %} fw-bold font-monospace" rowspan="2">
-                                            {{ value.time_count_hour|safe }}
-                                        </td>
-                                        <td class="cell-summary">{{ value.absences }} дн.</td>
-                                        <td class="cell-summary" rowspan="2">{{ value.holidays }}</td>
-                                    </tr>
-                                    <tr>
-                                        {% for item1, item2, item3 in value.dict_count %}
-                                            <td class="{% if item2 == 'В' or item2 == 'П' %}cell-weekend{% elif item2 == 'Н' %}cell-absence{% endif %} small font-monospace" style="padding: 2px;">
-                                                {{ item3 }}
-                                            </td>
-                                        {% endfor %}
-                                        <td class="cell-summary small font-monospace">{{ value.absences|multiply:8 }} ч.</td>
-                                    </tr>
-                                {% empty %}
-                                    <tr>
-                                        <td colspan="40" class="text-center text-muted py-4">Данных за выбранный период не найдено</td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+    <div class="tab-pane fade" id="tab-rci-chart" role="tabpanel">
+      <div class="rep-card">
+        <h2 class="rep-card-title"><i class="bx bx-bar-chart text-primary"></i>Отработанные часы ИАС (норма: {{ norm_time }} ч.)</h2>
+        <div class="rep-chart-wrap rep-chart-lg">
+          <canvas id="rcIasChart"></canvas>
         </div>
+      </div>
     </div>
-    <!-- end: page -->
-
+  </div>
 </div>
+{% endblock %}
+
+{% block custom_script %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  PortalReports.initCrosshair("#rcIasTable");
+
+  const searchInput = document.getElementById("rcIasSearch");
+  const table = document.getElementById("rcIasTable");
+  if (searchInput && table) {
+    searchInput.addEventListener("input", function () {
+      const q = this.value.trim().toLowerCase();
+      table.querySelectorAll("tbody tr[data-emp-name]").forEach(function (tr) {
+        tr.style.display = !q || tr.dataset.empName.indexOf(q) !== -1 ? "" : "none";
+      });
+    });
+  }
+
+  const data = {{ chart_json|safe }};
+  const manager = PortalReports.createChartManager();
+  manager.register("#rcIasChart", function (c) {
+    return {
+      type: "bar",
+      data: {
+        labels: data.labels,
+        datasets: [
+          { label: "Отработано часов", data: data.hours, backgroundColor: "rgba(14, 165, 233, 0.72)", borderRadius: 4 },
+          { label: "Норма (" + data.norm_hours + " ч.)", data: data.labels.map(function () { return data.norm_hours; }), type: "line", borderColor: "#dc3545", borderDash: [6, 4], pointRadius: 0, fill: false }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: c.text } },
+          tooltip: { backgroundColor: c.tooltipBg, titleColor: c.tooltipText, bodyColor: c.tooltipText }
+        },
+        scales: {
+          x: { ticks: { color: c.text }, grid: { color: c.grid } },
+          y: { beginAtZero: true, ticks: { color: c.text }, grid: { color: c.grid } }
+        }
+      }
+    };
+  });
+});
+</script>
 {% endblock %}

@@ -21,7 +21,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin, UserPassesTestMixin
-from django.db.models import Q, F, ForeignKey, Count
+from django.db.models import Q, F, ForeignKey, Count, Prefetch
 from django.http import JsonResponse, QueryDict, HttpResponse, FileResponse
 from django.shortcuts import render, HttpResponseRedirect, redirect, get_object_or_404
 from django.views.generic import DetailView, UpdateView, CreateView, ListView, TemplateView, DeleteView
@@ -44,7 +44,8 @@ from customers_app.customers_util import get_database_user_work_profile, get_dat
     get_settlement_sheet, get_vacation_days, prepare_consent_context
 from customers_app.models import DataBaseUser, Posts, Counteragent, Division, Job, AccessLevel, \
     DataBaseUserWorkProfile, Citizenships, IdentityDocuments, HarmfulWorkingConditions, Groups, CounteragentDocuments, \
-    UserStats, Apartments, BiometricConsent, sync_missing_groups
+    UserStats, Apartments, ApartmentBooking, BiometricConsent, sync_missing_groups
+from customers_app.services.report_access import ReportAccessMixin, ReportAccessService, report_access_required
 from customers_app.models import DataBaseUserProfile as UserProfile
 from customers_app.forms import DataBaseUserLoginForm, DataBaseUserRegisterForm, PostsAddForm, \
     CounteragentUpdateForm, StaffUpdateForm, DivisionsAddForm, DivisionsUpdateForm, JobsAddForm, JobsUpdateForm, \
@@ -2400,132 +2401,142 @@ def get_leaderboard(request):
 
 
 @login_required
+@report_access_required('inactive_users')
 def inactive_users_report(request):
     """
     Генерирует отчет о пользователях, которые никогда не входили в систему.
-
-    Фильтрует пользователей с `last_login = NULL`, выбирает связанную информацию о работе,
-    группирует пользователей по типу работы и передает данные в шаблон.
-
-    Returns:
-        HttpResponse: Отрендеренный HTML-шаблон с данными.
     """
-
-    # Словарь для отображения ключевых значений типов работ в человекочитаемые названия
     JOB_TYPE_DISPLAY = dict(Job.job_type)
 
-    # Запрос: активные пользователи, которые никогда не логинились
     queryset = (
         DataBaseUser.objects
-        .filter(last_login__isnull=True)
-        .select_related('user_work_profile__job')  # Оптимизация: загрузка связанных объектов
+        .filter(last_login__isnull=True, is_active=True)
+        .select_related('user_work_profile__job')
         .annotate(
-            full_name=F('last_name'),
             job_name=F('user_work_profile__job__name'),
             job_type=F('user_work_profile__job__type_of_job'),
             registration_date=F('date_joined')
         )
-        .exclude(is_active=False)  # Исключаем неактивных пользователей
+        .order_by('last_name', 'first_name')
     )
 
-    # Итоговые данные для отчета — словарь: {тип работы: [пользователь1, пользователь2, ...]}
     report_data = defaultdict(list)
+    flat_rows = []
+    without_job_count = 0
 
     for user in queryset:
         job_type_key = user.job_type
         job_type_display = JOB_TYPE_DISPLAY.get(job_type_key, 'Не указано')
+        full_name = " ".join(p for p in [user.last_name, user.first_name, user.surname] if p).strip() or user.username
+        job_name = user.job_name or '—'
+        if not user.job_name:
+            without_job_count += 1
 
-        report_data[job_type_display].append({
-            'full_name': f"{user.last_name} {user.first_name} {user.surname}".strip(),
+        row = {
+            'full_name': full_name,
+            'username': user.username,
             'registration_date': user.registration_date,
-            'job_name': user.job_name or '—',
-        })
+            'job_name': job_name,
+            'job_type': job_type_display,
+        }
+        report_data[job_type_display].append(row)
+        flat_rows.append(row)
 
-    return render(request, 'customers_app/inactive_users.html', {'report': dict(report_data)})
+    sorted_groups = sorted(report_data.items(), key=lambda kv: len(kv[1]), reverse=True)
+    chart_payload = {
+        'labels': [k for k, _ in sorted_groups],
+        'counts': [len(v) for _, v in sorted_groups],
+    }
+
+    context = {
+        'report': dict(sorted_groups),
+        'flat_rows': flat_rows,
+        'total_inactive': len(flat_rows),
+        'categories_count': len(sorted_groups),
+        'without_job_count': without_job_count,
+        'chart_json': json.dumps(chart_payload, ensure_ascii=False),
+    }
+    return render(request, 'customers_app/inactive_users.html', context)
 
 
-class ApartmentsUsageReportView(TemplateView):
+class ApartmentsUsageReportView(ReportAccessMixin, LoginRequiredMixin, TemplateView):
     """
-    Класс представления для отчета использования квартир.
-
-    Показывает:
-    - Сводную статистику по всем квартирам
-    - Загруженность каждой квартиры
-    - Периоды занятости
-    - Фильтрацию по датам и месту
+    Отчет использования квартир за период (с Prefetch бронирований и экспортом CSV).
     """
+    report_code = 'apartments_usage'
     template_name = 'customers_app/apartments_usage_report.html'
 
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-
-        # Получаем параметры фильтрации из GET-запроса
+    def _build_report_payload(self):
         date_start_str = self.request.GET.get('date_start')
         date_end_str = self.request.GET.get('date_end')
         place_id = self.request.GET.get('place')
 
-        # Устанавливаем даты по умолчанию (текущий месяц)
         today = datetime.date.today()
-        date_start = today.replace(day=1) if date_start_str is None else self._parse_date(date_start_str)
-        date_end = (today.replace(day=1) + datetime.timedelta(days=32)).replace(day=1) - datetime.timedelta(days=1) \
-            if date_end_str is None else self._parse_date(date_end_str)
+        date_start = today.replace(day=1) if not date_start_str else self._parse_date(date_start_str)
+        date_end = (
+            (today.replace(day=1) + datetime.timedelta(days=32)).replace(day=1) - datetime.timedelta(days=1)
+            if not date_end_str else self._parse_date(date_end_str)
+        )
 
-        # Фильтрация квартир
-        apartments_query = Apartments.objects.select_related(
-            'place', 'contracts'
-        ).prefetch_related('bookings').all()
-
-        # Применяем фильтр по месту
-        if place_id:
-            apartments_query = apartments_query.filter(place_id=place_id)
-
-        # Формируем данные для отчета
-        apartments_data = []
-        total_beds = 0
-        total_occupied = 0
-
-        for apartment in apartments_query:
-            # Получаем активные бронирования на период
-            active_bookings = apartment.bookings.filter(
+        bookings_qs = (
+            ApartmentBooking.objects.filter(
                 is_active=True,
                 date_start__lt=date_end,
-                date_end__gt=date_start
-            ).select_related(
+                date_end__gt=date_start,
+            )
+            .select_related(
                 'process',
                 'process__document',
                 'process__document__person',
                 'process__document__person__user_work_profile',
-                'process__document__person__user_work_profile__job'
+                'process__document__person__user_work_profile__job',
             )
+            .order_by('date_start')
+        )
 
-            # Считаем количество занятых мест на период (кол-во бронирований)
-            occupied_beds = active_bookings.count()
+        apartments_query = (
+            Apartments.objects.select_related('place', 'contracts')
+            .prefetch_related(Prefetch('bookings', queryset=bookings_qs, to_attr='period_bookings'))
+            .order_by('place__name', 'title')
+        )
+        if place_id and str(place_id).isdigit():
+            apartments_query = apartments_query.filter(place_id=int(place_id))
 
-            # Доступные места = всего мест - занято на период
+        apartments_list = list(apartments_query)
+        apartments_data = []
+        total_beds = 0
+        total_occupied = 0
+        place_stats = defaultdict(lambda: {'beds': 0, 'occupied': 0})
+
+        for apartment in apartments_list:
+            active_bookings = getattr(apartment, 'period_bookings', [])
+            occupied_beds = len(active_bookings)
             available_beds = max(0, apartment.beds_number - occupied_beds)
 
-            # Получаем периоды занятости для отображения
-            busy_periods = apartment.get_busy_periods(date_start, date_end)
-
-            # Формируем детализацию по бронированиям
+            busy_periods = []
             bookings_detail = []
             for booking in active_bookings:
+                busy_periods.append({
+                    'start': max(booking.date_start, date_start),
+                    'end': min(booking.date_end, date_end),
+                })
                 employee = None
                 if booking.process and booking.process.document:
                     employee = booking.process.document.person
-
+                job_str = '—'
+                if employee and getattr(employee, 'user_work_profile', None) and employee.user_work_profile.job:
+                    job_str = str(employee.user_work_profile.job)
                 bookings_detail.append({
                     'date_start': booking.date_start,
                     'date_end': booking.date_end,
                     'employee_fio': employee.get_full_name() if employee else '—',
-                    'employee_position': str(
-                        employee.user_work_profile.job) if employee and employee.user_work_profile and employee.user_work_profile.job else '—',
+                    'employee_position': job_str,
                 })
 
-            # Рассчитываем загруженность на период
-            occupancy_rate = 0
-            if apartment.beds_number > 0:
-                occupancy_rate = (occupied_beds / apartment.beds_number) * 100
+            occ_rate = (occupied_beds / apartment.beds_number * 100) if apartment.beds_number > 0 else 0
+            place_label = apartment.place.name if apartment.place else 'Без МПД'
+            place_stats[place_label]['beds'] += apartment.beds_number
+            place_stats[place_label]['occupied'] += occupied_beds
 
             apartments_data.append({
                 'id': apartment.id,
@@ -2534,41 +2545,50 @@ class ApartmentsUsageReportView(TemplateView):
                 'place': apartment.place,
                 'contracts': apartment.contracts,
                 'beds_number': apartment.beds_number,
-                'occupied_beds': occupied_beds,  # Занято на выбранный период
+                'occupied_beds': occupied_beds,
                 'available_beds': available_beds,
-                'occupancy_rate': occupancy_rate,
+                'occupancy_rate': occ_rate,
                 'busy_periods': busy_periods,
                 'bookings_detail': bookings_detail,
             })
-
             total_beds += apartment.beds_number
             total_occupied += occupied_beds
 
-        # Сводная статистика
-        total_apartments = apartments_query.count()
-        occupancy_rate = 0
-        if total_beds > 0:
-            occupancy_rate = (total_occupied / total_beds) * 100
+        total_apartments = len(apartments_list)
+        occupancy_rate = (total_occupied / total_beds * 100) if total_beds > 0 else 0
 
-        # Список мест для фильтра
-        places = PlaceProductionActivity.objects.all()
+        sorted_places = sorted(place_stats.items(), key=lambda kv: kv[1]['beds'], reverse=True)
+        chart_payload = {
+            'place_labels': [k for k, _ in sorted_places],
+            'place_beds': [v['beds'] for _, v in sorted_places],
+            'place_occupied': [v['occupied'] for _, v in sorted_places],
+        }
 
-        context.update({
+        return {
             'apartments': apartments_data,
             'total_apartments': total_apartments,
             'total_beds': total_beds,
             'total_occupied': total_occupied,
+            'total_available': max(0, total_beds - total_occupied),
             'occupancy_rate': occupancy_rate,
             'date_start': date_start,
             'date_end': date_end,
-            'place_id': int(place_id) if place_id else None,
-            'places': places,
-        })
+            'place_id': int(place_id) if place_id and str(place_id).isdigit() else None,
+            'places': PlaceProductionActivity.objects.all().order_by('name'),
+            'chart_json': json.dumps(chart_payload, ensure_ascii=False),
+        }
 
-        # Проверка на экспорт в CSV
-        if self.request.GET.get('export') == 'csv':
-            return self.export_to_csv(apartments_data, date_start, date_end)
+    def get(self, request, *args, **kwargs):
+        if request.GET.get('export') == 'csv':
+            if not ReportAccessService.can_export_report(request.user, self.report_code):
+                return ReportAccessService.deny_response(request, self.report_code)
+            payload = self._build_report_payload()
+            return self.export_to_csv(payload['apartments'], payload['date_start'], payload['date_end'])
+        return super().get(request, *args, **kwargs)
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(self._build_report_payload())
         return context
 
     def _parse_date(self, date_str):
@@ -3091,61 +3111,66 @@ class ApiGetEmployeeConsentStatusView(LoginRequiredMixin, View):
             return JsonResponse({'error': 'Сотрудник не найден'}, status=404)
 
 
-class ApartmentOccupancyReportView(LoginRequiredMixin, TemplateView):
+class ApartmentOccupancyReportView(ReportAccessMixin, LoginRequiredMixin, TemplateView):
     """
-    Отчет занятости квартир на выбранную дату.
+    Отчет занятости квартир на выбранную дату (оптимизирован через Prefetch без N+1).
     """
+    report_code = 'apartment_occupancy'
     template_name = 'customers_app/apartment_occupancy_report.html'
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
-        # Получаем выбранную дату из запроса, по умолчанию - сегодня
         date_str = self.request.GET.get('date')
         try:
-            selected_date = datetime.datetime.strptime(date_str,
-                                                       '%Y-%m-%d').date() if date_str else datetime.datetime.now().date()
+            selected_date = (
+                datetime.datetime.strptime(date_str, '%Y-%m-%d').date()
+                if date_str else datetime.datetime.now().date()
+            )
         except (ValueError, TypeError):
             selected_date = datetime.datetime.now().date()
 
-        apartments = Apartments.objects.select_related('place').prefetch_related('bookings').all()
+        upcoming_qs = (
+            ApartmentBooking.objects.filter(
+                is_active=True,
+                date_end__gt=selected_date,
+            )
+            .select_related('process', 'process__document', 'process__document__person')
+            .order_by('date_end')
+        )
+
+        apartments = (
+            Apartments.objects.select_related('place')
+            .prefetch_related(Prefetch('bookings', queryset=upcoming_qs, to_attr='upcoming_bookings'))
+            .order_by('place__name', 'title')
+        )
 
         report_data = []
         total_beds = 0
         total_occupied = 0
+        place_stats = defaultdict(lambda: {'occupied': 0, 'free': 0})
 
         for apt in apartments:
-            # Бронирования, активные на выбранную дату
-            active_bookings = apt.bookings.filter(
-                is_active=True,
-                date_start__lte=selected_date,
-                date_end__gt=selected_date
-            )
+            upcoming = getattr(apt, 'upcoming_bookings', [])
+            active_bookings = [b for b in upcoming if b.date_start <= selected_date < b.date_end]
 
-            occupied_count = active_bookings.count()
+            occupied_count = len(active_bookings)
             free_beds = max(0, apt.beds_number - occupied_count)
 
-            # Ближайшая дата освобождения (дата окончания бронирования, которая > выбранной даты)
-            next_release = apt.bookings.filter(
-                is_active=True,
-                date_end__gt=selected_date
-            ).order_by('date_end').first()
+            closest_release_date = upcoming[0].date_end if upcoming else None
+            release_count = (
+                sum(1 for b in upcoming if b.date_end == closest_release_date)
+                if closest_release_date else 0
+            )
 
-            closest_release_date = next_release.date_end if next_release else None
-
-            # Количество освобождаемых мест на эту дату
-            release_count = 0
-            if closest_release_date:
-                release_count = apt.bookings.filter(
-                    is_active=True,
-                    date_end=closest_release_date
-                ).count()
-
-            # Информационные дополнения: текущие жильцы
-            current_guests = []
+            current_tenants = []
             for b in active_bookings:
                 if b.process and b.process.document and b.process.document.person:
-                    current_guests.append(b.process.document.person.get_title())
+                    current_tenants.append(b.process.document.person.get_title())
+
+            place_label = apt.place.name if apt.place else 'Без МПД'
+            place_stats[place_label]['occupied'] += occupied_count
+            place_stats[place_label]['free'] += free_beds
 
             report_data.append({
                 'apartment': apt,
@@ -3153,21 +3178,32 @@ class ApartmentOccupancyReportView(LoginRequiredMixin, TemplateView):
                 'occupied_count': occupied_count,
                 'free_beds': free_beds,
                 'closest_release_date': closest_release_date,
+                'next_release_date': closest_release_date,
                 'release_count': release_count,
-                'current_guests': ", ".join(current_guests) if current_guests else "—",
-                'occupancy_rate': (occupied_count / apt.beds_number * 100) if apt.beds_number > 0 else 0
+                'beds_to_release': release_count,
+                'current_tenants': current_tenants,
+                'current_guests': ", ".join(current_tenants) if current_tenants else "—",
+                'occupancy_rate': (occupied_count / apt.beds_number * 100) if apt.beds_number > 0 else 0,
             })
 
             total_beds += apt.beds_number
             total_occupied += occupied_count
+
+        sorted_places = sorted(place_stats.items(), key=lambda kv: kv[1]['occupied'] + kv[1]['free'], reverse=True)
+        chart_payload = {
+            'labels': [k for k, _ in sorted_places],
+            'occupied': [v['occupied'] for _, v in sorted_places],
+            'free': [v['free'] for _, v in sorted_places],
+        }
 
         context.update({
             'report_data': report_data,
             'selected_date': selected_date,
             'total_beds': total_beds,
             'total_occupied': total_occupied,
-            'total_free': total_beds - total_occupied,
-            'avg_occupancy': (total_occupied / total_beds * 100) if total_beds > 0 else 0
+            'total_free': max(0, total_beds - total_occupied),
+            'avg_occupancy': (total_occupied / total_beds * 100) if total_beds > 0 else 0,
+            'chart_json': json.dumps(chart_payload, ensure_ascii=False),
         })
         return context
 
