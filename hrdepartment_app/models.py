@@ -30,7 +30,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django_ckeditor_5.fields import CKEditor5Field
 from docx import Document
-from docxtpl import DocxTemplate, Listing
+from docform import DocxTemplate, Listing
 from htmldocx import HtmlToDocx
 
 from administration_app.utils import (
