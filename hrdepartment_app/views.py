@@ -1717,35 +1717,77 @@ class ApprovalOficialMemoProcessReportList(LoginRequiredMixin, ListView):
 
 
 class ExpenseReportView(ReportAccessMixin, LoginRequiredMixin, TemplateView):
-    """Отображает аналитический отчет по командировочным расходам сотрудников.
-
-    Анализирует согласованные служебные записки с расходами (суточные, проезд,
-    проживание, прочие), формирует сводку по категориям должностей, детализацию
-    по сотрудникам и подробную ведомость.
-
-    Attributes:
-        template_name (str): Путь к шаблону отчета.
-    """
+    """Отображает аналитический отчет по командировочным расходам сотрудников."""
     report_code = 'expense_report'
     template_name = 'hrdepartment_app/expense_report.html'
 
+    def _populate_filter_context(self, context, year, month, job_type, employee_id):
+        years_unique = set(ApprovalOficialMemoProcess.objects.filter(
+            document__period_from__isnull=False
+        ).values_list('document__period_from__year', flat=True).distinct())
+        if datetime.now().year not in years_unique:
+            years_unique.add(datetime.now().year)
+        context['years'] = sorted(years_unique, reverse=True)
+
+        context['months'] = [
+            (1, 'Январь'), (2, 'Февраль'), (3, 'Март'), (4, 'Апрель'),
+            (5, 'Май'), (6, 'Июнь'), (7, 'Июль'), (8, 'Август'),
+            (9, 'Сентябрь'), (10, 'Октябрь'), (11, 'Ноябрь'), (12, 'Декабрь')
+        ]
+
+        context['job_types'] = [
+            ('0', 'Общий состав'),
+            ('1', 'Летный состав'),
+            ('2', 'Инженерный состав'),
+            ('3', 'Транспортный отдел')
+        ]
+
+        employees_qs = ApprovalOficialMemoProcess.objects.filter(
+            document__official_memo_type__in=['1', '3'],
+            document__person__isnull=False
+        ).values(
+            'document__person__id',
+            'document__person__last_name',
+            'document__person__first_name',
+            'document__person__surname'
+        ).distinct().order_by('document__person__last_name', 'document__person__first_name')
+
+        employees_list = []
+        seen_emp_ids = set()
+        for emp in employees_qs:
+            eid = emp['document__person__id']
+            if eid not in seen_emp_ids:
+                seen_emp_ids.add(eid)
+                fn = f"{emp['document__person__last_name'] or ''} {emp['document__person__first_name'] or ''} {emp['document__person__surname'] or ''}".strip()
+                employees_list.append({
+                    'id': eid,
+                    'document__person__id': eid,
+                    'employee_full_name': fn,
+                    'name': fn
+                })
+        context['employees'] = employees_list
+        context['selected_year'] = str(year) if year else ''
+        context['selected_month'] = str(month) if month else ''
+        context['selected_job_type'] = str(job_type) if job_type else ''
+        context['selected_employee'] = str(employee_id) if employee_id else ''
+
     def get_context_data(self, **kwargs):
-        """Формирует контекстные данные отчета с фильтрацией по году, месяцу, типу должности и сотруднику.
-
-        Args:
-            **kwargs: Дополнительные именованные аргументы.
-
-        Returns:
-            dict: Словарь контекста для рендеринга шаблона.
-        """
         context = super().get_context_data(**kwargs)
         context["title"] = 'Отчет по затратам на командировки'
 
-        # Получаем параметры фильтрации
         year = self.request.GET.get('year', datetime.now().year)
         month = self.request.GET.get('month', None)
         job_type = self.request.GET.get('job_type', None)
         employee_id = self.request.GET.get('employee_id', None)
+
+        is_submitted = (
+            self.request.GET.get('run') == '1'
+            or any(self.request.GET.get(k) for k in ('year', 'month', 'job_type', 'employee_id'))
+        )
+        context['is_submitted'] = is_submitted
+        if not is_submitted:
+            self._populate_filter_context(context, year, month, job_type, employee_id)
+            return context
 
         # Получаем данные из базы
         queryset = ApprovalOficialMemoProcess.objects.get_expense_report_data()
@@ -2066,57 +2108,7 @@ class ExpenseReportView(ReportAccessMixin, LoginRequiredMixin, TemplateView):
                 })
             context['report_data'] = detailed_list
 
-        # Фильтры для формы
-        years_unique = set(ApprovalOficialMemoProcess.objects.filter(
-            document__period_from__isnull=False
-        ).values_list('document__period_from__year', flat=True).distinct())
-        context['years'] = sorted(years_unique, reverse=True)
-
-        context['months'] = [
-            (1, 'Январь'), (2, 'Февраль'), (3, 'Март'), (4, 'Апрель'),
-            (5, 'Май'), (6, 'Июнь'), (7, 'Июль'), (8, 'Август'),
-            (9, 'Сентябрь'), (10, 'Октябрь'), (11, 'Ноябрь'), (12, 'Декабрь')
-        ]
-
-        context['job_types'] = [
-            ('0', 'Общий состав'),
-            ('1', 'Летный состав'),
-            ('2', 'Инженерный состав'),
-            ('3', 'Транспортный отдел')
-        ]
-
-        # Список сотрудников для выпадающего списка
-        employees_qs = ApprovalOficialMemoProcess.objects.filter(
-            document__official_memo_type__in=['1', '3'],
-            document__person__isnull=False
-        ).values(
-            'document__person__id',
-            'document__person__last_name',
-            'document__person__first_name',
-            'document__person__surname'
-        ).distinct().order_by('document__person__last_name', 'document__person__first_name')
-
-        employees_list = []
-        seen_emp_ids = set()
-        for emp in employees_qs:
-            eid = emp['document__person__id']
-            if eid not in seen_emp_ids:
-                seen_emp_ids.add(eid)
-                fn = f"{emp['document__person__last_name'] or ''} {emp['document__person__first_name'] or ''} {emp['document__person__surname'] or ''}".strip()
-                employees_list.append({
-                    'id': eid,
-                    'document__person__id': eid,
-                    'employee_full_name': fn,
-                    'name': fn
-                })
-        context['employees'] = employees_list
-
-        # Параметры фильтрации
-        context['selected_year'] = str(year) if year else ''
-        context['selected_month'] = str(month) if month else ''
-        context['selected_job_type'] = str(job_type) if job_type else ''
-        context['selected_employee'] = str(employee_id) if employee_id else ''
-
+        self._populate_filter_context(context, year, month, job_type, employee_id)
         return context
 
 
@@ -3651,6 +3643,13 @@ def generate_report_card_year_excel(report_year: int, pivot_df: pd.DataFrame) ->
     return wb
 
 
+def _is_report_submitted(request, filter_keys) -> bool:
+    """Возвращает True, если пользователь нажал «Сформировать» (run=1) или передал параметры фильтра."""
+    if request.GET.get("run") == "1":
+        return True
+    return any(bool(request.GET.get(k)) for k in filter_keys)
+
+
 def _resolve_production_calendar_month(current_day):
     """Возвращает (norm_hours, working_days, days_off, calendar_missing) без падения 500."""
     target_date = current_day.date() if isinstance(current_day, datetime) else current_day
@@ -3677,6 +3676,7 @@ def _build_reportcard_month_context(request, mode: str, title: str) -> dict:
     """Единый оптимизированный расчёт контекста для Табелей РВ (detail / fact / ias)."""
     month = request.GET.get("report_month")
     year = request.GET.get("report_year")
+    is_submitted = _is_report_submitted(request, ("report_month", "report_year"))
 
     try:
         if month and year:
@@ -3688,6 +3688,34 @@ def _build_reportcard_month_context(request, mode: str, title: str) -> dict:
 
     first_day = current_day + relativedelta(day=1)
     last_day = current_day + relativedelta(day=31)
+    month_dict, year_dict = get_year_interval(2020)
+
+    if not is_submitted:
+        return {
+            "is_submitted": False,
+            "all_dict": {},
+            "range": list(range(1, 17)),
+            "range2": list(range(16, 32)),
+            "year_dict": year_dict,
+            "month_dict": month_dict,
+            "month_obj": [],
+            "first_day": first_day,
+            "last_day": last_day,
+            "norm_time": 0,
+            "norm_day": 0,
+            "holidays": 0,
+            "calendar_missing": False,
+            "current_year": current_day.year,
+            "current_month": str(current_day.month),
+            "tabel_month": first_day,
+            "employees_count": 0,
+            "avg_days": 0,
+            "underhours_count": 0,
+            "manual_underhours_count": 0,
+            "total_absences_sum": 0,
+            "chart_json": "{}",
+            "title": title,
+        }
 
     base_qs = ReportCard.objects.filter(
         report_card_day__gte=first_day.date(),
@@ -3710,12 +3738,23 @@ def _build_reportcard_month_context(request, mode: str, title: str) -> dict:
         key=lambda u: (u.last_name or "", u.first_name or "", u.surname or ""),
     )
 
+    manual_emp_ids = set(
+        ReportCard.objects.filter(
+            employee_id__in=emp_ids,
+            report_card_day__range=(first_day.date(), last_day.date()),
+        )
+        .filter(Q(record_type="13") | Q(manual_input=True))
+        .values_list("employee_id", flat=True)
+        .distinct()
+    ) if emp_ids else set()
+
     month_obj = get_month(current_day)
     norm_hours, norm_days, norm_holidays, calendar_missing = _resolve_production_calendar_month(current_day)
 
     all_dict = {}
     total_absences_sum = 0
     underhours_count = 0
+    manual_underhours_count = 0
     total_days_sum = 0
     chart_rows = []
 
@@ -3731,11 +3770,13 @@ def _build_reportcard_month_context(request, mode: str, title: str) -> dict:
 
         absences_raw = all_days_count - (norm_days - all_vacation_days)
         absences = abs(absences_raw) if absences_raw < 0 else 0
+        worked_hours = round(total_score / 3600.0, 1)
+        absence_hours = round(all_vacation_time / 3600.0, 1)
         worked_plus_vac_hours = (all_vacation_time + total_score) / 3600.0
         absences_delta = norm_hours - worked_plus_vac_hours
 
         hour1, minute1 = divmod(total_score / 60, 60)
-        if absences_delta < 0:
+        if absences_delta <= 0:
             time_count_hour = "{0:3.0f}&nbspч&nbsp{1:2.0f}&nbspм".format(hour1, minute1)
         else:
             hour2, minute2 = divmod(absences_delta * 60, 60)
@@ -3743,8 +3784,16 @@ def _build_reportcard_month_context(request, mode: str, title: str) -> dict:
                 hour1, minute1, hour2, minute2
             )
 
-        if worked_plus_vac_hours < norm_hours:
+        raw_underhours = worked_plus_vac_hours < norm_hours
+        has_manual = user_obj.pk in manual_emp_ids
+        is_underhours = raw_underhours and not has_manual
+        is_manual_underhours = raw_underhours and has_manual
+
+        if is_underhours:
             underhours_count += 1
+        elif is_manual_underhours:
+            manual_underhours_count += 1
+
         total_absences_sum += absences
         total_days_sum += all_days_count
 
@@ -3755,6 +3804,12 @@ def _build_reportcard_month_context(request, mode: str, title: str) -> dict:
             "time_count_hour": time_count_hour,
             "absences": absences,
             "vacation_time": worked_plus_vac_hours,
+            "worked_hours": worked_hours,
+            "absence_hours": absence_hours,
+            "absence_days": all_vacation_days,
+            "has_manual": has_manual,
+            "is_underhours": is_underhours,
+            "is_manual_underhours": is_manual_underhours,
             "holidays": norm_holidays - holiday_delta,
         }
         first_init = f"{user_obj.first_name[0]}." if user_obj.first_name else ""
@@ -3762,20 +3817,28 @@ def _build_reportcard_month_context(request, mode: str, title: str) -> dict:
         fio_short = f"{user_obj.last_name or ''} {first_init}{pat_init}".strip() or user_obj.username
         chart_rows.append((
             fio_short,
-            round(total_score / 3600.0, 1),
+            worked_hours,
+            absence_hours,
+            all_vacation_days,
+            is_underhours,
+            has_manual,
         ))
 
-    chart_rows.sort(key=lambda x: x[1], reverse=True)
+    chart_rows.sort(key=lambda x: (x[1] + x[2]), reverse=True)
     chart_payload = {
         "labels": [r[0] for r in chart_rows],
-        "hours": [r[1] for r in chart_rows],
+        "worked": [r[1] for r in chart_rows],
+        "absence": [r[2] for r in chart_rows],
+        "absence_days": [r[3] for r in chart_rows],
+        "is_under": [r[4] for r in chart_rows],
+        "has_manual": [r[5] for r in chart_rows],
         "norm_hours": float(norm_hours),
     }
 
-    month_dict, year_dict = get_year_interval(2020)
     emp_count = len(all_dict)
 
     return {
+        "is_submitted": True,
         "all_dict": all_dict,
         "range": list(range(1, 17)),
         "range2": list(range(16, 32)),
@@ -3794,6 +3857,7 @@ def _build_reportcard_month_context(request, mode: str, title: str) -> dict:
         "employees_count": emp_count,
         "avg_days": round(total_days_sum / emp_count, 1) if emp_count else 0,
         "underhours_count": underhours_count,
+        "manual_underhours_count": manual_underhours_count,
         "total_absences_sum": total_absences_sum,
         "chart_json": json.dumps(chart_payload, ensure_ascii=False),
         "title": title,
@@ -3854,6 +3918,19 @@ class ReportCardDetailYear(ReportAccessMixin, LoginRequiredMixin, ListView):
         years = [d.year for d in years_dates]
         if report_year not in years:
             years = sorted(set(years + [report_year]), reverse=True)
+
+        is_submitted = _is_report_submitted(self.request, ("report_year",))
+        context["is_submitted"] = is_submitted
+        context["years"] = years
+        context["selected_year"] = str(report_year)
+        context["report_year_int"] = report_year
+        if not is_submitted:
+            context["total_records"] = 0
+            context["total_work_records"] = 0
+            context["total_vac_records"] = 0
+            context["chart_json"] = "{}"
+            context["table"] = ""
+            return context
 
         monthly_qs = (
             ReportCard.objects.filter(
@@ -5791,6 +5868,28 @@ def seasonality_report(request):
     years = list(range(current_year - 5, current_year + 2))
     selected_year = int(selected_year) if selected_year and selected_year.isdigit() else current_year
 
+    if not _is_report_submitted(request, ("year",)):
+        return render(request, "hrdepartment_app/seasonality_report.html", {
+            "is_submitted": False,
+            "years": years,
+            "selected_year": selected_year,
+            "months": [],
+            "months_json": "[]",
+            "planned_counts": [],
+            "main_counts": [],
+            "other_counts": [],
+            "category_reports": [],
+            "category_charts_json": "[]",
+            "overload_analysis": [],
+            "total_planned": 0,
+            "total_main": 0,
+            "total_other": 0,
+            "total_actual": 0,
+            "total_overloads": 0,
+            "avg_main": 0,
+            "avg_other": 0,
+        })
+
     main_codes = {"2", "3"}
     other_codes = {"4", "5", "6", "7", "8", "9", "10", "11", "12", "19"}
     planned_code = "18"
@@ -5913,6 +6012,7 @@ def seasonality_report(request):
     ]
 
     context = {
+        "is_submitted": True,
         "months": month_names_ru,
         "months_labels": month_names_ru,
         "months_json": json.dumps(month_names_ru, ensure_ascii=False),
@@ -5976,6 +6076,38 @@ def absence_analysis(request):
     selected_year = (request.GET.get("year") or "").strip()
     selected_month = (request.GET.get("month") or "").strip()
 
+    months = [
+        {"value": "1", "name": "Январь"},
+        {"value": "2", "name": "Февраль"},
+        {"value": "3", "name": "Март"},
+        {"value": "4", "name": "Апрель"},
+        {"value": "5", "name": "Май"},
+        {"value": "6", "name": "Июнь"},
+        {"value": "7", "name": "Июль"},
+        {"value": "8", "name": "Август"},
+        {"value": "9", "name": "Сентябрь"},
+        {"value": "10", "name": "Октябрь"},
+        {"value": "11", "name": "Ноябрь"},
+        {"value": "12", "name": "Декабрь"},
+    ]
+    current_year = datetime.now().year
+    years = list(range(current_year - 5, current_year + 2))
+
+    if not _is_report_submitted(request, ("year", "month")):
+        return render(request, "hrdepartment_app/absence_analysis.html", {
+            "is_submitted": False,
+            "employee_absences": [],
+            "employees_count": 0,
+            "total_absences_sum": 0,
+            "total_sick_sum": 0,
+            "total_timeoff_sum": 0,
+            "top_chart_json": "{}",
+            "selected_year": str(current_year),
+            "selected_month": "",
+            "months": months,
+            "years": years,
+        })
+
     absences = ReportCard.objects.filter(record_type__in=absence_types).exclude(employee__is_active=False)
     if selected_year.isdigit():
         y_int = int(selected_year)
@@ -6015,24 +6147,8 @@ def absence_analysis(request):
         "timeoff": [e["time_offs"] for e in top_15],
     }
 
-    months = [
-        {"value": "1", "name": "Январь"},
-        {"value": "2", "name": "Февраль"},
-        {"value": "3", "name": "Март"},
-        {"value": "4", "name": "Апрель"},
-        {"value": "5", "name": "Май"},
-        {"value": "6", "name": "Июнь"},
-        {"value": "7", "name": "Июль"},
-        {"value": "8", "name": "Август"},
-        {"value": "9", "name": "Сентябрь"},
-        {"value": "10", "name": "Октябрь"},
-        {"value": "11", "name": "Ноябрь"},
-        {"value": "12", "name": "Декабрь"},
-    ]
-    current_year = datetime.now().year
-    years = list(range(current_year - 5, current_year + 2))
-
     context = {
+        "is_submitted": True,
         "employee_absences": employee_absences,
         "employees_count": len(employee_absences),
         "total_absences_sum": total_absences_sum,
@@ -6055,6 +6171,38 @@ def export_absence_data(request):
 
     selected_year = (request.GET.get("year") or "").strip()
     selected_month = (request.GET.get("month") or "").strip()
+
+    months = [
+        {"value": "1", "name": "Январь"},
+        {"value": "2", "name": "Февраль"},
+        {"value": "3", "name": "Март"},
+        {"value": "4", "name": "Апрель"},
+        {"value": "5", "name": "Май"},
+        {"value": "6", "name": "Июнь"},
+        {"value": "7", "name": "Июль"},
+        {"value": "8", "name": "Август"},
+        {"value": "9", "name": "Сентябрь"},
+        {"value": "10", "name": "Октябрь"},
+        {"value": "11", "name": "Ноябрь"},
+        {"value": "12", "name": "Декабрь"},
+    ]
+    current_year = datetime.now().year
+    years = list(range(current_year - 5, current_year + 2))
+
+    if not _is_report_submitted(request, ("year", "month")):
+        return render(request, "hrdepartment_app/absence_analysis.html", {
+            "is_submitted": False,
+            "employee_absences": [],
+            "employees_count": 0,
+            "total_absences_sum": 0,
+            "total_sick_sum": 0,
+            "total_timeoff_sum": 0,
+            "top_chart_json": "{}",
+            "selected_year": str(current_year),
+            "selected_month": "",
+            "months": months,
+            "years": years,
+        })
 
     absences = ReportCard.objects.filter(record_type__in=absence_types).exclude(employee__is_active=False)
     if selected_year.isdigit():
@@ -6203,6 +6351,20 @@ def weekday_analysis(request):
     years = list(range(current_year - 5, current_year + 2))
     selected_year = int(selected_year) if selected_year and selected_year.isdigit() else current_year
 
+    if not _is_report_submitted(request, ("year",)):
+        return render(request, "hrdepartment_app/weekday_analysis.html", {
+            "is_submitted": False,
+            "weekdays": [],
+            "weekdays_json": "[]",
+            "leave_counts": [],
+            "weekday_rows": [],
+            "total_leaves": 0,
+            "years": years,
+            "selected_year": selected_year,
+            "avg_leave_per_weekday": 0,
+            "most_popular_day": "—",
+        })
+
     # Django ExtractWeekDay: 1=Вс, 2=Пн, 3=Вт, 4=Ср, 5=Чт, 6=Пт, 7=Сб
     iso_map = {2: 0, 3: 1, 4: 2, 5: 3, 6: 4, 7: 5, 1: 6}
     leave_counts = [0] * 7
@@ -6244,6 +6406,7 @@ def weekday_analysis(request):
     ]
 
     context = {
+        "is_submitted": True,
         "weekdays": weekdays_short,
         "weekdays_json": json.dumps(weekdays_short, ensure_ascii=False),
         "leave_counts": leave_counts,
@@ -6265,6 +6428,21 @@ def time_distribution(request):
     current_year = datetime.now().year
     years = list(range(current_year - 5, current_year + 2))
     selected_year = int(selected_year) if selected_year and selected_year.isdigit() else current_year
+
+    if not _is_report_submitted(request, ("year",)):
+        return render(request, "hrdepartment_app/time_distribution.html", {
+            "is_submitted": False,
+            "time_types": [],
+            "time_types_json": "[]",
+            "time_counts": [],
+            "counts": [],
+            "summary_rows": [],
+            "total_records": 0,
+            "employees_count": 0,
+            "years": years,
+            "selected_year": selected_year,
+            "employee_rows": [],
+        })
 
     year_start = date(selected_year, 1, 1)
     year_end = date(selected_year, 12, 31)
@@ -6320,6 +6498,7 @@ def time_distribution(request):
     ]
 
     context = {
+        "is_submitted": True,
         "time_types": time_types,
         "time_types_json": json.dumps(time_types, ensure_ascii=False),
         "time_counts": counts,
@@ -6478,6 +6657,26 @@ def management_dashboard(request):
     except (ValueError, TypeError):
         selected_year = now.year
 
+    current_year = now.year
+    available_years = list(range(2023, current_year + 1))
+    available_years.reverse()
+    months = [
+        (1, 'Январь'), (2, 'Февраль'), (3, 'Март'),
+        (4, 'Апрель'), (5, 'Май'), (6, 'Июнь'),
+        (7, 'Июль'), (8, 'Август'), (9, 'Сентябрь'),
+        (10, 'Октябрь'), (11, 'Ноябрь'), (12, 'Декабрь')
+    ]
+
+    if not _is_report_submitted(request, ('year', 'month')):
+        return render(request, 'hrdepartment_app/management_dashboard.html', {
+            'is_submitted': False,
+            'available_years': available_years,
+            'selected_year': selected_year,
+            'selected_month': None,
+            'selected_month_name': '',
+            'months': months,
+        })
+
     year_queryset = ApprovalOficialMemoProcess.objects.filter(document__period_from__year=selected_year)
     queryset = year_queryset
 
@@ -6595,19 +6794,10 @@ def management_dashboard(request):
             'is_agreed': bool(proc.document_not_agreed),
         })
 
-    current_year = now.year
-    available_years = list(range(2023, current_year + 1))
-    available_years.reverse()
-
-    months = [
-        (1, 'Январь'), (2, 'Февраль'), (3, 'Март'),
-        (4, 'Апрель'), (5, 'Май'), (6, 'Июнь'),
-        (7, 'Июль'), (8, 'Август'), (9, 'Сентябрь'),
-        (10, 'Октябрь'), (11, 'Ноябрь'), (12, 'Декабрь')
-    ]
     selected_month_name = dict(months).get(selected_month, '') if selected_month else ''
 
     context = {
+        'is_submitted': True,
         'total_trips': total_trips,
         'active_trips': active_trips,
         'total_expenses': total_expenses,

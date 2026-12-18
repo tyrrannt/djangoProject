@@ -31,21 +31,25 @@
       <p class="rep-hero-sub">Сводная матрица явок, отработанных часов и отклонений по месяцам календарного года</p>
     </div>
     <div class="rep-hero-actions">
-      {% if request.user|can_export_report:"reportcard_detail_year" %}
+      {% if is_submitted and request.user|can_export_report:"reportcard_detail_year" %}
       <a id="export-excel-btn" class="btn btn-light btn-sm text-success fw-semibold"
          href="{% url 'hrdepartment_app:reportcard_detail_year_xls' year=report_year_int %}">
         <i class="bx bx-spreadsheet me-1"></i>Excel (.xlsx)
       </a>
       {% endif %}
+      {% if is_submitted %}
       <button type="button" class="btn btn-outline-light btn-sm" onclick="window.print()">
         <i class="bx bx-printer me-1"></i>Печать
       </button>
+      {% endif %}
     </div>
   </div>
 
   <!-- Фильтр -->
   <div class="rep-card mb-3 no-print">
-    <form method="get" class="rep-filter-bar">
+    <form method="get" class="rep-filter-bar"
+          data-rep-loader="1" data-loader-title="Формирование годового табеля...">
+      <input type="hidden" name="run" value="1">
       <div class="rep-filter-group">
         <label class="rep-filter-label" for="report-year-select">Отчётный год</label>
         <select name="report_year" class="form-select form-select-sm" id="report-year-select">
@@ -65,6 +69,7 @@
     </form>
   </div>
 
+  {% if is_submitted %}
   <!-- KPI -->
   <div class="rep-kpi-grid">
     <div class="rep-kpi-card rep-kpi-primary">
@@ -117,12 +122,20 @@
       </div>
     </div>
   </div>
+  {% else %}
+  <div class="rep-card rep-empty-state">
+    <div class="rep-empty-state-icon"><i class="bx bx-calendar"></i></div>
+    <div class="rep-empty-state-title">Выберите отчётный год</div>
+    <p class="rep-empty-state-sub">Укажите нужный год в панели фильтров выше и нажмите <strong>«Применить»</strong>, чтобы сформировать сводный годовой табель.</p>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}
 
 {% block custom_script %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 <script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
+{% if is_submitted %}
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   const tbl = document.querySelector("#id_tables table");
@@ -170,4 +183,5 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 });
 </script>
+{% endif %}
 {% endblock %}

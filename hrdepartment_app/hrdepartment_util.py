@@ -602,10 +602,8 @@ def get_working_hours(pk, start_date, state=0):
                     hours=user_start_time.hour, minutes=user_start_time.minute
                 ).total_seconds()
                 )
-            # Если только отпуск
-            if (
-                    record_type == "О" or record_type == "Б" or record_type == "М"
-            ) and report_record.count() == 1:
+            # Если документально оформленное отсутствие (отпуск, больничный, медосмотр, отгул)
+            if record_type in ("О", "Б", "М"):
                 total_time += 0
                 all_total_time += 0
                 if user_end_time.hour > 0:

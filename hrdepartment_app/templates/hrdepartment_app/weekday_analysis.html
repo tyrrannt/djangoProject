@@ -16,15 +16,19 @@
       <p class="rep-hero-sub">Статистика обращений и распределения отгулов по дням недели</p>
     </div>
     <div class="rep-hero-actions">
+      {% if is_submitted %}
       <button type="button" class="btn btn-outline-light btn-sm" onclick="window.print()">
         <i class="bx bx-printer me-1"></i>Печать
       </button>
+      {% endif %}
     </div>
   </div>
 
   <!-- Фильтр -->
   <div class="rep-card mb-3 no-print">
-    <form method="get" action="" class="rep-filter-bar">
+    <form method="get" action="" class="rep-filter-bar"
+          data-rep-loader="1" data-loader-title="Анализ отгулов по дням недели...">
+      <input type="hidden" name="run" value="1">
       <div class="rep-filter-group">
         <label class="rep-filter-label" for="year">Год</label>
         <select name="year" id="year" class="form-select form-select-sm">
@@ -40,6 +44,7 @@
     </form>
   </div>
 
+  {% if is_submitted %}
   <!-- KPI -->
   <div class="rep-kpi-grid">
     <div class="rep-kpi-card rep-kpi-primary">
@@ -116,12 +121,20 @@
       </div>
     </div>
   </div>
+  {% else %}
+  <div class="rep-card rep-empty-state">
+    <div class="rep-empty-state-icon"><i class="bx bx-calendar-week"></i></div>
+    <div class="rep-empty-state-title">Выберите год для анализа</div>
+    <p class="rep-empty-state-sub">Укажите нужный год в панели фильтров выше и нажмите <strong>«Применить»</strong>, чтобы построить распределение отгулов по дням недели.</p>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}
 
 {% block custom_script %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 <script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
+{% if is_submitted %}
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   PortalReports.initCrosshair("#weekdayTable");
@@ -159,4 +172,5 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 });
 </script>
+{% endif %}
 {% endblock %}

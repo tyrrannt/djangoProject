@@ -16,20 +16,24 @@
       <p class="rep-hero-sub">Соотношение плановых и фактических отпусков, выявление перегрузок по месяцам и категориям персонала</p>
     </div>
     <div class="rep-hero-actions">
-      {% if request.user|can_export_report:"seasonality_report" %}
+      {% if is_submitted and request.user|can_export_report:"seasonality_report" %}
       <a href="{% url 'hrdepartment_app:export_seasonality_data' %}?year={{ selected_year }}" class="btn btn-light btn-sm text-success fw-semibold">
         <i class="bx bx-download me-1"></i>CSV
       </a>
       {% endif %}
+      {% if is_submitted %}
       <button type="button" class="btn btn-outline-light btn-sm" onclick="window.print()">
         <i class="bx bx-printer me-1"></i>Печать
       </button>
+      {% endif %}
     </div>
   </div>
 
   <!-- Фильтр -->
   <div class="rep-card mb-3 no-print">
-    <form method="get" action="" class="rep-filter-bar">
+    <form method="get" action="" class="rep-filter-bar"
+          data-rep-loader="1" data-loader-title="Анализ сезонности отпусков...">
+      <input type="hidden" name="run" value="1">
       <div class="rep-filter-group">
         <label class="rep-filter-label" for="year">Год</label>
         <select name="year" id="year" class="form-select form-select-sm">
@@ -45,6 +49,7 @@
     </form>
   </div>
 
+  {% if is_submitted %}
   <!-- KPI -->
   <div class="rep-kpi-grid">
     <div class="rep-kpi-card rep-kpi-primary">
@@ -262,12 +267,20 @@
       {% endif %}
     </div>
   </div>
+  {% else %}
+  <div class="rep-card rep-empty-state">
+    <div class="rep-empty-state-icon"><i class="bx bx-sun"></i></div>
+    <div class="rep-empty-state-title">Выберите год для анализа</div>
+    <p class="rep-empty-state-sub">Укажите нужный год в панели фильтров выше и нажмите <strong>«Применить»</strong>, чтобы сформировать отчёт по сезонности отпусков.</p>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}
 
 {% block custom_script %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 <script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
+{% if is_submitted %}
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   PortalReports.initCrosshair(".js-crosshair");
@@ -328,4 +341,5 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 });
 </script>
+{% endif %}
 {% endblock %}

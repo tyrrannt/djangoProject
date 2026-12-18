@@ -9,6 +9,7 @@
 
 {% block custom_css %}
 <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/portal_reports.css' %}"/>
 <style>
     .hrdoc-page .card-modern,
     .hrdoc-page .card {
@@ -184,14 +185,16 @@
                 </p>
             </div>
             <div class="d-flex flex-wrap gap-2 exp-no-print">
-                {% if request.user|can_export_report:"expense_report" %}
+                {% if is_submitted and request.user|can_export_report:"expense_report" %}
                 <button type="button" onclick="exportToExcel()" class="btn btn-light text-success fw-semibold btn-sm exp-action-btn">
                     <i class="bx bx-spreadsheet"></i> <span>Экспорт в Excel</span>
                 </button>
                 {% endif %}
+                {% if is_submitted %}
                 <button type="button" onclick="window.print()" class="btn btn-outline-light btn-sm exp-action-btn">
                     <i class="bx bx-printer"></i> <span>Печать</span>
                 </button>
+                {% endif %}
                 <a href="javascript:history.back()" class="btn btn-outline-light btn-sm exp-action-btn">
                     <i class="bx bx-arrow-back"></i> <span>Назад</span>
                 </a>
@@ -201,7 +204,9 @@
 
     <!-- Фильтры -->
     <div class="exp-filter-bar exp-no-print">
-        <form method="get" id="expenseFilterForm" class="m-0">
+        <form method="get" id="expenseFilterForm" class="m-0"
+              data-rep-loader="1" data-loader-title="Формирование отчёта по расходам...">
+            <input type="hidden" name="run" value="1">
             <div class="row g-2 align-items-end">
                 <div class="col-6 col-md-2">
                     <label for="report-year-select" class="form-label small fw-semibold mb-1">Год</label>
@@ -258,7 +263,13 @@
         </form>
     </div>
 
-    {% if no_data %}
+    {% if not is_submitted %}
+        <div class="rep-card rep-empty-state">
+            <div class="rep-empty-state-icon"><i class="bx bx-ruble"></i></div>
+            <div class="rep-empty-state-title">Выберите параметры отчёта</div>
+            <p class="rep-empty-state-sub">Укажите год, месяц, категорию состава или сотрудника выше и нажмите <strong>«Применить»</strong>, чтобы сформировать отчёт по командировочным расходам.</p>
+        </div>
+    {% elif no_data %}
         <div class="alert alert-warning border-0 shadow-sm p-4 text-center">
             <i class="bx bx-error-circle fs-2 d-block mb-2"></i>
             <h5 class="fw-bold mb-1">Нет данных для отображения</h5>
@@ -583,13 +594,16 @@
 
 {% block custom_script %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
 <script>
 function exportToExcel() {
     const form = document.getElementById("expenseFilterForm");
     const params = form ? new URLSearchParams(new FormData(form)).toString() : "";
     window.location.href = "{% url 'hrdepartment_app:expense_report_export' %}?" + params;
 }
-
+</script>
+{% if is_submitted %}
+<script>
 document.addEventListener("DOMContentLoaded", function () {
     // Быстрый поиск по таблицам
     document.querySelectorAll(".exp-table-search").forEach((inp) => {
@@ -823,4 +837,5 @@ document.addEventListener("DOMContentLoaded", function () {
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] });
 });
 </script>
+{% endif %}
 {% endblock %}

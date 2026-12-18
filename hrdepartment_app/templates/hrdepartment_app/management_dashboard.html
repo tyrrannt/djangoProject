@@ -9,6 +9,7 @@
 
 {% block custom_css %}
 <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/portal_reports.css' %}"/>
 <style>
     .hrdoc-page .card-modern,
     .hrdoc-page .card {
@@ -150,7 +151,7 @@
                 </p>
             </div>
             <div class="d-flex flex-wrap gap-2 dash-no-print">
-                {% if request.user|can_export_report:"management_dashboard" %}
+                {% if is_submitted and request.user|can_export_report:"management_dashboard" %}
                 <a href="{% url 'hrdepartment_app:export_trips' %}?year={{ selected_year }}{% if selected_month %}&month={{ selected_month }}{% endif %}&format=xlsx"
                    class="btn btn-light text-success fw-semibold btn-sm dash-action-btn">
                     <i class="bx bxs-file-export"></i> <span>Excel (.xlsx)</span>
@@ -160,16 +161,20 @@
                     <i class="bx bx-download"></i> <span>CSV</span>
                 </a>
                 {% endif %}
+                {% if is_submitted %}
                 <button type="button" class="btn btn-outline-light btn-sm dash-action-btn" onclick="window.print()">
                     <i class="bx bx-printer"></i> <span>Печать</span>
                 </button>
+                {% endif %}
             </div>
         </div>
     </div>
 
     <!-- Компактная панель фильтров -->
     <div class="dash-filter-bar dash-no-print">
-        <form method="get" class="row g-2 align-items-end m-0">
+        <form method="get" class="row g-2 align-items-end m-0"
+              data-rep-loader="1" data-loader-title="Формирование дашборда руководителя...">
+            <input type="hidden" name="run" value="1">
             <div class="col-6 col-md-2">
                 <label for="year" class="form-label small fw-semibold mb-1">Год</label>
                 <select name="year" id="year" class="form-select form-select-sm">
@@ -200,6 +205,7 @@
         </form>
     </div>
 
+    {% if is_submitted %}
     <!-- 4 KPI-карточки -->
     <div class="row g-3 mb-3">
         <div class="col-6 col-xl-3">
@@ -414,11 +420,20 @@
             </div>
         </div>
     </div>
+    {% else %}
+    <div class="rep-card rep-empty-state">
+        <div class="rep-empty-state-icon"><i class="bx bx-tachometer"></i></div>
+        <div class="rep-empty-state-title">Выберите период для дашборда</div>
+        <p class="rep-empty-state-sub">Укажите год и при необходимости месяц в панели фильтров выше и нажмите <strong>«Применить»</strong>, чтобы сформировать аналитический дашборд.</p>
+    </div>
+    {% endif %}
 </div>
 {% endblock %}
 
 {% block custom_script %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
+{% if is_submitted %}
 <script>
 document.addEventListener("DOMContentLoaded", function () {
     if (typeof Chart === "undefined") return;
@@ -696,4 +711,5 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 });
 </script>
+{% endif %}
 {% endblock %}

@@ -16,21 +16,25 @@
       <p class="rep-hero-sub">Бронирование и загруженность квартир за период {{ date_start|date:"d.m.Y" }} — {{ date_end|date:"d.m.Y" }}</p>
     </div>
     <div class="rep-hero-actions">
-      {% if request.user|can_export_report:"apartments_usage" %}
+      {% if is_submitted and request.user|can_export_report:"apartments_usage" %}
       <a href="?date_start={{ date_start|date:'Y-m-d' }}&date_end={{ date_end|date:'Y-m-d' }}{% if place_id %}&place={{ place_id }}{% endif %}&export=csv"
          class="btn btn-light btn-sm text-success fw-semibold">
         <i class="bx bx-download me-1"></i>CSV
       </a>
       {% endif %}
+      {% if is_submitted %}
       <button type="button" class="btn btn-outline-light btn-sm" onclick="window.print()">
         <i class="bx bx-printer me-1"></i>Печать
       </button>
+      {% endif %}
     </div>
   </div>
 
   <!-- Фильтр -->
   <div class="rep-card mb-3 no-print">
-    <form method="get" class="rep-filter-bar">
+    <form method="get" class="rep-filter-bar"
+          data-rep-loader="1" data-loader-title="Анализ использования жилого фонда...">
+      <input type="hidden" name="run" value="1">
       <div class="rep-filter-group">
         <label class="rep-filter-label" for="id_date_start">Дата начала</label>
         <input type="date" name="date_start" id="id_date_start" class="form-control form-control-sm" value="{{ date_start|date:'Y-m-d' }}">
@@ -59,6 +63,7 @@
     </form>
   </div>
 
+  {% if is_submitted %}
   <!-- KPI -->
   <div class="rep-kpi-grid">
     <div class="rep-kpi-card rep-kpi-primary">
@@ -196,12 +201,20 @@
       </div>
     </div>
   </div>
+  {% else %}
+  <div class="rep-card rep-empty-state">
+    <div class="rep-empty-state-icon"><i class="bx bx-building-house"></i></div>
+    <div class="rep-empty-state-title">Выберите период и локацию</div>
+    <p class="rep-empty-state-sub">Укажите диапазон дат в панели фильтров выше и нажмите <strong>«Применить»</strong>, чтобы сформировать отчёт использования жилого фонда.</p>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}
 
 {% block custom_script %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 <script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
+{% if is_submitted %}
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   PortalReports.initCrosshair("#aptUsageTable");
@@ -240,4 +253,5 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 });
 </script>
+{% endif %}
 {% endblock %}

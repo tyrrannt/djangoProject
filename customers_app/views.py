@@ -2588,7 +2588,32 @@ class ApartmentsUsageReportView(ReportAccessMixin, LoginRequiredMixin, TemplateV
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context.update(self._build_report_payload())
+        is_submitted = (
+            self.request.GET.get('run') == '1'
+            or any(self.request.GET.get(k) for k in ('date_start', 'date_end', 'place'))
+        )
+        if not is_submitted:
+            today = datetime.date.today()
+            date_start = today.replace(day=1)
+            date_end = (today.replace(day=1) + datetime.timedelta(days=32)).replace(day=1) - datetime.timedelta(days=1)
+            context.update({
+                'is_submitted': False,
+                'apartments': [],
+                'total_apartments': 0,
+                'total_beds': 0,
+                'total_occupied': 0,
+                'total_available': 0,
+                'occupancy_rate': 0,
+                'date_start': date_start,
+                'date_end': date_end,
+                'place_id': None,
+                'places': PlaceProductionActivity.objects.all().order_by('name'),
+                'chart_json': '{}',
+            })
+            return context
+        payload = self._build_report_payload()
+        payload['is_submitted'] = True
+        context.update(payload)
         return context
 
     def _parse_date(self, date_str):
@@ -3130,6 +3155,20 @@ class ApartmentOccupancyReportView(ReportAccessMixin, LoginRequiredMixin, Templa
         except (ValueError, TypeError):
             selected_date = datetime.datetime.now().date()
 
+        is_submitted = self.request.GET.get('run') == '1' or bool(date_str)
+        if not is_submitted:
+            context.update({
+                'is_submitted': False,
+                'report_data': [],
+                'selected_date': selected_date,
+                'total_beds': 0,
+                'total_occupied': 0,
+                'total_free': 0,
+                'avg_occupancy': 0,
+                'chart_json': '{}',
+            })
+            return context
+
         upcoming_qs = (
             ApartmentBooking.objects.filter(
                 is_active=True,
@@ -3197,6 +3236,7 @@ class ApartmentOccupancyReportView(ReportAccessMixin, LoginRequiredMixin, Templa
         }
 
         context.update({
+            'is_submitted': True,
             'report_data': report_data,
             'selected_date': selected_date,
             'total_beds': total_beds,

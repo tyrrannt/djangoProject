@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="{% static_version 'customers_app/css/portal_reports.css' %}">
 <style>
   .rc-fact-cell { min-width: 56px; font-size: 0.75rem; line-height: 1.25; text-align: center; white-space: nowrap; }
+  .rc-cell-under { background-color: rgba(220, 53, 69, 0.14) !important; color: #dc3545 !important; font-weight: 700; }
 </style>
 {% endblock %}
 
@@ -16,16 +17,24 @@
   <div class="rep-hero">
     <div>
       <h1 class="rep-hero-title"><i class="bx bx-calendar-check"></i>Фактический табель учета рабочего времени</h1>
-      <p class="rep-hero-sub">Период: {{ tabel_month|date:"F Y" }} г. &bull; Приход, уход и фактически отработанное время</p>
+      <p class="rep-hero-sub">
+        {% if is_submitted %}
+          Период: {{ tabel_month|date:"F Y" }} г. &bull; Приход, уход и фактически отработанное время
+        {% else %}
+          Выберите месяц и год для формирования фактического табеля
+        {% endif %}
+      </p>
     </div>
     <div class="rep-hero-actions">
+      {% if is_submitted %}
       <button type="button" class="btn btn-outline-light btn-sm" onclick="window.print()">
         <i class="bx bx-printer me-1"></i>Печать
       </button>
+      {% endif %}
     </div>
   </div>
 
-  {% if calendar_missing %}
+  {% if is_submitted and calendar_missing %}
   <div class="rep-warning-banner">
     <i class="bx bx-error-circle fs-5 text-warning"></i>
     <div>
@@ -37,7 +46,9 @@
 
   <!-- Фильтр -->
   <div class="rep-card mb-3 no-print">
-    <form action="{% url 'hrdepartment_app:reportcard_detail_fact' %}" method="get" class="rep-filter-bar">
+    <form action="{% url 'hrdepartment_app:reportcard_detail_fact' %}" method="get" class="rep-filter-bar"
+          data-rep-loader="1" data-loader-title="Формирование фактического табеля...">
+      <input type="hidden" name="run" value="1">
       <div class="rep-filter-group">
         <label class="rep-filter-label" for="id_report_month">Месяц</label>
         <select class="form-select form-select-sm" name="report_month" id="id_report_month">
@@ -54,10 +65,16 @@
           {% endfor %}
         </select>
       </div>
+      {% if is_submitted %}
       <div class="rep-filter-group flex-grow-1">
         <label class="rep-filter-label" for="rcFactSearch">Поиск сотрудника</label>
         <input id="rcFactSearch" type="text" class="form-control form-control-sm" placeholder="Введите фамилию...">
       </div>
+      <div class="form-check form-switch mb-1 ms-1">
+        <input class="form-check-input" type="checkbox" id="toggleUnderhours">
+        <label class="form-check-label small fw-semibold" for="toggleUnderhours">Только ниже нормы ({{ underhours_count }})</label>
+      </div>
+      {% endif %}
       <div class="rep-filter-actions">
         <button type="submit" class="btn btn-primary btn-sm"><i class="bx bx-check me-1"></i>Сформировать</button>
         <a href="{% url 'hrdepartment_app:reportcard_detail_fact' %}" class="btn btn-outline-secondary btn-sm">Сбросить</a>
@@ -65,6 +82,7 @@
     </form>
   </div>
 
+  {% if is_submitted %}
   <!-- KPI -->
   <div class="rep-kpi-grid">
     <div class="rep-kpi-card rep-kpi-primary">
@@ -77,10 +95,13 @@
       <div class="rep-kpi-val">{{ norm_day }} дн. / {{ norm_time }} ч.</div>
       <div class="rep-kpi-sub">Выходных и праздников: {{ holidays }}</div>
     </div>
-    <div class="rep-kpi-card rep-kpi-warning">
-      <div class="rep-kpi-label">Ниже нормы часов</div>
+    <div class="rep-kpi-card rep-kpi-warning is-clickable" id="kpiUnderhoursCard"
+         title="Нажмите, чтобы отфильтровать только сотрудников с подтверждённой недоработкой (с учётом законных неявок и без ручных записей)">
+      <div class="rep-kpi-label">Ниже нормы часов <i class="bx bx-filter-alt ms-1"></i></div>
       <div class="rep-kpi-val">{{ underhours_count }}</div>
-      <div class="rep-kpi-sub">Сотрудников с недоработкой</div>
+      <div class="rep-kpi-sub">
+        Без ручн. записи{% if manual_underhours_count %} (+{{ manual_underhours_count }} с ручн.){% endif %}
+      </div>
     </div>
     <div class="rep-kpi-card rep-kpi-danger">
       <div class="rep-kpi-label">Неявок суммарно</div>
@@ -129,7 +150,7 @@
             </thead>
             <tbody>
               {% for key, value in all_dict.items %}
-              <tr data-emp-name="{{ key|lower }}">
+              <tr data-emp-name="{{ key|lower }}" data-underhours="{% if value.is_underhours %}1{% else %}0{% endif %}">
                 <td rowspan="2" class="fw-semibold">{{ key|FIO_format }}</td>
                 <td rowspan="2" class="small text-muted rep-center">приход<br>уход<br>отраб<br>---<br>приход<br>уход<br>отраб</td>
                 {% for r1, r2, r3 in value.dict_count %}
@@ -138,11 +159,14 @@
                   {% endif %}
                 {% endfor %}
                 <td class="rc-fact-cell text-muted">X</td>
-                <td rowspan="2" class="rep-center fw-bold font-monospace">
+                <td rowspan="2" class="rep-center fw-bold font-monospace {% if value.is_underhours %}rc-cell-under{% endif %}">
                   {{ value.days_count }} дн.<br>{{ value.time_count_hour|safe }}<br><span class="small text-muted">{{ value.absences }} неявок</span>
+                  {% if value.is_manual_underhours %}
+                    <div><span class="badge bg-info-subtle text-info border border-info-subtle" title="Есть ручная запись в журнале">ручн.</span></div>
+                  {% endif %}
                 </td>
               </tr>
-              <tr data-emp-name="{{ key|lower }}">
+              <tr data-emp-name="{{ key|lower }}" data-underhours="{% if value.is_underhours %}1{% else %}0{% endif %}">
                 {% for r1, r2, r3 in value.dict_count %}
                   {% if forloop.counter > 15 %}
                     <td class="rc-fact-cell font-monospace">{{ r1 }}<br>{{ r2 }}<br>{{ r3 }}</td>
@@ -162,7 +186,7 @@
 
     <div class="tab-pane fade" id="tab-rcf-chart" role="tabpanel">
       <div class="rep-card">
-        <h2 class="rep-card-title"><i class="bx bx-bar-chart text-primary"></i>Фактически отработанные часы по всем сотрудникам (норма: {{ norm_time }} ч.)</h2>
+        <h2 class="rep-card-title"><i class="bx bx-bar-chart text-primary"></i>Фактически отработанные часы и законные отсутствия (норма: {{ norm_time }} ч.)</h2>
         <div class="rep-chart-scroll">
           <div id="rcFactChartBox" style="position: relative; height: 420px;">
             <canvas id="rcFactChart"></canvas>
@@ -171,47 +195,83 @@
       </div>
     </div>
   </div>
+  {% else %}
+  <div class="rep-card rep-empty-state">
+    <div class="rep-empty-state-icon"><i class="bx bx-calendar-check"></i></div>
+    <div class="rep-empty-state-title">Параметры отчёта не применены</div>
+    <p class="rep-empty-state-sub">Выберите нужный месяц и год в панели фильтров выше и нажмите <strong>«Сформировать»</strong>, чтобы загрузить фактический табель.</p>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}
 
 {% block custom_script %}
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 <script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
+{% if is_submitted %}
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   PortalReports.initCrosshair("#rcFactTable");
 
   const searchInput = document.getElementById("rcFactSearch");
+  const toggleUnder = document.getElementById("toggleUnderhours");
+  const kpiUnder = document.getElementById("kpiUnderhoursCard");
   const table = document.getElementById("rcFactTable");
-  if (searchInput && table) {
-    searchInput.addEventListener("input", function () {
-      const q = this.value.trim().toLowerCase();
-      table.querySelectorAll("tbody tr[data-emp-name]").forEach(function (tr) {
-        tr.style.display = !q || tr.dataset.empName.indexOf(q) !== -1 ? "" : "none";
-      });
+
+  function applyFilters() {
+    if (!table) return;
+    const q = searchInput ? searchInput.value.trim().toLowerCase() : "";
+    const onlyUnder = toggleUnder ? toggleUnder.checked : false;
+    if (kpiUnder) kpiUnder.classList.toggle("is-active-filter", onlyUnder);
+    table.querySelectorAll("tbody tr[data-emp-name]").forEach(function (tr) {
+      const matchName = !q || tr.dataset.empName.indexOf(q) !== -1;
+      const matchUnder = !onlyUnder || tr.dataset.underhours === "1";
+      tr.style.display = matchName && matchUnder ? "" : "none";
+    });
+  }
+
+  if (searchInput) searchInput.addEventListener("input", applyFilters);
+  if (toggleUnder) toggleUnder.addEventListener("change", applyFilters);
+  if (kpiUnder && toggleUnder) {
+    kpiUnder.addEventListener("click", function () {
+      toggleUnder.checked = !toggleUnder.checked;
+      applyFilters();
     });
   }
 
   const data = {{ chart_json|safe }};
   const chartBox = document.getElementById("rcFactChartBox");
-  if (chartBox) {
+  if (chartBox && data.labels) {
     chartBox.style.height = Math.max(360, data.labels.length * 28 + 64) + "px";
   }
-  const maxHours = Math.max.apply(null, (data.hours || []).concat([data.norm_hours || 0, 1]));
+  const totals = (data.worked || []).map(function (w, i) { return w + ((data.absence && data.absence[i]) || 0); });
+  const maxTotal = Math.max.apply(null, totals.concat([data.norm_hours || 0, 1]));
   const manager = PortalReports.createChartManager();
   manager.register("#rcFactChart", function (c) {
     return {
       type: "bar",
       data: {
-        labels: data.labels,
+        labels: data.labels || [],
         datasets: [
           {
-            label: "Фактически часов",
-            data: data.hours,
-            backgroundColor: data.hours.map(function (h) {
-              return h >= data.norm_hours ? "rgba(25, 135, 84, 0.78)" : "rgba(13, 110, 253, 0.74)";
+            label: "Отработано (явка / СП / К)",
+            data: data.worked || [],
+            backgroundColor: (data.worked || []).map(function (w, i) {
+              const tot = w + ((data.absence && data.absence[i]) || 0);
+              if (tot >= data.norm_hours) return "rgba(25, 135, 84, 0.78)";
+              if (data.is_under && data.is_under[i]) return "rgba(220, 53, 69, 0.74)";
+              return "rgba(13, 110, 253, 0.74)";
             }),
-            borderRadius: 4,
+            borderRadius: 3,
+            barThickness: 18
+          },
+          {
+            label: "Законные отсутствия (О / Б / М / отгул)",
+            data: data.absence || [],
+            backgroundColor: "rgba(14, 165, 233, 0.58)",
+            borderColor: "#0ea5e9",
+            borderWidth: 1,
+            borderRadius: 3,
             barThickness: 18
           }
         ]
@@ -227,18 +287,30 @@ document.addEventListener("DOMContentLoaded", function () {
             titleColor: c.tooltipText,
             bodyColor: c.tooltipText,
             callbacks: {
-              label: function (ctx) { return "Отработано: " + ctx.raw + " ч. (норма: " + data.norm_hours + " ч.)"; }
+              afterBody: function (items) {
+                const idx = items[0].dataIndex;
+                const w = (data.worked && data.worked[idx]) || 0;
+                const a = (data.absence && data.absence[idx]) || 0;
+                const d = (data.absence_days && data.absence_days[idx]) || 0;
+                const tot = Math.round((w + a) * 10) / 10;
+                const lines = ["Итого: " + tot + " / " + data.norm_hours + " ч."];
+                if (d > 0) lines.push("Зачтено отсутствий: " + d + " дн. (" + a + " ч.)");
+                if (data.has_manual && data.has_manual[idx]) lines.push("Примечание: есть ручная запись в журнале");
+                return lines;
+              }
             }
           }
         },
         scales: {
           x: {
+            stacked: true,
             beginAtZero: true,
-            suggestedMax: Math.ceil(Math.max(data.norm_hours * 1.08, maxHours * 1.05)),
+            suggestedMax: Math.ceil(Math.max(data.norm_hours * 1.08, maxTotal * 1.05)),
             ticks: { color: c.text },
             grid: { color: c.grid }
           },
           y: {
+            stacked: true,
             ticks: { color: c.text, autoSkip: false },
             grid: { color: c.grid }
           }
@@ -249,4 +321,5 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 });
 </script>
+{% endif %}
 {% endblock %}

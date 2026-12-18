@@ -31,7 +31,8 @@
 
   <!-- Параметры расчета -->
   <div class="rep-card rep-filter-card mb-3 no-print">
-    <form method="post" class="rep-filter-bar">
+    <form method="post" class="rep-filter-bar"
+          data-rep-loader="1" data-loader-title="Расчёт задолженности за обучение...">
       {% csrf_token %}
       <div class="rep-filter-group flex-grow-1" style="min-width: 280px;">
         <label class="rep-filter-label" for="{{ form.employee.id_for_label }}">{{ form.employee.label }} *</label>
