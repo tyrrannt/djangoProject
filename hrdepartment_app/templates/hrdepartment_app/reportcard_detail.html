@@ -98,11 +98,11 @@
       <div class="rep-kpi-sub">Выходных и праздников: {{ holidays }}</div>
     </div>
     <div class="rep-kpi-card rep-kpi-warning is-clickable" id="kpiUnderhoursCard"
-         title="Нажмите, чтобы отфильтровать только сотрудников с подтверждённой недоработкой (с учётом законных неявок и без ручных записей)">
+         title="Нажмите, чтобы отфильтровать только сотрудников с недоработкой (с учётом законных неявок)">
       <div class="rep-kpi-label">Ниже нормы часов <i class="bx bx-filter-alt ms-1"></i></div>
       <div class="rep-kpi-val">{{ underhours_count }}</div>
       <div class="rep-kpi-sub">
-        Без ручн. записи{% if manual_underhours_count %} (+{{ manual_underhours_count }} с ручн.){% endif %}
+        С учётом законных неявок{% if manual_underhours_count %} (из них с ручн.: {{ manual_underhours_count }}){% endif %}
       </div>
     </div>
     <div class="rep-kpi-card rep-kpi-danger">
@@ -255,8 +255,8 @@ document.addEventListener("DOMContentLoaded", function () {
             backgroundColor: (data.worked || []).map(function (w, i) {
               const tot = w + ((data.absence && data.absence[i]) || 0);
               if (tot >= data.norm_hours) return "rgba(25, 135, 84, 0.78)";
-              if (data.is_under && data.is_under[i]) return "rgba(220, 53, 69, 0.74)";
-              return "rgba(13, 110, 253, 0.74)";
+              if (data.is_under && data.is_under[i] && data.has_manual && data.has_manual[i]) return "rgba(245, 158, 11, 0.82)";
+              return "rgba(220, 53, 69, 0.78)";
             }),
             borderRadius: 3,
             barThickness: 18

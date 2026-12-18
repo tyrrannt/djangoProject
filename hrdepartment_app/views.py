@@ -3786,13 +3786,13 @@ def _build_reportcard_month_context(request, mode: str, title: str) -> dict:
 
         raw_underhours = worked_plus_vac_hours < norm_hours
         has_manual = user_obj.pk in manual_emp_ids
-        is_underhours = raw_underhours and not has_manual
+        is_underhours = raw_underhours
         is_manual_underhours = raw_underhours and has_manual
 
         if is_underhours:
             underhours_count += 1
-        elif is_manual_underhours:
-            manual_underhours_count += 1
+            if has_manual:
+                manual_underhours_count += 1
 
         total_absences_sum += absences
         total_days_sum += all_days_count

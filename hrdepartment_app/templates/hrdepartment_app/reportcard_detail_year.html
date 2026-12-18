@@ -20,6 +20,7 @@
     white-space: nowrap; color: var(--rep-text);
   }
   #id_tables tbody tr:hover td, #id_tables tbody tr:hover th { background: var(--rep-row-hover); }
+  .rc-year-neg { color: #dc3545 !important; font-weight: 700; background-color: rgba(220, 53, 69, 0.12) !important; }
 </style>
 {% endblock %}
 
@@ -58,10 +59,16 @@
           {% endfor %}
         </select>
       </div>
+      {% if is_submitted %}
       <div class="rep-filter-group flex-grow-1">
         <label class="rep-filter-label" for="yearTableSearch">Поиск по таблице</label>
         <input id="yearTableSearch" type="text" class="form-control form-control-sm" placeholder="Фамилия сотрудника...">
       </div>
+      <div class="form-check form-switch mb-1 ms-1">
+        <input class="form-check-input" type="checkbox" id="toggleYearUnderhours">
+        <label class="form-check-label small fw-semibold" for="toggleYearUnderhours">Только с недоработкой (<span id="yearUnderhoursCount">0</span>)</label>
+      </div>
+      {% endif %}
       <div class="rep-filter-actions">
         <button type="submit" class="btn btn-primary btn-sm"><i class="bx bx-check me-1"></i>Применить</button>
         <a href="{% url 'hrdepartment_app:reportcard_detail_year' %}" class="btn btn-outline-secondary btn-sm">Сбросить</a>
@@ -86,6 +93,12 @@
       <div class="rep-kpi-label">Отпуска и неявки</div>
       <div class="rep-kpi-val">{{ total_vac_records }}</div>
       <div class="rep-kpi-sub">Отсутствия за год</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-danger is-clickable" id="kpiYearUnderhoursCard"
+         title="Нажмите, чтобы показать только сотрудников с отрицательным итогом (недоработкой) за год">
+      <div class="rep-kpi-label">С недоработкой за год <i class="bx bx-filter-alt ms-1"></i></div>
+      <div class="rep-kpi-val"><span id="kpiYearUnderhoursVal">0</span></div>
+      <div class="rep-kpi-sub">Отрицательный итог (Sum)</div>
     </div>
   </div>
 
@@ -143,7 +156,50 @@ document.addEventListener("DOMContentLoaded", function () {
     tbl.classList.remove("table-striped");
     tbl.classList.add("rep-table", "has-sticky-col");
     PortalReports.initCrosshair(tbl);
-    PortalReports.initTableSearch("#yearTableSearch", tbl);
+
+    const tbody = tbl.tBodies && tbl.tBodies[0];
+    let negCount = 0;
+    if (tbody) {
+      Array.from(tbody.rows).forEach(function (row) {
+        const lastCell = row.cells[row.cells.length - 1];
+        const sumText = lastCell ? (lastCell.textContent || "").trim() : "";
+        const isNeg = sumText.startsWith("-") || sumText.startsWith("\u2212");
+        row.dataset.yearUnderhours = isNeg ? "1" : "0";
+        if (isNeg && lastCell) {
+          lastCell.classList.add("rc-year-neg");
+          negCount += 1;
+        }
+      });
+    }
+    const cntEl = document.getElementById("yearUnderhoursCount");
+    const kpiValEl = document.getElementById("kpiYearUnderhoursVal");
+    if (cntEl) cntEl.textContent = String(negCount);
+    if (kpiValEl) kpiValEl.textContent = String(negCount);
+
+    const searchInput = document.getElementById("yearTableSearch");
+    const toggleNeg = document.getElementById("toggleYearUnderhours");
+    const kpiNeg = document.getElementById("kpiYearUnderhoursCard");
+
+    function applyYearFilters() {
+      if (!tbody) return;
+      const q = searchInput ? searchInput.value.trim().toLowerCase() : "";
+      const onlyNeg = toggleNeg ? toggleNeg.checked : false;
+      if (kpiNeg) kpiNeg.classList.toggle("is-active-filter", onlyNeg);
+      Array.from(tbody.rows).forEach(function (row) {
+        const matchText = !q || (row.textContent || "").toLowerCase().indexOf(q) !== -1;
+        const matchNeg = !onlyNeg || row.dataset.yearUnderhours === "1";
+        row.style.display = matchText && matchNeg ? "" : "none";
+      });
+    }
+
+    if (searchInput) searchInput.addEventListener("input", applyYearFilters);
+    if (toggleNeg) toggleNeg.addEventListener("change", applyYearFilters);
+    if (kpiNeg && toggleNeg) {
+      kpiNeg.addEventListener("click", function () {
+        toggleNeg.checked = !toggleNeg.checked;
+        applyYearFilters();
+      });
+    }
   }
 
   const select = document.getElementById("report-year-select");
