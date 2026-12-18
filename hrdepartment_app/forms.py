@@ -3467,11 +3467,11 @@ class StudentAgreementForm(forms.ModelForm):
 
 class TrainingDebtReportForm(forms.Form):
     employee = forms.ModelChoiceField(
-        queryset=DataBaseUser.objects.filter(is_active=True),
+        queryset=DataBaseUser.objects.filter(is_active=True).order_by('last_name', 'first_name', 'surname'),
         label='Сотрудник',
+        empty_label='— Выберите сотрудника —',
         widget=forms.Select(attrs={
-            'class': 'form-control form-control-modern',
-            'data-plugin-selectTwo': True
+            'class': 'form-select form-select-sm js-tom-select',
         })
     )
     dismissal_date = forms.DateField(

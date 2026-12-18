@@ -111,18 +111,34 @@
     .table-expense thead th {
         position: sticky;
         top: 0;
-        z-index: 2;
-        background: var(--portal-surface-subtle, #f8fafc) !important;
+        z-index: 10;
+        background: #f8fafc !important;
         color: var(--portal-text, #0f172a) !important;
         font-weight: 600;
         vertical-align: middle;
         white-space: nowrap;
         border-bottom: 2px solid var(--portal-border, #cbd5e1) !important;
     }
-    html[data-bs-theme="dark"] .table-expense thead th {
+    .table-expense th:first-child,
+    .table-expense td:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 5;
+        background: #ffffff !important;
+        box-shadow: 2px 0 6px rgba(15, 23, 42, 0.07);
+    }
+    .table-expense thead th:first-child {
+        z-index: 15;
+        background: #f8fafc !important;
+    }
+    html[data-bs-theme="dark"] .table-expense thead th,
+    html[data-bs-theme="dark"] .table-expense thead th:first-child {
         background: #111b2e !important;
         color: #e2e8f0 !important;
         border-bottom-color: #24334d !important;
+    }
+    html[data-bs-theme="dark"] .table-expense td:first-child {
+        background: #1e293b !important;
     }
     .table-expense td {
         vertical-align: middle;

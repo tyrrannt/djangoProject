@@ -30,12 +30,12 @@
   </div>
 
   <!-- Параметры расчета -->
-  <div class="rep-card mb-3 no-print">
+  <div class="rep-card rep-filter-card mb-3 no-print">
     <form method="post" class="rep-filter-bar">
       {% csrf_token %}
-      <div class="rep-filter-group flex-grow-1">
+      <div class="rep-filter-group flex-grow-1" style="min-width: 280px;">
         <label class="rep-filter-label" for="{{ form.employee.id_for_label }}">{{ form.employee.label }} *</label>
-        {{ form.employee|add_class:"form-select form-select-sm" }}
+        {{ form.employee }}
       </div>
       <div class="rep-filter-group">
         <label class="rep-filter-label" for="{{ form.dismissal_date.id_for_label }}">{{ form.dismissal_date.label }} *</label>
@@ -175,6 +175,21 @@
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   PortalReports.initCrosshair("#trainingDebtTable");
+  const empSelect = document.getElementById("id_employee");
+  if (empSelect && typeof window.TomSelect !== "undefined" && !empSelect.tomselect) {
+    new window.TomSelect(empSelect, {
+      create: false,
+      allowEmptyOption: true,
+      placeholder: "Поиск по ФИО сотрудника...",
+      maxOptions: 600,
+      sortField: { field: "text", direction: "asc" },
+      render: {
+        no_results: function () {
+          return '<div class="no-results p-2 small text-muted">Сотрудник не найден</div>';
+        }
+      }
+    });
+  }
   {% if report_data and report_data.rows %}
   const chartData = {{ report_data.chart_json|safe }};
   const manager = PortalReports.createChartManager();

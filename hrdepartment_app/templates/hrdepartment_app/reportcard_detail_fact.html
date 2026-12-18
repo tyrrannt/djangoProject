@@ -98,7 +98,7 @@
     </li>
     <li class="nav-item" role="presentation">
       <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-rcf-chart" type="button" role="tab">
-        <i class="bx bx-bar-chart-alt-2 me-1"></i>Отработанные часы (Топ)
+        <i class="bx bx-bar-chart-alt-2 me-1"></i>Отработанные часы ({{ employees_count }})
       </button>
     </li>
   </ul>
@@ -107,7 +107,7 @@
     <div class="tab-pane fade show active" id="tab-rcf-table" role="tabpanel">
       <div class="rep-card">
         <div class="rep-table-scroll">
-          <table class="rep-table has-sticky-col" id="rcFactTable">
+          <table class="rep-table has-sticky-col has-sticky-col-2" id="rcFactTable" data-paired-rows="1">
             <thead>
               <tr>
                 <th rowspan="2">ФИО</th>
@@ -162,9 +162,11 @@
 
     <div class="tab-pane fade" id="tab-rcf-chart" role="tabpanel">
       <div class="rep-card">
-        <h2 class="rep-card-title"><i class="bx bx-bar-chart text-primary"></i>Фактически отработанные часы (норма: {{ norm_time }} ч.)</h2>
-        <div class="rep-chart-wrap rep-chart-lg">
-          <canvas id="rcFactChart"></canvas>
+        <h2 class="rep-card-title"><i class="bx bx-bar-chart text-primary"></i>Фактически отработанные часы по всем сотрудникам (норма: {{ norm_time }} ч.)</h2>
+        <div class="rep-chart-scroll">
+          <div id="rcFactChartBox" style="position: relative; height: 420px;">
+            <canvas id="rcFactChart"></canvas>
+          </div>
         </div>
       </div>
     </div>
@@ -191,6 +193,11 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   const data = {{ chart_json|safe }};
+  const chartBox = document.getElementById("rcFactChartBox");
+  if (chartBox) {
+    chartBox.style.height = Math.max(360, data.labels.length * 28 + 64) + "px";
+  }
+  const maxHours = Math.max.apply(null, (data.hours || []).concat([data.norm_hours || 0, 1]));
   const manager = PortalReports.createChartManager();
   manager.register("#rcFactChart", function (c) {
     return {
@@ -198,22 +205,46 @@ document.addEventListener("DOMContentLoaded", function () {
       data: {
         labels: data.labels,
         datasets: [
-          { label: "Фактически часов", data: data.hours, backgroundColor: "rgba(25, 135, 84, 0.72)", borderRadius: 4 },
-          { label: "Норма (" + data.norm_hours + " ч.)", data: data.labels.map(function () { return data.norm_hours; }), type: "line", borderColor: "#dc3545", borderDash: [6, 4], pointRadius: 0, fill: false }
+          {
+            label: "Фактически часов",
+            data: data.hours,
+            backgroundColor: data.hours.map(function (h) {
+              return h >= data.norm_hours ? "rgba(25, 135, 84, 0.78)" : "rgba(13, 110, 253, 0.74)";
+            }),
+            borderRadius: 4,
+            barThickness: 18
+          }
         ]
       },
       options: {
+        indexAxis: "y",
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
           legend: { labels: { color: c.text } },
-          tooltip: { backgroundColor: c.tooltipBg, titleColor: c.tooltipText, bodyColor: c.tooltipText }
+          tooltip: {
+            backgroundColor: c.tooltipBg,
+            titleColor: c.tooltipText,
+            bodyColor: c.tooltipText,
+            callbacks: {
+              label: function (ctx) { return "Отработано: " + ctx.raw + " ч. (норма: " + data.norm_hours + " ч.)"; }
+            }
+          }
         },
         scales: {
-          x: { ticks: { color: c.text }, grid: { color: c.grid } },
-          y: { beginAtZero: true, ticks: { color: c.text }, grid: { color: c.grid } }
+          x: {
+            beginAtZero: true,
+            suggestedMax: Math.ceil(Math.max(data.norm_hours * 1.08, maxHours * 1.05)),
+            ticks: { color: c.text },
+            grid: { color: c.grid }
+          },
+          y: {
+            ticks: { color: c.text, autoSkip: false },
+            grid: { color: c.grid }
+          }
         }
-      }
+      },
+      plugins: [PortalReports.verticalLinePlugin(data.norm_hours, "Норма: " + data.norm_hours + " ч.")]
     };
   });
 });

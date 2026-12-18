@@ -75,9 +75,14 @@
         .bpmemo-table-scroll td:first-child {
             position: sticky;
             left: 0;
-            background-color: var(--portal-surface, #ffffff);
-            z-index: 2;
-            box-shadow: 2px 0 6px rgba(15, 23, 42, 0.06);
+            background-color: #ffffff !important;
+            z-index: 5;
+            box-shadow: 2px 0 6px rgba(15, 23, 42, 0.08);
+            opacity: 1 !important;
+        }
+        html[data-bs-theme="dark"] .bpmemo-table-scroll th:first-child,
+        html[data-bs-theme="dark"] .bpmemo-table-scroll td:first-child {
+            background-color: #1e293b !important;
         }
         .bpmemo-report-table {
             width: 100%;
@@ -166,16 +171,18 @@
             position: -webkit-sticky;
             position: sticky;
             top: 0;
-            z-index: 3;
-            background: var(--portal-surface-subtle, #f8fafc) !important;
+            z-index: 10;
+            background: #f1f5f9 !important;
             color: #0a53be;
             font-weight: 700;
             min-width: 32px;
         }
         .bpmemo-fio-th {
-            z-index: 4 !important;
+            z-index: 15 !important;
+            background: #f1f5f9 !important;
         }
-        html[data-bs-theme="dark"] .report-th-sticky {
+        html[data-bs-theme="dark"] .report-th-sticky,
+        html[data-bs-theme="dark"] .bpmemo-fio-th {
             background: #111b2e !important;
             color: #38bdf8;
         }
@@ -451,9 +458,13 @@
             }
         }
         /* Подсветка перекрестия (Spotlight Crosshair) */
-        .bpmemo-report-table.has-crosshair tbody td {
+        .bpmemo-report-table.has-crosshair tbody td:not(:first-child) {
             opacity: 0.42;
             transition: opacity 0.12s ease;
+        }
+        .bpmemo-report-table.has-crosshair tbody tr:not(.is-crosshair-row) td:first-child {
+            opacity: 1 !important;
+            color: #64748b;
         }
         .bpmemo-report-table.has-crosshair tbody tr.is-crosshair-row td {
             opacity: 1;

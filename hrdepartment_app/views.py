@@ -3757,16 +3757,18 @@ def _build_reportcard_month_context(request, mode: str, title: str) -> dict:
             "vacation_time": worked_plus_vac_hours,
             "holidays": norm_holidays - holiday_delta,
         }
+        first_init = f"{user_obj.first_name[0]}." if user_obj.first_name else ""
+        pat_init = f"{user_obj.surname[0]}." if user_obj.surname else ""
+        fio_short = f"{user_obj.last_name or ''} {first_init}{pat_init}".strip() or user_obj.username
         chart_rows.append((
-            f"{user_obj.last_name} {(user_obj.first_name or '')[:1]}.".strip() or user_obj.username,
+            fio_short,
             round(total_score / 3600.0, 1),
         ))
 
     chart_rows.sort(key=lambda x: x[1], reverse=True)
-    top_chart = chart_rows[:18]
     chart_payload = {
-        "labels": [r[0] for r in top_chart],
-        "hours": [r[1] for r in top_chart],
+        "labels": [r[0] for r in chart_rows],
+        "hours": [r[1] for r in chart_rows],
         "norm_hours": float(norm_hours),
     }
 
@@ -6092,17 +6094,19 @@ def export_absence_data(request):
 @login_required
 @report_access_required("absence_analysis")
 def employee_absence_details(request, username):
-    """Отображает детальную историю пропусков конкретного сотрудника."""
+    """Отображает детальную историю пропусков сотрудника с группировкой в непрерывные диапазоны дат."""
     absence_types = ["4", "7", "9", "16", "17", "20"]
 
     selected_year = (request.GET.get("year") or "").strip()
     selected_month = (request.GET.get("month") or "").strip()
 
+    employee = DataBaseUser.objects.filter(username=username).first()
+
     absences = (
         ReportCard.objects.select_related("employee")
         .filter(employee__username=username, record_type__in=absence_types)
         .exclude(employee__is_active=False)
-        .order_by("-report_card_day")
+        .order_by("report_card_day", "id")
     )
     if selected_year.isdigit():
         y_int = int(selected_year)
@@ -6114,10 +6118,76 @@ def employee_absence_details(request, username):
     elif selected_month.isdigit() and 1 <= int(selected_month) <= 12:
         absences = absences.filter(report_card_day__month=int(selected_month))
 
-    absences_list = list(absences)
+    absences_asc = list(absences)
+    if employee is None and absences_asc:
+        employee = absences_asc[0].employee
+
+    # Группировка последовательных календарных дней одного типа пропуска в непрерывные диапазоны
+    ranges = []
+    seen_day_types = set()
+    for card in absences_asc:
+        day = card.report_card_day
+        rtype = card.record_type
+        if not day or (day, rtype) in seen_day_types:
+            continue
+        seen_day_types.add((day, rtype))
+        label = card.get_record_type_display()
+        if (
+            ranges
+            and ranges[-1]["record_type_code"] == rtype
+            and day == ranges[-1]["end_date"] + timedelta(days=1)
+        ):
+            ranges[-1]["end_date"] = day
+            ranges[-1]["days_count"] = (day - ranges[-1]["start_date"]).days + 1
+            ranges[-1]["is_single_day"] = False
+        else:
+            ranges.append({
+                "record_type_code": rtype,
+                "record_type_label": label,
+                "is_sick": rtype == "4",
+                "start_date": day,
+                "end_date": day,
+                "days_count": 1,
+                "is_single_day": True,
+            })
+
+    ranges.sort(key=lambda r: r["start_date"], reverse=True)
+
+    total_days = sum(r["days_count"] for r in ranges)
+    total_periods = len(ranges)
+    sick_days = sum(r["days_count"] for r in ranges if r["is_sick"])
+    sick_periods = sum(1 for r in ranges if r["is_sick"])
+    timeoff_days = total_days - sick_days
+    timeoff_periods = total_periods - sick_periods
+
+    type_agg = defaultdict(lambda: {"days": 0, "periods": 0, "is_sick": False})
+    for r in ranges:
+        bucket = type_agg[r["record_type_label"]]
+        bucket["days"] += r["days_count"]
+        bucket["periods"] += 1
+        bucket["is_sick"] = r["is_sick"]
+    type_summary = sorted(
+        [
+            {"label": lbl, "days": v["days"], "periods": v["periods"], "is_sick": v["is_sick"]}
+            for lbl, v in type_agg.items()
+        ],
+        key=lambda x: x["days"],
+        reverse=True,
+    )
+
     context = {
-        "absences": absences_list,
-        "employee": absences_list[0].employee if absences_list else None,
+        "ranges": ranges,
+        "absences": list(reversed(absences_asc)),
+        "employee": employee,
+        "selected_year": selected_year,
+        "selected_month": selected_month,
+        "total_days": total_days,
+        "total_periods": total_periods,
+        "sick_days": sick_days,
+        "sick_periods": sick_periods,
+        "timeoff_days": timeoff_days,
+        "timeoff_periods": timeoff_periods,
+        "type_summary": type_summary,
     }
     return render(request, "hrdepartment_app/employee_absence_details.html", context)
 

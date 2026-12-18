@@ -127,7 +127,8 @@
 document.addEventListener("DOMContentLoaded", function () {
   const tbl = document.querySelector("#id_tables table");
   if (tbl) {
-    tbl.classList.add("rep-table");
+    tbl.classList.remove("table-striped");
+    tbl.classList.add("rep-table", "has-sticky-col");
     PortalReports.initCrosshair(tbl);
     PortalReports.initTableSearch("#yearTableSearch", tbl);
   }
