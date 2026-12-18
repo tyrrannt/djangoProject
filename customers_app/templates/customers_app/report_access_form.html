@@ -7,20 +7,270 @@
 {% block custom_css %}
 <link rel="stylesheet" href="{% static_version 'customers_app/css/portal_reports.css' %}">
 <style>
-  .ra-checklist {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 6px 14px;
-    padding: 12px;
+  .ra-switch-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 16px;
     border: 1px solid var(--rep-border);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--rep-surface-alt);
-    max-height: 280px;
-    overflow-y: auto;
+    height: 100%;
+    transition: border-color 0.16s ease, background 0.16s ease;
   }
-  .ra-checklist label {
-    display: flex; align-items: center; gap: 8px;
-    font-size: 0.85rem; margin: 0; cursor: pointer; color: var(--rep-text);
+  .ra-switch-card:hover {
+    border-color: rgba(13, 110, 253, 0.35);
+  }
+  .ra-switch-title {
+    font-size: 0.94rem;
+    font-weight: 600;
+    color: var(--rep-text);
+    line-height: 1.25;
+  }
+  .ra-switch-desc {
+    font-size: 0.78rem;
+    color: var(--rep-text-muted);
+    margin-top: 2px;
+  }
+  .ra-switch-card .form-check-input {
+    width: 2.6rem;
+    height: 1.35rem;
+    margin: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .ra-section-card {
+    margin-bottom: 1.25rem;
+  }
+  .ra-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--rep-border);
+  }
+  .ra-section-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .ra-section-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    flex-shrink: 0;
+  }
+  .ra-section-icon-allowed {
+    background: rgba(25, 135, 84, 0.14);
+    color: #198754;
+  }
+  .ra-section-icon-denied {
+    background: rgba(220, 53, 69, 0.14);
+    color: #dc3545;
+  }
+  .ra-section-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--rep-text);
+    margin: 0;
+    line-height: 1.2;
+  }
+  .ra-section-sub {
+    font-size: 0.8rem;
+    color: var(--rep-text-muted);
+    margin-top: 2px;
+  }
+  .ra-count-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    border: 1px solid var(--rep-border);
+    background: var(--rep-surface-alt);
+    color: var(--rep-text);
+  }
+  .ra-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .ra-search-wrap {
+    position: relative;
+    min-width: 220px;
+  }
+  .ra-search-wrap i {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--rep-text-muted);
+    pointer-events: none;
+    font-size: 0.95rem;
+  }
+  .ra-search-wrap input {
+    padding-left: 30px;
+    border-radius: 8px;
+  }
+
+  .ra-cat-group {
+    margin-bottom: 18px;
+  }
+  .ra-cat-group:last-child {
+    margin-bottom: 0;
+  }
+  .ra-cat-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--rep-text-muted);
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+    border-bottom: 1px dashed var(--rep-border);
+  }
+  .ra-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 12px;
+  }
+
+  .ra-item-card {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    margin: 0;
+    border: 1px solid var(--rep-border);
+    border-radius: 12px;
+    background: var(--rep-surface-alt);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+  }
+  .ra-item-card:hover {
+    border-color: rgba(13, 110, 253, 0.45);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    transform: translateY(-1px);
+  }
+  .ra-item-card:has(.ra-item-input:focus-visible) {
+    outline: 2px solid #0d6efd;
+    outline-offset: 2px;
+  }
+  .ra-item-input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+  }
+  .ra-item-box {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    border-radius: 6px;
+    border: 1.5px solid var(--rep-border);
+    background: var(--rep-surface);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: transparent;
+    font-size: 0.95rem;
+    transition: all 0.15s ease;
+  }
+  .ra-item-body {
+    min-width: 0;
+    flex: 1;
+  }
+  .ra-item-name {
+    font-size: 0.94rem;
+    font-weight: 600;
+    line-height: 1.32;
+    color: var(--rep-text);
+    word-break: break-word;
+  }
+  .ra-item-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 5px;
+    font-size: 0.74rem;
+    color: var(--rep-text-muted);
+  }
+  .ra-item-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    opacity: 0.78;
+  }
+  .ra-policy-badge {
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(13, 110, 253, 0.12);
+    color: #0d6efd;
+  }
+
+  .ra-item-allowed.is-checked {
+    border-color: rgba(25, 135, 84, 0.6);
+    background: rgba(25, 135, 84, 0.08);
+  }
+  .ra-item-allowed.is-checked .ra-item-box {
+    border-color: #198754;
+    background: #198754;
+    color: #ffffff;
+  }
+
+  .ra-item-denied.is-checked {
+    border-color: rgba(220, 53, 69, 0.6);
+    background: rgba(220, 53, 69, 0.08);
+  }
+  .ra-item-denied.is-checked .ra-item-box {
+    border-color: #dc3545;
+    background: #dc3545;
+    color: #ffffff;
+  }
+
+  .ra-all-notice {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    border: 1px solid rgba(13, 202, 240, 0.35);
+    background: rgba(13, 202, 240, 0.09);
+    color: var(--rep-text);
+    font-size: 0.9rem;
+  }
+  .ra-all-notice i {
+    font-size: 1.35rem;
+    color: #0dcaf0;
+    flex-shrink: 0;
+  }
+  .ra-empty-search {
+    text-align: center;
+    padding: 20px;
+    color: var(--rep-text-muted);
+    font-size: 0.88rem;
   }
 </style>
 {% endblock %}
@@ -42,69 +292,324 @@
     </div>
   </div>
 
-  <div class="rep-card">
-    <form method="post" novalidate>
-      {% csrf_token %}
-      {% if form.non_field_errors %}
-        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
-      {% endif %}
+  <form method="post" novalidate id="reportAccessForm">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger mb-3">{{ form.non_field_errors }}</div>
+    {% endif %}
 
+    <!-- Основные параметры профиля -->
+    <div class="rep-card mb-3">
       <div class="row g-3 mb-3">
-        <div class="col-md-6">
-          <label class="form-label fw-semibold">{{ form.user.label }}</label>
+        <div class="col-lg-6">
+          <label class="form-label fw-semibold" for="{{ form.user.id_for_label }}">{{ form.user.label }}</label>
           {{ form.user }}
           {% if form.user.errors %}<div class="text-danger small mt-1">{{ form.user.errors }}</div>{% endif %}
         </div>
-        <div class="col-md-6">
-          <label class="form-label fw-semibold">{{ form.access_scope.label }}</label>
+        <div class="col-lg-6">
+          <label class="form-label fw-semibold" for="{{ form.access_scope.id_for_label }}">{{ form.access_scope.label }}</label>
           {{ form.access_scope }}
           {% if form.access_scope.errors %}<div class="text-danger small mt-1">{{ form.access_scope.errors }}</div>{% endif %}
         </div>
       </div>
 
-      <div class="row g-3 mb-3">
+      <div class="row g-3">
         <div class="col-md-6">
-          <div class="form-check form-switch">
-            {{ form.is_active }}
-            <label class="form-check-label fw-semibold" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label>
-          </div>
+          <label class="ra-switch-card" for="{{ form.is_active.id_for_label }}">
+            <div>
+              <div class="ra-switch-title">{{ form.is_active.label }}</div>
+              <div class="ra-switch-desc">При отключении персональный профиль временно не применяется</div>
+            </div>
+            <div class="form-check form-switch m-0 p-0">
+              {{ form.is_active }}
+            </div>
+          </label>
         </div>
         <div class="col-md-6">
-          <div class="form-check form-switch">
-            {{ form.can_export }}
-            <label class="form-check-label fw-semibold" for="{{ form.can_export.id_for_label }}">{{ form.can_export.label }}</label>
+          <label class="ra-switch-card" for="{{ form.can_export.id_for_label }}">
+            <div>
+              <div class="ra-switch-title">{{ form.can_export.label }}</div>
+              <div class="ra-switch-desc">Разрешает скачивание отчётов в Excel / CSV</div>
+            </div>
+            <div class="form-check form-switch m-0 p-0">
+              {{ form.can_export }}
+            </div>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Разрешённые отчёты -->
+    <div class="rep-card ra-section-card" id="raAllowedSection">
+      <div class="ra-section-head">
+        <div class="ra-section-title-wrap">
+          <span class="ra-section-icon ra-section-icon-allowed"><i class="bx bx-check-shield"></i></span>
+          <div>
+            <h2 class="ra-section-title">{{ form.allowed_reports.label }}</h2>
+            <div class="ra-section-sub">Используется при области доступа «Только выбранные отчёты».</div>
           </div>
+          <span class="ra-count-pill">
+            Выбрано: <strong data-ra-count="allowed">{{ selected_allowed_ids|length }}</strong> из {{ total_reports_count }}
+          </span>
+        </div>
+        <div class="ra-toolbar" id="raAllowedToolbar">
+          <div class="ra-search-wrap">
+            <i class="bx bx-search"></i>
+            <input type="text" class="form-control form-control-sm" data-ra-search-input="allowed" placeholder="Поиск отчёта...">
+          </div>
+          <button type="button" class="btn btn-outline-success btn-sm" data-ra-select-all="allowed">
+            <i class="bx bx-check-double me-1"></i>Выбрать все
+          </button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-ra-clear-all="allowed">
+            Снять все
+          </button>
         </div>
       </div>
 
+      {% if form.allowed_reports.errors %}
+        <div class="alert alert-danger py-2 small mb-3">{{ form.allowed_reports.errors }}</div>
+      {% endif %}
+
+      <div class="ra-all-notice d-none" id="raAllowedAllNotice">
+        <i class="bx bx-info-circle"></i>
+        <div>
+          <strong>Доступ открыт ко всем отчётам портала.</strong>
+          Отмечать отдельные разрешённые отчёты не требуется — при необходимости ограничить конкретные отчёты укажите их в блоке исключений ниже.
+        </div>
+      </div>
+
+      <div id="raAllowedBody">
+        {% for group in grouped_reports %}
+          <div class="ra-cat-group" data-ra-cat-group="allowed">
+            <div class="ra-cat-title">
+              <span>{{ group.category }}</span>
+              <span class="badge bg-secondary-subtle text-secondary">{{ group.items|length }}</span>
+            </div>
+            <div class="ra-card-grid">
+              {% for item in group.items %}
+                <label class="ra-item-card ra-item-allowed {% if item.pk in selected_allowed_ids %}is-checked{% endif %}"
+                       data-ra-card="allowed"
+                       data-ra-search="{{ item.name|lower }} {{ item.code|lower }} {{ group.category|lower }}"
+                       title="{{ item.name }} ({{ item.code }})">
+                  <input type="checkbox"
+                         name="allowed_reports"
+                         value="{{ item.pk }}"
+                         class="ra-item-input"
+                         {% if item.pk in selected_allowed_ids %}checked{% endif %}>
+                  <span class="ra-item-box"><i class="bx bx-check"></i></span>
+                  <span class="ra-item-body">
+                    <span class="ra-item-name d-block">{{ item.name }}</span>
+                    <span class="ra-item-meta">
+                      <span class="ra-item-code">{{ item.code }}</span>
+                      {% if item.default_policy == 'all' %}
+                        <span class="ra-policy-badge">Открыт всем</span>
+                      {% endif %}
+                    </span>
+                  </span>
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+        {% empty %}
+          <div class="ra-empty-search">Активных отчётов в реестре пока нет.</div>
+        {% endfor %}
+        <div class="ra-empty-search d-none" data-ra-empty="allowed">По вашему запросу отчёты не найдены.</div>
+      </div>
+    </div>
+
+    <!-- Запрещённые отчёты (исключения) -->
+    <div class="rep-card ra-section-card" id="raDeniedSection">
+      <div class="ra-section-head">
+        <div class="ra-section-title-wrap">
+          <span class="ra-section-icon ra-section-icon-denied"><i class="bx bx-block"></i></span>
+          <div>
+            <h2 class="ra-section-title">{{ form.denied_reports.label }}</h2>
+            <div class="ra-section-sub">Явный запрет имеет высший приоритет (перекрывает политику «Открыт всем» и группы).</div>
+          </div>
+          <span class="ra-count-pill">
+            Выбрано: <strong data-ra-count="denied">{{ selected_denied_ids|length }}</strong> из {{ total_reports_count }}
+          </span>
+        </div>
+        <div class="ra-toolbar">
+          <div class="ra-search-wrap">
+            <i class="bx bx-search"></i>
+            <input type="text" class="form-control form-control-sm" data-ra-search-input="denied" placeholder="Поиск отчёта...">
+          </div>
+          <button type="button" class="btn btn-outline-danger btn-sm" data-ra-select-all="denied">
+            <i class="bx bx-check-double me-1"></i>Выбрать все
+          </button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-ra-clear-all="denied">
+            Снять все
+          </button>
+        </div>
+      </div>
+
+      {% if form.denied_reports.errors %}
+        <div class="alert alert-danger py-2 small mb-3">{{ form.denied_reports.errors }}</div>
+      {% endif %}
+
+      <div id="raDeniedBody">
+        {% for group in grouped_reports %}
+          <div class="ra-cat-group" data-ra-cat-group="denied">
+            <div class="ra-cat-title">
+              <span>{{ group.category }}</span>
+              <span class="badge bg-secondary-subtle text-secondary">{{ group.items|length }}</span>
+            </div>
+            <div class="ra-card-grid">
+              {% for item in group.items %}
+                <label class="ra-item-card ra-item-denied {% if item.pk in selected_denied_ids %}is-checked{% endif %}"
+                       data-ra-card="denied"
+                       data-ra-search="{{ item.name|lower }} {{ item.code|lower }} {{ group.category|lower }}"
+                       title="{{ item.name }} ({{ item.code }})">
+                  <input type="checkbox"
+                         name="denied_reports"
+                         value="{{ item.pk }}"
+                         class="ra-item-input"
+                         {% if item.pk in selected_denied_ids %}checked{% endif %}>
+                  <span class="ra-item-box"><i class="bx bx-x"></i></span>
+                  <span class="ra-item-body">
+                    <span class="ra-item-name d-block">{{ item.name }}</span>
+                    <span class="ra-item-meta">
+                      <span class="ra-item-code">{{ item.code }}</span>
+                      {% if item.default_policy == 'all' %}
+                        <span class="ra-policy-badge">Открыт всем</span>
+                      {% endif %}
+                    </span>
+                  </span>
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+        {% empty %}
+          <div class="ra-empty-search">Активных отчётов в реестре пока нет.</div>
+        {% endfor %}
+        <div class="ra-empty-search d-none" data-ra-empty="denied">По вашему запросу отчёты не найдены.</div>
+      </div>
+    </div>
+
+    <!-- Примечание и кнопки сохранения -->
+    <div class="rep-card">
       <div class="mb-3">
-        <label class="form-label fw-semibold">{{ form.allowed_reports.label }}</label>
-        <div class="small text-muted mb-1">Используется при области доступа «Только выбранные отчёты».</div>
-        <div class="ra-checklist">
-          {{ form.allowed_reports }}
-        </div>
-      </div>
-
-      <div class="mb-3">
-        <label class="form-label fw-semibold">{{ form.denied_reports.label }}</label>
-        <div class="small text-muted mb-1">Явный запрет имеет высший приоритет (перекрывает даже политику «Открыт всем» и группы).</div>
-        <div class="ra-checklist">
-          {{ form.denied_reports }}
-        </div>
-      </div>
-
-      <div class="mb-4">
-        <label class="form-label fw-semibold">{{ form.comment.label }}</label>
+        <label class="form-label fw-semibold" for="{{ form.comment.id_for_label }}">{{ form.comment.label }}</label>
         {{ form.comment }}
+        {% if form.comment.errors %}<div class="text-danger small mt-1">{{ form.comment.errors }}</div>{% endif %}
       </div>
 
       <div class="d-flex justify-content-end gap-2">
-        <a href="{% url 'customers_app:report_access_list' %}" class="btn btn-outline-secondary btn-sm">Отмена</a>
-        <button type="submit" class="btn btn-primary btn-sm px-4">
+        <a href="{% url 'customers_app:report_access_list' %}" class="btn btn-outline-secondary px-3">Отмена</a>
+        <button type="submit" class="btn btn-primary px-4 fw-semibold">
           <i class="bx bx-save me-1"></i>Сохранить
         </button>
       </div>
-    </form>
-  </div>
+    </div>
+  </form>
 </div>
+{% endblock %}
+
+{% block custom_script %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const userSelect = document.getElementById("id_user");
+  if (userSelect && !userSelect.disabled && typeof window.TomSelect !== "undefined" && !userSelect.tomselect) {
+    new window.TomSelect(userSelect, {
+      create: false,
+      allowEmptyOption: true,
+      placeholder: "Начните вводить ФИО сотрудника..."
+    });
+  }
+
+  function syncSection(kind) {
+    const cards = Array.from(document.querySelectorAll('[data-ra-card="' + kind + '"]'));
+    const searchInput = document.querySelector('[data-ra-search-input="' + kind + '"]');
+    const query = searchInput ? searchInput.value.trim().toLowerCase() : "";
+    let checkedCount = 0;
+    let visibleCount = 0;
+
+    cards.forEach(function (card) {
+      const cb = card.querySelector('input[type="checkbox"]');
+      const isChecked = Boolean(cb && cb.checked);
+      card.classList.toggle("is-checked", isChecked);
+      if (isChecked) checkedCount++;
+
+      const hay = card.dataset.raSearch || "";
+      const visible = !query || hay.indexOf(query) !== -1;
+      card.style.display = visible ? "" : "none";
+      if (visible) visibleCount++;
+    });
+
+    const countEl = document.querySelector('[data-ra-count="' + kind + '"]');
+    if (countEl) countEl.textContent = String(checkedCount);
+
+    document.querySelectorAll('[data-ra-cat-group="' + kind + '"]').forEach(function (group) {
+      const hasVisible = Array.from(group.querySelectorAll('[data-ra-card="' + kind + '"]'))
+        .some(function (c) { return c.style.display !== "none"; });
+      group.style.display = hasVisible ? "" : "none";
+    });
+
+    const emptyEl = document.querySelector('[data-ra-empty="' + kind + '"]');
+    if (emptyEl) {
+      emptyEl.classList.toggle("d-none", visibleCount > 0 || cards.length === 0);
+    }
+  }
+
+  ["allowed", "denied"].forEach(function (kind) {
+    document.querySelectorAll('[data-ra-card="' + kind + '"] input[type="checkbox"]').forEach(function (cb) {
+      cb.addEventListener("change", function () {
+        syncSection(kind);
+      });
+    });
+
+    const searchInput = document.querySelector('[data-ra-search-input="' + kind + '"]');
+    if (searchInput) {
+      searchInput.addEventListener("input", function () {
+        syncSection(kind);
+      });
+    }
+
+    const btnAll = document.querySelector('[data-ra-select-all="' + kind + '"]');
+    if (btnAll) {
+      btnAll.addEventListener("click", function () {
+        document.querySelectorAll('[data-ra-card="' + kind + '"]').forEach(function (card) {
+          if (card.style.display === "none") return;
+          const cb = card.querySelector('input[type="checkbox"]');
+          if (cb) cb.checked = true;
+        });
+        syncSection(kind);
+      });
+    }
+
+    const btnClear = document.querySelector('[data-ra-clear-all="' + kind + '"]');
+    if (btnClear) {
+      btnClear.addEventListener("click", function () {
+        document.querySelectorAll('[data-ra-card="' + kind + '"]').forEach(function (card) {
+          if (card.style.display === "none") return;
+          const cb = card.querySelector('input[type="checkbox"]');
+          if (cb) cb.checked = false;
+        });
+        syncSection(kind);
+      });
+    }
+
+    syncSection(kind);
+  });
+
+  const scopeSelect = document.getElementById("id_access_scope");
+  const allowedBody = document.getElementById("raAllowedBody");
+  const allowedToolbar = document.getElementById("raAllowedToolbar");
+  const allowedAllNotice = document.getElementById("raAllowedAllNotice");
+
+  function syncScope() {
+    if (!scopeSelect) return;
+    const isAll = scopeSelect.value === "all";
+    if (allowedBody) allowedBody.classList.toggle("d-none", isAll);
+    if (allowedToolbar) allowedToolbar.classList.toggle("d-none", isAll);
+    if (allowedAllNotice) allowedAllNotice.classList.toggle("d-none", !isAll);
+  }
+
+  if (scopeSelect) {
+    scopeSelect.addEventListener("change", syncScope);
+    syncScope();
+  }
+});
+</script>
 {% endblock %}

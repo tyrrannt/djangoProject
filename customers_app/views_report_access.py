@@ -126,6 +126,40 @@ class ReportAccessListView(ReportAccessMixin, ListView):
         return context
 
 
+def _extract_selected_ids(raw_value):
+    """Извлекает множество int-идентификаторов из значения поля ManyToMany формы."""
+    if not raw_value:
+        return set()
+    result = set()
+    for v in raw_value:
+        try:
+            result.add(int(getattr(v, "pk", v)))
+        except (TypeError, ValueError):
+            continue
+    return result
+
+
+def _build_grouped_report_items(form):
+    """Группирует активные отчёты по категориям с сохранением порядка и выбранных значений."""
+    active_reports = list(
+        ReportAccessItem.objects.filter(is_active=True).order_by(
+            "sort_order", "category", "name"
+        )
+    )
+    grouped = {}
+    for item in active_reports:
+        cat = (item.category or "Прочие").strip()
+        grouped.setdefault(cat, []).append(item)
+
+    grouped_reports = [{"category": cat, "items": items} for cat, items in grouped.items()]
+    return {
+        "grouped_reports": grouped_reports,
+        "selected_allowed_ids": _extract_selected_ids(form["allowed_reports"].value()),
+        "selected_denied_ids": _extract_selected_ids(form["denied_reports"].value()),
+        "total_reports_count": len(active_reports),
+    }
+
+
 class ReportAccessCreateView(ReportAccessMixin, CreateView):
     """Добавление персонального профиля доступа к отчётам."""
 
@@ -139,6 +173,7 @@ class ReportAccessCreateView(ReportAccessMixin, CreateView):
         context = super().get_context_data(**kwargs)
         context["title"] = "Добавить доступ к отчётам"
         context["is_edit"] = False
+        context.update(_build_grouped_report_items(context["form"]))
         return context
 
     def form_valid(self, form):
@@ -165,6 +200,7 @@ class ReportAccessUpdateView(ReportAccessMixin, UpdateView):
         context = super().get_context_data(**kwargs)
         context["title"] = f"Доступ к отчётам: {self.object.user}"
         context["is_edit"] = True
+        context.update(_build_grouped_report_items(context["form"]))
         return context
 
     def form_valid(self, form):
