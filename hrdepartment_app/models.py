@@ -1233,7 +1233,8 @@ class ApprovalOficialMemoProcessManager(models.Manager):
             'document',
             'document__person',
             'document__person__user_work_profile',
-            'document__person__user_work_profile__job'
+            'document__person__user_work_profile__job',
+            'document__person__user_work_profile__divisions',
         ).filter(
             document__isnull=False,
             document__person__isnull=False,
@@ -1251,6 +1252,9 @@ class ApprovalOficialMemoProcessManager(models.Manager):
             'document__person__service_number',
             'document__person__user_work_profile__job__name',
             'document__person__user_work_profile__job__type_of_job',
+            'document__person__user_work_profile__divisions__name',
+            'document__person__user_work_profile__divisions__code',
+            'document__person__user_work_profile__divisions__tariff_group_code',
             'daily_allowance',
             'travel_expense',
             'accommodation_expense',

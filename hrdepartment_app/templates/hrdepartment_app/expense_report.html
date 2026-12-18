@@ -23,379 +23,779 @@
         border-bottom: 1px solid var(--portal-border, #e2e8f0) !important;
         border-radius: var(--portal-radius-lg, 16px) var(--portal-radius-lg, 16px) 0 0;
     }
+    html[data-bs-theme="dark"] .hrdoc-page .card-modern > .card-header,
+    html[data-bs-theme="dark"] .hrdoc-page .card > .card-header {
+        background: rgba(15, 23, 42, 0.55) !important;
+    }
+    .exp-filter-bar {
+        padding: 12px 16px;
+        border-radius: 14px;
+        background: var(--portal-surface, #ffffff);
+        border: 1px solid var(--portal-border, #e2e8f0);
+        margin-bottom: 16px;
+    }
+    html[data-portal-style="glass"] .exp-filter-bar,
+    html[data-portal-style="glass"] .exp-kpi-card {
+        background: var(--glass-surface, rgba(255, 255, 255, 0.72));
+        backdrop-filter: blur(var(--glass-blur, 14px)) saturate(135%);
+        -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(135%);
+        border-color: var(--glass-border, rgba(255, 255, 255, 0.55));
+    }
+    html[data-bs-theme="dark"] .exp-filter-bar,
+    html[data-bs-theme="dark"] .exp-kpi-card {
+        background: var(--portal-surface, #111b2e);
+        border-color: var(--portal-border, #24334d);
+    }
+    .exp-kpi-card {
+        border-radius: 14px;
+        padding: 16px 18px;
+        background: var(--portal-surface, #ffffff);
+        border: 1px solid var(--portal-border, #e2e8f0);
+        height: 100%;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .exp-kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    }
+    .exp-kpi-label {
+        font-size: 0.74rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--portal-text-muted, #64748b);
+    }
+    .exp-kpi-val {
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 1.2;
+        margin-top: 4px;
+    }
+    .exp-kpi-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.45rem;
+        flex-shrink: 0;
+    }
+    .exp-tabs .nav-link {
+        font-weight: 600;
+        font-size: 0.88rem;
+        color: var(--portal-text-muted, #64748b);
+        border: none;
+        border-bottom: 3px solid transparent;
+        padding: 10px 14px;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .exp-tabs .nav-link.active {
+        color: #0284c7;
+        border-bottom-color: #0284c7;
+        background: transparent;
+    }
+    html[data-bs-theme="dark"] .exp-tabs .nav-link.active {
+        color: #38bdf8;
+        border-bottom-color: #38bdf8;
+    }
+    .exp-table-scroll {
+        max-height: 540px;
+        overflow: auto;
+        border: 1px solid var(--portal-border, #e2e8f0);
+        border-radius: 10px;
+    }
+    .table-expense thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: var(--portal-surface-subtle, #f8fafc) !important;
+        color: var(--portal-text, #0f172a) !important;
+        font-weight: 600;
+        vertical-align: middle;
+        white-space: nowrap;
+        border-bottom: 2px solid var(--portal-border, #cbd5e1) !important;
+    }
+    html[data-bs-theme="dark"] .table-expense thead th {
+        background: #111b2e !important;
+        color: #e2e8f0 !important;
+        border-bottom-color: #24334d !important;
+    }
+    .table-expense td {
+        vertical-align: middle;
+    }
+    .chart-wrapper {
+        position: relative;
+        width: 100%;
+        height: 300px;
+    }
+    .chart-wrapper-tall {
+        position: relative;
+        width: 100%;
+        min-height: 320px;
+    }
+    .exp-action-btn {
+        min-height: 36px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-weight: 600;
+        border-radius: 8px;
+        white-space: nowrap;
+    }
+    @media print {
+        .exp-no-print { display: none !important; }
+        .tab-pane { display: block !important; opacity: 1 !important; margin-bottom: 20px; }
+        .exp-table-scroll { max-height: none !important; overflow: visible !important; }
+    }
 </style>
-
-    <style>
-        :root {
-            --touch-target-size: 42px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-            font-size: 0.875rem;
-            border-radius: 6px;
-            transition: all 0.2s ease;
-        }
-        .btn-touch:hover {
-            transform: translateY(-1px);
-        }
-        .kpi-card {
-            border-radius: 10px;
-            transition: transform 0.2s ease;
-        }
-        .kpi-card:hover {
-            transform: translateY(-2px);
-        }
-        .table-expense thead th {
-            background-color: #f1f3f5 !important;
-            color: #212529 !important;
-            font-weight: 600;
-            vertical-align: middle;
-            border-bottom: 2px solid #dee2e6 !important;
-        }
-        .table-expense td {
-            vertical-align: middle;
-            color: #212529;
-        }
-        .nav-tabs .nav-link {
-            font-weight: 600;
-            color: #495057;
-            border-radius: 6px 6px 0 0;
-            padding: 10px 18px;
-        }
-        .nav-tabs .nav-link.active {
-            color: #0088cc;
-            background-color: #fff;
-            border-color: #dee2e6 #dee2e6 #fff;
-        }
-    </style>
 {% endblock %}
 
 {% block content %}
 <div class="container-fluid px-0 hrdoc-page">
-    <div class="portal-hero-banner mb-4">
+    <div class="portal-hero-banner mb-3">
         <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
-                <h2 class="h4 fw-bold text-white mb-1"><i class="bx bx-ruble me-2"></i>Отчет по затратам на командировки</h2>
-                <p class="text-white-50 small mb-0">Сводная аналитика командировочных расходов</p>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-ruble me-2"></i>Отчет по затратам на командировки
+                </h2>
+                <p class="text-white-50 small mb-0">
+                    Сводная аналитика и детализация командировочных расходов ({% if selected_month %}{{ selected_month }} / {% endif %}{{ selected_year }})
+                </p>
             </div>
-            <a href="javascript:history.back()" class="btn btn-outline-light btn-sm">
-                <i class="bx bx-arrow-back me-1"></i> Назад
-            </a>
+            <div class="d-flex flex-wrap gap-2 exp-no-print">
+                <button type="button" onclick="exportToExcel()" class="btn btn-light text-success fw-semibold btn-sm exp-action-btn">
+                    <i class="bx bx-spreadsheet"></i> <span>Экспорт в Excel</span>
+                </button>
+                <button type="button" onclick="window.print()" class="btn btn-outline-light btn-sm exp-action-btn">
+                    <i class="bx bx-printer"></i> <span>Печать</span>
+                </button>
+                <a href="javascript:history.back()" class="btn btn-outline-light btn-sm exp-action-btn">
+                    <i class="bx bx-arrow-back"></i> <span>Назад</span>
+                </a>
+            </div>
         </div>
     </div>
 
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <!-- Header -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                <div>
-                    <h3 class="font-weight-bold text-dark mb-1">
-                        <i class="bx bx-receipt text-primary me-2"></i>Отчет по затратам на служебные командировки
-                    </h3>
-                    <p class="text-muted small mb-0">Сводная ведомость командировочных расходов и выплат сотрудникам</p>
+    <!-- Фильтры -->
+    <div class="exp-filter-bar exp-no-print">
+        <form method="get" id="expenseFilterForm" class="m-0">
+            <div class="row g-2 align-items-end">
+                <div class="col-6 col-md-2">
+                    <label for="report-year-select" class="form-label small fw-semibold mb-1">Год</label>
+                    <select name="year" class="form-select form-select-sm" id="report-year-select">
+                        {% for year in years %}
+                            <option value="{{ year }}" {% if selected_year == year|stringformat:"s" %}selected{% endif %}>
+                                {{ year }}
+                            </option>
+                        {% endfor %}
+                    </select>
                 </div>
-                <div class="d-flex gap-2">
-                    <button onclick="exportToExcel()" class="btn btn-success btn-touch font-weight-semibold">
-                        <i class="bx bx-spreadsheet me-2"></i> Экспорт в Excel
+                <div class="col-6 col-md-2">
+                    <label for="report-month-select" class="form-label small fw-semibold mb-1">Месяц</label>
+                    <select name="month" class="form-select form-select-sm" id="report-month-select">
+                        <option value="">Все месяцы</option>
+                        {% for month_num, month_name in months %}
+                            <option value="{{ month_num }}" {% if selected_month == month_num|stringformat:"s" %}selected{% endif %}>
+                                {{ month_name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-3">
+                    <label for="report-jobtype-select" class="form-label small fw-semibold mb-1">Категория состава</label>
+                    <select name="job_type" class="form-select form-select-sm" id="report-jobtype-select">
+                        <option value="">Все категории</option>
+                        {% for type_value, type_name in job_types %}
+                            <option value="{{ type_value }}" {% if selected_job_type == type_value %}selected{% endif %}>
+                                {{ type_name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-3">
+                    <label for="report-emp-select" class="form-label small fw-semibold mb-1">Сотрудник</label>
+                    <select name="employee_id" class="form-select form-select-sm" id="report-emp-select">
+                        <option value="">Все сотрудники</option>
+                        {% for emp in employees %}
+                            <option value="{{ emp.id }}" {% if selected_employee == emp.id|stringformat:"s" %}selected{% endif %}>
+                                {{ emp.employee_full_name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-2 d-flex gap-2 justify-content-md-end">
+                    <button type="submit" class="btn btn-primary btn-sm exp-action-btn flex-grow-1">
+                        <i class="bx bx-check"></i> <span>Применить</span>
                     </button>
+                    <a href="{% url 'hrdepartment_app:expense_report' %}" class="btn btn-outline-secondary btn-sm exp-action-btn" title="Сбросить фильтры">
+                        <i class="bx bx-reset"></i>
+                    </a>
                 </div>
             </div>
-
-            <!-- Filter Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3 px-4">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
-                        <i class="bx bx-filter-alt text-primary me-2"></i>Фильтры отчета
-                    </h5>
-                </header>
-                <div class="card-body p-4">
-                    <form method="get" class="m-0">
-                        <div class="row g-3 align-items-end">
-                            <div class="col-12 col-md-3">
-                                <label class="form-label font-weight-semibold text-dark small">Год</label>
-                                <select name="year" class="form-control form-control-modern" id="report-year-select">
-                                    {% for year in years %}
-                                        <option value="{{ year }}" {% if selected_year == year|stringformat:"s" %}selected{% endif %}>
-                                            {{ year }}
-                                        </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-12 col-md-3">
-                                <label class="form-label font-weight-semibold text-dark small">Месяц</label>
-                                <select name="month" class="form-control form-control-modern">
-                                    <option value="">Все месяцы</option>
-                                    {% for month_num, month_name in months %}
-                                        <option value="{{ month_num }}" {% if selected_month == month_num|stringformat:"s" %}selected{% endif %}>
-                                            {{ month_name }}
-                                        </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-12 col-md-3">
-                                <label class="form-label font-weight-semibold text-dark small">Тип должности</label>
-                                <select name="job_type" class="form-control form-control-modern">
-                                    <option value="">Все типы</option>
-                                    {% for type_value, type_name in job_types %}
-                                        <option value="{{ type_value }}" {% if selected_job_type == type_value %}selected{% endif %}>
-                                            {{ type_name }}
-                                        </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-12 col-md-3">
-                                <label class="form-label font-weight-semibold text-dark small">Сотрудник</label>
-                                <select name="employee_id" class="form-control form-control-modern">
-                                    <option value="">Все сотрудники</option>
-                                    {% for emp in employees %}
-                                        <option value="{{ emp.id }}" {% if selected_employee == emp.id|stringformat:"s" %}selected{% endif %}>
-                                            {{ emp.employee_full_name }}
-                                        </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-12 d-flex gap-2">
-                                <button type="submit" class="btn btn-primary btn-touch font-weight-semibold">
-                                    <i class="bx bx-check me-2"></i> Применить фильтры
-                                </button>
-                                <a href="{% url 'hrdepartment_app:expense_report' %}" class="btn btn-outline-secondary btn-touch font-weight-semibold">
-                                    <i class="bx bx-reset me-2"></i> Сбросить
-                                </a>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            </div>
-
-            {% if no_data %}
-                <div class="alert alert-warning border-0 shadow-sm p-4 text-center">
-                    <i class="bx bx-error-circle fs-2 d-block mb-2"></i>
-                    <h5 class="fw-bold mb-1">Нет данных для отображения</h5>
-                    <p class="small text-muted mb-0">По выбранным критериям фильтрации записей не найдено.</p>
-                </div>
-            {% else %}
-                <!-- Statistics KPI Cards -->
-                <div class="row g-3 mb-4">
-                    <div class="col-12 col-md-3">
-                        <div class="card card-modern shadow-sm border-0 kpi-card">
-                            <div class="card-body p-4 d-flex align-items-center justify-content-between">
-                                <div>
-                                    <div class="text-muted small text-uppercase font-weight-bold mb-1">Всего записей</div>
-                                    <div class="fs-2 fw-bold text-primary">{{ total_records }}</div>
-                                </div>
-                                <div class="p-3 rounded-circle text-primary" style="background-color: rgba(0, 136, 204, 0.12);">
-                                    <i class="bx bx-list-ol fs-2"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-3">
-                        <div class="card card-modern shadow-sm border-0 kpi-card">
-                            <div class="card-body p-4 d-flex align-items-center justify-content-between">
-                                <div>
-                                    <div class="text-muted small text-uppercase font-weight-bold mb-1">Итого расходов</div>
-                                    <div class="fs-2 fw-bold text-success">{{ total_amount|floatformat:2 }} ₽</div>
-                                </div>
-                                <div class="p-3 rounded-circle text-success" style="background-color: rgba(71, 164, 71, 0.12);">
-                                    <i class="bx bx-money fs-2"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-3">
-                        <div class="card card-modern shadow-sm border-0 kpi-card">
-                            <div class="card-body p-4 d-flex align-items-center justify-content-between">
-                                <div>
-                                    <div class="text-muted small text-uppercase font-weight-bold mb-1">Сотрудников</div>
-                                    <div class="fs-2 fw-bold text-info">{{ total_employees }}</div>
-                                </div>
-                                <div class="p-3 rounded-circle text-info" style="background-color: rgba(23, 162, 184, 0.12);">
-                                    <i class="bx bx-user fs-2"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-3">
-                        <div class="card card-modern shadow-sm border-0 kpi-card">
-                            <div class="card-body p-4 d-flex align-items-center justify-content-between">
-                                <div>
-                                    <div class="text-muted small text-uppercase font-weight-bold mb-1">Период</div>
-                                    <div class="fs-4 fw-bold text-dark">
-                                        {% if selected_month %}{{ selected_month }} / {% endif %}{{ selected_year }}
-                                    </div>
-                                </div>
-                                <div class="p-3 rounded-circle text-warning" style="background-color: rgba(237, 156, 40, 0.12);">
-                                    <i class="bx bx-calendar fs-2"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Report Tabs Card -->
-                <div class="card card-modern shadow-sm border-0 mb-4">
-                    <header class="card-header bg-light py-3 px-4">
-                        <ul class="nav nav-tabs card-header-tabs" id="expenseReportTabs" role="tablist">
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link active" id="detailed-tab" data-bs-toggle="tab" data-bs-target="#detailed-pane" type="button" role="tab" aria-controls="detailed-pane" aria-selected="true">
-                                    <i class="bx bx-list-check me-1"></i> Подробная ведомость
-                                </button>
-                            </li>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link" id="by-month-tab" data-bs-toggle="tab" data-bs-target="#by-month-pane" type="button" role="tab" aria-controls="by-month-pane" aria-selected="false">
-                                    <i class="bx bx-bar-chart-alt-2 me-1"></i> Сводка по месяцам и категориям
-                                </button>
-                            </li>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link" id="by-employee-tab" data-bs-toggle="tab" data-bs-target="#by-employee-pane" type="button" role="tab" aria-controls="by-employee-pane" aria-selected="false">
-                                    <i class="bx bx-user-pin me-1"></i> Детализация по сотрудникам
-                                </button>
-                            </li>
-                        </ul>
-                    </header>
-                    <div class="card-body p-4">
-                        <div class="tab-content" id="expenseReportTabContent">
-                            <!-- Tab 1: Detailed Report -->
-                            <div class="tab-pane fade show active" id="detailed-pane" role="tabpanel" aria-labelledby="detailed-tab" tabindex="0">
-                                <div class="table-responsive">
-                                    <table class="table table-hover table-bordered table-expense align-middle mb-0" style="min-width: 1000px;">
-                                        <thead>
-                                            <tr>
-                                                <th>Месяц</th>
-                                                <th>Сотрудник</th>
-                                                <th>Должность</th>
-                                                <th>Категория</th>
-                                                <th>Даты поездки</th>
-                                                <th class="text-end">Суточные</th>
-                                                <th class="text-end">Проезд</th>
-                                                <th class="text-end">Проживание</th>
-                                                <th class="text-end">Прочие</th>
-                                                <th class="text-end">Итого</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for item in report_data %}
-                                                <tr>
-                                                    <td class="fw-semibold text-dark font-monospace">{{ item.month }}</td>
-                                                    <td class="fw-semibold text-dark">{{ item.employee_name }}</td>
-                                                    <td class="small text-muted">{{ item.job_name }}</td>
-                                                    <td><span class="badge bg-light text-dark border">{{ item.job_type }}</span></td>
-                                                    <td class="font-monospace small text-muted text-nowrap">{{ item.date_start }} — {{ item.date_end }}</td>
-                                                    <td class="text-end font-monospace">{{ item.daily_allowance|floatformat:2 }} ₽</td>
-                                                    <td class="text-end font-monospace">{{ item.travel_expense|floatformat:2 }} ₽</td>
-                                                    <td class="text-end font-monospace">{{ item.accommodation_expense|floatformat:2 }} ₽</td>
-                                                    <td class="text-end font-monospace">{{ item.other_expense|floatformat:2 }} ₽</td>
-                                                    <td class="text-end fw-bold font-monospace text-success">{{ item.total_cost|floatformat:2 }} ₽</td>
-                                                </tr>
-                                            {% empty %}
-                                                <tr>
-                                                    <td colspan="10" class="text-center text-muted py-4">Нет данных для отображения</td>
-                                                </tr>
-                                            {% endfor %}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-
-                            <!-- Tab 2: By Month and Job Type -->
-                            <div class="tab-pane fade" id="by-month-pane" role="tabpanel" aria-labelledby="by-month-tab" tabindex="0">
-                                <div class="table-responsive">
-                                    <table class="table table-hover table-bordered table-expense align-middle mb-0" style="min-width: 800px;">
-                                        <thead>
-                                            <tr>
-                                                <th>Месяц</th>
-                                                <th>Категория должности</th>
-                                                <th class="text-end">Суточные</th>
-                                                <th class="text-end">Проезд</th>
-                                                <th class="text-end">Проживание</th>
-                                                <th class="text-end">Прочие</th>
-                                                <th class="text-end">Итого</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for row in report_by_month_job_list %}
-                                                <tr class="{% if row.month == 'ИТОГО' %}table-primary fw-bold{% endif %}">
-                                                    <td class="font-monospace fw-semibold">{{ row.month }}</td>
-                                                    <td>{{ row.job_type }}</td>
-                                                    <td class="text-end font-monospace">{{ row.daily_allowance|floatformat:2 }} ₽</td>
-                                                    <td class="text-end font-monospace">{{ row.travel_expense|floatformat:2 }} ₽</td>
-                                                    <td class="text-end font-monospace">{{ row.accommodation_expense|floatformat:2 }} ₽</td>
-                                                    <td class="text-end font-monospace">{{ row.other_expense|floatformat:2 }} ₽</td>
-                                                    <td class="text-end font-monospace fw-bold {% if row.month == 'ИТОГО' %}text-primary{% else %}text-success{% endif %}">{{ row.total_cost|floatformat:2 }} ₽</td>
-                                                </tr>
-                                            {% empty %}
-                                                <tr>
-                                                    <td colspan="7" class="text-center text-muted py-4">Нет данных</td>
-                                                </tr>
-                                            {% endfor %}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-
-                            <!-- Tab 3: By Employee -->
-                            <div class="tab-pane fade" id="by-employee-pane" role="tabpanel" aria-labelledby="by-employee-tab" tabindex="0">
-                                <div class="table-responsive">
-                                    <table class="table table-hover table-bordered table-expense align-middle mb-0" style="min-width: 900px;">
-                                        <thead>
-                                            <tr>
-                                                <th>Категория</th>
-                                                <th>ФИО сотрудника</th>
-                                                <th>Табельный №</th>
-                                                <th>Должность</th>
-                                                <th class="text-center">Поездок</th>
-                                                <th class="text-end">Суточные</th>
-                                                <th class="text-end">Проезд</th>
-                                                <th class="text-end">Проживание</th>
-                                                <th class="text-end">Прочие</th>
-                                                <th class="text-end">Итого</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {% for row in report_by_employee_list %}
-                                                <tr>
-                                                    <td><span class="badge bg-light text-dark border">{{ row.job_type }}</span></td>
-                                                    <td class="fw-semibold text-dark">{{ row.fio }}</td>
-                                                    <td class="font-monospace small">{{ row.service_number }}</td>
-                                                    <td class="small text-muted">{{ row.job_name }}</td>
-                                                    <td class="text-center fw-bold font-monospace">{{ row.trips_count }}</td>
-                                                    <td class="text-end font-monospace">{{ row.daily_allowance|floatformat:2 }} ₽</td>
-                                                    <td class="text-end font-monospace">{{ row.travel_expense|floatformat:2 }} ₽</td>
-                                                    <td class="text-end font-monospace">{{ row.accommodation_expense|floatformat:2 }} ₽</td>
-                                                    <td class="text-end font-monospace">{{ row.other_expense|floatformat:2 }} ₽</td>
-                                                    <td class="text-end font-monospace fw-bold text-success">{{ row.total_cost|floatformat:2 }} ₽</td>
-                                                </tr>
-                                            {% empty %}
-                                                <tr>
-                                                    <td colspan="10" class="text-center text-muted py-4">Нет данных</td>
-                                                </tr>
-                                            {% endfor %}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            {% endif %}
-        </div>
+        </form>
     </div>
-    <!-- end: page -->
 
+    {% if no_data %}
+        <div class="alert alert-warning border-0 shadow-sm p-4 text-center">
+            <i class="bx bx-error-circle fs-2 d-block mb-2"></i>
+            <h5 class="fw-bold mb-1">Нет данных для отображения</h5>
+            <p class="small text-muted mb-0">По выбранным критериям фильтрации записей не найдено.</p>
+        </div>
+    {% else %}
+        <!-- 4 KPI карточки -->
+        <div class="row g-3 mb-3">
+            <div class="col-6 col-xl-3">
+                <div class="exp-kpi-card d-flex align-items-center justify-content-between gap-2">
+                    <div class="min-w-0">
+                        <div class="exp-kpi-label text-truncate">Всего поездок</div>
+                        <div class="exp-kpi-val text-primary">{{ total_records }}</div>
+                    </div>
+                    <div class="exp-kpi-icon bg-primary bg-opacity-10 text-primary">
+                        <i class="bx bx-list-ol"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-xl-3">
+                <div class="exp-kpi-card d-flex align-items-center justify-content-between gap-2">
+                    <div class="min-w-0">
+                        <div class="exp-kpi-label text-truncate">Итого расходов</div>
+                        <div class="exp-kpi-val text-success">{{ total_amount|floatformat:2 }} ₽</div>
+                    </div>
+                    <div class="exp-kpi-icon bg-success bg-opacity-10 text-success">
+                        <i class="bx bx-money"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-xl-3">
+                <div class="exp-kpi-card d-flex align-items-center justify-content-between gap-2">
+                    <div class="min-w-0">
+                        <div class="exp-kpi-label text-truncate">Сотрудников</div>
+                        <div class="exp-kpi-val text-info">{{ total_employees }}</div>
+                    </div>
+                    <div class="exp-kpi-icon bg-info bg-opacity-10 text-info">
+                        <i class="bx bx-user"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-xl-3">
+                <div class="exp-kpi-card d-flex align-items-center justify-content-between gap-2">
+                    <div class="min-w-0">
+                        <div class="exp-kpi-label text-truncate">Период</div>
+                        <div class="exp-kpi-val">
+                            {% if selected_month %}{{ selected_month }} / {% endif %}{{ selected_year }}
+                        </div>
+                    </div>
+                    <div class="exp-kpi-icon bg-warning bg-opacity-10 text-warning">
+                        <i class="bx bx-calendar"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Карточка с табами -->
+        <div class="card card-modern mb-4">
+            <header class="card-header pb-0 exp-no-print">
+                <ul class="nav nav-tabs exp-tabs border-bottom-0 overflow-auto flex-nowrap" id="expenseReportTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="charts-aff-tab" data-bs-toggle="tab" data-bs-target="#charts-aff-pane" type="button" role="tab">
+                            <i class="bx bx-pie-chart-alt-2"></i> Графики (по принадлежности)
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="charts-div-tab" data-bs-toggle="tab" data-bs-target="#charts-div-pane" type="button" role="tab">
+                            <i class="bx bx-buildings"></i> По подразделениям (структура)
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="detailed-tab" data-bs-toggle="tab" data-bs-target="#detailed-pane" type="button" role="tab">
+                            <i class="bx bx-list-check"></i> Подробная ведомость
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="by-month-tab" data-bs-toggle="tab" data-bs-target="#by-month-pane" type="button" role="tab">
+                            <i class="bx bx-bar-chart-alt-2"></i> По месяцам и категориям
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="by-employee-tab" data-bs-toggle="tab" data-bs-target="#by-employee-pane" type="button" role="tab">
+                            <i class="bx bx-user-pin"></i> По сотрудникам
+                        </button>
+                    </li>
+                </ul>
+            </header>
+
+            <div class="card-body p-3 p-md-4">
+                <div class="tab-content" id="expenseReportTabContent">
+                    <!-- Tab 1: Графики (по принадлежности) -->
+                    <div class="tab-pane fade show active" id="charts-aff-pane" role="tabpanel">
+                        <div class="row g-4 mb-4">
+                            <div class="col-12 col-lg-4">
+                                <h6 class="fw-bold mb-3">Структура расходов по статьям</h6>
+                                <div class="chart-wrapper">
+                                    <canvas id="expArticlesChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="col-12 col-lg-4">
+                                <h6 class="fw-bold mb-3">Затраты по категориям состава</h6>
+                                <div class="chart-wrapper">
+                                    <canvas id="expJobTypesChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="col-12 col-lg-4">
+                                <h6 class="fw-bold mb-3">Помесячная структура затрат</h6>
+                                <div class="chart-wrapper">
+                                    <canvas id="expMonthsStackedChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h6 class="fw-bold mb-2">Сводка по категориям состава</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover table-bordered table-expense align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Категория состава</th>
+                                        <th class="text-center">Поездок</th>
+                                        <th class="text-end">Суточные</th>
+                                        <th class="text-end">Проезд</th>
+                                        <th class="text-end">Проживание</th>
+                                        <th class="text-end">Прочие</th>
+                                        <th class="text-end">Итого</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for jt in chart_by_job_type %}
+                                        <tr>
+                                            <td class="fw-semibold">{{ jt.job_type }}</td>
+                                            <td class="text-center font-monospace">{{ jt.trips_count }}</td>
+                                            <td class="text-end font-monospace">{{ jt.daily_allowance|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ jt.travel_expense|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ jt.accommodation_expense|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ jt.other_expense|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace fw-bold text-success">{{ jt.total_cost|floatformat:2 }} ₽</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Tab 2: По подразделениям (структура как в тарификации) -->
+                    <div class="tab-pane fade" id="charts-div-pane" role="tabpanel">
+                        <h6 class="fw-bold mb-3">
+                            <i class="bx bx-buildings text-primary me-1"></i>
+                            Затраты по структурным подразделениям (согласно иерархии тарификации)
+                        </h6>
+                        <div class="chart-wrapper-tall mb-4" id="expDivChartWrapper">
+                            <canvas id="expDivisionsChart"></canvas>
+                        </div>
+
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <h6 class="fw-bold mb-0">Сводная таблица по подразделениям</h6>
+                            <input type="text" class="form-control form-control-sm exp-table-search" data-target="#expDivTable" style="max-width: 260px;" placeholder="Поиск подразделения...">
+                        </div>
+                        <div class="exp-table-scroll">
+                            <table class="table table-hover table-bordered table-expense align-middle mb-0" id="expDivTable" style="min-width: 900px;">
+                                <thead>
+                                    <tr>
+                                        <th>Код</th>
+                                        <th>Подразделение</th>
+                                        <th class="text-center">Сотрудн.</th>
+                                        <th class="text-center">Поездок</th>
+                                        <th class="text-end">Суточные</th>
+                                        <th class="text-end">Проезд</th>
+                                        <th class="text-end">Проживание</th>
+                                        <th class="text-end">Прочие</th>
+                                        <th class="text-end">Итого</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for d in report_by_division_list %}
+                                        <tr>
+                                            <td class="font-monospace small text-muted">{{ d.division_code|default:"—" }}</td>
+                                            <td class="fw-semibold">{{ d.division_name }}</td>
+                                            <td class="text-center font-monospace">{{ d.employees_count }}</td>
+                                            <td class="text-center font-monospace">{{ d.trips_count }}</td>
+                                            <td class="text-end font-monospace">{{ d.daily_allowance|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ d.travel_expense|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ d.accommodation_expense|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ d.other_expense|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace fw-bold text-success">{{ d.total_cost|floatformat:2 }} ₽</td>
+                                        </tr>
+                                    {% empty %}
+                                        <tr><td colspan="9" class="text-center text-muted py-4">Нет данных по подразделениям</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Tab 3: Подробная ведомость -->
+                    <div class="tab-pane fade" id="detailed-pane" role="tabpanel">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <span class="small text-muted">Записей: <strong>{{ report_data|length }}</strong></span>
+                            <input type="text" class="form-control form-control-sm exp-table-search" data-target="#expDetailedTable" style="max-width: 280px;" placeholder="Поиск по ФИО, должности, дате...">
+                        </div>
+                        <div class="exp-table-scroll">
+                            <table class="table table-hover table-bordered table-expense align-middle mb-0" id="expDetailedTable" style="min-width: 1000px;">
+                                <thead>
+                                    <tr>
+                                        <th>Месяц</th>
+                                        <th>Сотрудник</th>
+                                        <th>Должность</th>
+                                        <th>Категория</th>
+                                        <th>Даты поездки</th>
+                                        <th class="text-end">Суточные</th>
+                                        <th class="text-end">Проезд</th>
+                                        <th class="text-end">Проживание</th>
+                                        <th class="text-end">Прочие</th>
+                                        <th class="text-end">Итого</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in report_data %}
+                                        <tr>
+                                            <td class="fw-semibold font-monospace">{{ item.month }}</td>
+                                            <td class="fw-semibold">{{ item.employee_name }}</td>
+                                            <td class="small text-muted">{{ item.job_name }}</td>
+                                            <td><span class="badge bg-secondary-subtle text-body">{{ item.job_type }}</span></td>
+                                            <td class="font-monospace small text-muted text-nowrap">{{ item.date_start }} — {{ item.date_end }}</td>
+                                            <td class="text-end font-monospace">{{ item.daily_allowance|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ item.travel_expense|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ item.accommodation_expense|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ item.other_expense|floatformat:2 }} ₽</td>
+                                            <td class="text-end fw-bold font-monospace text-success">{{ item.total_cost|floatformat:2 }} ₽</td>
+                                        </tr>
+                                    {% empty %}
+                                        <tr><td colspan="10" class="text-center text-muted py-4">Нет данных для отображения</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Tab 4: По месяцам и категориям -->
+                    <div class="tab-pane fade" id="by-month-pane" role="tabpanel">
+                        <div class="exp-table-scroll">
+                            <table class="table table-hover table-bordered table-expense align-middle mb-0" style="min-width: 800px;">
+                                <thead>
+                                    <tr>
+                                        <th>Месяц</th>
+                                        <th>Категория должности</th>
+                                        <th class="text-end">Суточные</th>
+                                        <th class="text-end">Проезд</th>
+                                        <th class="text-end">Проживание</th>
+                                        <th class="text-end">Прочие</th>
+                                        <th class="text-end">Итого</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in report_by_month_job_list %}
+                                        <tr class="{% if row.month == 'ИТОГО' %}table-primary fw-bold{% endif %}">
+                                            <td class="font-monospace fw-semibold">{{ row.month }}</td>
+                                            <td>{{ row.job_type }}</td>
+                                            <td class="text-end font-monospace">{{ row.daily_allowance|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ row.travel_expense|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ row.accommodation_expense|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ row.other_expense|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace fw-bold {% if row.month == 'ИТОГО' %}text-primary{% else %}text-success{% endif %}">{{ row.total_cost|floatformat:2 }} ₽</td>
+                                        </tr>
+                                    {% empty %}
+                                        <tr><td colspan="7" class="text-center text-muted py-4">Нет данных</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Tab 5: По сотрудникам -->
+                    <div class="tab-pane fade" id="by-employee-pane" role="tabpanel">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <span class="small text-muted">Сотрудников: <strong>{{ report_by_employee_list|length }}</strong></span>
+                            <input type="text" class="form-control form-control-sm exp-table-search" data-target="#expEmpTable" style="max-width: 280px;" placeholder="Поиск сотрудника...">
+                        </div>
+                        <div class="exp-table-scroll">
+                            <table class="table table-hover table-bordered table-expense align-middle mb-0" id="expEmpTable" style="min-width: 900px;">
+                                <thead>
+                                    <tr>
+                                        <th>Категория</th>
+                                        <th>ФИО сотрудника</th>
+                                        <th>Табельный №</th>
+                                        <th>Должность</th>
+                                        <th class="text-center">Поездок</th>
+                                        <th class="text-end">Суточные</th>
+                                        <th class="text-end">Проезд</th>
+                                        <th class="text-end">Проживание</th>
+                                        <th class="text-end">Прочие</th>
+                                        <th class="text-end">Итого</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in report_by_employee_list %}
+                                        <tr>
+                                            <td><span class="badge bg-secondary-subtle text-body">{{ row.job_type }}</span></td>
+                                            <td class="fw-semibold">{{ row.fio }}</td>
+                                            <td class="font-monospace small">{{ row.service_number }}</td>
+                                            <td class="small text-muted">{{ row.job_name }}</td>
+                                            <td class="text-center fw-bold font-monospace">{{ row.trips_count }}</td>
+                                            <td class="text-end font-monospace">{{ row.daily_allowance|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ row.travel_expense|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ row.accommodation_expense|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ row.other_expense|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace fw-bold text-success">{{ row.total_cost|floatformat:2 }} ₽</td>
+                                        </tr>
+                                    {% empty %}
+                                        <tr><td colspan="10" class="text-center text-muted py-4">Нет данных</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
 </div>
 {% endblock %}
 
 {% block custom_script %}
-    <script>
-        function exportToExcel() {
-            var url = "{% url 'hrdepartment_app:expense_report_export' %}?" + $('form').serialize();
-            window.location.href = url;
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script>
+function exportToExcel() {
+    const form = document.getElementById("expenseFilterForm");
+    const params = form ? new URLSearchParams(new FormData(form)).toString() : "";
+    window.location.href = "{% url 'hrdepartment_app:expense_report_export' %}?" + params;
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+    // Быстрый поиск по таблицам
+    document.querySelectorAll(".exp-table-search").forEach((inp) => {
+        inp.addEventListener("input", () => {
+            const q = inp.value.trim().toLowerCase();
+            const tbl = document.querySelector(inp.dataset.target);
+            if (!tbl || !tbl.tBodies[0]) return;
+            for (const tr of tbl.tBodies[0].rows) {
+                tr.style.display = (!q || tr.textContent.toLowerCase().includes(q)) ? "" : "none";
+            }
+        });
+    });
+
+    if (typeof Chart === "undefined") return;
+    const charts = [];
+
+    function getThemeColors() {
+        const isDark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+        return {
+            text: isDark ? "#e2e8f0" : "#334155",
+            grid: isDark ? "rgba(148, 163, 184, 0.14)" : "rgba(15, 23, 42, 0.08)",
+        };
+    }
+
+    function shortLabel(str, maxLen = 28) {
+        const s = String(str || "");
+        return s.length > maxLen ? s.slice(0, maxLen - 1) + "…" : s;
+    }
+
+    const tc = getThemeColors();
+    Chart.defaults.font.family = "'Inter', 'Segoe UI', sans-serif";
+    Chart.defaults.font.size = 12;
+    Chart.defaults.color = tc.text;
+
+    function registerChart(elId, config) {
+        const el = document.getElementById(elId);
+        if (!el) return null;
+        const instance = new Chart(el.getContext("2d"), config);
+        charts.push(instance);
+        return instance;
+    }
+
+    // 1. Структура по статьям
+    registerChart("expArticlesChart", {
+        type: "doughnut",
+        data: {
+            labels: ["Суточные", "Проезд", "Проживание", "Прочие"],
+            datasets: [{
+                data: [
+                    {{ expense_totals_by_article.daily|default:0|stringformat:".2f" }},
+                    {{ expense_totals_by_article.travel|default:0|stringformat:".2f" }},
+                    {{ expense_totals_by_article.accommodation|default:0|stringformat:".2f" }},
+                    {{ expense_totals_by_article.other|default:0|stringformat:".2f" }},
+                ],
+                backgroundColor: ["#0284c7", "#10b981", "#f59e0b", "#8b5cf6"]
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: "bottom" },
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => `${ctx.label}: ${Number(ctx.raw || 0).toLocaleString("ru-RU")} ₽`
+                    }
+                }
+            }
         }
-    </script>
+    });
+
+    // 2. По категориям состава (принадлежность)
+    const jtLabels = [{% for jt in chart_by_job_type %}'{{ jt.job_type|escapejs }}', {% endfor %}];
+    const jtTotals = [{% for jt in chart_by_job_type %}{{ jt.total_cost|stringformat:".2f" }}, {% endfor %}];
+    const jtTrips = [{% for jt in chart_by_job_type %}{{ jt.trips_count }}, {% endfor %}];
+
+    registerChart("expJobTypesChart", {
+        type: "pie",
+        data: {
+            labels: jtLabels,
+            datasets: [{
+                data: jtTotals,
+                backgroundColor: ["#0284c7", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444"]
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: "bottom" },
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => {
+                            const val = Number(ctx.raw || 0).toLocaleString("ru-RU");
+                            const tr = jtTrips[ctx.dataIndex] || 0;
+                            return `${ctx.label}: ${val} ₽ (${tr} поездок)`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // 3. Помесячная структура затрат (Stacked Bar)
+    registerChart("expMonthsStackedChart", {
+        type: "bar",
+        data: {
+            labels: [{% for m in chart_by_month %}'{{ m.month|escapejs }}', {% endfor %}],
+            datasets: [
+                {
+                    label: "Суточные",
+                    data: [{% for m in chart_by_month %}{{ m.daily_allowance|stringformat:".2f" }}, {% endfor %}],
+                    backgroundColor: "#0284c7",
+                },
+                {
+                    label: "Проезд",
+                    data: [{% for m in chart_by_month %}{{ m.travel_expense|stringformat:".2f" }}, {% endfor %}],
+                    backgroundColor: "#10b981",
+                },
+                {
+                    label: "Проживание",
+                    data: [{% for m in chart_by_month %}{{ m.accommodation_expense|stringformat:".2f" }}, {% endfor %}],
+                    backgroundColor: "#f59e0b",
+                },
+                {
+                    label: "Прочие",
+                    data: [{% for m in chart_by_month %}{{ m.other_expense|stringformat:".2f" }}, {% endfor %}],
+                    backgroundColor: "#8b5cf6",
+                },
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: "bottom" } },
+            scales: {
+                x: { stacked: true, grid: { display: false } },
+                y: { stacked: true, beginAtZero: true, grid: { color: tc.grid } }
+            }
+        }
+    });
+
+    // 4. По структурным подразделениям (Stacked Horizontal Bar в иерархии тарификации)
+    const divFullLabels = [{% for d in report_by_division_list %}'{% if d.division_code %}{{ d.division_code|escapejs }} · {% endif %}{{ d.division_name|escapejs }}', {% endfor %}];
+    const divTrips = [{% for d in report_by_division_list %}{{ d.trips_count }}, {% endfor %}];
+    const divWrap = document.getElementById("expDivChartWrapper");
+    if (divWrap) divWrap.style.height = Math.max(320, divFullLabels.length * 34) + "px";
+
+    registerChart("expDivisionsChart", {
+        type: "bar",
+        data: {
+            labels: divFullLabels.map((l) => shortLabel(l, 34)),
+            datasets: [
+                {
+                    label: "Суточные",
+                    data: [{% for d in report_by_division_list %}{{ d.daily_allowance|stringformat:".2f" }}, {% endfor %}],
+                    backgroundColor: "#0284c7",
+                },
+                {
+                    label: "Проезд",
+                    data: [{% for d in report_by_division_list %}{{ d.travel_expense|stringformat:".2f" }}, {% endfor %}],
+                    backgroundColor: "#10b981",
+                },
+                {
+                    label: "Проживание",
+                    data: [{% for d in report_by_division_list %}{{ d.accommodation_expense|stringformat:".2f" }}, {% endfor %}],
+                    backgroundColor: "#f59e0b",
+                },
+                {
+                    label: "Прочие",
+                    data: [{% for d in report_by_division_list %}{{ d.other_expense|stringformat:".2f" }}, {% endfor %}],
+                    backgroundColor: "#8b5cf6",
+                },
+            ]
+        },
+        options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: "bottom" },
+                tooltip: {
+                    callbacks: {
+                        title: (items) => {
+                            if (!items.length) return "";
+                            const idx = items[0].dataIndex;
+                            return `${divFullLabels[idx]} (поездок: ${divTrips[idx] || 0})`;
+                        },
+                        label: (ctx) => `${ctx.dataset.label}: ${Number(ctx.raw || 0).toLocaleString("ru-RU")} ₽`
+                    }
+                }
+            },
+            scales: {
+                x: { stacked: true, beginAtZero: true, grid: { color: tc.grid } },
+                y: { stacked: true, grid: { display: false } }
+            }
+        }
+    });
+
+    // Пересчёт графиков при переключении табов
+    document.querySelectorAll('#expenseReportTabs button[data-bs-toggle="tab"]').forEach((btn) => {
+        btn.addEventListener("shown.bs.tab", () => {
+            charts.forEach((ch) => ch.resize());
+        });
+    });
+
+    // Перекраска при смене светлой/тёмной темы
+    const themeObserver = new MutationObserver(() => {
+        const c = getThemeColors();
+        Chart.defaults.color = c.text;
+        charts.forEach((ch) => {
+            if (ch.options.scales) {
+                Object.values(ch.options.scales).forEach((sc) => {
+                    if (sc.ticks) sc.ticks.color = c.text;
+                    if (sc.grid && sc.grid.display !== false) sc.grid.color = c.grid;
+                });
+            }
+            if (ch.options.plugins?.legend?.labels) {
+                ch.options.plugins.legend.labels.color = c.text;
+            }
+            ch.update("none");
+        });
+    });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] });
+});
+</script>
 {% endblock %}

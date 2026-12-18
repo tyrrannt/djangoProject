@@ -1776,6 +1776,10 @@ class ExpenseReportView(LoginRequiredMixin, TemplateView):
             context['report_data'] = []
             context['report_by_month_job_list'] = []
             context['report_by_employee_list'] = []
+            context['report_by_division_list'] = []
+            context['chart_by_job_type'] = []
+            context['chart_by_month'] = []
+            context['expense_totals_by_article'] = {'daily': 0.0, 'travel': 0.0, 'accommodation': 0.0, 'other': 0.0}
         else:
             # Преобразуем даты
             df['document__period_from'] = pd.to_datetime(df['document__period_from'])
@@ -1911,6 +1915,114 @@ class ExpenseReportView(LoginRequiredMixin, TemplateView):
                     'total_cost': float(row['Итого']),
                 })
             context['report_by_month_job_list'] = month_job_list
+
+            # ==================== ГРУППИРОВКИ ДЛЯ ГРАФИКОВ ====================
+            # 1) По принадлежности (категории состава)
+            df['ИтогоСтрока'] = df[expense_cols].sum(axis=1) if int(year) > 2025 else df['prepaid_expense_summ']
+            by_jt = df.groupby('Тип').agg(
+                trips_count=('id', 'count'),
+                daily_allowance=('daily_allowance', 'sum'),
+                travel_expense=('travel_expense', 'sum'),
+                accommodation_expense=('accommodation_expense', 'sum'),
+                other_expense=('other_expense', 'sum'),
+                total_cost=('ИтогоСтрока', 'sum'),
+            ).round(2).reset_index().sort_values('total_cost', ascending=False)
+            context['chart_by_job_type'] = [
+                {
+                    'job_type': str(r['Тип']),
+                    'trips_count': int(r['trips_count']),
+                    'daily_allowance': float(r['daily_allowance']),
+                    'travel_expense': float(r['travel_expense']),
+                    'accommodation_expense': float(r['accommodation_expense']),
+                    'other_expense': float(r['other_expense']),
+                    'total_cost': float(r['total_cost']),
+                }
+                for _, r in by_jt.iterrows()
+            ]
+
+            # 2) По месяцам в разрезе статей
+            by_m = df.groupby('Месяц').agg(
+                trips_count=('id', 'count'),
+                daily_allowance=('daily_allowance', 'sum'),
+                travel_expense=('travel_expense', 'sum'),
+                accommodation_expense=('accommodation_expense', 'sum'),
+                other_expense=('other_expense', 'sum'),
+                total_cost=('ИтогоСтрока', 'sum'),
+            ).round(2).reset_index()
+            by_m['Месяц'] = by_m['Месяц'].astype(str)
+            by_m = by_m.sort_values('Месяц')
+            context['chart_by_month'] = [
+                {
+                    'month': str(r['Месяц']),
+                    'trips_count': int(r['trips_count']),
+                    'daily_allowance': float(r['daily_allowance']),
+                    'travel_expense': float(r['travel_expense']),
+                    'accommodation_expense': float(r['accommodation_expense']),
+                    'other_expense': float(r['other_expense']),
+                    'total_cost': float(r['total_cost']),
+                }
+                for _, r in by_m.iterrows()
+            ]
+
+            context['expense_totals_by_article'] = {
+                'daily': float(round(df['daily_allowance'].sum(), 2)),
+                'travel': float(round(df['travel_expense'].sum(), 2)),
+                'accommodation': float(round(df['accommodation_expense'].sum(), 2)),
+                'other': float(round(df['other_expense'].sum(), 2)),
+            }
+
+            # 3) По структурным подразделениям (иерархия тарификации tariff_group_code / code)
+            for c_name in [
+                'document__person__user_work_profile__divisions__name',
+                'document__person__user_work_profile__divisions__code',
+                'document__person__user_work_profile__divisions__tariff_group_code',
+            ]:
+                if c_name not in df.columns:
+                    df[c_name] = None
+
+            df['Подразделение'] = df['document__person__user_work_profile__divisions__name'].fillna('Без подразделения')
+            t_code = df['document__person__user_work_profile__divisions__tariff_group_code'].fillna('').astype(str).str.strip()
+            d_code = df['document__person__user_work_profile__divisions__code'].fillna('').astype(str).str.strip()
+            df['КодПодразделения'] = t_code.where(t_code != '', d_code)
+
+            by_div = df.groupby(['КодПодразделения', 'Подразделение']).agg(
+                trips_count=('id', 'count'),
+                employees_count=('document__person__id', 'nunique'),
+                daily_allowance=('daily_allowance', 'sum'),
+                travel_expense=('travel_expense', 'sum'),
+                accommodation_expense=('accommodation_expense', 'sum'),
+                other_expense=('other_expense', 'sum'),
+                total_cost=('ИтогоСтрока', 'sum'),
+            ).round(2).reset_index()
+
+            def _div_sort_key(code_str: str, name_str: str):
+                parts = []
+                for p in str(code_str or '').split('.'):
+                    p = p.strip()
+                    if p.isdigit():
+                        parts.append((0, int(p), ''))
+                    elif p:
+                        parts.append((1, 0, p))
+                if not parts:
+                    parts.append((2, 999999, str(name_str)))
+                return (parts, str(name_str))
+
+            div_list = [
+                {
+                    'division_code': str(r['КодПодразделения']),
+                    'division_name': str(r['Подразделение']),
+                    'trips_count': int(r['trips_count']),
+                    'employees_count': int(r['employees_count']),
+                    'daily_allowance': float(r['daily_allowance']),
+                    'travel_expense': float(r['travel_expense']),
+                    'accommodation_expense': float(r['accommodation_expense']),
+                    'other_expense': float(r['other_expense']),
+                    'total_cost': float(r['total_cost']),
+                }
+                for _, r in by_div.iterrows()
+            ]
+            div_list.sort(key=lambda x: _div_sort_key(x['division_code'], x['division_name']))
+            context['report_by_division_list'] = div_list
 
             employee_report_list = []
             for _, row in report_by_employee.iterrows():
