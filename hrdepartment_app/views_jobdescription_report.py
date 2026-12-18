@@ -35,9 +35,18 @@ def _resolve_snapshot(request: HttpRequest) -> Tuple[List[TariffSnapshot], Optio
     return snapshots, snapshots[0]
 
 
-def _build_jd_structure_report(snapshot: Optional[TariffSnapshot], show_vacant: bool = False) -> Dict[str, Any]:
+def _build_jd_structure_report(
+    snapshot: Optional[TariffSnapshot],
+    show_vacant: bool = False,
+    is_historical: bool = False,
+) -> Dict[str, Any]:
     """Собирает иерархию подразделений (из редактора структуры), штатные должности из снимка и привязанные ДИ."""
     today = datetime.date.today()
+    as_of = (
+        snapshot.report_date
+        if (snapshot is not None and is_historical)
+        else (max(today, snapshot.report_date) if snapshot is not None else today)
+    )
 
     active_divs = list(Division.objects.filter(active=True).order_by("code", "name"))
     active_div_ids = {d.pk for d in active_divs}
@@ -53,58 +62,92 @@ def _build_jd_structure_report(snapshot: Optional[TariffSnapshot], show_vacant: 
             "document_division", "document_job", "document_order"
         ).order_by("-actuality", "-validity_period_start", "-document_date", "-pk")
     )
-    replaced_ids: Set[int] = set(
-        DocumentsJobDescription.objects.filter(parent_document__isnull=False)
-        .values_list("parent_document_id", flat=True)
-    )
-
-    def _is_actual(jd: DocumentsJobDescription) -> bool:
-        if not jd.actuality:
-            return False
-        if jd.pk in replaced_ids:
-            return False
-        if jd.validity_period_end and jd.validity_period_end < today:
-            return False
-        return True
-
-    def _outdated_reason(jd: DocumentsJobDescription) -> str:
-        if jd.pk in replaced_ids:
-            return "Заменён новой редакцией"
-        if jd.validity_period_end and jd.validity_period_end < today:
-            return f"Истёк срок ({jd.validity_period_end:%d.%m.%Y})"
-        if not jd.actuality:
-            return "Отмечен неактуальным"
-        return "Актуален"
 
     def _effective_date(jd: DocumentsJobDescription) -> Optional[datetime.date]:
         return jd.validity_period_start or jd.document_date
 
+    replaced_by: Dict[int, List[DocumentsJobDescription]] = defaultdict(list)
+    for jd in all_jds:
+        if jd.parent_document_id:
+            replaced_by[jd.parent_document_id].append(jd)
+    for children in replaced_by.values():
+        children.sort(key=lambda c: (_effective_date(c) or datetime.date.min, c.pk))
+
+    def _replaced_as_of(jd: DocumentsJobDescription) -> Optional[DocumentsJobDescription]:
+        for child in replaced_by.get(jd.pk, ()):
+            c_dt = _effective_date(child)
+            if (c_dt or datetime.date.min) <= as_of:
+                return child
+        return None
+
+    def _later_replacer(jd: DocumentsJobDescription) -> Optional[DocumentsJobDescription]:
+        for child in replaced_by.get(jd.pk, ()):
+            c_dt = _effective_date(child)
+            if c_dt is not None and c_dt > as_of:
+                return child
+        return None
+
+    def _classify_jd(jd: DocumentsJobDescription) -> Tuple[str, str]:
+        start = _effective_date(jd)
+        if start and start > as_of:
+            if is_historical:
+                return ("future", f"Введена позже — с {start:%d.%m.%Y}")
+            return ("future", f"Вступит в силу с {start:%d.%m.%Y}")
+
+        repl = _replaced_as_of(jd)
+        if repl is not None:
+            r_dt = _effective_date(repl)
+            r_str = f" с {r_dt:%d.%m.%Y}" if r_dt else ""
+            return ("old", f"Заменена ред. №{repl.document_number or repl.pk}{r_str}")
+
+        if jd.validity_period_end and jd.validity_period_end < as_of:
+            return ("old", f"Истёк срок ({jd.validity_period_end:%d.%m.%Y})")
+
+        if not jd.actuality:
+            if not is_historical:
+                return ("old", "Отмечена неактуальной")
+            has_later_end = bool(jd.validity_period_end and jd.validity_period_end >= as_of)
+            has_later_repl = _later_replacer(jd) is not None
+            if not has_later_end and not has_later_repl:
+                return ("old", "Отмечена неактуальной (дата окончания не указана)")
+
+        return ("actual", "Действовала на дату снимка" if is_historical else "Актуальна")
+
+    jd_cls: Dict[int, Tuple[str, str]] = {jd.pk: _classify_jd(jd) for jd in all_jds}
+
     jds_by_pair: Dict[Tuple[int, int], Dict[str, List[DocumentsJobDescription]]] = defaultdict(
-        lambda: {"actual": [], "old": []}
+        lambda: {"actual": [], "old": [], "future": []}
     )
     actual_by_job_id: Dict[int, List[DocumentsJobDescription]] = defaultdict(list)
     actual_by_job_name: Dict[str, List[DocumentsJobDescription]] = defaultdict(list)
 
     for jd in all_jds:
-        actual_flag = _is_actual(jd)
+        cls_name, _ = jd_cls[jd.pk]
         if jd.document_division_id and jd.document_job_id:
             bucket = jds_by_pair[(jd.document_division_id, jd.document_job_id)]
-            bucket["actual" if actual_flag else "old"].append(jd)
-        if actual_flag and jd.document_job_id:
+            bucket[cls_name].append(jd)
+        if cls_name == "actual" and jd.document_job_id:
             actual_by_job_id[jd.document_job_id].append(jd)
             jname = (jd.document_job.name or "").strip().lower() if jd.document_job else ""
             if jname:
                 actual_by_job_name[jname].append(jd)
 
+    for bucket in jds_by_pair.values():
+        if len(bucket["future"]) > 1:
+            bucket["future"].sort(key=lambda x: (_effective_date(x) or datetime.date.max, x.pk))
+
     if snapshot is None:
         return {
             "has_snapshot": False,
+            "is_historical": is_historical,
+            "as_of_date": as_of,
             "tree_rows": [],
             "orphan_jds": [],
             "stats": {
                 "total": 0,
                 "actual": 0,
                 "outdated": 0,
+                "future": 0,
                 "other_div": 0,
                 "missing": 0,
                 "coverage_pct": 0.0,
@@ -172,15 +215,22 @@ def _build_jd_structure_report(snapshot: Optional[TariffSnapshot], show_vacant: 
                 matched_jd_ids.add(jd.pk)
             for jd in b["old"]:
                 matched_jd_ids.add(jd.pk)
+            for jd in b["future"]:
+                matched_jd_ids.add(jd.pk)
 
         if pos["is_vacant_only"]:
             hidden_vacant_count += 1
             if not show_vacant:
                 continue
 
-        pair_bucket = jds_by_pair.get((div_id, job_id), {"actual": [], "old": []}) if (div_id and job_id) else {"actual": [], "old": []}
+        pair_bucket = (
+            jds_by_pair.get((div_id, job_id), {"actual": [], "old": [], "future": []})
+            if (div_id and job_id)
+            else {"actual": [], "old": [], "future": []}
+        )
         actual_list = pair_bucket["actual"]
         old_list = pair_bucket["old"]
+        future_list = pair_bucket["future"]
 
         # Подсказка: есть ли актуальная ДИ по этой же должности в другом подразделении (или без подразделения)
         other_div_jds: List[DocumentsJobDescription] = []
@@ -191,6 +241,7 @@ def _build_jd_structure_report(snapshot: Optional[TariffSnapshot], show_vacant: 
             other_div_jds = [c for c in candidates if c.document_division_id != div_id]
 
         other_div_jd = other_div_jds[0] if other_div_jds else None
+        next_jd: Optional[DocumentsJobDescription] = None
 
         if actual_list:
             status = "actual"
@@ -199,9 +250,16 @@ def _build_jd_structure_report(snapshot: Optional[TariffSnapshot], show_vacant: 
             duplicate_count = len(actual_list)
             if duplicate_count > 1:
                 duplicates_total += 1
+            next_jd = _later_replacer(primary_jd) or (future_list[0] if future_list else None)
         elif old_list:
             status = "outdated"
             primary_jd = old_list[0]
+            extra_actual_jds = []
+            duplicate_count = 0
+            next_jd = future_list[0] if future_list else None
+        elif future_list:
+            status = "future"
+            primary_jd = future_list[0]
             extra_actual_jds = []
             duplicate_count = 0
         elif other_div_jd is not None:
@@ -220,10 +278,21 @@ def _build_jd_structure_report(snapshot: Optional[TariffSnapshot], show_vacant: 
             "status": status,
             "primary_jd": primary_jd,
             "effective_date": _effective_date(primary_jd) if primary_jd else None,
-            "outdated_reason": _outdated_reason(primary_jd) if (primary_jd and status == "outdated") else "",
+            "outdated_reason": jd_cls[primary_jd.pk][1] if (primary_jd and status == "outdated") else "",
+            "status_hint": jd_cls[primary_jd.pk][1] if primary_jd else "",
+            "next_jd": next_jd,
+            "next_jd_date": _effective_date(next_jd) if next_jd else None,
+            "future_extra_count": max(0, len(future_list) - 1) if status == "future" else 0,
+            "ended_later": bool(
+                is_historical
+                and status == "actual"
+                and primary_jd
+                and primary_jd.validity_period_end
+                and primary_jd.validity_period_end < today
+            ),
             "duplicate_count": duplicate_count,
             "extra_actual_jds": extra_actual_jds,
-            "old_jds": old_list if status == "actual" else old_list[1:],
+            "old_jds": old_list if status in ("actual", "future") else old_list[1:],
             "other_div_jd": other_div_jd,
             "other_div_count": len(other_div_jds),
         }
@@ -242,7 +311,7 @@ def _build_jd_structure_report(snapshot: Optional[TariffSnapshot], show_vacant: 
         node_key = f"div_{div_id}"
         own_positions = visible_positions_by_div.get(div_id, [])
 
-        counts = {"total": 0, "actual": 0, "outdated": 0, "other_div": 0, "missing": 0}
+        counts = {"total": 0, "actual": 0, "outdated": 0, "future": 0, "other_div": 0, "missing": 0}
         for p in own_positions:
             counts["total"] += 1
             counts[p["status"]] += 1
@@ -290,7 +359,7 @@ def _build_jd_structure_report(snapshot: Optional[TariffSnapshot], show_vacant: 
         tree_rows.extend(child_rows)
         return counts
 
-    grand_counts = {"total": 0, "actual": 0, "outdated": 0, "other_div": 0, "missing": 0}
+    grand_counts = {"total": 0, "actual": 0, "outdated": 0, "future": 0, "other_div": 0, "missing": 0}
     for root_node in root_tree:
         c = _flatten_node(root_node, 0, "", [])
         for k in grand_counts:
@@ -305,7 +374,7 @@ def _build_jd_structure_report(snapshot: Optional[TariffSnapshot], show_vacant: 
         unassigned_name_map = {u["id"]: u["name"] for u in unassigned_nodes}
         unassigned_code_map = {u["id"]: (u.get("code") or "") for u in unassigned_nodes}
         synth_key = "div_unassigned_root"
-        synth_counts = {"total": 0, "actual": 0, "outdated": 0, "other_div": 0, "missing": 0}
+        synth_counts = {"total": 0, "actual": 0, "outdated": 0, "future": 0, "other_div": 0, "missing": 0}
         synth_children: List[Dict[str, Any]] = []
 
         for did in sorted(leftover_div_ids, key=lambda x: (x is None, (extra_div_names.get(x, "") or "").lower())):
@@ -313,7 +382,7 @@ def _build_jd_structure_report(snapshot: Optional[TariffSnapshot], show_vacant: 
             if not pos_list:
                 continue
             sub_key = f"div_extra_{did or 'none'}"
-            sub_counts = {"total": 0, "actual": 0, "outdated": 0, "other_div": 0, "missing": 0}
+            sub_counts = {"total": 0, "actual": 0, "outdated": 0, "future": 0, "other_div": 0, "missing": 0}
             for p in pos_list:
                 sub_counts["total"] += 1
                 sub_counts[p["status"]] += 1
@@ -364,7 +433,7 @@ def _build_jd_structure_report(snapshot: Optional[TariffSnapshot], show_vacant: 
     for jd in all_jds:
         if jd.pk in matched_jd_ids:
             continue
-        actual_flag = _is_actual(jd)
+        cls_name, cls_reason = jd_cls[jd.pk]
         if not jd.document_division_id or not jd.document_job_id:
             reason = "Не указано подразделение или должность"
         elif jd.document_division_id not in active_div_ids:
@@ -373,8 +442,9 @@ def _build_jd_structure_report(snapshot: Optional[TariffSnapshot], show_vacant: 
             reason = "Должность отсутствует в выбранном снимке"
         orphan_jds.append({
             "jd": jd,
-            "is_actual": actual_flag,
-            "outdated_reason": _outdated_reason(jd),
+            "is_actual": cls_name == "actual",
+            "is_future": cls_name == "future",
+            "outdated_reason": cls_reason,
             "reason": reason,
             "effective_date": _effective_date(jd),
         })
@@ -383,12 +453,15 @@ def _build_jd_structure_report(snapshot: Optional[TariffSnapshot], show_vacant: 
 
     return {
         "has_snapshot": True,
+        "is_historical": is_historical,
+        "as_of_date": as_of,
         "tree_rows": tree_rows,
         "orphan_jds": orphan_jds,
         "stats": {
             "total": grand_counts["total"],
             "actual": grand_counts["actual"],
             "outdated": grand_counts["outdated"],
+            "future": grand_counts["future"],
             "other_div": grand_counts["other_div"],
             "missing": grand_counts["missing"],
             "coverage_pct": coverage_pct,
@@ -405,8 +478,11 @@ def jobdescription_structure_report(request: HttpRequest) -> HttpResponse:
     """Отчёт по должностным инструкциям в иерархии новой структуры подразделений."""
     snapshots, selected_snapshot = _resolve_snapshot(request)
     show_vacant = request.GET.get("show_vacant") == "1"
+    is_historical = bool(selected_snapshot and snapshots and selected_snapshot.pk != snapshots[0].pk)
 
-    payload = _build_jd_structure_report(selected_snapshot, show_vacant=show_vacant)
+    payload = _build_jd_structure_report(
+        selected_snapshot, show_vacant=show_vacant, is_historical=is_historical
+    )
     context = {
         "title": "Отчёт по должностным инструкциям (по структуре)",
         "snapshots": snapshots,
@@ -421,9 +497,12 @@ def jobdescription_structure_report(request: HttpRequest) -> HttpResponse:
 @report_access_required("jobdescription_structure", action="export")
 def jobdescription_structure_report_export(request: HttpRequest) -> HttpResponse:
     """Экспорт отчёта по должностным инструкциям (по структуре) в Excel (.xlsx)."""
-    _, selected_snapshot = _resolve_snapshot(request)
+    snapshots, selected_snapshot = _resolve_snapshot(request)
     show_vacant = request.GET.get("show_vacant") == "1"
-    payload = _build_jd_structure_report(selected_snapshot, show_vacant=show_vacant)
+    is_historical = bool(selected_snapshot and snapshots and selected_snapshot.pk != snapshots[0].pk)
+    payload = _build_jd_structure_report(
+        selected_snapshot, show_vacant=show_vacant, is_historical=is_historical
+    )
 
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -444,12 +523,14 @@ def jobdescription_structure_report_export(request: HttpRequest) -> HttpResponse
     status_fills = {
         "actual": PatternFill("solid", fgColor="E6F4EA"),
         "outdated": PatternFill("solid", fgColor="FEF7E0"),
+        "future": PatternFill("solid", fgColor="E0F2FE"),
         "other_div": PatternFill("solid", fgColor="FCE8D5"),
         "missing": PatternFill("solid", fgColor="FCE8E6"),
     }
     status_labels = {
-        "actual": "Актуальна",
+        "actual": "Действовала" if is_historical else "Актуальна",
         "outdated": "Устарела",
+        "future": "Введена позже" if is_historical else "Вступит в силу",
         "other_div": "В другом подр.",
         "missing": "Нет ДИ",
     }
@@ -458,15 +539,23 @@ def jobdescription_structure_report_export(request: HttpRequest) -> HttpResponse
         f"{selected_snapshot.title} ({selected_snapshot.report_date:%d.%m.%Y})"
         if selected_snapshot else "Снимок не найден"
     )
+    as_of_date = payload["as_of_date"]
+    as_of_label = (
+        f"на дату снимка ({as_of_date:%d.%m.%Y})"
+        if is_historical
+        else f"на сегодня ({as_of_date:%d.%m.%Y})"
+    )
     stats = payload["stats"]
+    future_part = f" | Введена позже: {stats['future']}" if stats["future"] else ""
     ws.merge_cells("A1:H1")
     ws["A1"] = f"Отчёт по должностным инструкциям по структуре подразделений — {snap_label}"
     ws["A1"].font = title_font
     ws.merge_cells("A2:H2")
     ws["A2"] = (
-        f"Всего должностей: {stats['total']} | Актуальные ДИ: {stats['actual']} ({stats['coverage_pct']}%) | "
-        f"Устаревшие: {stats['outdated']} | В др. подр.: {stats['other_div']} | Нет ДИ: {stats['missing']} | "
-        f"Вакансии: {'включены' if show_vacant else 'скрыты'}"
+        f"Актуальность ДИ: {as_of_label} | Всего должностей: {stats['total']} | "
+        f"{'Действовали' if is_historical else 'Актуальные'} ДИ: {stats['actual']} ({stats['coverage_pct']}%) | "
+        f"Устаревшие: {stats['outdated']}{future_part} | В др. подр.: {stats['other_div']} | "
+        f"Нет ДИ: {stats['missing']} | Вакансии: {'включены' if show_vacant else 'скрыты'}"
     )
     ws["A2"].font = Font(name="Calibri", size=10, italic=True, color="475569")
 
@@ -503,7 +592,9 @@ def jobdescription_structure_report_export(request: HttpRequest) -> HttpResponse
                 "",
                 "",
                 "",
-                f"Нет ДИ: {cnt['missing']}, устар.: {cnt['outdated']}, в др. подр.: {cnt['other_div']}",
+                f"Нет ДИ: {cnt['missing']}, устар.: {cnt['outdated']}"
+                + (f", введена позже: {cnt['future']}" if cnt["future"] else "")
+                + f", в др. подр.: {cnt['other_div']}",
             ]
             for c_idx, val in enumerate(vals, 1):
                 cell = ws.cell(row=row_num, column=c_idx, value=val)
@@ -527,6 +618,19 @@ def jobdescription_structure_report_export(request: HttpRequest) -> HttpResponse
                 notes.append(f"Дубль акт. ДИ: {item['duplicate_count']}")
             if item["outdated_reason"]:
                 notes.append(item["outdated_reason"])
+            if st == "future" and eff:
+                notes.append(
+                    f"На дату снимка не было; введена с {eff:%d.%m.%Y}"
+                    if is_historical
+                    else f"Вступит в силу с {eff:%d.%m.%Y}"
+                )
+            if item.get("next_jd"):
+                nj = item["next_jd"]
+                nd = item.get("next_jd_date")
+                nd_s = f" с {nd:%d.%m.%Y}" if nd else ""
+                notes.append(f"Позже сменилась/введена: №{nj.document_number or nj.pk}{nd_s}")
+            if item.get("ended_later") and jd and jd.validity_period_end:
+                notes.append(f"Позже окончилась {jd.validity_period_end:%d.%m.%Y}")
             if item["old_jds"]:
                 notes.append(f"Архив. версий: {len(item['old_jds'])}")
             if item["other_div_jd"]:

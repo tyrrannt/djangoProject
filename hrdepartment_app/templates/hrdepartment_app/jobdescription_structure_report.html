@@ -107,6 +107,9 @@
   .jd-row-actual td:first-child {
     border-left: 3px solid #198754;
   }
+  .jd-row-future td:first-child {
+    border-left: 3px solid #0dcaf0;
+  }
 </style>
 {% endblock %}
 
@@ -121,6 +124,7 @@
       <p class="rep-hero-sub">
         {% if selected_snapshot %}
           Штатное расписание: <strong>{{ selected_snapshot.title }}</strong> ({{ selected_snapshot.report_date|date:"d.m.Y" }}) &bull;
+          Актуальность ДИ: <strong>{% if is_historical %}на дату снимка ({{ as_of_date|date:"d.m.Y" }}){% else %}на сегодня ({{ as_of_date|date:"d.m.Y" }}){% endif %}</strong> &bull;
           Вакансии: {% if show_vacant %}показаны{% else %}скрыты{% endif %}
         {% else %}
           Снимки тарификации не найдены
@@ -151,7 +155,7 @@
         <select name="snapshot" id="id_snapshot" class="form-select form-select-sm">
           {% for snap in snapshots %}
             <option value="{{ snap.pk }}" {% if selected_snapshot and snap.pk == selected_snapshot.pk %}selected{% endif %}>
-              {{ snap.title }} ({{ snap.report_date|date:"d.m.Y" }})
+              {{ snap.title }} ({{ snap.report_date|date:"d.m.Y" }}){% if forloop.first %} — текущий{% else %} — архив{% endif %}
             </option>
           {% empty %}
             <option value="">Нет снимков</option>
@@ -185,22 +189,39 @@
       <button type="button" class="jd-status-pill active" data-status-filter="all">Все ({{ stats.total }})</button>
       <button type="button" class="jd-status-pill" data-status-filter="missing">Нет ДИ ({{ stats.missing }})</button>
       <button type="button" class="jd-status-pill" data-status-filter="outdated">Устаревшие ({{ stats.outdated }})</button>
+      {% if is_historical or stats.future > 0 %}
+        <button type="button" class="jd-status-pill" data-status-filter="future">
+          {% if is_historical %}Введена позже{% else %}Будущие{% endif %} ({{ stats.future }})
+        </button>
+      {% endif %}
       <button type="button" class="jd-status-pill" data-status-filter="other_div">В др. подр. ({{ stats.other_div }})</button>
-      <button type="button" class="jd-status-pill" data-status-filter="actual">Актуальные ({{ stats.actual }})</button>
+      <button type="button" class="jd-status-pill" data-status-filter="actual">{% if is_historical %}Действовали{% else %}Актуальные{% endif %} ({{ stats.actual }})</button>
     </div>
     {% endif %}
   </div>
 
   {% if has_snapshot %}
+  {% if is_historical %}
+  <div class="alert alert-info d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3 mb-3 no-print">
+    <div>
+      <i class="bx bx-history me-1"></i>
+      <strong>Исторический срез на {{ as_of_date|date:"d.m.Y" }}.</strong>
+      Отображаются ДИ, действовавшие на дату выбранного снимка; документы, принятые позже, отмечены статусом «Введена позже».
+    </div>
+    <a href="{% url 'hrdepartment_app:jobdescription_structure_report' %}{% if show_vacant %}?show_vacant=1{% endif %}" class="btn btn-sm btn-outline-info">
+      К текущему снимку
+    </a>
+  </div>
+  {% endif %}
   <!-- KPI -->
   <div class="rep-kpi-grid">
     <div class="rep-kpi-card rep-kpi-primary is-clickable" data-kpi-filter="all" title="Показать все должности">
       <div class="rep-kpi-label">Должностей в отчёте</div>
       <div class="rep-kpi-val">{{ stats.total }}</div>
-      <div class="rep-kpi-sub">Обеспеченность акт. ДИ: <strong>{{ stats.coverage_pct }}%</strong></div>
+      <div class="rep-kpi-sub">Обеспеченность {% if is_historical %}на дату{% else %}акт. ДИ{% endif %}: <strong>{{ stats.coverage_pct }}%</strong></div>
     </div>
-    <div class="rep-kpi-card rep-kpi-success is-clickable" data-kpi-filter="actual" title="Фильтровать: Актуальные ДИ">
-      <div class="rep-kpi-label">Актуальные ДИ</div>
+    <div class="rep-kpi-card rep-kpi-success is-clickable" data-kpi-filter="actual" title="Фильтровать: {% if is_historical %}Действовали на дату{% else %}Актуальные ДИ{% endif %}">
+      <div class="rep-kpi-label">{% if is_historical %}Действовали на дату{% else %}Актуальные ДИ{% endif %}</div>
       <div class="rep-kpi-val text-success">{{ stats.actual }}</div>
       <div class="rep-kpi-sub">
         {% if stats.duplicates_total %}Дублей актуальных ДИ: {{ stats.duplicates_total }}{% else %}Без дублей{% endif %}
@@ -214,7 +235,9 @@
     <div class="rep-kpi-card rep-kpi-danger is-clickable" data-kpi-filter="missing" title="Фильтровать: Нет ДИ">
       <div class="rep-kpi-label">Нет ДИ</div>
       <div class="rep-kpi-val text-danger">{{ stats.missing }}</div>
-      <div class="rep-kpi-sub">Вне штата / архив: {{ stats.orphan_count }}</div>
+      <div class="rep-kpi-sub">
+        {% if stats.future %}{% if is_historical %}Введена позже{% else %}Будущие{% endif %}: {{ stats.future }} &bull; {% endif %}Вне штата / архив: {{ stats.orphan_count }}
+      </div>
     </div>
   </div>
 
@@ -277,6 +300,9 @@
                         {% if row.counts.outdated > 0 %}
                           <span class="badge bg-warning-subtle text-warning">уст.: {{ row.counts.outdated }}</span>
                         {% endif %}
+                        {% if row.counts.future > 0 %}
+                          <span class="badge bg-info-subtle text-info">позже: {{ row.counts.future }}</span>
+                        {% endif %}
                       </div>
                     </div>
                   </td>
@@ -305,13 +331,17 @@
                   <td class="rep-center">
                     {% if row.status == 'actual' %}
                       <span class="badge bg-success-subtle text-success border border-success-subtle">
-                        <i class="bx bx-check-circle me-1"></i>Актуальна
+                        <i class="bx bx-check-circle me-1"></i>{% if is_historical %}Действовала{% else %}Актуальна{% endif %}
                       </span>
                     {% elif row.status == 'outdated' %}
                       <span class="badge bg-warning-subtle text-warning border border-warning-subtle" title="{{ row.outdated_reason }}">
                         <i class="bx bx-history me-1"></i>Устарела
                       </span>
                       <div class="jd-sub-hint">{{ row.outdated_reason }}</div>
+                    {% elif row.status == 'future' %}
+                      <span class="badge bg-info-subtle text-info border border-info-subtle" title="{{ row.status_hint }}">
+                        <i class="bx bx-time-five me-1"></i>{% if is_historical %}Введена позже{% else %}Вступит в силу{% endif %}
+                      </span>
                     {% elif row.status == 'other_div' %}
                       <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
                         <i class="bx bx-transfer-alt me-1"></i>В др. подр.
@@ -327,6 +357,24 @@
                       <a href="{% url 'hrdepartment_app:jobdescription_detail' row.primary_jd.pk %}" class="jd-doc-link">
                         {{ row.primary_jd.document_name|default:"Должностная инструкция" }}
                       </a>
+                      {% if row.status == 'future' %}
+                        <div class="jd-sub-hint text-info">
+                          {% if is_historical %}
+                            На дату снимка ДИ не было — введена с {{ row.effective_date|date:"d.m.Y" }}
+                          {% else %}
+                            Вступит в силу с {{ row.effective_date|date:"d.m.Y" }}
+                          {% endif %}
+                          {% if row.future_extra_count %} (+ ещё {{ row.future_extra_count }}){% endif %}
+                        </div>
+                      {% endif %}
+                      {% if row.next_jd %}
+                        <div class="jd-sub-hint">
+                          {% if row.status == 'actual' %}Позже сменилась:{% else %}Новая ДИ введена позже:{% endif %}
+                          <a href="{% url 'hrdepartment_app:jobdescription_detail' row.next_jd.pk %}" class="jd-doc-link">№{{ row.next_jd.document_number|default:row.next_jd.pk }}</a>{% if row.next_jd_date %} с {{ row.next_jd_date|date:"d.m.Y" }}{% endif %}
+                        </div>
+                      {% elif row.ended_later %}
+                        <div class="jd-sub-hint">Позже действовала до {{ row.primary_jd.validity_period_end|date:"d.m.Y" }}</div>
+                      {% endif %}
                       {% if row.extra_actual_jds %}
                         <div class="jd-sub-hint">
                           Также акт.:
