@@ -6358,11 +6358,11 @@ def export_time_distribution(request):
 
 
 @login_required
+@login_required
 def management_dashboard(request):
-    # Получаем текущую дату
     now = timezone.now()
+    today = now.date()
 
-    # Получаем параметры фильтрации
     selected_year = request.GET.get('year', now.year)
     selected_month = request.GET.get('month')
 
@@ -6371,112 +6371,147 @@ def management_dashboard(request):
     except (ValueError, TypeError):
         selected_year = now.year
 
-    # Базовый запрос с фильтрацией по году
-    queryset = ApprovalOficialMemoProcess.objects.filter(document__period_from__year=selected_year)
+    year_queryset = ApprovalOficialMemoProcess.objects.filter(document__period_from__year=selected_year)
+    queryset = year_queryset
 
-    # Если выбран месяц - фильтруем дополнительно
     if selected_month:
         try:
             selected_month = int(selected_month)
-            first_day, last_day = get_first_and_last_day(selected_year, selected_month)
-            queryset = queryset.filter(Q(document__period_from__gte=first_day) & Q(document__period_for__lte=last_day))
+            if 1 <= selected_month <= 12:
+                first_day, last_day = get_first_and_last_day(selected_year, selected_month)
+                queryset = queryset.filter(Q(document__period_from__gte=first_day) & Q(document__period_for__lte=last_day))
+            else:
+                selected_month = None
         except (ValueError, TypeError):
-            pass
+            selected_month = None
 
-    # Основные метрики (уже с учетом фильтрации по месяцу)
-    total_trips = queryset.count()
+    # Единая агрегация основных KPI и статусов
+    agg = queryset.aggregate(
+        total_trips=Count('id'),
+        active_trips=Count('id', filter=Q(document__period_from__lte=today, document__period_for__gte=today, cancellation=False)),
+        total_expenses=Sum('prepaid_expense_summ'),
+        awaiting_approval=Count('id', filter=Q(submit_for_approval=True, document_not_agreed=False, cancellation=False)),
+        approved=Count('id', filter=Q(document_not_agreed=True, cancellation=False)),
+        rejected=Count('id', filter=Q(cancellation=True)),
+    )
+    total_trips = agg['total_trips'] or 0
+    active_trips = agg['active_trips'] or 0
+    total_expenses = float(agg['total_expenses'] or 0)
+    avg_expense = round(total_expenses / total_trips, 2) if total_trips > 0 else 0.0
 
-    active_trips = queryset.filter(
-        Q(document__period_from__lte=now) & Q(document__period_for__gte=now)
-    ).count()
+    status_stats = {
+        'awaiting_approval': agg['awaiting_approval'] or 0,
+        'approved': agg['approved'] or 0,
+        'rejected': agg['rejected'] or 0,
+    }
+    approval_rate = round((status_stats['approved'] / total_trips) * 100) if total_trips > 0 else 0
 
-    total_expenses = queryset.aggregate(total=Sum('prepaid_expense_summ'))['total'] or 0
-
-    # Аналитика по типам (с учетом фильтрации по месяцу)
-    trip_types = queryset.values('document__type_trip').annotate(
+    # Аналитика по типам поездок (исправлен ключ document__type_trip)
+    trip_type_choices = dict(OfficialMemo.type_of_trip)
+    raw_trip_types = queryset.values('document__type_trip').annotate(
         count=Count('id'),
         total_expenses=Sum('prepaid_expense_summ')
-    )
-    # Статусы документов (с учетом фильтрации по месяцу)
-    status_stats = {
-        'awaiting_approval': queryset.filter(
-            submit_for_approval=True,
-            document_not_agreed=False
-        ).count(),
-        'approved': queryset.filter(
-            document_not_agreed=True
-        ).count(),
-        'rejected': queryset.filter(
-            cancellation=True
-        ).count()
-    }
+    ).order_by('-count')
+    trip_types = []
+    for item in raw_trip_types:
+        code = item.get('document__type_trip') or '1'
+        trip_types.append({
+            'code': code,
+            'label': trip_type_choices.get(code, f'Тип {code}'),
+            'count': item.get('count') or 0,
+            'total_expenses': float(item.get('total_expenses') or 0),
+        })
 
+    # Статистика по МПД
     mpd_stats = get_mpd_statistics(queryset.filter(accommodation="1"))
-
-    # Сортируем по убыванию для лучшей читаемости
     mpd_stats = dict(sorted(mpd_stats.items(), key=lambda x: x[1], reverse=True))
 
-    # Тренды по месяцам (для выбранного года)
-    monthly_trends = queryset.filter(
-        document__period_from__year=selected_year
-    ).annotate(
+    # ТОП-10 подразделений по поездкам и расходам
+    raw_depts = (
+        queryset.values('document__person__user_work_profile__divisions__name')
+        .annotate(count=Count('id'), expenses=Sum('prepaid_expense_summ'))
+        .order_by('-count')[:10]
+    )
+    department_stats = [
+        {
+            'name': d.get('document__person__user_work_profile__divisions__name') or 'Без подразделения',
+            'count': d.get('count') or 0,
+            'expenses': float(d.get('expenses') or 0),
+        }
+        for d in raw_depts
+    ]
+
+    # Динамика по месяцам за весь выбранный год
+    monthly_trends = year_queryset.filter(cancellation=False).annotate(
         month=ExtractMonth('document__period_from')
     ).values('month').annotate(
         count=Count('id'),
         expenses=Sum('prepaid_expense_summ')
     ).order_by('month')
 
-    # # Если выбран конкретный месяц - показываем данные только для него
-    # if selected_month:
-    #     monthly_trends = monthly_trends.filter(month=selected_month)
-
-    # Создаем список всех месяцев (1-12)
-    all_months = list(range(1, 13))
-
-    # Преобразуем в словарь для удобства
     monthly_data = {item['month']: item for item in monthly_trends}
-
-    # Создаем полный список всех месяцев с нулевыми значениями для отсутствующих
     complete_monthly_trends = []
-    for month in all_months:
-        if month in monthly_data:
-            complete_monthly_trends.append(monthly_data[month])
-        else:
+    for m_num in range(1, 13):
+        if m_num in monthly_data:
             complete_monthly_trends.append({
-                'month': month,
-                'count': 0,
-                'expenses': 0
+                'month': m_num,
+                'count': monthly_data[m_num]['count'] or 0,
+                'expenses': float(monthly_data[m_num]['expenses'] or 0),
             })
+        else:
+            complete_monthly_trends.append({'month': m_num, 'count': 0, 'expenses': 0.0})
 
-    # Сортируем по месяцам
-    complete_monthly_trends.sort(key=lambda x: x['month'])
+    # Активные поездки на текущую дату (до 50 записей)
+    active_qs = (
+        queryset.filter(document__period_from__lte=today, document__period_for__gte=today, cancellation=False)
+        .select_related('document', 'document__person', 'document__person__user_work_profile__divisions')
+        .prefetch_related('document__place_production_activity')
+        .order_by('document__period_for', 'document__person__last_name')[:50]
+    )
+    active_trips_list = []
+    for proc in active_qs:
+        doc = proc.document
+        p = doc.person if doc else None
+        fio = format_name_initials(str(p)) if p else '—'
+        div_name = ''
+        if p and hasattr(p, 'user_work_profile') and p.user_work_profile and p.user_work_profile.divisions:
+            div_name = p.user_work_profile.divisions.name
+        mpds_str = ', '.join(m.short_name or m.name for m in doc.place_production_activity.all()) if doc else ''
+        active_trips_list.append({
+            'fio': fio,
+            'division': div_name or '—',
+            'mpd': mpds_str or '—',
+            'period_from': doc.period_from if doc else None,
+            'period_for': doc.period_for if doc else None,
+            'type_label': doc.get_type_trip_display() if doc else '—',
+            'expenses': float(proc.prepaid_expense_summ or 0),
+            'is_agreed': bool(proc.document_not_agreed),
+        })
 
-    # Создаем список годов от 2023 до текущего
-    current_year = timezone.now().year
+    current_year = now.year
     available_years = list(range(2023, current_year + 1))
-    available_years.reverse()  # Сортируем по убыванию (новые годы сначала)
+    available_years.reverse()
 
-    # Список месяцев с названиями
     months = [
         (1, 'Январь'), (2, 'Февраль'), (3, 'Март'),
         (4, 'Апрель'), (5, 'Май'), (6, 'Июнь'),
         (7, 'Июль'), (8, 'Август'), (9, 'Сентябрь'),
         (10, 'Октябрь'), (11, 'Ноябрь'), (12, 'Декабрь')
     ]
-
-    # Название выбранного месяца
-    selected_month_name = ''
-    if selected_month:
-        selected_month_name = dict(months).get(int(selected_month), '')
+    selected_month_name = dict(months).get(selected_month, '') if selected_month else ''
 
     context = {
         'total_trips': total_trips,
         'active_trips': active_trips,
         'total_expenses': total_expenses,
+        'avg_expense': avg_expense,
+        'approval_rate': approval_rate,
         'trip_types': trip_types,
         'status_stats': status_stats,
         'monthly_trends': list(monthly_trends),
         'complete_monthly_trends': complete_monthly_trends,
+        'department_stats': department_stats,
+        'active_trips_list': active_trips_list,
         'available_years': available_years,
         'selected_year': selected_year,
         'selected_month': selected_month,
@@ -6489,54 +6524,77 @@ def management_dashboard(request):
 
 @login_required
 def export_trips_csv(request):
-    """
-    Экспортирует данные о командировках в CSV-файл.
-
-    Параметры:
-    request (HttpRequest): Объект запроса.
-
-    Возвращает:
-    HttpResponse: Ответ с CSV-файлом.
-    """
-    selected_year = request.GET.get('year', timezone.now().year)
-    selected_month = request.GET.get('month')
+    """Экспортирует данные о командировках и служебных поездках в Excel (.xlsx) или CSV (UTF-8 BOM)."""
     now = timezone.now()
+    selected_year = request.GET.get('year', now.year)
+    selected_month = request.GET.get('month')
+    export_format = (request.GET.get('format') or 'csv').lower()
+
     try:
         selected_year = int(selected_year)
     except (ValueError, TypeError):
         selected_year = now.year
-    try:
-        selected_month = int(selected_month)
-    except (ValueError, TypeError):
-        selected_month = now.month
 
-    queryset = OfficialMemo.objects.filter(
-        period_from___year=selected_year
-    )
-
+    month_int = None
     if selected_month:
-        first_day, last_day = get_first_and_last_day(selected_year, selected_month)
-        queryset = OfficialMemo.objects.filter(Q(period_from__gte=first_day) & Q(period_for__lte=last_day))
+        try:
+            m_val = int(selected_month)
+            if 1 <= m_val <= 12:
+                month_int = m_val
+        except (ValueError, TypeError):
+            month_int = None
 
-    response = HttpResponse(content_type='text/csv')
-    filename = f"business_trips_{selected_year}"
-    if selected_month:
-        filename += f"_{selected_month}"
+    queryset = OfficialMemo.objects.filter(period_from__year=selected_year).select_related('person').order_by('period_from')
+    if month_int:
+        first_day, last_day = get_first_and_last_day(selected_year, month_int)
+        queryset = queryset.filter(Q(period_from__gte=first_day) & Q(period_for__lte=last_day))
+
+    filename = f"business_trips_{selected_year}" + (f"_{month_int:02d}" if month_int else "")
+    headers_row = ['ID', 'Сотрудник', 'Дата начала', 'Дата окончания', 'Тип', 'Расходы (руб.)']
+
+    if export_format == 'xlsx':
+        import openpyxl
+        from io import BytesIO
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Поездки"
+        ws.append(headers_row)
+        for trip in queryset:
+            ws.append([
+                trip.id,
+                trip.person.get_full_name() if trip.person else '',
+                trip.period_from.strftime('%d.%m.%Y') if trip.period_from else '',
+                trip.period_for.strftime('%d.%m.%Y') if trip.period_for else '',
+                trip.get_type_trip_display(),
+                float(trip.expenses_summ or 0),
+            ])
+        for col in ws.columns:
+            max_len = max(len(str(cell.value or '')) for cell in col)
+            ws.column_dimensions[col[0].column_letter].width = min(max_len + 4, 42)
+        buf = BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        response = HttpResponse(
+            buf.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response['Content-Disposition'] = f'attachment; filename="{filename}.xlsx"'
+        return response
+
+    response = HttpResponse(content_type='text/csv; charset=utf-8-sig')
     response['Content-Disposition'] = f'attachment; filename="{filename}.csv"'
-
-    writer = csv.writer(response)
-    writer.writerow(['ID', 'Сотрудник', 'Дата начала', 'Дата окончания', 'Тип', 'Расходы'])
-
+    response.write('\ufeff')
+    writer = csv.writer(response, delimiter=';')
+    writer.writerow(headers_row)
     for trip in queryset:
         writer.writerow([
             trip.id,
-            trip.person.get_full_name(),
+            trip.person.get_full_name() if trip.person else '',
             trip.period_from.strftime('%d.%m.%Y') if trip.period_from else '',
             trip.period_for.strftime('%d.%m.%Y') if trip.period_for else '',
             trip.get_type_trip_display(),
-            trip.expenses_summ
+            trip.expenses_summ or 0,
         ])
-
     return response
 
 

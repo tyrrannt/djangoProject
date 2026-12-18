@@ -1,7 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
 {% load static_version %}
-{% load custom %}
 
 {% block title %}
     Аналитический дашборд руководителя // Отдел кадров
@@ -23,398 +22,675 @@
         border-bottom: 1px solid var(--portal-border, #e2e8f0) !important;
         border-radius: var(--portal-radius-lg, 16px) var(--portal-radius-lg, 16px) 0 0;
     }
+    html[data-bs-theme="dark"] .hrdoc-page .card-modern > .card-header,
+    html[data-bs-theme="dark"] .hrdoc-page .card > .card-header {
+        background: rgba(15, 23, 42, 0.55) !important;
+    }
+    .dash-filter-bar {
+        padding: 12px 16px;
+        border-radius: 14px;
+        background: var(--portal-surface, #ffffff);
+        border: 1px solid var(--portal-border, #e2e8f0);
+        margin-bottom: 16px;
+    }
+    html[data-portal-style="glass"] .dash-filter-bar {
+        background: var(--glass-surface, rgba(255, 255, 255, 0.72));
+        backdrop-filter: blur(var(--glass-blur, 14px)) saturate(135%);
+        -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(135%);
+        border-color: var(--glass-border, rgba(255, 255, 255, 0.55));
+    }
+    html[data-bs-theme="dark"] .dash-filter-bar {
+        background: var(--portal-surface, #111b2e);
+        border-color: var(--portal-border, #24334d);
+    }
+    .dash-kpi-card {
+        border-radius: 14px;
+        padding: 16px 18px;
+        background: var(--portal-surface, #ffffff);
+        border: 1px solid var(--portal-border, #e2e8f0);
+        height: 100%;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .dash-kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    }
+    html[data-portal-style="glass"] .dash-kpi-card {
+        background: var(--glass-surface, rgba(255, 255, 255, 0.72));
+        backdrop-filter: blur(var(--glass-blur, 14px)) saturate(135%);
+        -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(135%);
+        border-color: var(--glass-border, rgba(255, 255, 255, 0.55));
+    }
+    html[data-bs-theme="dark"] .dash-kpi-card {
+        background: var(--portal-surface, #111b2e);
+        border-color: var(--portal-border, #24334d);
+    }
+    .dash-kpi-label {
+        font-size: 0.74rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--portal-text-muted, #64748b);
+    }
+    .dash-kpi-val {
+        font-size: 1.6rem;
+        font-weight: 700;
+        line-height: 1.2;
+        margin-top: 4px;
+    }
+    .dash-kpi-icon {
+        width: 46px;
+        height: 46px;
+        border-radius: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        flex-shrink: 0;
+    }
+    .dash-tabs .nav-link {
+        font-weight: 600;
+        font-size: 0.9rem;
+        color: var(--portal-text-muted, #64748b);
+        border: none;
+        border-bottom: 3px solid transparent;
+        padding: 10px 16px;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .dash-tabs .nav-link.active {
+        color: #0284c7;
+        border-bottom-color: #0284c7;
+        background: transparent;
+    }
+    html[data-bs-theme="dark"] .dash-tabs .nav-link.active {
+        color: #38bdf8;
+        border-bottom-color: #38bdf8;
+    }
+    .chart-wrapper {
+        position: relative;
+        width: 100%;
+        height: 310px;
+    }
+    .chart-wrapper-tall {
+        position: relative;
+        width: 100%;
+        min-height: 320px;
+    }
+    .dash-action-btn {
+        min-height: 36px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-weight: 600;
+        border-radius: 8px;
+        white-space: nowrap;
+    }
+    @media print {
+        .dash-no-print { display: none !important; }
+        .tab-pane { display: block !important; opacity: 1 !important; margin-bottom: 24px; }
+    }
 </style>
-
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2/css/select2.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/select2-bootstrap-theme/select2-bootstrap.min.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/pnotify/pnotify.custom.css' %}"/>
-    <style>
-        :root {
-            --touch-target-size: 42px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-            font-size: 0.875rem;
-            border-radius: 6px;
-            transition: all 0.2s ease;
-        }
-        .btn-touch:hover {
-            transform: translateY(-1px);
-        }
-
-        .metric-card {
-            border-radius: 10px;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-        .metric-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(0,0,0,0.08);
-        }
-        .chart-wrapper {
-            position: relative;
-            width: 100%;
-            min-height: 280px;
-        }
-    </style>
-{% endblock %}
-
-{% block custom_script %}
-    <script src="{% static 'admin_templates/vendor/select2/js/select2.js' %}"></script>
-    <script src="{% static 'admin_templates/vendor/pnotify/pnotify.custom.js' %}"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            if (typeof Chart === 'undefined') return;
-
-            Chart.defaults.font.family = "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-            Chart.defaults.font.size = 12;
-
-            function createChart(elementId, config) {
-                var el = document.getElementById(elementId);
-                if (!el) return null;
-                var ctx = el.getContext('2d');
-                return new Chart(ctx, {
-                    ...config,
-                    options: {
-                        ...config.options,
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: {
-                                position: 'bottom',
-                            },
-                            tooltip: {
-                                callbacks: {
-                                    label: function (context) {
-                                        var label = context.label || '';
-                                        var value = context.raw || 0;
-                                        var total = context.dataset.data.reduce(function (a, b) { return a + b; }, 0);
-                                        var percentage = total > 0 ? Math.round((value / total) * 100) : 0;
-                                        return label + ': ' + value + ' (' + percentage + '%)';
-                                    }
-                                }
-                            }
-                        }
-                    }
-                });
-            }
-
-            createChart('tripTypesChart', {
-                type: 'pie',
-                data: {
-                    labels: [
-                        {% for type in trip_types %}
-                            '{{ type.type_trip|default:"1"|get_trip_type_display }}',
-                        {% endfor %}
-                    ],
-                    datasets: [{
-                        data: [{% for type in trip_types %}{{ type.count }}, {% endfor %}],
-                        backgroundColor: ['#0088cc', '#2baab1', '#e36159', '#734ba9', '#e2a03f']
-                    }]
-                }
-            });
-
-            createChart('statusChart', {
-                type: 'doughnut',
-                data: {
-                    labels: ['На согласовании', 'Утверждено', 'Отклонено'],
-                    datasets: [{
-                        data: [
-                            {{ status_stats.awaiting_approval|default:0 }},
-                            {{ status_stats.approved|default:0 }},
-                            {{ status_stats.rejected|default:0 }}
-                        ],
-                        backgroundColor: ['#e2a03f', '#2baab1', '#e36159']
-                    }]
-                }
-            });
-
-            createChart('mpdChart', {
-                type: 'bar',
-                data: {
-                    labels: [
-                        {% for mpd_name, count in mpd_stats.items %}
-                            '{{ mpd_name }}',
-                        {% endfor %}
-                    ],
-                    datasets: [{
-                        label: 'Количество сотрудников',
-                        data: [
-                            {% for mpd_name, count in mpd_stats.items %}
-                                {{ count }},
-                            {% endfor %}
-                        ],
-                        backgroundColor: '#0088cc',
-                        borderColor: '#006699',
-                        borderWidth: 1
-                    }]
-                },
-                options: {
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            ticks: {
-                                stepSize: 1
-                            }
-                        }
-                    },
-                    plugins: {
-                        legend: {
-                            display: false
-                        },
-                        tooltip: {
-                            callbacks: {
-                                label: function (context) {
-                                    return context.label + ': ' + context.raw + ' сотрудников';
-                                }
-                            }
-                        }
-                    }
-                }
-            });
-
-            createChart('monthlyTrendsChart', {
-                type: 'bar',
-                data: {
-                    labels: [
-                        'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
-                        'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
-                    ],
-                    datasets: [
-                        {
-                            label: 'Количество поездок',
-                            data: [
-                                {% for month in complete_monthly_trends %}
-                                    {{ month.count }},
-                                {% endfor %}
-                            ],
-                            borderColor: '#0088cc',
-                            backgroundColor: 'rgba(0, 136, 204, 0.6)',
-                            yAxisID: 'y'
-                        },
-                        {
-                            label: 'Расходы (руб)',
-                            data: [
-                                {% for month in complete_monthly_trends %}
-                                    {{ month.expenses|default:0 }},
-                                {% endfor %}
-                            ],
-                            borderColor: '#e2a03f',
-                            backgroundColor: 'rgba(226, 160, 63, 0.6)',
-                            yAxisID: 'y1'
-                        }
-                    ]
-                },
-                options: {
-                    scales: {
-                        y: {
-                            type: 'linear',
-                            display: true,
-                            position: 'left',
-                            beginAtZero: true,
-                            grid: {drawOnChartArea: false}
-                        },
-                        y1: {
-                            type: 'linear',
-                            display: true,
-                            position: 'right',
-                            beginAtZero: true,
-                            grid: {drawOnChartArea: false}
-                        },
-                        x: {
-                            grid: {display: false}
-                        }
-                    }
-                }
-            });
-        });
-    </script>
 {% endblock %}
 
 {% block content %}
 <div class="container-fluid px-0 hrdoc-page">
-    <div class="portal-hero-banner mb-4">
+    <div class="portal-hero-banner mb-3">
         <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
-                <h2 class="h4 fw-bold text-white mb-1"><i class="bx bx-tachometer me-2"></i>Аналитический дашборд руководителя</h2>
-                <p class="text-white-50 small mb-0">Ключевые кадровые и производственные показатели</p>
+                <h2 class="h4 fw-bold text-white mb-1">
+                    <i class="bx bx-tachometer me-2"></i>Аналитический дашборд руководителя — {% if selected_month_name %}{{ selected_month_name }} {% endif %}{{ selected_year }}
+                </h2>
+                <p class="text-white-50 small mb-0">
+                    Служебные поездки, командировки, расходы и загрузка подразделений
+                </p>
             </div>
-            <a href="javascript:history.back()" class="btn btn-outline-light btn-sm">
-                <i class="bx bx-arrow-back me-1"></i> Назад
-            </a>
+            <div class="d-flex flex-wrap gap-2 dash-no-print">
+                <a href="{% url 'hrdepartment_app:export_trips' %}?year={{ selected_year }}{% if selected_month %}&month={{ selected_month }}{% endif %}&format=xlsx"
+                   class="btn btn-light text-success fw-semibold btn-sm dash-action-btn">
+                    <i class="bx bxs-file-export"></i> <span>Excel (.xlsx)</span>
+                </a>
+                <a href="{% url 'hrdepartment_app:export_trips' %}?year={{ selected_year }}{% if selected_month %}&month={{ selected_month }}{% endif %}&format=csv"
+                   class="btn btn-outline-light btn-sm dash-action-btn">
+                    <i class="bx bx-download"></i> <span>CSV</span>
+                </a>
+                <button type="button" class="btn btn-outline-light btn-sm dash-action-btn" onclick="window.print()">
+                    <i class="bx bx-printer"></i> <span>Печать</span>
+                </button>
+            </div>
         </div>
     </div>
 
-    <!-- start: page -->
-    <div class="row">
-        <div class="col-12">
-            <!-- Header -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-                <div>
-                    <h3 class="font-weight-bold text-dark mb-1">
-                        <i class="bx bx-pie-chart-alt-2 text-primary me-2"></i>Аналитика служебных поездок {% if selected_month %}{{ selected_month_name }} {% endif %}{{ selected_year }} года
-                    </h3>
-                    <p class="text-muted small mb-0">Данные за {% if selected_month %}{{ selected_month_name }} {{ selected_year }}{% else %}{{ selected_year }} год{% endif %}</p>
+    <!-- Компактная панель фильтров -->
+    <div class="dash-filter-bar dash-no-print">
+        <form method="get" class="row g-2 align-items-end m-0">
+            <div class="col-6 col-md-2">
+                <label for="year" class="form-label small fw-semibold mb-1">Год</label>
+                <select name="year" id="year" class="form-select form-select-sm">
+                    {% for year in available_years %}
+                        <option value="{{ year }}" {% if year == selected_year %}selected{% endif %}>{{ year }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="month" class="form-label small fw-semibold mb-1">Месяц</label>
+                <select name="month" id="month" class="form-select form-select-sm">
+                    <option value="">Все месяцы (весь год)</option>
+                    {% for month_num, month_name in months %}
+                        <option value="{{ month_num }}" {% if selected_month and month_num == selected_month %}selected{% endif %}>
+                            {{ month_name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-7 d-flex flex-wrap gap-2 justify-content-md-end">
+                <button type="submit" class="btn btn-primary btn-sm dash-action-btn">
+                    <i class="bx bx-check"></i> <span>Применить</span>
+                </button>
+                <a href="{% url 'hrdepartment_app:management_dashboard' %}" class="btn btn-outline-secondary btn-sm dash-action-btn">
+                    <i class="bx bx-reset"></i> <span>Сбросить</span>
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- 4 KPI-карточки -->
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-xl-3">
+            <div class="dash-kpi-card d-flex align-items-center justify-content-between gap-2">
+                <div class="min-w-0">
+                    <div class="dash-kpi-label text-truncate">Всего поездок</div>
+                    <div class="dash-kpi-val text-primary">{{ total_trips }}</div>
+                    <div class="small text-muted">Согласовано: {{ approval_rate }}%</div>
                 </div>
-                <div class="d-flex gap-2">
-                    <a href="{% url 'hrdepartment_app:export_trips' %}?year={{ selected_year }}{% if selected_month %}&month={{ selected_month }}{% endif %}" class="btn btn-primary btn-touch font-weight-bold">
-                        <i class="bx bx-export me-1"></i> Экспорт данных (CSV)
-                    </a>
+                <div class="dash-kpi-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="bx bx-briefcase"></i>
                 </div>
             </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="dash-kpi-card d-flex align-items-center justify-content-between gap-2">
+                <div class="min-w-0">
+                    <div class="dash-kpi-label text-truncate">Активные сейчас</div>
+                    <div class="dash-kpi-val text-warning">{{ active_trips }}</div>
+                    <div class="small text-muted">На согласовании: {{ status_stats.awaiting_approval }}</div>
+                </div>
+                <div class="dash-kpi-icon bg-warning bg-opacity-10 text-warning">
+                    <i class="bx bx-run"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="dash-kpi-card d-flex align-items-center justify-content-between gap-2">
+                <div class="min-w-0">
+                    <div class="dash-kpi-label text-truncate">Общие расходы</div>
+                    <div class="dash-kpi-val text-success">{{ total_expenses|floatformat:0 }} ₽</div>
+                    <div class="small text-muted">За выбранный период</div>
+                </div>
+                <div class="dash-kpi-icon bg-success bg-opacity-10 text-success">
+                    <i class="bx bx-ruble"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="dash-kpi-card d-flex align-items-center justify-content-between gap-2">
+                <div class="min-w-0">
+                    <div class="dash-kpi-label text-truncate">Средний чек поездки</div>
+                    <div class="dash-kpi-val text-info">{{ avg_expense|floatformat:0 }} ₽</div>
+                    <div class="small text-muted">Отклонено: {{ status_stats.rejected }}</div>
+                </div>
+                <div class="dash-kpi-icon bg-info bg-opacity-10 text-info">
+                    <i class="bx bx-calculator"></i>
+                </div>
+            </div>
+        </div>
+    </div>
 
-            <!-- Filter Card -->
-            <div class="card card-modern shadow-sm border-0 mb-4">
-                <header class="card-header bg-light py-3">
-                    <h5 class="card-title text-dark mb-0 font-weight-bold">
-                        <i class="bx bx-filter-alt text-primary me-2"></i>Параметры фильтрации
+    <!-- Вкладки дашборда -->
+    <div class="card card-modern">
+        <div class="card-header pb-0 dash-no-print">
+            <ul class="nav nav-tabs dash-tabs border-bottom-0 overflow-auto flex-nowrap" id="dashboardTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="tab-overview-btn" data-bs-toggle="tab" data-bs-target="#tabOverview" type="button" role="tab">
+                        <i class="bx bx-line-chart"></i> Обзор и динамика
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tab-types-btn" data-bs-toggle="tab" data-bs-target="#tabTypes" type="button" role="tab">
+                        <i class="bx bx-pie-chart-alt-2"></i> Типы и статусы
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tab-mpd-btn" data-bs-toggle="tab" data-bs-target="#tabMpd" type="button" role="tab">
+                        <i class="bx bx-map-pin"></i> МПД и подразделения
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tab-active-btn" data-bs-toggle="tab" data-bs-target="#tabActive" type="button" role="tab">
+                        <i class="bx bx-list-check"></i> Активные поездки
+                        <span class="badge bg-warning text-dark ms-1">{{ active_trips }}</span>
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <div class="card-body p-3 p-md-4">
+            <div class="tab-content" id="dashboardTabsContent">
+                <!-- Вкладка 1: Обзор и динамика -->
+                <div class="tab-pane fade show active" id="tabOverview" role="tabpanel">
+                    <h5 class="fw-bold mb-3">
+                        <i class="bx bx-bar-chart-alt-2 text-primary me-1"></i>
+                        Динамика поездок и расходов по месяцам {{ selected_year }} года
                     </h5>
-                </header>
-                <div class="card-body p-3">
-                    <form method="get" class="m-0">
-                        <div class="row g-3 align-items-end">
-                            <div class="col-12 col-md-3">
-                                <label for="year" class="form-label font-weight-bold text-dark small">Год</label>
-                                <select name="year" id="year" class="form-control form-control-modern">
-                                    {% for year in available_years %}
-                                        <option value="{{ year }}" {% if year == selected_year %}selected{% endif %}>{{ year }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label for="month" class="form-label font-weight-bold text-dark small">Месяц</label>
-                                <select name="month" id="month" class="form-control form-control-modern">
-                                    <option value="">Все месяцы</option>
-                                    {% for month_num, month_name in months %}
-                                        <option value="{{ month_num }}" {% if selected_month and month_num == selected_month|add:0 %}selected{% endif %}>
-                                            {{ month_name }}
-                                        </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-12 col-md-5 d-flex gap-2">
-                                <button type="submit" class="btn btn-primary btn-touch font-weight-bold flex-grow-1">
-                                    <i class="bx bx-check me-1"></i> Применить
-                                </button>
-                                <a href="{% url 'hrdepartment_app:management_dashboard' %}" class="btn btn-outline-secondary btn-touch">
-                                    <i class="bx bx-reset me-1"></i> Сбросить
-                                </a>
-                            </div>
-                        </div>
-                    </form>
+                    <div class="chart-wrapper mb-4" style="height: 340px;">
+                        <canvas id="monthlyTrendsChart"></canvas>
+                    </div>
                 </div>
-            </div>
 
-            <!-- KPI Metric Cards -->
-            <div class="row g-3 mb-4">
-                <div class="col-12 col-md-4">
-                    <div class="card card-modern shadow-sm border-0 metric-card">
-                        <div class="card-body p-4 d-flex align-items-center justify-content-between">
-                            <div>
-                                <div class="text-muted small text-uppercase font-weight-bold mb-1">Всего поездок</div>
-                                <div class="fs-2 fw-bold text-primary">{{ total_trips }}</div>
-                            </div>
-                            <div class="p-3 bg-primary bg-opacity-10 rounded-circle text-primary">
-                                <i class="bx bx-briefcase fs-2"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-12 col-md-4">
-                    <div class="card card-modern shadow-sm border-0 metric-card">
-                        <div class="card-body p-4 d-flex align-items-center justify-content-between">
-                            <div>
-                                <div class="text-muted small text-uppercase font-weight-bold mb-1">Активные поездки</div>
-                                <div class="fs-2 fw-bold text-warning">{{ active_trips }}</div>
-                            </div>
-                            <div class="p-3 bg-warning bg-opacity-10 rounded-circle text-warning">
-                                <i class="bx bx-run fs-2"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-12 col-md-4">
-                    <div class="card card-modern shadow-sm border-0 metric-card">
-                        <div class="card-body p-4 d-flex align-items-center justify-content-between">
-                            <div>
-                                <div class="text-muted small text-uppercase font-weight-bold mb-1">Общие расходы</div>
-                                <div class="fs-2 fw-bold text-success">{{ total_expenses|floatformat:2 }} ₽</div>
-                            </div>
-                            <div class="p-3 bg-success bg-opacity-10 rounded-circle text-success">
-                                <i class="bx bx-ruble fs-2"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Charts Grid -->
-            <div class="row g-4 mb-4">
-                <div class="col-12 col-lg-6">
-                    <div class="card card-modern shadow-sm border-0 h-100">
-                        <header class="card-header bg-light py-3">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="bx bx-pie-chart text-primary me-2"></i>Распределение по типам поездок
-                            </h5>
-                        </header>
-                        <div class="card-body p-4">
+                <!-- Вкладка 2: Типы и статусы -->
+                <div class="tab-pane fade" id="tabTypes" role="tabpanel">
+                    <div class="row g-4">
+                        <div class="col-12 col-lg-4">
+                            <h6 class="fw-bold mb-3">Распределение по типам (кол-во)</h6>
                             <div class="chart-wrapper">
                                 <canvas id="tripTypesChart"></canvas>
                             </div>
                         </div>
-                    </div>
-                </div>
-                <div class="col-12 col-lg-6">
-                    <div class="card card-modern shadow-sm border-0 h-100">
-                        <header class="card-header bg-light py-3">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="bx bx-doughnut-chart text-primary me-2"></i>Статусы документов
-                            </h5>
-                        </header>
-                        <div class="card-body p-4">
+                        <div class="col-12 col-lg-4">
+                            <h6 class="fw-bold mb-3">Расходы по типам (₽)</h6>
+                            <div class="chart-wrapper">
+                                <canvas id="tripExpensesChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-4">
+                            <h6 class="fw-bold mb-3">Статусы согласования</h6>
                             <div class="chart-wrapper">
                                 <canvas id="statusChart"></canvas>
                             </div>
                         </div>
                     </div>
+                    <div class="table-responsive mt-4">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Тип поездки</th>
+                                    <th class="text-end">Количество</th>
+                                    <th class="text-end">Сумма расходов</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for t in trip_types %}
+                                    <tr>
+                                        <td class="fw-semibold">{{ t.label }}</td>
+                                        <td class="text-end">{{ t.count }}</td>
+                                        <td class="text-end">{{ t.total_expenses|floatformat:2 }} ₽</td>
+                                    </tr>
+                                {% empty %}
+                                    <tr><td colspan="3" class="text-center text-muted py-3">Нет данных за выбранный период</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-                <div class="col-12">
-                    <div class="card card-modern shadow-sm border-0">
-                        <header class="card-header bg-light py-3">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="bx bx-map-pin text-primary me-2"></i>Распределение сотрудников по МПД
-                            </h5>
-                        </header>
-                        <div class="card-body p-4">
-                            <div class="chart-wrapper" style="min-height: 320px;">
+
+                <!-- Вкладка 3: МПД и подразделения -->
+                <div class="tab-pane fade" id="tabMpd" role="tabpanel">
+                    <div class="row g-4">
+                        <div class="col-12 col-lg-6">
+                            <h6 class="fw-bold mb-3">
+                                <i class="bx bx-map-pin text-primary me-1"></i>Распределение по МПД
+                            </h6>
+                            <div class="chart-wrapper-tall" id="mpdChartWrapper">
                                 <canvas id="mpdChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6">
+                            <h6 class="fw-bold mb-3">
+                                <i class="bx bx-buildings text-success me-1"></i>ТОП-10 подразделений по поездкам
+                            </h6>
+                            <div class="chart-wrapper-tall" id="deptChartWrapper">
+                                <canvas id="deptChart"></canvas>
                             </div>
                         </div>
                     </div>
                 </div>
-                <div class="col-12">
-                    <div class="card card-modern shadow-sm border-0">
-                        <header class="card-header bg-light py-3">
-                            <h5 class="card-title text-dark mb-0 font-weight-bold">
-                                <i class="bx bx-line-chart text-primary me-2"></i>Динамика поездок и расходов по месяцам {{ selected_year }} года
-                            </h5>
-                        </header>
-                        <div class="card-body p-4">
-                            <div class="chart-wrapper" style="min-height: 340px;">
-                                <canvas id="monthlyTrendsChart"></canvas>
-                            </div>
-                        </div>
+
+                <!-- Вкладка 4: Активные поездки -->
+                <div class="tab-pane fade" id="tabActive" role="tabpanel">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h5 class="fw-bold mb-0">Текущие активные поездки и командировки</h5>
+                        <input type="text" id="activeTripsSearch" class="form-control form-control-sm" style="max-width: 280px;" placeholder="Поиск по ФИО, подразделению, МПД...">
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" id="activeTripsTable">
+                            <thead>
+                                <tr>
+                                    <th>Сотрудник</th>
+                                    <th>Подразделение</th>
+                                    <th>МПД / Направление</th>
+                                    <th>Период</th>
+                                    <th>Тип</th>
+                                    <th class="text-end">Аванс</th>
+                                    <th>Статус</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in active_trips_list %}
+                                    <tr class="active-trip-row">
+                                        <td class="fw-semibold text-nowrap">{{ item.fio }}</td>
+                                        <td>{{ item.division }}</td>
+                                        <td>{{ item.mpd }}</td>
+                                        <td class="text-nowrap">
+                                            {{ item.period_from|date:"d.m.Y" }} — {{ item.period_for|date:"d.m.Y" }}
+                                        </td>
+                                        <td><span class="badge bg-info-subtle text-info-emphasis">{{ item.type_label }}</span></td>
+                                        <td class="text-end text-nowrap">{{ item.expenses|floatformat:2 }} ₽</td>
+                                        <td>
+                                            {% if item.is_agreed %}
+                                                <span class="badge bg-success-subtle text-success">Согласовано</span>
+                                            {% else %}
+                                                <span class="badge bg-warning-subtle text-warning-emphasis">На согласовании</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% empty %}
+                                    <tr>
+                                        <td colspan="7" class="text-center text-muted py-4">
+                                            <i class="bx bx-info-circle fs-3 d-block mb-1"></i>
+                                            Активных поездок на текущую дату не найдено.
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-    <!-- end: page -->
-
 </div>
+{% endblock %}
+
+{% block custom_script %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (typeof Chart === "undefined") return;
+
+    const charts = [];
+
+    function getThemeColors() {
+        const isDark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+        return {
+            text: isDark ? "#e2e8f0" : "#334155",
+            muted: isDark ? "#94a3b8" : "#64748b",
+            grid: isDark ? "rgba(148, 163, 184, 0.14)" : "rgba(15, 23, 42, 0.08)",
+        };
+    }
+
+    function shortLabel(str, maxLen = 28) {
+        const s = String(str || "");
+        return s.length > maxLen ? s.slice(0, maxLen - 1) + "…" : s;
+    }
+
+    const tc = getThemeColors();
+    Chart.defaults.font.family = "'Inter', 'Segoe UI', sans-serif";
+    Chart.defaults.font.size = 12;
+    Chart.defaults.color = tc.text;
+
+    function registerChart(elId, config) {
+        const el = document.getElementById(elId);
+        if (!el) return null;
+        const instance = new Chart(el.getContext("2d"), config);
+        charts.push(instance);
+        return instance;
+    }
+
+    // 1. Динамика по месяцам
+    const monthLabels = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
+    const selectedMonth = {{ selected_month|default:"null" }};
+    const countBg = monthLabels.map((_, idx) =>
+        selectedMonth && (idx + 1) === selectedMonth ? "rgba(2, 132, 199, 0.92)" : "rgba(2, 132, 199, 0.55)"
+    );
+    registerChart("monthlyTrendsChart", {
+        type: "bar",
+        data: {
+            labels: monthLabels,
+            datasets: [
+                {
+                    label: "Поездки (шт.)",
+                    data: [{% for m in complete_monthly_trends %}{{ m.count }}, {% endfor %}],
+                    backgroundColor: countBg,
+                    borderColor: "#0284c7",
+                    borderWidth: 1,
+                    borderRadius: 6,
+                    yAxisID: "y",
+                },
+                {
+                    label: "Расходы (₽)",
+                    data: [{% for m in complete_monthly_trends %}{{ m.expenses|stringformat:".2f" }}, {% endfor %}],
+                    type: "line",
+                    borderColor: "#f59e0b",
+                    backgroundColor: "rgba(245, 158, 11, 0.18)",
+                    tension: 0.3,
+                    fill: true,
+                    yAxisID: "y1",
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: { legend: { position: "bottom" } },
+            scales: {
+                x: { grid: { display: false } },
+                y: { type: "linear", position: "left", beginAtZero: true, grid: { color: tc.grid } },
+                y1: { type: "linear", position: "right", beginAtZero: true, grid: { drawOnChartArea: false } },
+            }
+        }
+    });
+
+    // 2. Типы поездок (кол-во)
+    const tripLabels = [{% for t in trip_types %}'{{ t.label|escapejs }}', {% endfor %}];
+    const tripCounts = [{% for t in trip_types %}{{ t.count }}, {% endfor %}];
+    const tripExpenses = [{% for t in trip_types %}{{ t.total_expenses|stringformat:".2f" }}, {% endfor %}];
+
+    registerChart("tripTypesChart", {
+        type: "pie",
+        data: {
+            labels: tripLabels,
+            datasets: [{
+                data: tripCounts,
+                backgroundColor: ["#0284c7", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444"]
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: "bottom" },
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => {
+                            const val = ctx.raw || 0;
+                            const exp = Number(tripExpenses[ctx.dataIndex] || 0).toLocaleString("ru-RU");
+                            return `${ctx.label}: ${val} шт. (${exp} ₽)`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // 3. Расходы по типам
+    registerChart("tripExpensesChart", {
+        type: "bar",
+        data: {
+            labels: tripLabels.map((l) => shortLabel(l, 22)),
+            datasets: [{
+                label: "Расходы (₽)",
+                data: tripExpenses,
+                backgroundColor: "rgba(16, 185, 129, 0.72)",
+                borderColor: "#10b981",
+                borderWidth: 1,
+                borderRadius: 6,
+            }]
+        },
+        options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { beginAtZero: true, grid: { color: tc.grid } },
+                y: { grid: { display: false } }
+            }
+        }
+    });
+
+    // 4. Статусы согласования
+    registerChart("statusChart", {
+        type: "doughnut",
+        data: {
+            labels: ["На согласовании", "Согласовано", "Отклонено"],
+            datasets: [{
+                data: [
+                    {{ status_stats.awaiting_approval|default:0 }},
+                    {{ status_stats.approved|default:0 }},
+                    {{ status_stats.rejected|default:0 }}
+                ],
+                backgroundColor: ["#f59e0b", "#10b981", "#ef4444"]
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: "bottom" } }
+        }
+    });
+
+    // 5. МПД (горизонтальный bar с динамической высотой, чтобы длинные названия не наезжали)
+    const mpdFullLabels = [{% for mpd_name, count in mpd_stats.items %}'{{ mpd_name|escapejs }}', {% endfor %}];
+    const mpdCounts = [{% for mpd_name, count in mpd_stats.items %}{{ count }}, {% endfor %}];
+    const mpdWrap = document.getElementById("mpdChartWrapper");
+    if (mpdWrap) mpdWrap.style.height = Math.max(300, mpdFullLabels.length * 32) + "px";
+
+    registerChart("mpdChart", {
+        type: "bar",
+        data: {
+            labels: mpdFullLabels.map((l) => shortLabel(l, 26)),
+            datasets: [{
+                label: "Сотрудников",
+                data: mpdCounts,
+                backgroundColor: "rgba(2, 132, 199, 0.75)",
+                borderColor: "#0284c7",
+                borderWidth: 1,
+                borderRadius: 5,
+            }]
+        },
+        options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        title: (items) => items.length ? mpdFullLabels[items[0].dataIndex] : "",
+                        label: (ctx) => `Поездок: ${ctx.raw}`
+                    }
+                }
+            },
+            scales: {
+                x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: tc.grid } },
+                y: { grid: { display: false } }
+            }
+        }
+    });
+
+    // 6. ТОП-10 подразделений
+    const deptFullLabels = [{% for d in department_stats %}'{{ d.name|escapejs }}', {% endfor %}];
+    const deptCounts = [{% for d in department_stats %}{{ d.count }}, {% endfor %}];
+    const deptExpenses = [{% for d in department_stats %}{{ d.expenses|stringformat:".2f" }}, {% endfor %}];
+    const deptWrap = document.getElementById("deptChartWrapper");
+    if (deptWrap) deptWrap.style.height = Math.max(300, deptFullLabels.length * 34) + "px";
+
+    registerChart("deptChart", {
+        type: "bar",
+        data: {
+            labels: deptFullLabels.map((l) => shortLabel(l, 26)),
+            datasets: [{
+                label: "Поездок",
+                data: deptCounts,
+                backgroundColor: "rgba(139, 92, 246, 0.72)",
+                borderColor: "#8b5cf6",
+                borderWidth: 1,
+                borderRadius: 5,
+            }]
+        },
+        options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        title: (items) => items.length ? deptFullLabels[items[0].dataIndex] : "",
+                        label: (ctx) => {
+                            const exp = Number(deptExpenses[ctx.dataIndex] || 0).toLocaleString("ru-RU");
+                            return `Поездок: ${ctx.raw} (${exp} ₽)`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: tc.grid } },
+                y: { grid: { display: false } }
+            }
+        }
+    });
+
+    // Пересчёт размеров графиков при переключении вкладок
+    document.querySelectorAll('#dashboardTabs button[data-bs-toggle="tab"]').forEach((btn) => {
+        btn.addEventListener("shown.bs.tab", () => {
+            charts.forEach((ch) => ch.resize());
+        });
+    });
+
+    // Автоматическое обновление цветов графиков при смене светлой/тёмной темы
+    const themeObserver = new MutationObserver(() => {
+        const c = getThemeColors();
+        Chart.defaults.color = c.text;
+        charts.forEach((ch) => {
+            if (ch.options.scales) {
+                Object.values(ch.options.scales).forEach((sc) => {
+                    if (sc.ticks) sc.ticks.color = c.text;
+                    if (sc.grid && sc.grid.display !== false) sc.grid.color = c.grid;
+                });
+            }
+            if (ch.options.plugins?.legend?.labels) {
+                ch.options.plugins.legend.labels.color = c.text;
+            }
+            ch.update("none");
+        });
+    });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] });
+
+    // Поиск по активным поездкам
+    const activeSearch = document.getElementById("activeTripsSearch");
+    if (activeSearch) {
+        activeSearch.addEventListener("input", () => {
+            const q = activeSearch.value.trim().toLowerCase();
+            document.querySelectorAll("#activeTripsTable tbody tr.active-trip-row").forEach((tr) => {
+                tr.style.display = (!q || tr.textContent.toLowerCase().includes(q)) ? "" : "none";
+            });
+        });
+    }
+});
+</script>
 {% endblock %}
