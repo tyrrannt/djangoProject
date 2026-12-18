@@ -6,6 +6,7 @@ from hrdepartment_app.views_quarterly_bonus import (
     QuarterlyBonusUpdateView,
 )
 from . import views
+from . import views_jobdescription_report
 from .views import MedicalExamination, MedicalExaminationAdd, MedicalExaminationUpdate, OfficialMemoList, \
     OfficialMemoAdd, OfficialMemoUpdate, ApprovalOficialMemoProcessList, ApprovalOficialMemoProcessAdd, \
     ApprovalOficialMemoProcessUpdate, BusinessProcessDirectionList, BusinessProcessDirectionAdd, \
@@ -92,6 +93,8 @@ urlpatterns = [
     path('jobdescription/<int:pk>/', DocumentsJobDescriptionDetail.as_view(), name='jobdescription_detail'),
     path('jobdescription/<int:pk>/detail/', DocumentsJobDescriptionDetail.as_view()),
     path('jobdescription/<int:pk>/update/', DocumentsJobDescriptionUpdate.as_view(), name='jobdescription_update'),
+    path('jobdescription/structure-report/', views_jobdescription_report.jobdescription_structure_report, name='jobdescription_structure_report'),
+    path('jobdescription/structure-report/export/', views_jobdescription_report.jobdescription_structure_report_export, name='jobdescription_structure_report_export'),
     path('order/', DocumentsOrderList.as_view(), name='order_list'),
     path('order/add/', DocumentsOrderAdd.as_view(), name='order_add'),
     path('order/quarterly-bonus/', QuarterlyBonusCreateView.as_view(), name='quarterly_bonus_create'),

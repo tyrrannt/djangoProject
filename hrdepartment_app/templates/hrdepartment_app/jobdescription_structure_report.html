@@ -1,0 +1,593 @@
+{% extends 'customers_app/main.html' %}
+{% load static %}
+{% load custom %}
+
+{% block title %}{{ title }} // Отдел кадров{% endblock %}
+
+{% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/portal_reports.css' %}">
+<style>
+  .jd-div-row td {
+    background-color: var(--rep-sticky-head-bg) !important;
+    font-weight: 700;
+    cursor: pointer;
+    border-top: 1px solid var(--rep-border);
+  }
+  .jd-div-row[data-level="0"] td {
+    background-color: var(--rep-sticky-row-hl) !important;
+  }
+  .jd-div-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    margin-right: 6px;
+    color: var(--rep-accent);
+    transition: transform 0.15s ease;
+    vertical-align: middle;
+  }
+  .jd-div-row.is-collapsed .jd-div-toggle {
+    transform: rotate(-90deg);
+  }
+  .jd-code-badge {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.74rem;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: var(--rep-chip-bg);
+    color: var(--rep-text-muted);
+    margin-right: 6px;
+  }
+  .jd-cov-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+  .jd-cov-track {
+    width: 64px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--rep-chip-bg);
+    overflow: hidden;
+    display: inline-block;
+  }
+  .jd-cov-fill {
+    height: 100%;
+    border-radius: 999px;
+  }
+  .jd-doc-link {
+    color: var(--rep-accent);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .jd-doc-link:hover {
+    text-decoration: underline;
+  }
+  .jd-status-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .jd-status-pill {
+    border: 1px solid var(--rep-border);
+    background: var(--rep-surface);
+    color: var(--rep-text-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .jd-status-pill.active {
+    background: var(--rep-accent);
+    border-color: var(--rep-accent);
+    color: #ffffff;
+  }
+  .jd-sub-hint {
+    font-size: 0.75rem;
+    color: var(--rep-text-muted);
+    margin-top: 2px;
+  }
+  .jd-row-missing td:first-child {
+    border-left: 3px solid #dc3545;
+  }
+  .jd-row-outdated td:first-child {
+    border-left: 3px solid #f59e0b;
+  }
+  .jd-row-other_div td:first-child {
+    border-left: 3px solid #fd7e14;
+  }
+  .jd-row-actual td:first-child {
+    border-left: 3px solid #198754;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="rep-page">
+  <div class="rep-hero">
+    <div>
+      <h1 class="rep-hero-title">
+        <i class="bx bx-sitemap"></i>
+        Должностные инструкции по структуре подразделений
+      </h1>
+      <p class="rep-hero-sub">
+        {% if selected_snapshot %}
+          Штатное расписание: <strong>{{ selected_snapshot.title }}</strong> ({{ selected_snapshot.report_date|date:"d.m.Y" }}) &bull;
+          Вакансии: {% if show_vacant %}показаны{% else %}скрыты{% endif %}
+        {% else %}
+          Снимки тарификации не найдены
+        {% endif %}
+      </p>
+    </div>
+    <div class="rep-hero-actions">
+      {% if has_snapshot and request.user|can_export_report:"jobdescription_structure" %}
+      <a href="{% url 'hrdepartment_app:jobdescription_structure_report_export' %}?snapshot={{ selected_snapshot.pk }}{% if show_vacant %}&show_vacant=1{% endif %}"
+         class="btn btn-light btn-sm text-success fw-semibold">
+        <i class="bx bx-spreadsheet me-1"></i>Excel (.xlsx)
+      </a>
+      {% endif %}
+      <button type="button" class="btn btn-outline-light btn-sm" onclick="window.print()">
+        <i class="bx bx-printer me-1"></i>Печать
+      </button>
+      <a href="{% url 'hrdepartment_app:jobdescription_list' %}" class="btn btn-outline-light btn-sm">
+        <i class="bx bx-arrow-back me-1"></i>К реестру ДИ
+      </a>
+    </div>
+  </div>
+
+  <!-- Панель фильтров -->
+  <div class="rep-card mb-3 no-print">
+    <form method="get" class="rep-filter-bar mb-2" data-rep-loader="1" data-loader-title="Обновление отчёта по ДИ...">
+      <div class="rep-filter-group" style="min-width: 240px;">
+        <label class="rep-filter-label" for="id_snapshot">Снимок тарификации</label>
+        <select name="snapshot" id="id_snapshot" class="form-select form-select-sm">
+          {% for snap in snapshots %}
+            <option value="{{ snap.pk }}" {% if selected_snapshot and snap.pk == selected_snapshot.pk %}selected{% endif %}>
+              {{ snap.title }} ({{ snap.report_date|date:"d.m.Y" }})
+            </option>
+          {% empty %}
+            <option value="">Нет снимков</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-check form-switch mb-1 ms-1">
+        <input class="form-check-input" type="checkbox" name="show_vacant" value="1" id="id_show_vacant" {% if show_vacant %}checked{% endif %}>
+        <label class="form-check-label small fw-semibold" for="id_show_vacant">
+          Показать вакантные ({{ stats.hidden_vacant_count }})
+        </label>
+      </div>
+      <div class="rep-filter-group flex-grow-1" style="min-width: 220px;">
+        <label class="rep-filter-label" for="jdSearch">Быстрый поиск</label>
+        <input id="jdSearch" type="text" class="form-control form-control-sm" placeholder="Подразделение, должность, номер ДИ, приказ...">
+      </div>
+      <div class="rep-filter-actions">
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bx bx-check me-1"></i>Применить</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="btnExpandAll" title="Развернуть все узлы">
+          <i class="bx bx-expand-vertical"></i>
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="btnCollapseAll" title="Свернуть все узлы">
+          <i class="bx bx-collapse-vertical"></i>
+        </button>
+      </div>
+    </form>
+
+    {% if has_snapshot %}
+    <div class="jd-status-pills pt-2 border-top" style="border-color: var(--rep-border) !important;">
+      <span class="small text-muted fw-semibold me-1">Статус:</span>
+      <button type="button" class="jd-status-pill active" data-status-filter="all">Все ({{ stats.total }})</button>
+      <button type="button" class="jd-status-pill" data-status-filter="missing">Нет ДИ ({{ stats.missing }})</button>
+      <button type="button" class="jd-status-pill" data-status-filter="outdated">Устаревшие ({{ stats.outdated }})</button>
+      <button type="button" class="jd-status-pill" data-status-filter="other_div">В др. подр. ({{ stats.other_div }})</button>
+      <button type="button" class="jd-status-pill" data-status-filter="actual">Актуальные ({{ stats.actual }})</button>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if has_snapshot %}
+  <!-- KPI -->
+  <div class="rep-kpi-grid">
+    <div class="rep-kpi-card rep-kpi-primary is-clickable" data-kpi-filter="all" title="Показать все должности">
+      <div class="rep-kpi-label">Должностей в отчёте</div>
+      <div class="rep-kpi-val">{{ stats.total }}</div>
+      <div class="rep-kpi-sub">Обеспеченность акт. ДИ: <strong>{{ stats.coverage_pct }}%</strong></div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-success is-clickable" data-kpi-filter="actual" title="Фильтровать: Актуальные ДИ">
+      <div class="rep-kpi-label">Актуальные ДИ</div>
+      <div class="rep-kpi-val text-success">{{ stats.actual }}</div>
+      <div class="rep-kpi-sub">
+        {% if stats.duplicates_total %}Дублей актуальных ДИ: {{ stats.duplicates_total }}{% else %}Без дублей{% endif %}
+      </div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-warning is-clickable" data-kpi-filter="outdated" title="Фильтровать: Устаревшие ДИ">
+      <div class="rep-kpi-label">Устаревшие / В др. подр.</div>
+      <div class="rep-kpi-val">{{ stats.outdated }} <span class="fs-6 fw-normal text-muted">/ {{ stats.other_div }}</span></div>
+      <div class="rep-kpi-sub">Требуют актуализации или привязки</div>
+    </div>
+    <div class="rep-kpi-card rep-kpi-danger is-clickable" data-kpi-filter="missing" title="Фильтровать: Нет ДИ">
+      <div class="rep-kpi-label">Нет ДИ</div>
+      <div class="rep-kpi-val text-danger">{{ stats.missing }}</div>
+      <div class="rep-kpi-sub">Вне штата / архив: {{ stats.orphan_count }}</div>
+    </div>
+  </div>
+
+  <!-- Вкладки -->
+  <ul class="nav nav-tabs rep-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-jd-tree" type="button" role="tab">
+        <i class="bx bx-sitemap me-1"></i>Структура подразделений и ДИ ({{ stats.total }})
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-jd-orphans" type="button" role="tab">
+        <i class="bx bx-archive me-1"></i>Вне штата и непривязанные ДИ
+        <span class="badge {% if stats.orphan_count > 0 %}bg-warning-subtle text-warning{% else %}bg-secondary-subtle text-secondary{% endif %} ms-1">{{ stats.orphan_count }}</span>
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <!-- Вкладка 1: Дерево -->
+    <div class="tab-pane fade show active" id="tab-jd-tree" role="tabpanel">
+      <div class="rep-card">
+        <div class="rep-table-scroll">
+          <table class="rep-table has-sticky-col" id="jdStructureTable">
+            <thead>
+              <tr>
+                <th style="min-width: 280px;">Подразделение / Должность</th>
+                <th class="rep-center" style="min-width: 135px;">Статус</th>
+                <th style="min-width: 260px;">Наименование документа</th>
+                <th class="rep-center" style="min-width: 120px;">Номер документа</th>
+                <th class="rep-center" style="min-width: 120px;">Действителен с</th>
+                <th style="min-width: 200px;">Приказ об утверждении</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in tree_rows %}
+                {% if row.kind == 'division' %}
+                <tr class="jd-div-row"
+                    data-kind="division"
+                    data-node-key="{{ row.node_key }}"
+                    data-parent-key="{{ row.parent_key }}"
+                    data-ancestors="{{ row.ancestor_keys }}"
+                    data-level="{{ row.level }}">
+                  <td colspan="6" style="padding-left: calc(10px + {{ row.level }} * 22px);">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                      <div>
+                        <span class="jd-div-toggle"><i class="bx bx-chevron-down"></i></span>
+                        {% if row.code %}<span class="jd-code-badge"{% if row.group_code %} title="Код структуры (группировки): {{ row.group_code }}"{% endif %}>{{ row.code }}</span>{% endif %}
+                        <span>{{ row.name }}</span>
+                      </div>
+                      <div class="jd-cov-bar">
+                        <span class="jd-cov-track">
+                          <span class="jd-cov-fill {% if row.coverage_pct >= 80 %}bg-success{% elif row.coverage_pct >= 40 %}bg-warning{% else %}bg-danger{% endif %}"
+                                style="width: {{ row.coverage_pct|floatformat:0 }}%;"></span>
+                        </span>
+                        <span>{{ row.counts.actual }} / {{ row.counts.total }} ДИ ({{ row.coverage_pct }}%)</span>
+                        {% if row.counts.missing > 0 %}
+                          <span class="badge bg-danger-subtle text-danger">нет: {{ row.counts.missing }}</span>
+                        {% endif %}
+                        {% if row.counts.outdated > 0 %}
+                          <span class="badge bg-warning-subtle text-warning">уст.: {{ row.counts.outdated }}</span>
+                        {% endif %}
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+                {% else %}
+                <tr class="jd-pos-row jd-row-{{ row.status }}"
+                    data-kind="position"
+                    data-parent-key="{{ row.parent_key }}"
+                    data-ancestors="{{ row.ancestor_keys }}"
+                    data-status="{{ row.status }}"
+                    data-search="{{ row.division_name|lower }} {{ row.job_name|lower }} {% if row.primary_jd %}{{ row.primary_jd.document_name|lower }} {{ row.primary_jd.document_number|lower }} {{ row.primary_jd.document_order|default:''|lower }}{% endif %}">
+                  <td style="padding-left: calc(18px + {{ row.level }} * 22px);">
+                    <div class="fw-semibold">
+                      {{ row.job_name }}
+                      {% if row.is_vacant_only %}
+                        <span class="badge bg-secondary-subtle text-secondary ms-1">вакансия</span>
+                      {% endif %}
+                    </div>
+                    <div class="jd-sub-hint">
+                      Штатн. ед.: {{ row.staff_units|floatformat:2 }}
+                      {% if row.duplicate_count > 1 %}
+                        &bull; <span class="text-warning fw-semibold">Дубль: {{ row.duplicate_count }} акт. ДИ</span>
+                      {% endif %}
+                    </div>
+                  </td>
+                  <td class="rep-center">
+                    {% if row.status == 'actual' %}
+                      <span class="badge bg-success-subtle text-success border border-success-subtle">
+                        <i class="bx bx-check-circle me-1"></i>Актуальна
+                      </span>
+                    {% elif row.status == 'outdated' %}
+                      <span class="badge bg-warning-subtle text-warning border border-warning-subtle" title="{{ row.outdated_reason }}">
+                        <i class="bx bx-history me-1"></i>Устарела
+                      </span>
+                      <div class="jd-sub-hint">{{ row.outdated_reason }}</div>
+                    {% elif row.status == 'other_div' %}
+                      <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
+                        <i class="bx bx-transfer-alt me-1"></i>В др. подр.
+                      </span>
+                    {% else %}
+                      <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                        <i class="bx bx-x-circle me-1"></i>Нет ДИ
+                      </span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if row.primary_jd %}
+                      <a href="{% url 'hrdepartment_app:jobdescription_detail' row.primary_jd.pk %}" class="jd-doc-link">
+                        {{ row.primary_jd.document_name|default:"Должностная инструкция" }}
+                      </a>
+                      {% if row.extra_actual_jds %}
+                        <div class="jd-sub-hint">
+                          Также акт.:
+                          {% for ej in row.extra_actual_jds %}
+                            <a href="{% url 'hrdepartment_app:jobdescription_detail' ej.pk %}" class="text-warning">№{{ ej.document_number }}</a>{% if not forloop.last %}, {% endif %}
+                          {% endfor %}
+                        </div>
+                      {% endif %}
+                      {% if row.old_jds %}
+                        <div class="jd-sub-hint">
+                          Архив ({{ row.old_jds|length }}):
+                          {% for oj in row.old_jds|slice:":3" %}
+                            <a href="{% url 'hrdepartment_app:jobdescription_detail' oj.pk %}" class="text-muted">№{{ oj.document_number }}</a>{% if not forloop.last %}, {% endif %}
+                          {% endfor %}
+                        </div>
+                      {% endif %}
+                      {% if row.other_div_jd and row.status == 'outdated' %}
+                        <div class="jd-sub-hint">
+                          Есть акт. ДИ в «{{ row.other_div_jd.document_division.name|default:"без подр." }}»:
+                          <a href="{% url 'hrdepartment_app:jobdescription_detail' row.other_div_jd.pk %}" class="jd-doc-link">№{{ row.other_div_jd.document_number }}</a>
+                        </div>
+                      {% endif %}
+                    {% elif row.other_div_jd %}
+                      <div class="small">
+                        Есть акт. ДИ в др. подразделении:
+                        <a href="{% url 'hrdepartment_app:jobdescription_detail' row.other_div_jd.pk %}" class="jd-doc-link">
+                          {{ row.other_div_jd.document_name|default:"ДИ" }} №{{ row.other_div_jd.document_number }}
+                        </a>
+                      </div>
+                      <div class="jd-sub-hint">
+                        Привязана к: {{ row.other_div_jd.document_division.name|default:"не указано" }}
+                        {% if row.other_div_count > 1 %} (+ ещё {{ row.other_div_count|add:"-1" }}){% endif %}
+                      </div>
+                    {% else %}
+                      <span class="text-muted small">Документ не заведён</span>
+                      {% if perms.hrdepartment_app.add_documentsjobdescription or user.is_superuser %}
+                        <a href="{% url 'hrdepartment_app:jobdescription_add' %}" class="btn btn-outline-primary btn-sm py-0 px-2 ms-2 no-print" style="font-size: 0.74rem;">
+                          <i class="bx bx-plus"></i>Создать ДИ
+                        </a>
+                      {% endif %}
+                    {% endif %}
+                  </td>
+                  <td class="rep-center font-monospace">
+                    {% if row.primary_jd %}
+                      <a href="{% url 'hrdepartment_app:jobdescription_detail' row.primary_jd.pk %}" class="jd-doc-link">
+                        {{ row.primary_jd.document_number|default:"—" }}
+                      </a>
+                    {% else %}
+                      <span class="text-muted">—</span>
+                    {% endif %}
+                  </td>
+                  <td class="rep-center font-monospace">
+                    {% if row.effective_date %}
+                      {{ row.effective_date|date:"d.m.Y" }}
+                    {% else %}
+                      <span class="text-muted">—</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if row.primary_jd and row.primary_jd.document_order %}
+                      <a href="{% url 'hrdepartment_app:order_detail' row.primary_jd.document_order.pk %}" class="jd-doc-link small">
+                        {{ row.primary_jd.document_order }}
+                      </a>
+                    {% else %}
+                      <span class="text-muted">—</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endif %}
+              {% empty %}
+              <tr>
+                <td colspan="6" class="text-center text-muted py-4">В выбранном снимке тарификации нет данных по должностям.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Вкладка 2: Вне штата / непривязанные -->
+    <div class="tab-pane fade" id="tab-jd-orphans" role="tabpanel">
+      <div class="rep-card">
+        <div class="rep-table-scroll">
+          <table class="rep-table has-sticky-col" id="jdOrphansTable">
+            <thead>
+              <tr>
+                <th>Наименование документа</th>
+                <th class="rep-center">Статус ДИ</th>
+                <th>Причина</th>
+                <th class="rep-center">Номер</th>
+                <th class="rep-center">Действителен с</th>
+                <th>Подразделение в ДИ</th>
+                <th>Должность в ДИ</th>
+                <th>Приказ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in orphan_jds %}
+              <tr>
+                <td>
+                  <a href="{% url 'hrdepartment_app:jobdescription_detail' item.jd.pk %}" class="jd-doc-link">
+                    {{ item.jd.document_name|default:"Должностная инструкция" }}
+                  </a>
+                </td>
+                <td class="rep-center">
+                  {% if item.is_actual %}
+                    <span class="badge bg-success-subtle text-success">Актуален</span>
+                  {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary">{{ item.outdated_reason }}</span>
+                  {% endif %}
+                </td>
+                <td class="small text-muted">{{ item.reason }}</td>
+                <td class="rep-center font-monospace">
+                  <a href="{% url 'hrdepartment_app:jobdescription_detail' item.jd.pk %}" class="jd-doc-link">
+                    {{ item.jd.document_number|default:"—" }}
+                  </a>
+                </td>
+                <td class="rep-center font-monospace">{{ item.effective_date|date:"d.m.Y"|default:"—" }}</td>
+                <td class="small">{{ item.jd.document_division|default:"—" }}</td>
+                <td class="small">{{ item.jd.document_job|default:"—" }}</td>
+                <td class="small">
+                  {% if item.jd.document_order %}
+                    <a href="{% url 'hrdepartment_app:order_detail' item.jd.document_order.pk %}" class="jd-doc-link">
+                      {{ item.jd.document_order }}
+                    </a>
+                  {% else %}—{% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="8" class="text-center text-success py-4">
+                  <i class="bx bx-check-circle fs-2 d-block mb-1"></i>
+                  Все заведённые на портале ДИ сопоставлены с текущим штатным расписанием.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="rep-card rep-empty-state">
+    <div class="rep-empty-state-icon"><i class="bx bx-sitemap"></i></div>
+    <div class="rep-empty-state-title">Нет снимков тарификации</div>
+    <p class="rep-empty-state-sub">Сформируйте хотя бы один снимок в разделе «Тарификация», чтобы построить отчёт по должностным инструкциям.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block custom_script %}
+<script src="{% static_version 'customers_app/js/portal_reports.js' %}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  PortalReports.initCrosshair("#jdStructureTable");
+  PortalReports.initCrosshair("#jdOrphansTable");
+
+  const table = document.getElementById("jdStructureTable");
+  if (!table) return;
+
+  const divRows = Array.from(table.querySelectorAll('tbody tr[data-kind="division"]'));
+  const posRows = Array.from(table.querySelectorAll('tbody tr[data-kind="position"]'));
+  const searchInput = document.getElementById("jdSearch");
+  const statusPills = Array.from(document.querySelectorAll(".jd-status-pill"));
+  const kpiCards = Array.from(document.querySelectorAll(".rep-kpi-card[data-kpi-filter]"));
+  const collapsed = new Set();
+  let currentStatus = "all";
+
+  function applyTreeAndFilters() {
+    const q = searchInput ? searchInput.value.trim().toLowerCase() : "";
+    const isFiltering = Boolean(q) || currentStatus !== "all";
+    const visibleDivKeys = new Set();
+
+    posRows.forEach(function (tr) {
+      const st = tr.dataset.status || "";
+      const hay = tr.dataset.search || "";
+      const ancestors = (tr.dataset.ancestors || "").split(/\s+/).filter(Boolean);
+
+      const matchStatus = currentStatus === "all" || st === currentStatus;
+      const matchQuery = !q || hay.indexOf(q) !== -1;
+      const hiddenByCollapse = !isFiltering && ancestors.some(function (k) { return collapsed.has(k); });
+
+      const show = matchStatus && matchQuery && !hiddenByCollapse;
+      tr.style.display = show ? "" : "none";
+
+      if (matchStatus && matchQuery) {
+        ancestors.forEach(function (k) { visibleDivKeys.add(k); });
+      }
+    });
+
+    divRows.forEach(function (tr) {
+      const key = tr.dataset.nodeKey;
+      const ancestors = (tr.dataset.ancestors || "").split(/\s+/).filter(Boolean);
+      tr.classList.toggle("is-collapsed", !isFiltering && collapsed.has(key));
+
+      if (isFiltering) {
+        tr.style.display = visibleDivKeys.has(key) ? "" : "none";
+      } else {
+        const hiddenByCollapse = ancestors.some(function (k) { return collapsed.has(k); });
+        tr.style.display = hiddenByCollapse ? "none" : "";
+      }
+    });
+  }
+
+  function setStatusFilter(st) {
+    currentStatus = st;
+    statusPills.forEach(function (btn) {
+      btn.classList.toggle("active", btn.dataset.statusFilter === st);
+    });
+    kpiCards.forEach(function (card) {
+      card.classList.toggle("is-active-filter", st !== "all" && card.dataset.kpiFilter === st);
+    });
+    applyTreeAndFilters();
+  }
+
+  divRows.forEach(function (tr) {
+    tr.addEventListener("click", function () {
+      const key = tr.dataset.nodeKey;
+      if (collapsed.has(key)) {
+        collapsed.delete(key);
+      } else {
+        collapsed.add(key);
+      }
+      applyTreeAndFilters();
+    });
+  });
+
+  statusPills.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      setStatusFilter(btn.dataset.statusFilter || "all");
+    });
+  });
+
+  kpiCards.forEach(function (card) {
+    card.addEventListener("click", function () {
+      const target = card.dataset.kpiFilter || "all";
+      setStatusFilter(currentStatus === target && target !== "all" ? "all" : target);
+    });
+  });
+
+  if (searchInput) {
+    searchInput.addEventListener("input", applyTreeAndFilters);
+  }
+
+  const btnExpand = document.getElementById("btnExpandAll");
+  const btnCollapse = document.getElementById("btnCollapseAll");
+  if (btnExpand) {
+    btnExpand.addEventListener("click", function () {
+      collapsed.clear();
+      applyTreeAndFilters();
+    });
+  }
+  if (btnCollapse) {
+    btnCollapse.addEventListener("click", function () {
+      divRows.forEach(function (tr) { collapsed.add(tr.dataset.nodeKey); });
+      applyTreeAndFilters();
+    });
+  }
+});
+</script>
+{% endblock %}

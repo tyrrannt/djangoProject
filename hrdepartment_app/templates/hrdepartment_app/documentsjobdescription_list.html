@@ -25,6 +25,11 @@
                     </div>
                 </div>
                 <div class="col-12 col-xl-auto d-flex flex-wrap gap-2 justify-content-xl-end">
+                    {% if user|can_view_report:"jobdescription_structure" %}
+                        <a href="{% url 'hrdepartment_app:jobdescription_structure_report' %}" class="btn btn-outline-light btn-sm fw-semibold px-3 py-2">
+                            <i class="bx bx-sitemap me-1"></i>Отчёт по структуре (ДИ)
+                        </a>
+                    {% endif %}
                     {% if perms.hrdepartment_app.add_documentsjobdescription or user.is_superuser %}
                         <a href="{% url 'hrdepartment_app:jobdescription_add' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2">
                             <i class="bx bx-plus me-1"></i>Добавить инструкцию
