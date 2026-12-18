@@ -676,6 +676,17 @@ def can_report_contracts_filter(user) -> bool:
         return bool(user and getattr(user, 'is_superuser', False))
 
 
+@register.filter(name="money_fmt")
+def money_fmt(value: Any, decimals: int = 2) -> str:
+    """Форматирует сумму с пробелами между тысячами и точкой перед копейками: XXX XXX XXX.XX."""
+    try:
+        num = float(value or 0)
+        dec = int(decimals)
+    except (TypeError, ValueError):
+        return "0.00"
+    return f"{num:,.{dec}f}".replace(",", "\u00a0")
+
+
 register.filter("has_group", has_group)
 register.filter("multiply", multiply)
 register.filter("empty_item", empty_item)

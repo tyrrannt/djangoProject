@@ -264,7 +264,7 @@
                 <div class="exp-kpi-card d-flex align-items-center justify-content-between gap-2">
                     <div class="min-w-0">
                         <div class="exp-kpi-label text-truncate">Итого расходов</div>
-                        <div class="exp-kpi-val text-success">{{ total_amount|floatformat:2 }} ₽</div>
+                        <div class="exp-kpi-val text-success">{{ total_amount|money_fmt }} ₽</div>
                     </div>
                     <div class="exp-kpi-icon bg-success bg-opacity-10 text-success">
                         <i class="bx bx-money"></i>
@@ -373,11 +373,11 @@
                                         <tr>
                                             <td class="fw-semibold">{{ jt.job_type }}</td>
                                             <td class="text-center font-monospace">{{ jt.trips_count }}</td>
-                                            <td class="text-end font-monospace">{{ jt.daily_allowance|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace">{{ jt.travel_expense|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace">{{ jt.accommodation_expense|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace">{{ jt.other_expense|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace fw-bold text-success">{{ jt.total_cost|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ jt.daily_allowance|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace">{{ jt.travel_expense|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace">{{ jt.accommodation_expense|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace">{{ jt.other_expense|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace fw-bold text-success">{{ jt.total_cost|money_fmt }} ₽</td>
                                         </tr>
                                     {% endfor %}
                                 </tbody>
@@ -421,11 +421,11 @@
                                             <td class="fw-semibold">{{ d.division_name }}</td>
                                             <td class="text-center font-monospace">{{ d.employees_count }}</td>
                                             <td class="text-center font-monospace">{{ d.trips_count }}</td>
-                                            <td class="text-end font-monospace">{{ d.daily_allowance|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace">{{ d.travel_expense|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace">{{ d.accommodation_expense|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace">{{ d.other_expense|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace fw-bold text-success">{{ d.total_cost|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ d.daily_allowance|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace">{{ d.travel_expense|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace">{{ d.accommodation_expense|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace">{{ d.other_expense|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace fw-bold text-success">{{ d.total_cost|money_fmt }} ₽</td>
                                         </tr>
                                     {% empty %}
                                         <tr><td colspan="9" class="text-center text-muted py-4">Нет данных по подразделениям</td></tr>
@@ -465,11 +465,11 @@
                                             <td class="small text-muted">{{ item.job_name }}</td>
                                             <td><span class="badge bg-secondary-subtle text-body">{{ item.job_type }}</span></td>
                                             <td class="font-monospace small text-muted text-nowrap">{{ item.date_start }} — {{ item.date_end }}</td>
-                                            <td class="text-end font-monospace">{{ item.daily_allowance|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace">{{ item.travel_expense|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace">{{ item.accommodation_expense|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace">{{ item.other_expense|floatformat:2 }} ₽</td>
-                                            <td class="text-end fw-bold font-monospace text-success">{{ item.total_cost|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ item.daily_allowance|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace">{{ item.travel_expense|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace">{{ item.accommodation_expense|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace">{{ item.other_expense|money_fmt }} ₽</td>
+                                            <td class="text-end fw-bold font-monospace text-success">{{ item.total_cost|money_fmt }} ₽</td>
                                         </tr>
                                     {% empty %}
                                         <tr><td colspan="10" class="text-center text-muted py-4">Нет данных для отображения</td></tr>
@@ -499,11 +499,11 @@
                                         <tr class="{% if row.month == 'ИТОГО' %}table-primary fw-bold{% endif %}">
                                             <td class="font-monospace fw-semibold">{{ row.month }}</td>
                                             <td>{{ row.job_type }}</td>
-                                            <td class="text-end font-monospace">{{ row.daily_allowance|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace">{{ row.travel_expense|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace">{{ row.accommodation_expense|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace">{{ row.other_expense|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace fw-bold {% if row.month == 'ИТОГО' %}text-primary{% else %}text-success{% endif %}">{{ row.total_cost|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ row.daily_allowance|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace">{{ row.travel_expense|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace">{{ row.accommodation_expense|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace">{{ row.other_expense|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace fw-bold {% if row.month == 'ИТОГО' %}text-primary{% else %}text-success{% endif %}">{{ row.total_cost|money_fmt }} ₽</td>
                                         </tr>
                                     {% empty %}
                                         <tr><td colspan="7" class="text-center text-muted py-4">Нет данных</td></tr>
@@ -543,11 +543,11 @@
                                             <td class="font-monospace small">{{ row.service_number }}</td>
                                             <td class="small text-muted">{{ row.job_name }}</td>
                                             <td class="text-center fw-bold font-monospace">{{ row.trips_count }}</td>
-                                            <td class="text-end font-monospace">{{ row.daily_allowance|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace">{{ row.travel_expense|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace">{{ row.accommodation_expense|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace">{{ row.other_expense|floatformat:2 }} ₽</td>
-                                            <td class="text-end font-monospace fw-bold text-success">{{ row.total_cost|floatformat:2 }} ₽</td>
+                                            <td class="text-end font-monospace">{{ row.daily_allowance|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace">{{ row.travel_expense|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace">{{ row.accommodation_expense|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace">{{ row.other_expense|money_fmt }} ₽</td>
+                                            <td class="text-end font-monospace fw-bold text-success">{{ row.total_cost|money_fmt }} ₽</td>
                                         </tr>
                                     {% empty %}
                                         <tr><td colspan="10" class="text-center text-muted py-4">Нет данных</td></tr>
@@ -601,6 +601,13 @@ document.addEventListener("DOMContentLoaded", function () {
         return s.length > maxLen ? s.slice(0, maxLen - 1) + "…" : s;
     }
 
+    function fmtMoney(v) {
+        const n = Number(v || 0);
+        const parts = n.toFixed(2).split(".");
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+        return parts.join(".");
+    }
+
     const tc = getThemeColors();
     Chart.defaults.font.family = "'Inter', 'Segoe UI', sans-serif";
     Chart.defaults.font.size = 12;
@@ -636,7 +643,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 legend: { position: "bottom" },
                 tooltip: {
                     callbacks: {
-                        label: (ctx) => `${ctx.label}: ${Number(ctx.raw || 0).toLocaleString("ru-RU")} ₽`
+                        label: (ctx) => `${ctx.label}: ${fmtMoney(ctx.raw)} ₽`
                     }
                 }
             }
@@ -665,7 +672,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 tooltip: {
                     callbacks: {
                         label: (ctx) => {
-                            const val = Number(ctx.raw || 0).toLocaleString("ru-RU");
+                            const val = fmtMoney(ctx.raw);
                             const tr = jtTrips[ctx.dataIndex] || 0;
                             return `${ctx.label}: ${val} ₽ (${tr} поездок)`;
                         }
@@ -760,7 +767,7 @@ document.addEventListener("DOMContentLoaded", function () {
                             const idx = items[0].dataIndex;
                             return `${divFullLabels[idx]} (поездок: ${divTrips[idx] || 0})`;
                         },
-                        label: (ctx) => `${ctx.dataset.label}: ${Number(ctx.raw || 0).toLocaleString("ru-RU")} ₽`
+                        label: (ctx) => `${ctx.dataset.label}: ${fmtMoney(ctx.raw)} ₽`
                     }
                 }
             },
