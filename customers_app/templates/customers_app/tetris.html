@@ -8,6 +8,11 @@
 
 {% block custom_css %}
 <style>
+  /* Hide floating portal FAB (+) on the game page so it never overlaps the board/controls */
+  .mobile-fab {
+    display: none !important;
+  }
+
   .tgame-page {
     --tg-surface: var(--portal-surface, #ffffff);
     --tg-surface-alt: var(--portal-surface-subtle, #f4f7fb);
@@ -265,38 +270,50 @@
     min-width: 0;
   }
 
-  /* Mobile compact HUD (hidden on desktop) */
+  /* Mobile compact HUD (hidden on desktop, 2-row zero-overflow on phones) */
   .tgame-mobile-hud {
     display: none;
     width: 100%;
     max-width: 440px;
-    align-items: center;
-    justify-content: space-between;
+    box-sizing: border-box;
+    flex-direction: column;
     gap: 6px;
-    padding: 6px 10px;
+    padding: 7px 8px;
     border-radius: 12px;
     background: var(--tg-surface);
     border: 1px solid var(--tg-border);
     box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+  }
+  .tgame-mhud-row {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-width: 0;
   }
   .tgame-mhud-stat {
     display: flex;
     flex-direction: column;
     align-items: center;
     line-height: 1.05;
-    min-width: 44px;
+    flex: 1 1 0;
+    min-width: 0;
   }
   .tgame-mhud-stat span {
-    font-size: 0.6rem;
+    font-size: 0.58rem;
     font-weight: 700;
     text-transform: uppercase;
     color: var(--tg-muted);
+    white-space: nowrap;
   }
   .tgame-mhud-stat strong {
     font-size: 0.96rem;
     font-weight: 800;
     color: var(--tg-text);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .tgame-mhud-mini {
     background: var(--tg-board-bg);
@@ -306,10 +323,11 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    flex-shrink: 0;
     cursor: pointer;
   }
   .tgame-mhud-mini small {
-    font-size: 0.52rem;
+    font-size: 0.5rem;
     font-weight: 700;
     color: #94a3b8;
     text-transform: uppercase;
@@ -317,22 +335,48 @@
     margin-bottom: 1px;
   }
   .tgame-mhud-btns {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 5px;
+    width: 100%;
   }
   .tgame-mhud-btn {
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
+    height: 32px;
+    border-radius: 8px;
     border: 1px solid var(--tg-border);
     background: var(--tg-surface-alt);
     color: var(--tg-text);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.08rem;
-    padding: 0;
+    gap: 4px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0 4px;
     cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    min-width: 0;
+  }
+  .tgame-mhud-btn i {
+    font-size: 1.02rem;
+    flex-shrink: 0;
+  }
+  .tgame-mhud-btn.is-active {
+    background: rgba(14, 165, 233, 0.14);
+    border-color: rgba(14, 165, 233, 0.45);
+    color: #0284c7;
+  }
+  [data-bs-theme="dark"] .tgame-mhud-btn.is-active {
+    color: #38bdf8;
+  }
+  .tgame-mhud-btn.is-fs {
+    background: rgba(14, 165, 233, 0.12);
+    border-color: rgba(14, 165, 233, 0.45);
+    color: #0284c7;
+  }
+  [data-bs-theme="dark"] .tgame-mhud-btn.is-fs {
+    color: #38bdf8;
   }
 
   /* Board Frame */
@@ -553,15 +597,18 @@
     display: none;
     width: 100%;
     max-width: 440px;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 8px;
+    box-sizing: border-box;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr) minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1.12fr);
+    gap: 6px;
+    padding: 0 2px;
     touch-action: manipulation;
     user-select: none;
     -webkit-user-select: none;
   }
   .tgame-touch-btn {
-    height: 54px;
-    border-radius: 14px;
+    height: 52px;
+    min-width: 0;
+    border-radius: 13px;
     border: 1px solid var(--tg-border);
     background: var(--tg-surface);
     color: var(--tg-text);
@@ -571,7 +618,7 @@
     align-items: center;
     justify-content: center;
     gap: 1px;
-    font-size: 1.38rem;
+    font-size: 1.32rem;
     padding: 0;
     cursor: pointer;
     touch-action: manipulation;
@@ -617,16 +664,26 @@
 
   /* Leaderboard compact card below board on mobile */
   @media (max-width: 991.98px) {
-    .tgame-hero {
-      padding: 12px 14px;
-      margin-bottom: 10px;
+    .tgame-page {
+      padding-bottom: 84px;
     }
-    .tgame-hero-title { font-size: 1.1rem; }
+    .tgame-hero {
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      flex-wrap: nowrap;
+      border-radius: 14px;
+    }
+    .tgame-hero-title { font-size: 1.04rem; white-space: nowrap; }
     .tgame-hero-sub { display: none; }
+    #btnFullscreenTop,
+    #btnSoundTop {
+      display: none !important;
+    }
     .tgame-stage {
       grid-template-columns: 1fr;
-      gap: 12px;
+      gap: 8px;
       justify-items: center;
+      width: 100%;
     }
     .tgame-left-panel,
     .tgame-next-card {
@@ -634,6 +691,7 @@
     }
     .tgame-center {
       width: 100%;
+      gap: 8px;
     }
     .tgame-mobile-hud {
       display: flex;
@@ -644,6 +702,11 @@
     .tgame-right-panel {
       width: 100%;
       max-width: 460px;
+      margin-top: 6px;
+    }
+    .tgame-board-shell {
+      padding: 6px;
+      border-radius: 14px;
     }
   }
 
@@ -651,6 +714,10 @@
   body.tgame-fs-lock {
     overflow: hidden !important;
     overscroll-behavior: none !important;
+  }
+  body.tgame-fs-lock .mobile-bottom-bar,
+  body.tgame-fs-lock .mobile-fab {
+    display: none !important;
   }
   .tgame-stage.is-fullscreen,
   .tgame-stage:fullscreen,
@@ -661,19 +728,24 @@
     width: 100vw !important;
     height: 100dvh !important;
     margin: 0 !important;
-    padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)) !important;
+    padding: calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left)) !important;
     background: radial-gradient(circle at 50% 0%, #0e2a4a 0%, #050b16 70%) !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 8px !important;
+    gap: 6px !important;
     overflow: hidden !important;
-    --tg-surface: rgba(15, 23, 42, 0.88);
-    --tg-surface-alt: rgba(30, 41, 59, 0.9);
+    box-sizing: border-box !important;
+    --tg-surface: rgba(15, 23, 42, 0.9);
+    --tg-surface-alt: rgba(30, 41, 59, 0.92);
     --tg-border: rgba(148, 163, 184, 0.28);
     --tg-text: #f8fafc;
     --tg-muted: #94a3b8;
+  }
+  .tgame-stage.is-fullscreen .tgame-touch-btn,
+  .tgame-stage:fullscreen .tgame-touch-btn {
+    height: 58px !important;
   }
   .tgame-stage.is-fullscreen .tgame-left-panel,
   .tgame-stage.is-fullscreen .tgame-right-panel,
@@ -781,40 +853,42 @@
 
     <!-- Center Board -->
     <main class="tgame-center">
-      <!-- Compact HUD for Smartphones & Fullscreen -->
+      <!-- Compact 2-row HUD for Smartphones & Fullscreen (never overflows) -->
       <div class="tgame-mobile-hud" id="mobileHud">
-        <div class="tgame-mhud-mini" id="holdMiniTap" title="Карман (Hold)">
-          <small>Hold</small>
-          <canvas id="holdMiniCanvas" width="44" height="28"></canvas>
-        </div>
-        <div class="tgame-mhud-stat">
-          <span>Счёт</span>
-          <strong id="scoreMobile">0</strong>
-        </div>
-        <div class="tgame-mhud-stat">
-          <span>Ур.</span>
-          <strong id="levelMobile">1</strong>
-        </div>
-        <div class="tgame-mhud-stat">
-          <span>Линии</span>
-          <strong id="linesMobile">0</strong>
-        </div>
-        <div class="tgame-mhud-mini" title="Следующая фигура">
-          <small>Next</small>
-          <canvas id="nextMiniCanvas" width="44" height="28"></canvas>
+        <div class="tgame-mhud-row">
+          <div class="tgame-mhud-mini" id="holdMiniTap" title="Карман (Hold)">
+            <small>Hold</small>
+            <canvas id="holdMiniCanvas" width="44" height="28"></canvas>
+          </div>
+          <div class="tgame-mhud-stat">
+            <span>Счёт</span>
+            <strong id="scoreMobile">0</strong>
+          </div>
+          <div class="tgame-mhud-stat">
+            <span>Ур.</span>
+            <strong id="levelMobile">1</strong>
+          </div>
+          <div class="tgame-mhud-stat">
+            <span>Линии</span>
+            <strong id="linesMobile">0</strong>
+          </div>
+          <div class="tgame-mhud-mini" title="Следующая фигура">
+            <small>Next</small>
+            <canvas id="nextMiniCanvas" width="44" height="28"></canvas>
+          </div>
         </div>
         <div class="tgame-mhud-btns">
           <button type="button" class="tgame-mhud-btn" id="btnPauseMobile" title="Пауза">
-            <i class="bx bx-pause"></i>
+            <i class="bx bx-pause"></i><span>Пауза</span>
+          </button>
+          <button type="button" class="tgame-mhud-btn is-active" id="btnGhostMobile" title="Тень (проекция)">
+            <i class="bx bx-target-lock"></i><span>Тень</span>
           </button>
           <button type="button" class="tgame-mhud-btn" id="btnSoundMobile" title="Звук">
-            <i class="bx bx-volume-full" id="soundIconMobile"></i>
+            <i class="bx bx-volume-full" id="soundIconMobile"></i><span>Звук</span>
           </button>
-          <button type="button" class="tgame-mhud-btn" id="btnFullscreenMobile" title="Полный экран">
-            <i class="bx bx-fullscreen" id="fsIconMobile"></i>
-          </button>
-          <button type="button" class="tgame-mhud-btn tgame-fs-exit" id="btnExitFs" title="Выйти из полного экрана">
-            <i class="bx bx-x"></i>
+          <button type="button" class="tgame-mhud-btn is-fs" id="btnFullscreenMobile" title="Полный экран">
+            <i class="bx bx-fullscreen" id="fsIconMobile"></i><span id="fsTextMobile">Экран</span>
           </button>
         </div>
       </div>
@@ -1422,15 +1496,19 @@
     let maxW;
 
     if (isFs) {
-      const hudH = (document.getElementById('mobileHud')?.offsetHeight || 52);
+      const hudH = (document.getElementById('mobileHud')?.offsetHeight || 84);
       const ctrlH = (document.getElementById('mobileControls')?.offsetHeight || 58);
-      maxH = window.innerHeight - hudH - ctrlH - 54;
-      maxW = window.innerWidth - 36;
+      maxH = Math.max(220, window.innerHeight - hudH - ctrlH - 44);
+      maxW = window.innerWidth - 28;
     } else if (isMobile) {
-      const hudH = (document.getElementById('mobileHud')?.offsetHeight || 52);
-      const ctrlH = (document.getElementById('mobileControls')?.offsetHeight || 58);
-      maxH = Math.max(280, window.innerHeight - hudH - ctrlH - 120);
-      maxW = window.innerWidth - 44;
+      const hudH = (document.getElementById('mobileHud')?.offsetHeight || 84);
+      const ctrlH = (document.getElementById('mobileControls')?.offsetHeight || 52);
+      const heroH = (document.querySelector('.tgame-hero')?.offsetHeight || 50);
+      const bottomBar = document.querySelector('.mobile-bottom-bar');
+      const bottomH = (bottomBar && getComputedStyle(bottomBar).display !== 'none') ? bottomBar.offsetHeight : 0;
+      const topPad = Math.max(60, Math.round(stage.getBoundingClientRect().top > 0 ? 116 : heroH + 64));
+      maxH = Math.max(240, window.innerHeight - topPad - hudH - ctrlH - bottomH - 28);
+      maxW = window.innerWidth - 32;
     } else {
       maxH = Math.max(460, Math.min(680, window.innerHeight - 210));
       maxW = 360;
@@ -1520,7 +1598,19 @@
     const btnM = document.getElementById('btnPauseMobile');
     const paused = mode === 'paused';
     if (btn) btn.innerHTML = paused ? '<i class="bx bx-play"></i><span>Далее</span>' : '<i class="bx bx-pause"></i><span>Пауза</span>';
-    if (btnM) btnM.innerHTML = paused ? '<i class="bx bx-play"></i>' : '<i class="bx bx-pause"></i>';
+    if (btnM) btnM.innerHTML = paused ? '<i class="bx bx-play"></i><span>Далее</span>' : '<i class="bx bx-pause"></i><span>Пауза</span>';
+  }
+
+  function updateFullscreenIcons() {
+    const active = isFullscreenActive();
+    const iconM = document.getElementById('fsIconMobile');
+    const textM = document.getElementById('fsTextMobile');
+    const btnTop = document.getElementById('btnFullscreenTop');
+    if (iconM) iconM.className = active ? 'bx bx-exit-fullscreen' : 'bx bx-fullscreen';
+    if (textM) textM.textContent = active ? 'Выход' : 'Экран';
+    if (btnTop) btnTop.innerHTML = active
+      ? '<i class="bx bx-exit-fullscreen"></i><span>Выйти</span>'
+      : '<i class="bx bx-fullscreen"></i><span>Полный экран</span>';
   }
 
   // Game Flow
@@ -1614,6 +1704,7 @@
         });
       }
     }
+    updateFullscreenIcons();
     setTimeout(resizeBoard, 60);
     setTimeout(resizeBoard, 220);
   }
@@ -1623,6 +1714,7 @@
       stage.classList.remove('is-fullscreen');
       document.body.classList.remove('tgame-fs-lock');
     }
+    updateFullscreenIcons();
     setTimeout(resizeBoard, 60);
   });
 
@@ -1717,17 +1809,23 @@
   document.getElementById('btnSoundMobile')?.addEventListener('click', toggleSound);
   document.getElementById('btnFullscreenTop')?.addEventListener('click', toggleFullscreen);
   document.getElementById('btnFullscreenMobile')?.addEventListener('click', toggleFullscreen);
-  document.getElementById('btnExitFs')?.addEventListener('click', toggleFullscreen);
   document.getElementById('holdMiniTap')?.addEventListener('click', holdPiece);
 
   const btnGhost = document.getElementById('btnGhost');
+  const btnGhostMobile = document.getElementById('btnGhostMobile');
+  function toggleGhost() {
+    showGhost = !showGhost;
+    localStorage.setItem('barkol_tetris_ghost', showGhost ? '1' : '0');
+    if (btnGhost) btnGhost.classList.toggle('is-active', showGhost);
+    if (btnGhostMobile) btnGhostMobile.classList.toggle('is-active', showGhost);
+  }
   if (btnGhost) {
     btnGhost.classList.toggle('is-active', showGhost);
-    btnGhost.addEventListener('click', () => {
-      showGhost = !showGhost;
-      localStorage.setItem('barkol_tetris_ghost', showGhost ? '1' : '0');
-      btnGhost.classList.toggle('is-active', showGhost);
-    });
+    btnGhost.addEventListener('click', toggleGhost);
+  }
+  if (btnGhostMobile) {
+    btnGhostMobile.classList.toggle('is-active', showGhost);
+    btnGhostMobile.addEventListener('click', toggleGhost);
   }
 
   // Keyboard with preventDefault
