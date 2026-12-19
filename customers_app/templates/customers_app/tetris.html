@@ -277,13 +277,14 @@
     max-width: 440px;
     box-sizing: border-box;
     flex-direction: column;
+    flex: 0 0 auto;
+    flex-shrink: 0;
     gap: 6px;
     padding: 7px 8px;
     border-radius: 12px;
     background: var(--tg-surface);
     border: 1px solid var(--tg-border);
     box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
-    overflow: hidden;
   }
   .tgame-mhud-row {
     display: flex;
@@ -598,6 +599,8 @@
     width: 100%;
     max-width: 440px;
     box-sizing: border-box;
+    flex: 0 0 auto;
+    flex-shrink: 0;
     grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr) minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1.12fr);
     gap: 6px;
     padding: 0 2px;
@@ -763,12 +766,21 @@
   .tgame-stage.is-fullscreen .tgame-mobile-hud,
   .tgame-stage:fullscreen .tgame-mobile-hud {
     display: flex !important;
+    flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
     max-width: 520px !important;
   }
   .tgame-stage.is-fullscreen .tgame-touch-bar,
   .tgame-stage:fullscreen .tgame-touch-bar {
     display: grid !important;
+    flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
     max-width: 520px !important;
+  }
+  .tgame-stage.is-fullscreen .tgame-board-shell,
+  .tgame-stage:fullscreen .tgame-board-shell {
+    flex: 0 0 auto !important;
+    padding: 6px !important;
   }
   .tgame-stage.is-fullscreen .tgame-fs-exit,
   .tgame-stage:fullscreen .tgame-fs-exit {
@@ -1492,25 +1504,34 @@
   function resizeBoard() {
     const isFs = isFullscreenActive();
     const isMobile = window.innerWidth < 992;
+    const vh = (window.visualViewport && window.visualViewport.height) ? window.visualViewport.height : window.innerHeight;
+    const vw = (window.visualViewport && window.visualViewport.width) ? window.visualViewport.width : window.innerWidth;
     let maxH;
     let maxW;
 
     if (isFs) {
-      const hudH = (document.getElementById('mobileHud')?.offsetHeight || 84);
-      const ctrlH = (document.getElementById('mobileControls')?.offsetHeight || 58);
-      maxH = Math.max(220, window.innerHeight - hudH - ctrlH - 44);
-      maxW = window.innerWidth - 28;
+      const stageStyle = getComputedStyle(stage);
+      const padV = (parseFloat(stageStyle.paddingTop) || 8) + (parseFloat(stageStyle.paddingBottom) || 8);
+      const hudEl = document.getElementById('mobileHud');
+      const ctrlEl = document.getElementById('mobileControls');
+      const hudH = hudEl ? hudEl.getBoundingClientRect().height : 84;
+      const ctrlH = ctrlEl ? ctrlEl.getBoundingClientRect().height : 58;
+      // вычитаем отступы stage, HUD, панель кнопок, промежутки (2*8px) и рамку/паддинг поля (16px)
+      maxH = Math.max(200, vh - padV - hudH - ctrlH - 36);
+      maxW = vw - 28;
     } else if (isMobile) {
-      const hudH = (document.getElementById('mobileHud')?.offsetHeight || 84);
-      const ctrlH = (document.getElementById('mobileControls')?.offsetHeight || 52);
-      const heroH = (document.querySelector('.tgame-hero')?.offsetHeight || 50);
+      const hudEl = document.getElementById('mobileHud');
+      const ctrlEl = document.getElementById('mobileControls');
+      const hudH = hudEl ? hudEl.getBoundingClientRect().height : 84;
+      const ctrlH = ctrlEl ? ctrlEl.getBoundingClientRect().height : 52;
+      const heroH = (document.querySelector('.tgame-hero')?.getBoundingClientRect().height || 50);
       const bottomBar = document.querySelector('.mobile-bottom-bar');
-      const bottomH = (bottomBar && getComputedStyle(bottomBar).display !== 'none') ? bottomBar.offsetHeight : 0;
-      const topPad = Math.max(60, Math.round(stage.getBoundingClientRect().top > 0 ? 116 : heroH + 64));
-      maxH = Math.max(240, window.innerHeight - topPad - hudH - ctrlH - bottomH - 28);
-      maxW = window.innerWidth - 32;
+      const bottomH = (bottomBar && getComputedStyle(bottomBar).display !== 'none') ? bottomBar.getBoundingClientRect().height : 0;
+      const topPad = Math.max(60, Math.round(heroH + 64));
+      maxH = Math.max(220, vh - topPad - hudH - ctrlH - bottomH - 32);
+      maxW = vw - 32;
     } else {
-      maxH = Math.max(460, Math.min(680, window.innerHeight - 210));
+      maxH = Math.max(460, Math.min(680, vh - 210));
       maxW = 360;
     }
 
@@ -1685,7 +1706,8 @@
     rafId = requestAnimationFrame(loop);
   }
 
-  // Fullscreen (Native API + iOS CSS Fallback)
+  // Fullscreen: on smartphones use clean CSS fullscreen (no persistent browser OS toast!),
+  // on desktop use native Fullscreen API with CSS fallback.
   function toggleFullscreen() {
     const active = isFullscreenActive();
     if (active) {
@@ -1697,16 +1719,20 @@
     } else {
       stage.classList.add('is-fullscreen');
       document.body.classList.add('tgame-fs-lock');
-      const req = stage.requestFullscreen || stage.webkitRequestFullscreen;
-      if (req) {
-        Promise.resolve(req.call(stage)).catch(() => {
-          // CSS fallback already active (e.g. iOS Safari)
-        });
+      const isTouchPhone = window.innerWidth < 992 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      if (!isTouchPhone) {
+        const req = stage.requestFullscreen || stage.webkitRequestFullscreen;
+        if (req) {
+          Promise.resolve(req.call(stage)).catch(() => {
+            // CSS fallback already active
+          });
+        }
       }
     }
     updateFullscreenIcons();
-    setTimeout(resizeBoard, 60);
-    setTimeout(resizeBoard, 220);
+    requestAnimationFrame(() => resizeBoard());
+    setTimeout(resizeBoard, 120);
+    setTimeout(resizeBoard, 300);
   }
 
   document.addEventListener('fullscreenchange', () => {
@@ -1944,6 +1970,9 @@
   }, { passive: true });
 
   window.addEventListener('resize', resizeBoard);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', resizeBoard);
+  }
 
   // Init
   updateSoundIcons();
