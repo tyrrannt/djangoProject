@@ -2341,31 +2341,39 @@ def save_stats(request):
     """Сохраняет результат мини-игры авторизованного сотрудника с проверкой CSRF."""
     if request.method == 'POST':
         try:
-            # Чтение JSON-данных из тела запроса
             data = json.loads(request.body)
             score = data.get('score')
             level = data.get('level')
             lines_cleared = data.get('lines_cleared')
 
-            # Проверка, что все данные присутствуют
             if score is None or level is None or lines_cleared is None:
                 return JsonResponse({'status': 'error', 'message': 'Missing data'}, status=400)
 
-            # Преобразование данных в числа
-            score = int(score)
-            level = int(level)
-            lines_cleared = int(lines_cleared)
+            score = max(0, int(score))
+            level = max(1, int(level))
+            lines_cleared = max(0, int(lines_cleared))
 
-            # Сохранение статистики
+            prev_best = (
+                UserStats.objects.filter(user=request.user)
+                .order_by('-score')
+                .values_list('score', flat=True)
+                .first()
+            )
+            is_new_record = score > 0 and (prev_best is None or score > prev_best)
+
             UserStats.objects.create(
                 user=request.user,
                 score=score,
                 level=level,
-                lines_cleared=lines_cleared
+                lines_cleared=lines_cleared,
             )
 
-            return JsonResponse({'status': 'success'})
-        except (ValueError, json.JSONDecodeError) as e:
+            return JsonResponse({
+                'status': 'success',
+                'is_new_record': is_new_record,
+                'best_score': max(score, prev_best or 0),
+            })
+        except (ValueError, TypeError, json.JSONDecodeError) as e:
             return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
     return JsonResponse({'status': 'error', 'message': 'Invalid request method'}, status=400)
 
@@ -2375,25 +2383,61 @@ def get_leaderboard(request):
     """Возвращает таблицу лидеров мини-игры только для авторизованных пользователей."""
     if request.method == 'GET':
         try:
-            # Общий победитель (пользователь с максимальным счетом)
-            overall_winner = UserStats.objects.order_by('-score').first()
+            def _display_name(u):
+                title = (getattr(u, 'title', '') or '').strip()
+                if title:
+                    return title
+                parts = [getattr(u, 'last_name', '') or '', getattr(u, 'first_name', '') or '']
+                fio = ' '.join(p for p in parts if p).strip()
+                return fio or u.username
+
+            # Топ-10 уникальных сотрудников по максимальному счёту
+            best_by_user = {}
+            for st in (
+                UserStats.objects.select_related('user')
+                .filter(score__gt=0)
+                .order_by('-score', '-lines_cleared', 'created_at')
+            ):
+                if st.user_id not in best_by_user:
+                    best_by_user[st.user_id] = st
+                if len(best_by_user) >= 10:
+                    break
+
+            top_players = []
+            for idx, st in enumerate(best_by_user.values(), 1):
+                top_players.append({
+                    'rank': idx,
+                    'username': _display_name(st.user),
+                    'score': st.score,
+                    'level': st.level,
+                    'lines_cleared': st.lines_cleared,
+                    'is_me': request.user.is_authenticated and st.user_id == request.user.pk,
+                })
+
+            overall_winner = next(iter(best_by_user.values()), None)
             overall_winner_data = {
-                'username': overall_winner.user.title if overall_winner else None,
+                'username': _display_name(overall_winner.user) if overall_winner else None,
                 'score': overall_winner.score if overall_winner else 0,
             }
 
-            # Лучший результат текущего пользователя
             user_best = None
+            user_games_count = 0
             if request.user.is_authenticated:
-                user_best = UserStats.objects.filter(user=request.user).order_by('-score').first()
+                user_qs = UserStats.objects.filter(user=request.user)
+                user_games_count = user_qs.count()
+                user_best = user_qs.order_by('-score', '-lines_cleared').first()
 
             user_best_data = {
                 'score': user_best.score if user_best else 0,
+                'level': user_best.level if user_best else 1,
+                'lines_cleared': user_best.lines_cleared if user_best else 0,
+                'games_count': user_games_count,
             }
 
             return JsonResponse({
                 'overall_winner': overall_winner_data,
                 'user_best': user_best_data,
+                'top_players': top_players,
             })
         except Exception as e:
             return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
