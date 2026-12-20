@@ -9,13 +9,13 @@
 
 {% block custom_css %}
 <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/password_manager_2026.css' %}"/>
 <style>
     .hrdoc-page .card-modern {
         background: var(--portal-surface, #ffffff);
         border: 1px solid var(--portal-border, #e2e8f0) !important;
         border-radius: var(--portal-radius-lg, 16px);
         box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06)) !important;
-        overflow: hidden;
     }
     :root {
         --touch-target-size: 44px;
@@ -32,7 +32,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
+<div class="container-fluid px-0 hrdoc-page pwd-page-2026">
     <!-- Messages -->
     {% if messages %}
         {% for message in messages %}
@@ -77,7 +77,7 @@
 
                                 <div class="mb-3">
                                     <label class="form-label font-weight-bold text-dark">Выберите сотрудника <span class="text-danger">*</span></label>
-                                    <select name="user_id" class="form-control form-control-modern" required>
+                                    <select id="shareUserSelect" name="user_id" class="form-control form-control-modern" required>
                                         <option value="">Поиск сотрудника...</option>
                                         {% for user in available_users %}
                                             <option value="{{ user.id }}">{{ user.title|default:user.username }}</option>
@@ -141,69 +141,6 @@
                                                 </div>
                                             </div>
                                         </div>
-
-                                        <!-- Модальное окно редактирования -->
-                                        <div class="modal fade" id="editModal{{ item.user.id }}" tabindex="-1" aria-hidden="true">
-                                            <div class="modal-dialog">
-                                                <div class="modal-content">
-                                                    <form method="post">
-                                                        {% csrf_token %}
-                                                        <input type="hidden" name="action" value="update">
-                                                        <input type="hidden" name="user_id" value="{{ item.user.id }}">
-                                                        <div class="modal-header bg-light">
-                                                            <h5 class="modal-title font-weight-bold text-dark">
-                                                                Изменить права: {{ item.user.title }}
-                                                            </h5>
-                                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                                        </div>
-                                                        <div class="modal-body p-4">
-                                                            <div class="mb-3">
-                                                                <label class="form-label font-weight-bold text-dark">Уровень доступа</label>
-                                                                <select name="permission" class="form-control form-control-modern">
-                                                                    <option value="read" {% if item.permission == 'read' %}selected{% endif %}>
-                                                                        📖 Только чтение
-                                                                    </option>
-                                                                    <option value="edit" {% if item.permission == 'edit' %}selected{% endif %}>
-                                                                        ✏️ Чтение и редактирование
-                                                                    </option>
-                                                                </select>
-                                                            </div>
-                                                        </div>
-                                                        <div class="modal-footer bg-light">
-                                                            <button type="button" class="btn btn-secondary btn-touch" data-bs-dismiss="modal">Отмена</button>
-                                                            <button type="submit" class="btn btn-primary btn-touch font-weight-bold">Сохранить</button>
-                                                        </div>
-                                                    </form>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <!-- Модальное окно удаления -->
-                                        <div class="modal fade" id="removeModal{{ item.user.id }}" tabindex="-1" aria-hidden="true">
-                                            <div class="modal-dialog">
-                                                <div class="modal-content">
-                                                    <form method="post">
-                                                        {% csrf_token %}
-                                                        <input type="hidden" name="action" value="remove">
-                                                        <input type="hidden" name="user_id" value="{{ item.user.id }}">
-                                                        <div class="modal-header bg-danger text-white">
-                                                            <h5 class="modal-title font-weight-bold text-white">
-                                                                <i class="bx bx-trash me-2"></i>Отозвать доступ
-                                                            </h5>
-                                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                                                        </div>
-                                                        <div class="modal-body p-4 text-center">
-                                                            <i class="bx bx-error-circle text-danger mb-2" style="font-size: 3rem;"></i>
-                                                            <p class="mb-0">Вы действительно хотите отозвать доступ к паролю для сотрудника <strong>{{ item.user.title|default:item.user.username }}</strong>?</p>
-                                                        </div>
-                                                        <div class="modal-footer bg-light">
-                                                            <button type="button" class="btn btn-secondary btn-touch" data-bs-dismiss="modal">Отмена</button>
-                                                            <button type="submit" class="btn btn-danger btn-touch font-weight-bold">Да, отозвать</button>
-                                                        </div>
-                                                    </form>
-                                                </div>
-                                            </div>
-                                        </div>
                                     {% endfor %}
                                 </div>
                             {% else %}
@@ -218,5 +155,85 @@
             </div>
         </div>
     </div>
+
+    {% for item in users_with_access %}
+        <!-- Модальное окно редактирования -->
+        <div class="modal fade" id="editModal{{ item.user.id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update">
+                        <input type="hidden" name="user_id" value="{{ item.user.id }}">
+                        <div class="modal-header bg-light">
+                            <h5 class="modal-title font-weight-bold text-dark">
+                                Изменить права: {{ item.user.title }}
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body p-4">
+                            <div class="mb-3">
+                                <label class="form-label font-weight-bold text-dark">Уровень доступа</label>
+                                <select name="permission" class="form-control form-control-modern">
+                                    <option value="read" {% if item.permission == 'read' %}selected{% endif %}>
+                                        📖 Только чтение
+                                    </option>
+                                    <option value="edit" {% if item.permission == 'edit' %}selected{% endif %}>
+                                        ✏️ Чтение и редактирование
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="modal-footer bg-light">
+                            <button type="button" class="btn btn-secondary btn-touch" data-bs-dismiss="modal">Отмена</button>
+                            <button type="submit" class="btn btn-primary btn-touch font-weight-bold">Сохранить</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Модальное окно удаления -->
+        <div class="modal fade" id="removeModal{{ item.user.id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="remove">
+                        <input type="hidden" name="user_id" value="{{ item.user.id }}">
+                        <div class="modal-header bg-danger text-white">
+                            <h5 class="modal-title font-weight-bold text-white">
+                                <i class="bx bx-trash me-2"></i>Отозвать доступ
+                            </h5>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body p-4 text-center">
+                            <i class="bx bx-error-circle text-danger mb-2" style="font-size: 3rem;"></i>
+                            <p class="mb-0">Вы действительно хотите отозвать доступ к паролю для сотрудника <strong>{{ item.user.title|default:item.user.username }}</strong>?</p>
+                        </div>
+                        <div class="modal-footer bg-light">
+                            <button type="button" class="btn btn-secondary btn-touch" data-bs-dismiss="modal">Отмена</button>
+                            <button type="submit" class="btn btn-danger btn-touch font-weight-bold">Да, отозвать</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    {% endfor %}
 </div>
+{% endblock %}
+
+{% block custom_script %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const el = document.getElementById('shareUserSelect');
+    if (el && typeof window.TomSelect !== 'undefined' && !el.tomselect) {
+        new window.TomSelect(el, {
+            create: false,
+            allowEmptyOption: true,
+            placeholder: 'Поиск сотрудника...'
+        });
+    }
+});
+</script>
 {% endblock %}

@@ -1,11 +1,14 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 
 {% block title %}
     Группы паролей // Менеджер паролей
 {% endblock %}
 
 {% block custom_css %}
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/password_manager_2026.css' %}"/>
 <style>
     :root {
         --touch-target-size: 44px;
@@ -38,7 +41,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
+<div class="container-fluid px-0 hrdoc-page pwd-page-2026">
             <!-- Messages -->
             {% if messages %}
                 {% for message in messages %}
@@ -111,7 +114,7 @@
                                             {% endif %}
                                         </td>
                                         <td class="text-center">
-                                            <span class="badge bg-primary rounded-pill">{{ grp.passwords.count }}</span>
+                                            <span class="badge bg-primary rounded-pill">{{ grp.passwords_count }}</span>
                                         </td>
                                         <td class="text-end text-nowrap">
                                             <a href="{% url 'password_manager:group_update' grp.pk %}"
@@ -139,15 +142,17 @@
 {% block custom_script %}
     <script>
         $(document).ready(function () {
-            $('#groupsTable').DataTable({
-                "sDom": 'BT<"clear">lrtip',
-                "buttons": [
-                    'copy', 'csv', 'excel', 'pdf', 'print'
-                ],
-                "language": {
-                    "url": "{% static 'admin_templates/vendor/datatables/media/Russian.json' %}"
-                }
-            });
+            if ($('#groupsTable tbody tr').length > 1 || ($('#groupsTable tbody tr').length === 1 && !$('#groupsTable tbody tr td[colspan]').length)) {
+                $('#groupsTable').DataTable({
+                    "sDom": 'BT<"clear">lrtip',
+                    "buttons": [
+                        'copy', 'csv', 'excel', 'pdf', 'print'
+                    ],
+                    "language": {
+                        "url": "{% static 'admin_templates/vendor/datatables/media/Russian.json' %}"
+                    }
+                });
+            }
         });
     </script>
 {% endblock %}

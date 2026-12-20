@@ -1,9 +1,15 @@
 {% extends 'customers_app/main.html' %}
+{% load static_version %}
 
 {% block title %}{{ title }}{% endblock %}
 
+{% block custom_css %}
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/admin_tools_2026.css' %}"/>
+{% endblock %}
+
 {% block content %}
-<div class="container-fluid px-0">
+<div class="container-fluid px-0 hrdoc-page admin-tool-2026">
     <!-- Корпоративная шапка списка шаблонов -->
     <div class="portal-hero-banner mb-4">
         <div class="portal-hero-inner p-4">

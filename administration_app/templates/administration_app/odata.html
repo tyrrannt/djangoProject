@@ -9,7 +9,20 @@
 
 {% block custom_css %}
     <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/admin_tools_2026.css' %}"/>
     <style>
+        /* Поддержка тёмной темы и Enterprise Glass 2026 */
+        [data-bs-theme="dark"] .odata-section-title { color: var(--at-text, #f1f5f9); }
+        [data-bs-theme="dark"] .filter-row,
+        [data-bs-theme="dark"] .field-chips-box { background: var(--at-surface-alt, #0f172a); border-color: var(--at-border, rgba(148, 163, 184, 0.2)); }
+        [data-bs-theme="dark"] .field-chip { background: var(--at-surface, #131c2e); border-color: var(--at-border, rgba(148, 163, 184, 0.25)); color: var(--at-text, #f1f5f9); }
+        [data-bs-theme="dark"] .field-chip:hover { background: rgba(56, 189, 248, 0.14); border-color: #38bdf8; color: #7dd3fc; }
+        [data-bs-theme="dark"] .field-chip.is-nav { background: rgba(16, 185, 129, 0.16); border-color: rgba(52, 211, 153, 0.4); color: #6ee7b7; }
+        [data-bs-theme="dark"] .field-chip-type { color: var(--at-muted, #94a3b8); }
+        [data-bs-theme="dark"] #resultUrlInput { background: var(--at-surface-alt, #0f172a); color: #7dd3fc; }
+        [data-bs-theme="dark"] .odata-table-wrap { border-color: var(--at-border, rgba(148, 163, 184, 0.2)); }
+        [data-bs-theme="dark"] .odata-table-wrap table th { background: var(--at-surface-alt, #0f172a); color: var(--at-muted, #94a3b8); }
+        html[data-ui-style="glass"] .card-modern { background: color-mix(in srgb, var(--at-surface, #ffffff) 78%, transparent) !important; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
         .card-modern {
             border-radius: var(--portal-radius-md, 14px) !important;
             border: 1px solid var(--portal-border, #e6ecf2) !important;
@@ -127,7 +140,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
+<div class="container-fluid px-0 hrdoc-page admin-tool-2026">
     <div class="portal-hero-banner mb-4">
         <div class="portal-hero-inner p-3 p-md-4">
             <div class="row align-items-center g-3">
@@ -491,6 +504,14 @@
 {% block custom_script %}
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            function odataNotify(msg, level) {
+                const norm = ['success', 'error', 'warning', 'info'].includes(level) ? level : 'error';
+                if (window.PortalToast && typeof window.PortalToast[norm] === 'function') {
+                    window.PortalToast[norm](msg, '1С OData');
+                } else {
+                    console.warn('[OData][' + norm + ']', msg);
+                }
+            }
             const metadataCache = {};
             const entityFieldsCache = {};
             let currentEntityFields = [];
@@ -829,7 +850,7 @@
                     const response = await fetch('/portal/generate-odata/?' + params.toString());
                     const data = await response.json();
                     if (!response.ok || data.error) {
-                        alert(data.error || 'Ошибка генерации запроса');
+                        odataNotify(data.error || 'Ошибка генерации запроса', 'error');
                         return;
                     }
                     resultUrlInput.value = data.request_url;
@@ -838,7 +859,7 @@
                         await executeTestRequest();
                     }
                 } catch (err) {
-                    alert('Ошибка при генерации запроса: ' + err.message);
+                    odataNotify('Ошибка при генерации запроса: ' + err.message, 'error');
                 }
             }
 

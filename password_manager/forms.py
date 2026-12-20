@@ -91,6 +91,7 @@ class EncryptedPasswordForm(forms.ModelForm):
 
         # Определяем, какой объект user использовать
         current_user = user or (self.request.user if self.request and hasattr(self.request, 'user') else None)
+        self.user = current_user
 
         if current_user:
             # Оптимизация: показываем только группы текущего пользователя
@@ -118,35 +119,28 @@ class EncryptedPasswordForm(forms.ModelForm):
             make_custom_field(self.fields[field])
 
     def clean_passphrase(self):
-        """Проверяет корректность ключевой фразы пользователя."""
+        """Проверяет корректность ключевой фразы при создании или фактической смене пароля."""
         passphrase = self.cleaned_data.get('passphrase')
         change_password = self.cleaned_data.get('change_password')
+        is_create = not (self.instance and self.instance.pk)
+        raw_entered = bool((self.data.get('raw_password') or '').strip()) if self.data else False
 
-        # Получаем пользователя
-        user = None
-        if hasattr(self, 'request') and self.request:
-            user = self.request.user
-        elif hasattr(self, 'user'):
-            user = self.user
-
+        user = getattr(self, 'user', None) or (self.request.user if getattr(self, 'request', None) else None)
         if not user:
             raise ValidationError(_("Пользователь не определен."))
 
-        if change_password:
-            # Если используем сохраненную фразу, но фраза не в сессии
-            # Требуем ввод для подтверждения (безопасность)
+        need_passphrase = is_create or (change_password and raw_entered)
+        if need_passphrase:
+            if not is_create and user.is_superuser and not passphrase:
+                return passphrase
             if not passphrase:
                 raise ValidationError(
                     _("Для подтверждения вашей личности, пожалуйста, введите ключевую фразу.")
                 )
-
-            # Проверяем фразу
             if not PasswordService.verify_passphrase(user, passphrase):
                 raise ValidationError(
                     _("Неверная ключевая фраза или она ещё не установлена в настройках профиля.")
                 )
-
-            return passphrase
 
         return passphrase
 
@@ -173,18 +167,21 @@ class EncryptedPasswordForm(forms.ModelForm):
         """Дополнительная валидация и обработка selected_group."""
         cleaned_data = super().clean()
         password = cleaned_data.get('raw_password')
+        change_password = cleaned_data.get('change_password')
         instance = getattr(self, 'instance', None)
 
         # Если мы создаем новую запись, пароль ОБЯЗАТЕЛЕН
         if not instance or not instance.pk:
             if not password:
                 self.add_error('raw_password', 'Для новой записи пароль обязателен.')
+        elif change_password and not password:
+            self.add_error('raw_password', 'Введите новый пароль или отключите переключатель изменения пароля.')
 
         # Обрабатываем selected_group, если он есть в данных
         if self.data and self.data.get('selected_group'):
             selected_group_id = self.data.get('selected_group')
             if selected_group_id and selected_group_id != '':
-                user = self.request.user if self.request else None
+                user = getattr(self, 'user', None) or (self.request.user if self.request else None)
                 try:
                     group = PasswordGroup.objects.get(id=selected_group_id, owner=user)
                     cleaned_data['group'] = group
@@ -196,86 +193,66 @@ class EncryptedPasswordForm(forms.ModelForm):
     @transaction.atomic
     def save(self, commit=True):
         """
-        Переопределяет сохранение для двойного шифрования и создания истории.
+        Переопределяет сохранение для двойного шифрования, защиты владельца и ведения истории.
         """
         instance = super().save(commit=False)
 
-        # Получаем пользователя
-        user = None
-        if hasattr(self, 'request') and self.request:
-            user = self.request.user
-        elif hasattr(self, 'user'):
-            user = self.user
-
+        user = getattr(self, 'user', None) or (self.request.user if getattr(self, 'request', None) else None)
         if not user:
             raise ValidationError(_("Пользователь не определен."))
 
-        # Устанавливаем владельца
-        instance.owner = user
-
-        # Обрабатываем selected_group
-        if self.cleaned_data.get('selected_group'):
-            selected_group_id = self.cleaned_data.get('selected_group')
-            if selected_group_id and selected_group_id != '':
-                try:
-                    group = PasswordGroup.objects.get(id=selected_group_id, owner=user)
-                    instance.group = group
-                except PasswordGroup.DoesNotExist:
-                    pass
-
-        raw_password = self.cleaned_data['raw_password']
-        change_password = self.cleaned_data.get('change_password')
         is_update = instance.pk is not None
-
         old_record = None
         if is_update:
             old_record = EncryptedPassword.objects.select_for_update().get(pk=instance.pk)
+            # Никогда не позволяем совладельцу/суперадмину перехватить владельца записи
+            instance.owner = old_record.owner
+            if user != old_record.owner:
+                instance.group = old_record.group
+        else:
+            instance.owner = user
 
-        # Получаем ключевую фразу (приоритет: форма > сессия)
+        raw_password = self.cleaned_data.get('raw_password')
+        change_password = bool(self.cleaned_data.get('change_password'))
         passphrase = self.cleaned_data.get('passphrase')
 
-        # Если всё ещё нет фразы, проверяем, можем ли мы использовать сохраненную
-        if change_password and not passphrase:
-            raise ValidationError({
-                'passphrase': _(
-                    'Пожалуйста, введите ключевую фразу для шифрования. Она не сохранена в открытом виде.')
-            })
-
-        # Проверяем фразу (если ещё не проверяли)
-        if change_password and not PasswordService.verify_passphrase(user, passphrase):
-            raise ValidationError({
-                'passphrase': _('Неверная ключевая фраза.')
-            })
-
-        if change_password:
-            if raw_password:
-                # 1. Шифрование для пользователя
+        if (not is_update or change_password) and raw_password:
+            is_owner = (instance.owner == user)
+            if is_owner:
+                if not passphrase or not PasswordService.verify_passphrase(user, passphrase):
+                    raise ValidationError({'passphrase': _('Неверная ключевая фраза.')})
                 instance.encrypted_password = PasswordService.encrypt_with_passphrase(
                     raw_password, user, passphrase
                 )
-                # 2. Шифрование для администратора
+                instance.admin_encrypted_copy = PasswordService.encrypt_for_admin(raw_password)
+            else:
+                # Совладелец с правом edit или суперпользователь меняет пароль через мастер-ключ,
+                # не теряя доступ для владельца (он читает через admin_encrypted_copy после ввода фразы)
+                if not user.is_superuser and (not passphrase or not PasswordService.verify_passphrase(user, passphrase)):
+                    raise ValidationError({'passphrase': _('Неверная ключевая фраза.')})
+                instance.encrypted_password = ""
                 instance.admin_encrypted_copy = PasswordService.encrypt_for_admin(raw_password)
 
-                if commit:
-                    instance.save()
-
-                    # 3. Ведение истории (только при обновлении)
-                    if old_record:
-                        PasswordHistory.objects.create(
-                            encrypted_password=old_record.encrypted_password,
-                            admin_encrypted_copy=old_record.admin_encrypted_copy,
-                            title=old_record.title,
-                            resource_type=old_record.resource_type,
-                            url=old_record.url,
-                            login=old_record.login,
-                            notes=old_record.notes,
-                            original_record=instance,
-                            owner=user
-                        )
-                        # 4. Обновление created_at согласно ТЗ
-                        instance.created_at = timezone.now()
-                        instance.save(update_fields=['created_at'])
+            if commit:
+                instance.save()
+                if old_record:
+                    PasswordHistory.objects.create(
+                        encrypted_password=old_record.encrypted_password,
+                        admin_encrypted_copy=old_record.admin_encrypted_copy,
+                        title=old_record.title,
+                        resource_type=old_record.resource_type,
+                        url=old_record.url,
+                        login=old_record.login,
+                        notes=old_record.notes,
+                        original_record=instance,
+                        owner=old_record.owner,
+                    )
+                    instance.created_at = timezone.now()
+                    instance.save(update_fields=['created_at'])
         else:
+            if old_record:
+                instance.encrypted_password = old_record.encrypted_password
+                instance.admin_encrypted_copy = old_record.admin_encrypted_copy
             if commit:
                 instance.save()
 
@@ -283,11 +260,13 @@ class EncryptedPasswordForm(forms.ModelForm):
 
 
 class UserKeySetupForm(forms.Form):
-    """Форма первичной настройки/смены ключевой фразы пользователя."""
+    """Форма первичной настройки ключевой фразы пользователя."""
     passphrase = forms.CharField(
         widget=forms.PasswordInput(attrs={'class': 'form-control'}),
         label=_("Новая ключевая фраза"),
-        required=True
+        required=True,
+        min_length=6,
+        error_messages={'min_length': _("Ключевая фраза должна содержать минимум 6 символов.")},
     )
     confirm_passphrase = forms.CharField(
         widget=forms.PasswordInput(attrs={'class': 'form-control'}),
@@ -342,6 +321,7 @@ class PasswordGroupForm(forms.ModelForm):
         и исключаем текущую группу (при редактировании) для предотвращения циклических ссылок.
         """
         user = kwargs.pop('user', None)
+        self.user = user
         instance = kwargs.get('instance', None)
 
         super().__init__(*args, **kwargs)
@@ -376,9 +356,9 @@ class PasswordGroupForm(forms.ModelForm):
             if parent_group.pk == instance.pk:
                 raise forms.ValidationError(_("Группа не может быть родителем самой себя."))
 
-            # Проверяем, не создает ли это циклическую зависимость
-            descendant_ids = parent_group.get_descendants_ids()
-            if instance.pk in descendant_ids:
+            # Проверяем, не создает ли это циклическую зависимость (родитель не может быть потомком самой группы)
+            descendant_ids = instance.get_descendants_ids()
+            if parent_group.pk in descendant_ids:
                 raise forms.ValidationError(_("Эта операция создала бы циклическую зависимость."))
 
         return parent_group

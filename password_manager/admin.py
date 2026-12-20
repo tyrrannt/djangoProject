@@ -66,12 +66,12 @@ class PasswordGroupAdmin(ModelAdmin):
     def parent_group_link(self, obj: PasswordGroup) -> str:
         return obj.parent_group.name if obj.parent_group else 'Корневая'
 
-    @display(description='Записей', ordering='passwords__count')
+    @display(description='Записей', ordering='pwd_count')
     def passwords_count(self, obj: PasswordGroup) -> int:
-        return obj.passwords.count()
+        return getattr(obj, 'pwd_count', obj.passwords.count())
 
     def get_queryset(self, request):
-        return super().get_queryset(request).annotate(passwords_count=Count('passwords'))
+        return super().get_queryset(request).annotate(pwd_count=Count('passwords'))
 
 
 class SharedPasswordInline(TabularInline):

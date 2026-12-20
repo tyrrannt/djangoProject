@@ -9,7 +9,30 @@
 
 {% block custom_css %}
     <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/admin_tools_2026.css' %}"/>
     <style>
+        /* Поддержка тёмной темы и Enterprise Glass 2026 */
+        [data-bs-theme="dark"] .monitor-kpi-card,
+        [data-bs-theme="dark"] .chart-box,
+        [data-bs-theme="dark"] .recommendation-card {
+            background: var(--at-surface, #131c2e) !important;
+            border-color: var(--at-border, rgba(148, 163, 184, 0.2)) !important;
+            color: var(--at-text, #f1f5f9) !important;
+        }
+        [data-bs-theme="dark"] .chart-box h5,
+        [data-bs-theme="dark"] .chart span {
+            color: var(--at-text, #f1f5f9) !important;
+        }
+        [data-bs-theme="dark"] .recommendation-card.critical { background-color: rgba(239, 68, 68, 0.1) !important; }
+        [data-bs-theme="dark"] .recommendation-card.warning { background-color: rgba(245, 158, 11, 0.1) !important; }
+        [data-bs-theme="dark"] .recommendation-card.success { background-color: rgba(16, 185, 129, 0.1) !important; }
+        html[data-ui-style="glass"] .monitor-kpi-card,
+        html[data-ui-style="glass"] .chart-box,
+        html[data-ui-style="glass"] .recommendation-card {
+            background: color-mix(in srgb, var(--at-surface, #ffffff) 78%, transparent) !important;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
         /* Локальная поддержка EasyPieChart без внешних CDN для надежной работы в интранете */
         .easyPieChart {
             position: relative;
@@ -149,7 +172,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
+<div class="container-fluid px-0 hrdoc-page admin-tool-2026">
     <div class="portal-hero-banner mb-4">
         <div class="portal-hero-inner p-3 p-md-4">
             <div class="row align-items-center g-3">
@@ -1156,13 +1179,51 @@
                 pollViaAjax();
             });
 
+            // Уведомления через PortalToast (без системных alert)
+            function monitorNotify(level, text, title) {
+                var norm = (['success', 'error', 'warning', 'info'].indexOf(level) !== -1) ? level : 'info';
+                if (window.PortalToast && typeof window.PortalToast[norm] === 'function') {
+                    window.PortalToast[norm](text || '', title || 'Мониторинг сервера');
+                } else if (typeof PNotify !== 'undefined') {
+                    new PNotify({ title: title || 'Мониторинг', text: text || '', type: norm === 'warning' ? 'notice' : norm, addclass: 'stack-bottomright', delay: 3500 });
+                } else {
+                    console.log('[Monitor][' + norm + ']', text);
+                }
+            }
+
+            // Модальное окно подтверждения разблокировки IP
+            var pendingUnban = null;
+            var unbanModalHtml = '<div class="modal fade admin-tool-2026" id="unbanIpConfirmModal" tabindex="-1" aria-hidden="true">'
+                + '<div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow">'
+                + '<div class="modal-header bg-warning-subtle"><h6 class="modal-title fw-bold mb-0"><i class="bx bx-lock-open-alt me-1"></i>Подтверждение разблокировки</h6>'
+                + '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button></div>'
+                + '<div class="modal-body"><p class="mb-0">Разблокировать IP-адрес <code id="unbanIpTarget"></code>?</p></div>'
+                + '<div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>'
+                + '<button type="button" class="btn btn-primary btn-sm" id="btnConfirmUnbanIp"><i class="bx bx-check me-1"></i>Разблокировать</button></div>'
+                + '</div></div></div>';
+            if (!document.getElementById('unbanIpConfirmModal')) {
+                document.body.insertAdjacentHTML('beforeend', unbanModalHtml);
+            }
+            var unbanModalEl = document.getElementById('unbanIpConfirmModal');
+            var unbanModal = unbanModalEl ? new bootstrap.Modal(unbanModalEl) : null;
+
             // Обработка кнопки разблокировки IP
             $(document).on('click', '.btn-sec-unban', function (e) {
                 e.preventDefault();
                 let btn = $(this);
                 let ip = btn.data('ip');
                 if (!ip) return;
-                if (!confirm('Разблокировать IP-адрес ' + ip + '?')) return;
+                pendingUnban = { btn: btn, ip: ip };
+                $('#unbanIpTarget').text(ip);
+                if (unbanModal) unbanModal.show();
+            });
+
+            $(document).on('click', '#btnConfirmUnbanIp', function () {
+                if (!pendingUnban) return;
+                let btn = pendingUnban.btn;
+                let ip = pendingUnban.ip;
+                pendingUnban = null;
+                if (unbanModal) unbanModal.hide();
 
                 btn.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin"></i>');
 
@@ -1189,29 +1250,19 @@
                     data: JSON.stringify({ ip: ip }),
                     success: function(resp) {
                         if (resp.success) {
-                            if (typeof PNotify !== 'undefined') {
-                                new PNotify({
-                                    title: 'Безопасность',
-                                    text: resp.message || ('IP ' + ip + ' разблокирован'),
-                                    type: 'success',
-                                    addclass: 'stack-bottomright',
-                                    delay: 3500
-                                });
-                            } else {
-                                alert(resp.message || ('IP ' + ip + ' разблокирован'));
-                            }
+                            monitorNotify('success', resp.message || ('IP ' + ip + ' разблокирован'), 'Безопасность');
                             if (resp.security_stats) {
                                 applyMonitorData({ security_stats: resp.security_stats });
                             } else {
                                 pollViaAjax();
                             }
                         } else {
-                            alert('Ошибка: ' + (resp.error || resp.message || 'Не удалось разблокировать'));
+                            monitorNotify('error', resp.error || resp.message || 'Не удалось разблокировать', 'Безопасность');
                             btn.prop('disabled', false).html('<i class="bx bx-lock-open-alt me-1"></i>Разблокировать');
                         }
                     },
                     error: function(xhr) {
-                        alert('Ошибка запроса: ' + (xhr.statusText || 'Сервер недоступен'));
+                        monitorNotify('error', 'Ошибка запроса: ' + (xhr.statusText || 'Сервер недоступен'), 'Безопасность');
                         btn.prop('disabled', false).html('<i class="bx bx-lock-open-alt me-1"></i>Разблокировать');
                     }
                 });

@@ -9,7 +9,46 @@
 
 {% block custom_css %}
 <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/admin_tools_2026.css' %}"/>
 <style>
+    /* Поддержка тёмной темы и Enterprise Glass 2026 для SSL-конвертера */
+    [data-bs-theme="dark"] .ssl-card,
+    [data-bs-theme="dark"] .inspection-panel {
+        background-color: var(--at-surface, #131c2e) !important;
+        border-color: var(--at-border, rgba(148, 163, 184, 0.2)) !important;
+        color: var(--at-text, #f1f5f9) !important;
+    }
+    [data-bs-theme="dark"] .download-card {
+        background-color: var(--at-surface-alt, #0f172a) !important;
+        border-color: var(--at-border, rgba(148, 163, 184, 0.2)) !important;
+        color: var(--at-text, #f1f5f9) !important;
+    }
+    [data-bs-theme="dark"] .download-card:hover {
+        background-color: var(--at-surface, #131c2e) !important;
+        border-color: #38bdf8 !important;
+    }
+    [data-bs-theme="dark"] .ssl-textarea,
+    [data-bs-theme="dark"] .ssl-textarea:focus {
+        background-color: var(--at-surface-alt, #0f172a) !important;
+        border-color: var(--at-border, rgba(148, 163, 184, 0.25)) !important;
+        color: var(--at-text, #f1f5f9) !important;
+    }
+    [data-bs-theme="dark"] .san-tag {
+        background-color: rgba(14, 165, 233, 0.18) !important;
+        color: #7dd3fc !important;
+    }
+    [data-bs-theme="dark"] .security-notice {
+        background-color: rgba(16, 185, 129, 0.12) !important;
+        border-color: rgba(52, 211, 153, 0.35) !important;
+        color: #86efac !important;
+    }
+    html[data-ui-style="glass"] .ssl-card,
+    html[data-ui-style="glass"] .download-card,
+    html[data-ui-style="glass"] .inspection-panel {
+        background: color-mix(in srgb, var(--at-surface, #ffffff) 78%, transparent) !important;
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+    }
     /* Стилистика технической страницы SSL-конвертера в палитре Баркол */
     .ssl-card {
         border-radius: 10px;
@@ -149,7 +188,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page ssl-converter-page">
+<div class="container-fluid px-0 hrdoc-page ssl-converter-page admin-tool-2026">
     <div class="portal-hero-banner mb-3">
         <div class="portal-hero-inner p-3 p-md-4">
             <div class="row align-items-center g-3">

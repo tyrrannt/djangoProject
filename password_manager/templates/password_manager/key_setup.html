@@ -9,6 +9,7 @@
 
 {% block custom_css %}
 <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/password_manager_2026.css' %}"/>
 <style>
     :root {
         --touch-target-size: 44px;
@@ -32,7 +33,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
+<div class="container-fluid px-0 hrdoc-page pwd-page-2026">
     <div class="portal-hero-banner mb-4">
         <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
@@ -73,6 +74,14 @@
 
                     <form method="post" novalidate class="ecommerce-form">
                         {% csrf_token %}
+
+                        {% if form.non_field_errors %}
+                            <div class="alert alert-danger small mb-3" role="alert">
+                                {% for err in form.non_field_errors %}
+                                    <div><i class="bx bx-error-circle me-1"></i>{{ err }}</div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
 
                         <div class="mb-3">
                             <label for="id_passphrase" class="form-label font-weight-bold text-dark">

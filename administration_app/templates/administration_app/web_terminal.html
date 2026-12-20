@@ -9,9 +9,11 @@
 
 {% block custom_css %}
     <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/admin_tools_2026.css' %}"/>
     <!-- Стили xterm.js -->
     <link rel="stylesheet" href="{% static 'admin_templates/vendor/xterm/xterm.css' %}"/>
     <style>
+        .mobile-fab { display: none !important; }
         /* ==========================================================================
            ДИЗАЙН И СТИЛИ СОВРЕМЕННОГО ВЕБ-ТЕРМИНАЛА УПРАВЛЕНИЯ СЕРВЕРОМ
            ========================================================================== */
@@ -239,8 +241,9 @@
             background-color: var(--terminal-bg-default);
             padding: 8px 10px;
             position: relative;
-            min-height: 340px;
-            height: clamp(340px, calc(100vh - 410px), 620px);
+            flex: 1 1 auto;
+            min-height: 0;
+            height: auto;
             width: 100%;
             box-sizing: border-box;
         }
@@ -440,8 +443,6 @@
                 display: flex !important;
             }
             .terminal-viewport-wrapper {
-                min-height: 380px;
-                height: calc(100vh - 380px);
                 padding: 4px;
             }
             .terminal-header-bar {
@@ -455,19 +456,22 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
-    <div class="portal-hero-banner mb-3">
-        <div class="portal-hero-inner p-3 p-md-4">
-            <div class="row align-items-center g-3">
+<div class="container-fluid px-0 hrdoc-page admin-tool-2026">
+    <div class="portal-hero-banner mb-2">
+        <div class="portal-hero-inner py-2 px-3">
+            <div class="row align-items-center g-2">
                 <div class="col">
-                    <h3 class="fw-bold text-white mb-1">
+                    <h3 class="h5 fw-bold text-white mb-0">
                         <i class="bx bx-terminal me-2"></i>Интерактивный веб-терминал сервера
                     </h3>
-                    <div class="text-white-50 small">
-                        Управление Linux PTY / tmux через WebSocket &bull; Хост: <strong class="text-white">{{ server_info.hostname }}</strong> &bull; ОС: <strong class="text-white">{{ server_info.os }} {{ server_info.machine }}</strong> &bull; Прод: <strong class="text-white">{{ production_dir }}</strong>
+                    <div class="text-white-50 small mt-1 d-none d-md-block">
+                        Linux PTY / tmux через WebSocket &bull; Хост: <strong class="text-white">{{ server_info.hostname }}</strong> &bull; ОС: <strong class="text-white">{{ server_info.os }} {{ server_info.machine }}</strong> &bull; Прод: <strong class="text-white">{{ production_dir }}</strong>
                     </div>
                 </div>
                 <div class="col-12 col-xl-auto d-flex align-items-center flex-wrap gap-2 justify-content-xl-end">
+                    <button type="button" class="btn portal-btn-glass btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#commandsHelpModal" title="Справка по всем командам и горячим клавишам терминала">
+                        <i class="bx bx-book-open me-1"></i>Справка по командам
+                    </button>
                     <button type="button" class="btn portal-btn-glass btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#sessionHistoryModal" title="Журнал сессий терминала">
                         <i class="bx bx-history me-1"></i>Журнал сессий
                     </button>
@@ -479,11 +483,11 @@
         </div>
     </div>
 
-    <div class="row g-3 mb-4">
+    <div class="row g-2 mb-2">
         <div class="col-12">
 
             <!-- Главный контейнер терминала -->
-            <div class="terminal-card">
+            <div class="terminal-card" id="terminalCard">
                 <!-- Оконная шапка терминала -->
                 <div class="terminal-header-bar">
                     <div class="terminal-left-group">
@@ -529,33 +533,43 @@
                             <i class="bx bx-shield-quarter"></i> <span id="safeModeLabel">Safe: Вкл</span>
                         </button>
 
-                        <!-- Выбор цветовой схемы -->
-                        <select id="themeSelect" class="theme-select-dropdown" title="Цветовая тема терминала">
-                            <option value="github_dark">GitHub Dark</option>
-                            <option value="dracula">Dracula</option>
-                            <option value="monokai">Monokai</option>
-                            <option value="solarized_dark">Solarized Dark</option>
-                            <option value="high_contrast">High Contrast</option>
-                        </select>
-
-                        <!-- Масштаб шрифта -->
-                        <div class="btn-group btn-group-sm">
-                            <button type="button" class="btn btn-terminal-action" id="btnFontMinus" title="Уменьшить шрифт">
-                                <i class="bx bx-minus"></i>
+                        <!-- Компактное меню настроек вида (тема + шрифт) -->
+                        <div class="dropdown">
+                            <button type="button" class="btn btn-terminal-action dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" title="Тема и размер шрифта терминала">
+                                <i class="bx bx-slider-alt"></i> <span class="d-none d-xxl-inline">Вид</span>
                             </button>
-                            <button type="button" class="btn btn-terminal-action" id="btnFontPlus" title="Увеличить шрифт">
-                                <i class="bx bx-plus"></i>
-                            </button>
+                            <div class="dropdown-menu dropdown-menu-end terminal-appearance-menu">
+                                <label for="themeSelect" class="form-label mb-1">Цветовая схема</label>
+                                <select id="themeSelect" class="theme-select-dropdown w-100 mb-3" title="Цветовая тема терминала">
+                                    <option value="github_dark">GitHub Dark</option>
+                                    <option value="dracula">Dracula</option>
+                                    <option value="monokai">Monokai</option>
+                                    <option value="solarized_dark">Solarized Dark</option>
+                                    <option value="high_contrast">High Contrast</option>
+                                </select>
+                                <label class="form-label mb-1 d-flex justify-content-between align-items-center">
+                                    <span>Размер шрифта</span>
+                                    <span id="fontSizeVal" class="font-monospace text-info">14px</span>
+                                </label>
+                                <div class="btn-group btn-group-sm w-100">
+                                    <button type="button" class="btn btn-terminal-action justify-content-center" id="btnFontMinus" title="Уменьшить шрифт">
+                                        <i class="bx bx-minus"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-terminal-action justify-content-center" id="btnFontPlus" title="Увеличить шрифт">
+                                        <i class="bx bx-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Вставка из буфера обмена -->
                         <button type="button" class="btn btn-terminal-action" id="btnPasteClipboard" title="Вставить из буфера обмена">
-                            <i class="bx bx-paste"></i> <span class="d-none d-sm-inline">Вставить</span>
+                            <i class="bx bx-paste"></i> <span class="d-none d-xxl-inline">Вставить</span>
                         </button>
 
                         <!-- Скачать лог терминала -->
                         <button type="button" class="btn btn-terminal-action" id="btnExportLog" title="Экспортировать текст терминала в .log файл">
-                            <i class="bx bx-download"></i> <span class="d-none d-sm-inline">Лог</span>
+                            <i class="bx bx-download"></i> <span class="d-none d-xxl-inline">Лог</span>
                         </button>
 
                         <!-- Очистить экран -->
@@ -572,111 +586,167 @@
                         <button type="button" class="btn btn-terminal-action" id="btnFullscreen" title="Полноэкранный режим (F11 / Esc)">
                             <i class="bx bx-fullscreen" id="fullscreenIcon"></i>
                         </button>
+
+                        <!-- Показать / скрыть боковую панель команд (или шторку на узком экране) -->
+                        <button type="button" class="btn btn-terminal-action active" id="btnToggleCmdSidebar" title="Показать / скрыть панель быстрых команд">
+                            <i class="bx bx-bolt-circle"></i> <span class="d-none d-sm-inline">Команды</span>
+                        </button>
                     </div>
                 </div>
 
-                <!-- Вьюпорт терминалов (контейнеры для каждой вкладки) -->
-                <div class="terminal-viewport-wrapper" id="terminalWrapper">
-                    <div id="terminal-container-tab_1" class="terminal-tab-viewport active" data-tab-id="tab_1"></div>
-                    <div id="terminal-container-tab_2" class="terminal-tab-viewport" data-tab-id="tab_2"></div>
-                    <div id="terminal-container-tab_3" class="terminal-tab-viewport" data-tab-id="tab_3"></div>
-                    <div id="terminal-container-tab_4" class="terminal-tab-viewport" data-tab-id="tab_4"></div>
-                </div>
+                <!-- Рабочая область: слева терминал, справа сворачиваемая панель / drawer команд -->
+                <div class="terminal-workspace" id="terminalWorkspace">
+                    <div class="terminal-main-pane">
+                        <!-- Вьюпорт терминалов (контейнеры для каждой вкладки) -->
+                        <div class="terminal-viewport-wrapper" id="terminalWrapper">
+                            <div id="terminal-container-tab_1" class="terminal-tab-viewport active" data-tab-id="tab_1"></div>
+                            <div id="terminal-container-tab_2" class="terminal-tab-viewport" data-tab-id="tab_2"></div>
+                            <div id="terminal-container-tab_3" class="terminal-tab-viewport" data-tab-id="tab_3"></div>
+                            <div id="terminal-container-tab_4" class="terminal-tab-viewport" data-tab-id="tab_4"></div>
+                        </div>
 
-                <!-- Мобильная сенсорная функциональная панель -->
-                <div class="mobile-touch-keys">
-                    <button type="button" class="mobile-key-btn" data-key="\x1b">Esc</button>
-                    <button type="button" class="mobile-key-btn" data-key="\t">Tab</button>
-                    <button type="button" class="mobile-key-btn" id="mKeyCtrl" title="Залипающий Ctrl">Ctrl</button>
-                    <button type="button" class="mobile-key-btn" id="mKeyAlt" title="Залипающий Alt">Alt</button>
-                    <button type="button" class="mobile-key-btn" data-key="\x03">Ctrl+C</button>
-                    <button type="button" class="mobile-key-btn" data-key="\x1a">Ctrl+Z</button>
-                    <button type="button" class="mobile-key-btn" data-key="\x0c">Ctrl+L</button>
-                    <button type="button" class="mobile-key-btn" data-key="\x04">Ctrl+D</button>
-                    <button type="button" class="mobile-key-btn" data-key="\x1b[5~">PgUp</button>
-                    <button type="button" class="mobile-key-btn" data-key="\x1b[6~">PgDn</button>
-                    <button type="button" class="mobile-key-btn" data-key="\x1b[H">Home</button>
-                    <button type="button" class="mobile-key-btn" data-key="\x1b[F">End</button>
-                    <button type="button" class="mobile-key-btn" data-key="\x1b[A">↑</button>
-                    <button type="button" class="mobile-key-btn" data-key="\x1b[B">↓</button>
-                    <button type="button" class="mobile-key-btn" data-key="\x1b[D">←</button>
-                    <button type="button" class="mobile-key-btn" data-key="\x1b[C">→</button>
-                    <button type="button" class="mobile-key-btn" data-key="|">|</button>
-                    <button type="button" class="mobile-key-btn" data-key="-">-</button>
-                    <button type="button" class="mobile-key-btn" data-key="/">/</button>
-                    <button type="button" class="mobile-key-btn" data-key="~">~</button>
-                    <button type="button" class="mobile-key-btn" data-key="\r">Enter</button>
-                </div>
-
-                <!-- Категоризированная панель быстрых команд и сниппетов -->
-                <div class="terminal-commands-wrapper">
-                    <!-- Категории команд -->
-                    <div class="cmd-category-tabs">
-                        <button type="button" class="cmd-cat-btn active" data-cat="django">🚀 Django & Git</button>
-                        <button type="button" class="cmd-cat-btn" data-cat="services">⚙️ Сервисы (Systemd)</button>
-                        <button type="button" class="cmd-cat-btn" data-cat="monitoring">📊 Мониторинг</button>
-                        <button type="button" class="cmd-cat-btn" data-cat="docker">🐳 Docker</button>
-                        <button type="button" class="cmd-cat-btn" data-cat="custom">⭐ Мои команды</button>
+                        <!-- Мобильная сенсорная функциональная панель -->
+                        <div class="mobile-touch-keys">
+                            <button type="button" class="mobile-key-btn" data-key="\x1b">Esc</button>
+                            <button type="button" class="mobile-key-btn" data-key="\t">Tab</button>
+                            <button type="button" class="mobile-key-btn" id="mKeyCtrl" title="Залипающий Ctrl">Ctrl</button>
+                            <button type="button" class="mobile-key-btn" id="mKeyAlt" title="Залипающий Alt">Alt</button>
+                            <button type="button" class="mobile-key-btn" data-key="\x03">Ctrl+C</button>
+                            <button type="button" class="mobile-key-btn" data-key="\x1a">Ctrl+Z</button>
+                            <button type="button" class="mobile-key-btn" data-key="\x0c">Ctrl+L</button>
+                            <button type="button" class="mobile-key-btn" data-key="\x04">Ctrl+D</button>
+                            <button type="button" class="mobile-key-btn" data-key="\x1b[5~">PgUp</button>
+                            <button type="button" class="mobile-key-btn" data-key="\x1b[6~">PgDn</button>
+                            <button type="button" class="mobile-key-btn" data-key="\x1b[H">Home</button>
+                            <button type="button" class="mobile-key-btn" data-key="\x1b[F">End</button>
+                            <button type="button" class="mobile-key-btn" data-key="\x1b[A">↑</button>
+                            <button type="button" class="mobile-key-btn" data-key="\x1b[B">↓</button>
+                            <button type="button" class="mobile-key-btn" data-key="\x1b[D">←</button>
+                            <button type="button" class="mobile-key-btn" data-key="\x1b[C">→</button>
+                            <button type="button" class="mobile-key-btn" data-key="|">|</button>
+                            <button type="button" class="mobile-key-btn" data-key="-">-</button>
+                            <button type="button" class="mobile-key-btn" data-key="/">/</button>
+                            <button type="button" class="mobile-key-btn" data-key="~">~</button>
+                            <button type="button" class="mobile-key-btn" data-key="\r">Enter</button>
+                        </div>
                     </div>
 
-                    <!-- Панель 1: Django & Git -->
-                    <div class="cmd-buttons-panel active" id="catPanel-django">
-                        <button type="button" class="quick-cmd-btn" data-cmd="cd {{ production_dir }}">cd прод ({{ production_dir }})</button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="source venv/bin/activate">VENV activate</button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="git status">git status</button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="git pull origin master">git pull</button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="python manage.py check">manage.py check</button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="python manage.py showmigrations">showmigrations</button>
-                        <button type="button" class="quick-cmd-btn btn-danger-cmd" data-cmd="python manage.py migrate" data-dangerous="true" title="Применение миграций БД">
-                            <i class="bx bx-error-circle"></i> Миграции (migrate)
-                        </button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="python manage.py collectstatic --noinput">collectstatic</button>
-                    </div>
+                    <!-- Затемнение под шторкой на узких вкладках (< 1200px) -->
+                    <div class="terminal-sidebar-backdrop" id="terminalSidebarBackdrop"></div>
 
-                    <!-- Панель 2: Сервисы (Systemd & Logs) -->
-                    <div class="cmd-buttons-panel" id="catPanel-services">
-                        <button type="button" class="quick-cmd-btn" data-cmd="systemctl status gunicorn daphne nginx redis mariadb celery">Статус всех служб</button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="journalctl -u daphne.service -n 50 -f">Лог Daphne (live)</button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="journalctl -u celery.service -n 50 -f">Лог Celery (live)</button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="journalctl -u nginx.service -n 50 -f">Лог Nginx (live)</button>
-                        <button type="button" class="quick-cmd-btn btn-danger-cmd" data-cmd="pkill gunicorn" data-dangerous="true">
-                            <i class="bx bx-power-off"></i> Рестарт Gunicorn
-                        </button>
-                        <button type="button" class="quick-cmd-btn btn-danger-cmd" data-cmd="sudo systemctl restart daphne.service" data-dangerous="true">
-                            <i class="bx bx-refresh"></i> Рестарт Daphne
-                        </button>
-                        <button type="button" class="quick-cmd-btn btn-danger-cmd" data-cmd="sudo systemctl restart celery.service" data-dangerous="true">
-                            <i class="bx bx-refresh"></i> Рестарт Celery
-                        </button>
-                        <button type="button" class="quick-cmd-btn btn-danger-cmd" data-cmd="pkill gunicorn; sudo systemctl restart celery; sudo systemctl restart daphne.service" data-dangerous="true">
-                            <i class="bx bx-bomb"></i> Рестарт всего стека
-                        </button>
-                    </div>
+                    <!-- Боковая сворачиваемая панель быстрых команд / drawer -->
+                    <aside class="terminal-sidebar" id="terminalSidebar" aria-label="Панель быстрых команд">
+                        <div class="terminal-sidebar-header">
+                            <span class="fw-bold small d-inline-flex align-items-center gap-1">
+                                <i class="bx bx-bolt-circle text-warning fs-6"></i> Команды
+                            </span>
+                            <div class="d-inline-flex align-items-center gap-1">
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" id="btnOpenCommandsHelp" data-bs-toggle="modal" data-bs-target="#commandsHelpModal" title="Открыть полную справку по всем командам терминала">
+                                    <i class="bx bx-help-circle"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" id="btnCloseCmdSidebar" title="Скрыть панель команд">
+                                    <i class="bx bx-x"></i>
+                                </button>
+                            </div>
+                        </div>
 
-                    <!-- Панель 3: Мониторинг -->
-                    <div class="cmd-buttons-panel" id="catPanel-monitoring">
-                        <button type="button" class="quick-cmd-btn" data-cmd="df -h">df -h (диски)</button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="free -m">free -m (память)</button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="uptime">uptime</button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="ps aux | grep -E 'python|gunicorn|daphne|celery'">процессы проекта</button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="netstat -tulpen | grep LISTEN">listening порты</button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="htop">htop</button>
-                    </div>
+                        <!-- Быстрый фильтр по всем командам -->
+                        <div class="terminal-sidebar-search">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text"><i class="bx bx-search"></i></span>
+                                <input type="text" class="form-control" id="cmdSidebarSearch" placeholder="Фильтр команд...">
+                                <button type="button" class="btn btn-outline-secondary d-none" id="cmdSidebarSearchClear" title="Очистить фильтр">
+                                    <i class="bx bx-x"></i>
+                                </button>
+                            </div>
+                        </div>
 
-                    <!-- Панель 4: Docker -->
-                    <div class="cmd-buttons-panel" id="catPanel-docker">
-                        <button type="button" class="quick-cmd-btn" data-cmd="docker ps">docker ps</button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="docker stats --no-stream">docker stats</button>
-                        <button type="button" class="quick-cmd-btn" data-cmd="docker compose ps">compose ps</button>
-                    </div>
+                        <!-- Категории команд -->
+                        <div class="cmd-category-tabs terminal-sidebar-cats">
+                            <button type="button" class="cmd-cat-btn active" data-cat="django">🚀 Django</button>
+                            <button type="button" class="cmd-cat-btn" data-cat="services">⚙️ Сервисы</button>
+                            <button type="button" class="cmd-cat-btn" data-cat="monitoring">📊 Монитор</button>
+                            <button type="button" class="cmd-cat-btn" data-cat="docker">🐳 Docker</button>
+                            <button type="button" class="cmd-cat-btn" data-cat="custom">⭐ Мои</button>
+                        </div>
 
-                    <!-- Панель 5: Мои команды (Пользовательские сниппеты) -->
-                    <div class="cmd-buttons-panel" id="catPanel-custom">
-                        <button type="button" class="btn btn-outline-primary btn-sm py-1 px-2" id="btnAddCustomSnippet">
-                            <i class="bx bx-plus"></i> Добавить команду
-                        </button>
-                        <div id="customSnippetsContainer" class="d-inline-flex align-items-center flex-wrap gap-2"></div>
-                    </div>
+                        <!-- Прокручиваемый список команд -->
+                        <div class="terminal-sidebar-body">
+                            <!-- Панель 1: Django & Git -->
+                            <div class="cmd-buttons-panel active" id="catPanel-django">
+                                <button type="button" class="quick-cmd-btn" data-cmd="cd {{ production_dir }}">cd прод ({{ production_dir }})</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="source venv/bin/activate">VENV activate</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="git status">git status</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="git log -n 10 --oneline">git log -10</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="git diff --stat">git diff --stat</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="git pull">git pull</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="python manage.py check">manage.py check</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="python manage.py check --deploy">check --deploy</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="python manage.py showmigrations">showmigrations</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="python manage.py migrate --plan">migrate --plan</button>
+                                <button type="button" class="quick-cmd-btn btn-danger-cmd" data-cmd="python manage.py migrate" data-dangerous="true" title="Применение миграций БД">
+                                    <i class="bx bx-error-circle"></i> Миграции (migrate)
+                                </button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="python manage.py collectstatic --noinput">collectstatic</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="python manage.py shell">manage.py shell</button>
+                            </div>
+
+                            <!-- Панель 2: Сервисы (Systemd & Logs) -->
+                            <div class="cmd-buttons-panel" id="catPanel-services">
+                                <button type="button" class="quick-cmd-btn" data-cmd="systemctl status gunicorn daphne nginx redis mariadb celery">Статус служб</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="systemctl list-units --failed">Упавшие службы</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="nginx -t">nginx -t</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="redis-cli ping">redis ping</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="journalctl -u daphne.service -n 50 -f">Лог Daphne</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="journalctl -u celery.service -n 50 -f">Лог Celery</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="journalctl -u nginx.service -n 50 -f">Лог Nginx</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="journalctl -p err -n 50 --no-pager">Ошибки системы</button>
+                                <button type="button" class="quick-cmd-btn btn-danger-cmd" data-cmd="sudo systemctl reload nginx" data-dangerous="true">
+                                    <i class="bx bx-refresh"></i> Reload Nginx
+                                </button>
+                                <button type="button" class="quick-cmd-btn btn-danger-cmd" data-cmd="sudo systemctl restart gunicorn" data-dangerous="true">
+                                    <i class="bx bx-power-off"></i> Рестарт Gunicorn
+                                </button>
+                                <button type="button" class="quick-cmd-btn btn-danger-cmd" data-cmd="sudo systemctl restart daphne.service" data-dangerous="true">
+                                    <i class="bx bx-refresh"></i> Рестарт Daphne
+                                </button>
+                                <button type="button" class="quick-cmd-btn btn-danger-cmd" data-cmd="sudo systemctl restart celery.service" data-dangerous="true">
+                                    <i class="bx bx-refresh"></i> Рестарт Celery
+                                </button>
+                                <button type="button" class="quick-cmd-btn btn-danger-cmd" data-cmd="sudo systemctl restart gunicorn celery daphne.service" data-dangerous="true">
+                                    <i class="bx bx-bomb"></i> Рестарт всего стека
+                                </button>
+                            </div>
+
+                            <!-- Панель 3: Мониторинг -->
+                            <div class="cmd-buttons-panel" id="catPanel-monitoring">
+                                <button type="button" class="quick-cmd-btn" data-cmd="df -h">df -h (диски)</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="du -sh * | sort -h">du -sh (папки)</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="free -m">free -m (память)</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="uptime">uptime</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="ps aux | grep -E 'python|gunicorn|daphne|celery'">процессы проекта</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="ss -tulpn">ss -tulpn (порты)</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="curl -I http://127.0.0.1:8000">curl :8000</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="last -n 10">last -n 10</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="htop">htop</button>
+                            </div>
+
+                            <!-- Панель 4: Docker -->
+                            <div class="cmd-buttons-panel" id="catPanel-docker">
+                                <button type="button" class="quick-cmd-btn" data-cmd="docker ps">docker ps</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="docker stats --no-stream">docker stats</button>
+                                <button type="button" class="quick-cmd-btn" data-cmd="docker compose ps">compose ps</button>
+                            </div>
+
+                            <!-- Панель 5: Мои команды (Пользовательские сниппеты) -->
+                            <div class="cmd-buttons-panel" id="catPanel-custom">
+                                <button type="button" class="btn btn-outline-primary btn-sm w-100 py-1 px-2" id="btnAddCustomSnippet">
+                                    <i class="bx bx-plus"></i> Добавить команду
+                                </button>
+                                <div id="customSnippetsContainer" class="d-flex flex-column gap-2 w-100 mt-2"></div>
+                            </div>
+                        </div>
+                    </aside>
                 </div>
             </div>
         </div>
@@ -812,7 +882,7 @@
                                             {% endif %}
                                         </td>
                                         <td>{{ s.started_at|date:"d.m.Y H:i:s" }}</td>
-                                        <td>{{ s.ended_at|date:"d.m.Y H:i:s"|default:"<span class='text-warning'>В процессе...</span>"|safe }}</td>
+                                        <td>{% if s.ended_at %}{{ s.ended_at|date:"d.m.Y H:i:s" }}{% else %}<span class="text-warning">В процессе...</span>{% endif %}</td>
                                         <td>
                                             {% if s.duration_seconds %}
                                                 {{ s.duration_seconds }} сек
@@ -835,6 +905,118 @@
                     <a href="{% url 'admin:administration_app_webterminalsession_changelist' %}" class="btn btn-outline-primary btn-sm">
                         <i class="bx bx-cog me-1"></i> Открыть в панели администрирования
                     </a>
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО СПРАВКИ ПО ВСЕМ КОМАНДАМ ВЕБ-ТЕРМИНАЛА -->
+    <div class="modal fade" id="commandsHelpModal" tabindex="-1" aria-labelledby="commandsHelpModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-dark text-white py-3">
+                    <div>
+                        <h5 class="modal-title fw-bold text-white mb-0" id="commandsHelpModalLabel">
+                            <i class="bx bx-book-open text-info me-2"></i>Справка по командам веб-терминала
+                        </h5>
+                        <div class="text-white-50 small">Подробное описание всех 38 быстрых команд, уровней безопасности, режимов и горячих клавиш</div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body p-3 p-md-4">
+                    <!-- Поиск и фильтры -->
+                    <div class="row g-2 align-items-center mb-3">
+                        <div class="col-12 col-md">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text"><i class="bx bx-search"></i></span>
+                                <input type="text" class="form-control" id="cmdHelpSearch" placeholder="Поиск по команде, названию или описанию (например: migrate, nginx, диски, порт)...">
+                                <button type="button" class="btn btn-outline-secondary d-none" id="cmdHelpSearchClear" title="Очистить поиск">
+                                    <i class="bx bx-x"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-2" id="cmdHelpCountBadge">38 команд</span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 mb-3" id="cmdHelpCategories">
+                        <button type="button" class="cmd-help-cat-pill active" data-help-cat="all">Все (38)</button>
+                        <button type="button" class="cmd-help-cat-pill" data-help-cat="django">🚀 Django &amp; Git (13)</button>
+                        <button type="button" class="cmd-help-cat-pill" data-help-cat="services">⚙️ Сервисы / Systemd (13)</button>
+                        <button type="button" class="cmd-help-cat-pill" data-help-cat="monitoring">📊 Мониторинг (9)</button>
+                        <button type="button" class="cmd-help-cat-pill" data-help-cat="docker">🐳 Docker (3)</button>
+                        <button type="button" class="cmd-help-cat-pill" data-help-cat="guide">🛡️ Режимы и клавиши</button>
+                    </div>
+
+                    <!-- Легенда уровней безопасности -->
+                    <div class="cmd-help-legend d-flex flex-wrap gap-3 mb-3">
+                        <span><span class="badge bg-success-subtle text-success border border-success-subtle me-1">Безопасная</span> Только чтение, состояние сервера не меняется</span>
+                        <span><span class="badge bg-warning-subtle text-warning border border-warning-subtle me-1">Изменение</span> Меняет директорию, файлы, ветку или открывает оболочку</span>
+                        <span><span class="badge bg-danger-subtle text-danger border border-danger-subtle me-1">Подтверждение</span> Миграции БД или перезапуск сервисов</span>
+                    </div>
+
+                    <!-- Список карточек команд -->
+                    <div id="cmdHelpList" class="row g-2"></div>
+
+                    <!-- Пустое состояние поиска -->
+                    <div id="cmdHelpEmpty" class="text-center py-5 text-muted d-none">
+                        <i class="bx bx-search-alt fs-1 d-block mb-2"></i>
+                        <div class="fw-semibold">По вашему запросу команды не найдены</div>
+                        <div class="small">Попробуйте изменить ключевое слово или выбрать категорию «Все».</div>
+                    </div>
+
+                    <!-- Секция «Режимы работы и горячие клавиши» -->
+                    <div id="cmdHelpGuideSection" class="mt-4 pt-3 border-top">
+                        <h6 class="fw-bold mb-3"><i class="bx bx-shield-quarter text-primary me-1"></i>Режимы работы и возможности терминала</h6>
+                        <div class="row g-2 mb-3">
+                            <div class="col-12 col-md-4">
+                                <div class="cmd-help-card h-100">
+                                    <div class="fw-semibold mb-1"><i class="bx bx-shield-quarter text-success me-1"></i>Safe Mode (Безопасный режим)</div>
+                                    <div class="small text-muted">Когда <strong>Вкл</strong> — нажатие на быструю команду лишь вставляет её в строку без <code>Enter</code>, чтобы вы могли проверить или дополнить аргументы. Опасные команды всегда требуют отдельного подтверждения.</div>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="cmd-help-card h-100">
+                                    <div class="fw-semibold mb-1"><i class="bx bx-layer text-info me-1"></i>Устойчивые сессии tmux</div>
+                                    <div class="small text-muted">При включённом <strong>tmux</strong> сессия продолжает работать на сервере даже при обрыве связи или закрытии вкладки браузера. Повторное подключение возвращает вас в ту же сессию.</div>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <div class="cmd-help-card h-100">
+                                    <div class="fw-semibold mb-1"><i class="bx bx-star text-warning me-1"></i>Мои команды (сниппеты)</div>
+                                    <div class="small text-muted">Во вкладке <strong>«⭐ Мои команды»</strong> можно сохранять собственные часто используемые bash-команды. Они хранятся локально в вашем браузере (<code>localStorage</code>) и доступны при следующих входах.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h6 class="fw-bold mb-2"><i class="bx bx-keyboard text-primary me-1"></i>Горячие клавиши и управление</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0 small">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 170px;">Клавиша</th>
+                                        <th>Действие</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td><span class="cmd-help-kbd">Ctrl+C</span></td><td>Прервать текущую выполняемую команду (выход из <code>journalctl -f</code>, <code>ping</code> и т.п.)</td></tr>
+                                    <tr><td><span class="cmd-help-kbd">Ctrl+Z</span></td><td>Приостановить процесс и вернуть управление в оболочку (<code>fg</code> — возобновить)</td></tr>
+                                    <tr><td><span class="cmd-help-kbd">Ctrl+L</span></td><td>Очистить экран терминала без закрытия сессии</td></tr>
+                                    <tr><td><span class="cmd-help-kbd">Ctrl+D</span></td><td>Завершить интерактивную оболочку (например, выйти из <code>manage.py shell</code> или закрыть shell)</td></tr>
+                                    <tr><td><span class="cmd-help-kbd">Ctrl+R</span></td><td>Интерактивный обратный поиск по истории ранее введённых команд</td></tr>
+                                    <tr><td><span class="cmd-help-kbd">Tab</span></td><td>Автодополнение имён файлов, директорий, команд и флагов</td></tr>
+                                    <tr><td><span class="cmd-help-kbd">↑</span> / <span class="cmd-help-kbd">↓</span></td><td>Переключение по истории введённых команд</td></tr>
+                                    <tr><td><span class="cmd-help-kbd">q</span></td><td>Выход из режимов просмотра: <code>htop</code>, <code>systemctl status</code>, <code>less</code>, <code>git log</code></td></tr>
+                                    <tr><td><span class="cmd-help-kbd">F11</span> / <span class="cmd-help-kbd">Esc</span></td><td>Вход и выход из полноэкранного режима терминала (на смартфонах — кнопка в шапке окна)</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <span class="text-muted small me-auto"><i class="bx bx-info-circle me-1"></i>Наведите курсор на любую кнопку команды на панели — отобразится краткая подсказка</span>
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
                 </div>
             </div>
@@ -908,6 +1090,16 @@
 
             // DOM элементы
             var wrapper = document.getElementById('terminalWrapper');
+            var terminalCard = document.getElementById('terminalCard');
+
+            function termNotify(level, msg) {
+                var norm = (['success', 'error', 'warning', 'info'].indexOf(level) !== -1) ? level : 'info';
+                if (window.PortalToast && typeof window.PortalToast[norm] === 'function') {
+                    window.PortalToast[norm](msg, 'Веб-терминал');
+                } else {
+                    console.log('[WebTerminal][' + norm + ']', msg);
+                }
+            }
             var statusBadge = document.getElementById('wsStatusBadge');
             var statusText = document.getElementById('wsStatusText');
             var pingBadge = document.getElementById('wsPingBadge');
@@ -1031,7 +1223,21 @@
 
                 term.onData(function (data) {
                     if (tabObj.socket && tabObj.socket.readyState === WebSocket.OPEN) {
-                        tabObj.socket.send(data);
+                        var payload = data;
+                        if (stickyCtrl && payload.length === 1) {
+                            var code = payload.toUpperCase().charCodeAt(0);
+                            if (code >= 65 && code <= 90) {
+                                payload = String.fromCharCode(code - 64);
+                            }
+                            stickyCtrl = false;
+                            if (mKeyCtrl) mKeyCtrl.classList.remove('sticky-active');
+                        }
+                        if (stickyAlt && payload.length >= 1) {
+                            payload = '\x1b' + payload;
+                            stickyAlt = false;
+                            if (mKeyAlt) mKeyAlt.classList.remove('sticky-active');
+                        }
+                        tabObj.socket.send(payload);
                     }
                 });
 
@@ -1215,7 +1421,7 @@
                         }
                     }
                     setTimeout(function () {
-                        if (curTab.fitAddon) curTab.fitAddon.fit();
+                        fitTab(tabId);
                         sendResize(tabId);
                         curTab.term.focus();
                     }, 50);
@@ -1265,7 +1471,7 @@
             function addNewTab() {
                 var existingKeys = Object.keys(tabs);
                 if (existingKeys.length >= 4) {
-                    alert('Достигнут максимум параллельных вкладок (4).');
+                    termNotify('warning', 'Достигнут максимум параллельных вкладок (4).');
                     return;
                 }
 
@@ -1316,6 +1522,10 @@
 
             function handleCommandExecution(cmd, isDangerous) {
                 if (!cmd) return;
+
+                if (typeof isNarrowViewport === 'function' && isNarrowViewport()) {
+                    closeCmdDrawer();
+                }
 
                 if (isDangerous) {
                     // Для опасных команд показываем модальное окно подтверждения
@@ -1414,7 +1624,7 @@
                 }
                 var content = lines.join('\n').trim();
                 if (!content) {
-                    alert('Буфер терминала пуст.');
+                    termNotify('info', 'Буфер терминала пуст.');
                     return;
                 }
 
@@ -1463,10 +1673,10 @@
                 });
             }
 
-            // Переключение категорий быстрых команд
-            document.querySelectorAll('.cmd-cat-btn').forEach(function (btn) {
+            // Переключение категорий быстрых команд (исключаем кнопку «Справка» без data-cat)
+            document.querySelectorAll('.cmd-cat-btn[data-cat]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    document.querySelectorAll('.cmd-cat-btn').forEach(function (b) { b.classList.remove('active'); });
+                    document.querySelectorAll('.cmd-cat-btn[data-cat]').forEach(function (b) { b.classList.remove('active'); });
                     this.classList.add('active');
                     var cat = this.getAttribute('data-cat');
                     document.querySelectorAll('.cmd-buttons-panel').forEach(function (p) {
@@ -1573,15 +1783,22 @@
             }
 
             // Масштабирование шрифта
+            var fontSizeValEl = document.getElementById('fontSizeVal');
+            var updateFontSizeLabel = function () {
+                if (fontSizeValEl) fontSizeValEl.textContent = fontSize + 'px';
+            };
+            updateFontSizeLabel();
+
             if (btnFontPlus) {
                 btnFontPlus.addEventListener('click', function () {
                     if (fontSize < 24) {
                         fontSize += 1;
                         localStorage.setItem('barkol_term_fontsize', fontSize);
+                        updateFontSizeLabel();
                         Object.keys(tabs).forEach(function (k) {
                             if (tabs[k] && tabs[k].term) {
                                 tabs[k].term.options.fontSize = fontSize;
-                                if (tabs[k].fitAddon) tabs[k].fitAddon.fit();
+                                fitTab(k);
                                 sendResize(k);
                             }
                         });
@@ -1594,10 +1811,11 @@
                     if (fontSize > 10) {
                         fontSize -= 1;
                         localStorage.setItem('barkol_term_fontsize', fontSize);
+                        updateFontSizeLabel();
                         Object.keys(tabs).forEach(function (k) {
                             if (tabs[k] && tabs[k].term) {
                                 tabs[k].term.options.fontSize = fontSize;
-                                if (tabs[k].fitAddon) tabs[k].fitAddon.fit();
+                                fitTab(k);
                                 sendResize(k);
                             }
                         });
@@ -1635,31 +1853,51 @@
                 });
             }
 
-            // Полноэкранный режим (Fullscreen API + CSS)
+            // Полноэкранный режим на всю карточку терминала (с CSS-режимом на смартфонах без системной плашки)
+            var applyFullscreenUi = function (enabled) {
+                isFullscreen = enabled;
+                if (terminalCard) {
+                    terminalCard.classList.toggle('is-fullscreen', enabled);
+                    if (enabled) {
+                        terminalCard.style.height = '';
+                    } else if (typeof updateTerminalCardHeight === 'function') {
+                        updateTerminalCardHeight();
+                    }
+                }
+                document.body.classList.toggle('terminal-fs-lock', enabled);
+                if (fullscreenIcon) {
+                    fullscreenIcon.className = enabled ? 'bx bx-exit-fullscreen' : 'bx bx-fullscreen';
+                }
+                setTimeout(function () {
+                    fitTab(activeTabId);
+                    sendResize(activeTabId);
+                    if (tabs[activeTabId] && tabs[activeTabId].term) {
+                        tabs[activeTabId].term.focus();
+                    }
+                }, 120);
+            };
+
             var toggleFullscreenMode = function () {
-                isFullscreen = !isFullscreen;
-                if (isFullscreen) {
-                    if (document.documentElement.requestFullscreen) {
+                var next = !isFullscreen;
+                if (next) {
+                    var isTouchPhone = window.innerWidth < 992 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+                    if (!isTouchPhone && document.documentElement.requestFullscreen) {
                         document.documentElement.requestFullscreen().catch(function () {});
                     }
-                    wrapper.classList.add('is-fullscreen');
-                    if (fullscreenIcon) fullscreenIcon.className = 'bx bx-exit-fullscreen';
+                    applyFullscreenUi(true);
                 } else {
                     if (document.exitFullscreen && document.fullscreenElement) {
                         document.exitFullscreen().catch(function () {});
                     }
-                    wrapper.classList.remove('is-fullscreen');
-                    if (fullscreenIcon) fullscreenIcon.className = 'bx bx-fullscreen';
+                    applyFullscreenUi(false);
                 }
-                setTimeout(function () {
-                    var curTab = tabs[activeTabId];
-                    if (curTab) {
-                        if (curTab.fitAddon) curTab.fitAddon.fit();
-                        sendResize(activeTabId);
-                        curTab.term.focus();
-                    }
-                }, 100);
             };
+
+            document.addEventListener('fullscreenchange', function () {
+                if (!document.fullscreenElement && isFullscreen) {
+                    applyFullscreenUi(false);
+                }
+            });
 
             if (btnFullscreen) btnFullscreen.addEventListener('click', toggleFullscreenMode);
             var dotFullscreen = document.getElementById('dotFullscreen');
@@ -1685,7 +1923,7 @@
                     var title = tInput ? tInput.value.trim() : '';
                     var cmd = cInput ? cInput.value.trim() : '';
                     if (!title || !cmd) {
-                        alert('Заполните название и команду.');
+                        termNotify('warning', 'Заполните название и команду.');
                         return;
                     }
                     saveNewCustomSnippet(title, cmd);
@@ -1743,11 +1981,97 @@
                 });
             });
 
-            // Адаптивное изменение размеров при ресайзе окна, контейнера и загрузке шрифтов
+            // Подгонка высоты карточки терминала под 1 экран + ресайз xterm
+            var workspaceEl = document.getElementById('terminalWorkspace');
+            var btnToggleCmdSidebar = document.getElementById('btnToggleCmdSidebar');
+            var btnCloseCmdSidebar = document.getElementById('btnCloseCmdSidebar');
+            var sidebarBackdropEl = document.getElementById('terminalSidebarBackdrop');
+            var sidebarSearchEl = document.getElementById('cmdSidebarSearch');
+            var sidebarSearchClearBtn = document.getElementById('cmdSidebarSearchClear');
+            var isSidebarOpenDesktop = localStorage.getItem('barkol_term_sidebar') !== '0';
+
+            function isNarrowViewport() {
+                return window.innerWidth < 1200;
+            }
+
+            function closeCmdDrawer() {
+                if (workspaceEl) workspaceEl.classList.remove('drawer-open');
+                syncCmdSidebarButton();
+            }
+
+            function syncCmdSidebarButton() {
+                if (!btnToggleCmdSidebar || !workspaceEl) return;
+                if (isNarrowViewport()) {
+                    btnToggleCmdSidebar.classList.toggle('active', workspaceEl.classList.contains('drawer-open'));
+                } else {
+                    btnToggleCmdSidebar.classList.toggle('active', isSidebarOpenDesktop);
+                }
+            }
+
+            function applyDesktopSidebarState() {
+                if (!workspaceEl) return;
+                workspaceEl.classList.toggle('sidebar-collapsed', !isSidebarOpenDesktop);
+                if (!isNarrowViewport()) {
+                    workspaceEl.classList.remove('drawer-open');
+                }
+                syncCmdSidebarButton();
+            }
+
+            function updateTerminalCardHeight() {
+                if (!terminalCard || isFullscreen) return;
+                var rect = terminalCard.getBoundingClientRect();
+                var bottomPad = window.innerWidth < 768 ? 72 : 14;
+                var avail = Math.max(380, Math.floor(window.innerHeight - rect.top - bottomPad));
+                terminalCard.style.height = avail + 'px';
+            }
+
+            if (btnToggleCmdSidebar) {
+                btnToggleCmdSidebar.addEventListener('click', function () {
+                    if (!workspaceEl) return;
+                    if (isNarrowViewport()) {
+                        workspaceEl.classList.toggle('drawer-open');
+                        syncCmdSidebarButton();
+                    } else {
+                        isSidebarOpenDesktop = !isSidebarOpenDesktop;
+                        localStorage.setItem('barkol_term_sidebar', isSidebarOpenDesktop ? '1' : '0');
+                        applyDesktopSidebarState();
+                        setTimeout(function () {
+                            fitTab(activeTabId);
+                            sendResize(activeTabId);
+                        }, 60);
+                    }
+                });
+            }
+
+            if (btnCloseCmdSidebar) {
+                btnCloseCmdSidebar.addEventListener('click', function () {
+                    if (isNarrowViewport()) {
+                        closeCmdDrawer();
+                    } else {
+                        isSidebarOpenDesktop = false;
+                        localStorage.setItem('barkol_term_sidebar', '0');
+                        applyDesktopSidebarState();
+                        setTimeout(function () {
+                            fitTab(activeTabId);
+                            sendResize(activeTabId);
+                        }, 60);
+                    }
+                });
+            }
+
+            if (sidebarBackdropEl) {
+                sidebarBackdropEl.addEventListener('click', closeCmdDrawer);
+            }
+
             var resizeDebounceTimer = null;
             function handleTerminalResize() {
                 clearTimeout(resizeDebounceTimer);
                 resizeDebounceTimer = setTimeout(function () {
+                    updateTerminalCardHeight();
+                    if (!isNarrowViewport() && workspaceEl) {
+                        workspaceEl.classList.remove('drawer-open');
+                    }
+                    syncCmdSidebarButton();
                     fitTab(activeTabId);
                     sendResize(activeTabId);
                 }, 60);
@@ -1770,10 +2094,610 @@
                 });
             }
 
+            // =========================================================================
+            // СПРАВОЧНИК ПО ВСЕМ 38 КОМАНДАМ ВЕБ-ТЕРМИНАЛА
+            // =========================================================================
+            var CMD_CAT_LABELS = {
+                django: '🚀 Django & Git',
+                services: '⚙️ Сервисы',
+                monitoring: '📊 Мониторинг',
+                docker: '🐳 Docker'
+            };
+
+            var CMD_RISK_META = {
+                safe: { label: 'Безопасная', cls: 'bg-success-subtle text-success border border-success-subtle' },
+                change: { label: 'Изменение', cls: 'bg-warning-subtle text-warning border border-warning-subtle' },
+                danger: { label: 'Подтверждение', cls: 'bg-danger-subtle text-danger border border-danger-subtle' }
+            };
+
+            var COMMAND_REFERENCE = [
+                // Django & Git (13)
+                {
+                    cat: 'django',
+                    title: 'cd прод ({{ production_dir|escapejs }})',
+                    cmd: 'cd {{ production_dir|escapejs }}',
+                    risk: 'change',
+                    summary: 'Переход в рабочую директорию продакшн-проекта.',
+                    details: 'Меняет текущий каталог сессии на каталог размещения Django-приложения, где находятся manage.py и venv.',
+                    tip: 'После перехода удобно сразу активировать виртуальное окружение (source venv/bin/activate).'
+                },
+                {
+                    cat: 'django',
+                    title: 'VENV activate',
+                    cmd: 'source venv/bin/activate',
+                    risk: 'change',
+                    summary: 'Активация виртуального окружения Python.',
+                    details: 'Подключает изолированные зависимости проекта, чтобы команды python и manage.py использовали нужные версии библиотек.',
+                    tip: 'Убедитесь, что вы находитесь в корневой папке проекта. В приглашении строки появится префикс (venv).'
+                },
+                {
+                    cat: 'django',
+                    title: 'git status',
+                    cmd: 'git status',
+                    risk: 'safe',
+                    summary: 'Проверка текущего состояния Git-репозитория.',
+                    details: 'Показывает активную ветку, изменённые, индексированные и неотслеживаемые файлы без внесения каких-либо правок.',
+                    tip: 'Полезно запускать перед git pull, чтобы убедиться в отсутствии локальных конфликтующих правок.'
+                },
+                {
+                    cat: 'django',
+                    title: 'git log -10',
+                    cmd: 'git log -n 10 --oneline',
+                    risk: 'safe',
+                    summary: 'Компактный список последних 10 коммитов.',
+                    details: 'Выводит короткий хэш и заголовок каждого из десяти последних коммитов текущей ветки.',
+                    tip: 'Если включился постраничный вывод (less), нажмите q для возврата в командную строку.'
+                },
+                {
+                    cat: 'django',
+                    title: 'git diff --stat',
+                    cmd: 'git diff --stat',
+                    risk: 'safe',
+                    summary: 'Сводка незакоммиченных изменений по файлам.',
+                    details: 'Показывает, какие файлы изменены и сколько строк добавлено/удалено, без вывода полного diff.',
+                    tip: 'Для просмотра изменений конкретного файла выполните: git diff путь/к/файлу.'
+                },
+                {
+                    cat: 'django',
+                    title: 'git pull',
+                    cmd: 'git pull',
+                    risk: 'change',
+                    summary: 'Загрузка и слияние свежих коммитов из удалённого репозитория.',
+                    details: 'Скачивает обновления из origin и применяет их к текущей ветке.',
+                    tip: 'После обновления кода обычно требуются: migrate --plan, collectstatic и перезапуск Gunicorn/Daphne/Celery.'
+                },
+                {
+                    cat: 'django',
+                    title: 'manage.py check',
+                    cmd: 'python manage.py check',
+                    risk: 'safe',
+                    summary: 'Быстрая проверка конфигурации Django-проекта.',
+                    details: 'Проверяет модели, маршруты URL, шаблоны и настройки на критические ошибки без изменения базы данных.',
+                    tip: 'Требует активированного venv. Рекомендуется запускать после обновления кода или правки settings.py.'
+                },
+                {
+                    cat: 'django',
+                    title: 'check --deploy',
+                    cmd: 'python manage.py check --deploy',
+                    risk: 'safe',
+                    summary: 'Расширенный аудит настроек безопасности для продакшна.',
+                    details: 'Дополнительно проверяет DEBUG, ALLOWED_HOSTS, HSTS, Cookie-флаги, CSRF и SSL-параметры.',
+                    tip: 'Предупреждения (W) не всегда критичны, но их стоит регулярно ревизовать.'
+                },
+                {
+                    cat: 'django',
+                    title: 'showmigrations',
+                    cmd: 'python manage.py showmigrations',
+                    risk: 'safe',
+                    summary: 'Список всех миграций и статус их применения.',
+                    details: 'Отображает по каждому приложению отметки [X] для применённых и [ ] для ожидающих миграций.',
+                    tip: 'Позволяет быстро понять, нужно ли запускать migrate после обновления.'
+                },
+                {
+                    cat: 'django',
+                    title: 'migrate --plan',
+                    cmd: 'python manage.py migrate --plan',
+                    risk: 'safe',
+                    summary: 'Предварительный просмотр плана миграций без их применения.',
+                    details: 'Показывает точный перечень операций (создание таблиц, добавление колонок и т.д.), которые выполнит migrate.',
+                    tip: 'Всегда запускайте перед реальным применением миграций на боевой базе данных.'
+                },
+                {
+                    cat: 'django',
+                    title: 'Миграции (migrate)',
+                    cmd: 'python manage.py migrate',
+                    risk: 'danger',
+                    summary: 'Применение ожидающих миграций к базе данных.',
+                    details: 'Изменяет схему БД (создаёт/обновляет таблицы, поля, индексы и ограничения) для всех приложений Django.',
+                    tip: 'Перед запуском обязательно сделайте бэкап БД и проверьте план через migrate --plan.'
+                },
+                {
+                    cat: 'django',
+                    title: 'collectstatic',
+                    cmd: 'python manage.py collectstatic --noinput',
+                    risk: 'change',
+                    summary: 'Сбор статических файлов (CSS, JS, изображения) в STATIC_ROOT.',
+                    details: 'Копирует обновлённые ассеты из всех приложений и папок static в единый каталог для раздачи через Nginx.',
+                    tip: 'Флаг --noinput не запрашивает подтверждение. Запускайте после любого обновления CSS/JS.'
+                },
+                {
+                    cat: 'django',
+                    title: 'manage.py shell',
+                    cmd: 'python manage.py shell',
+                    risk: 'change',
+                    summary: 'Открытие интерактивной Python-оболочки с контекстом Django.',
+                    details: 'Позволяет напрямую выполнять ORM-запросы, проверять настройки и вызывать сервисные функции портала.',
+                    tip: 'Для выхода нажмите Ctrl+D или введите exit(). Будьте осторожны с операциями delete()/update().'
+                },
+
+                // Сервисы / Systemd (13)
+                {
+                    cat: 'services',
+                    title: 'Статус служб',
+                    cmd: 'systemctl status gunicorn daphne nginx redis mariadb celery',
+                    risk: 'safe',
+                    summary: 'Проверка состояния всех ключевых сервисов портала.',
+                    details: 'Показывает статус (active/running/failed), PID, потребление памяти и последние строки лога каждой службы.',
+                    tip: 'Для прокрутки используйте стрелки, для выхода из режима просмотра нажмите q.'
+                },
+                {
+                    cat: 'services',
+                    title: 'Упавшие службы',
+                    cmd: 'systemctl list-units --failed',
+                    risk: 'safe',
+                    summary: 'Список всех systemd-сервисов в состоянии ошибки (failed).',
+                    details: 'Позволяет мгновенно увидеть, какая системная служба завершилась сбоем и требует внимания.',
+                    tip: 'Причину падения конкретной службы можно посмотреть через journalctl -u ИМЯ_СЛУЖБЫ -n 50.'
+                },
+                {
+                    cat: 'services',
+                    title: 'nginx -t',
+                    cmd: 'nginx -t',
+                    risk: 'safe',
+                    summary: 'Проверка синтаксиса конфигурации Nginx.',
+                    details: 'Тестирует все конфигурационные файлы и SSL-пути Nginx без перезагрузки веб-сервера.',
+                    tip: 'Обязательно запускайте перед reload/restart Nginx, чтобы избежать простоя из-за опечатки.'
+                },
+                {
+                    cat: 'services',
+                    title: 'redis ping',
+                    cmd: 'redis-cli ping',
+                    risk: 'safe',
+                    summary: 'Проверка доступности брокера/кэша Redis.',
+                    details: 'Отправляет команду PING на локальный сервер Redis. При нормальной работе должен вернуться ответ PONG.',
+                    tip: 'Если ответа нет, проверьте службу redis и доступность порта 6379.'
+                },
+                {
+                    cat: 'services',
+                    title: 'Лог Daphne',
+                    cmd: 'journalctl -u daphne.service -n 50 -f',
+                    risk: 'safe',
+                    summary: 'Живой просмотр журнала ASGI-сервера Daphne (WebSocket).',
+                    details: 'Выводит последние 50 строк лога daphne.service и продолжает показывать новые записи в реальном времени.',
+                    tip: 'Для остановки потока и возврата в консоль нажмите Ctrl+C.'
+                },
+                {
+                    cat: 'services',
+                    title: 'Лог Celery',
+                    cmd: 'journalctl -u celery.service -n 50 -f',
+                    risk: 'safe',
+                    summary: 'Живой просмотр журнала воркеров фоновых задач Celery.',
+                    details: 'Показывает последние 50 записей выполнения фоновых задач и продолжает поток в реальном времени.',
+                    tip: 'Для выхода из режима слежения (-f) нажмите Ctrl+C.'
+                },
+                {
+                    cat: 'services',
+                    title: 'Лог Nginx',
+                    cmd: 'journalctl -u nginx.service -n 50 -f',
+                    risk: 'safe',
+                    summary: 'Живой просмотр системного журнала веб-сервера Nginx.',
+                    details: 'Отображает последние 50 событий запуска, перезагрузки и критических ошибок службы nginx.service.',
+                    tip: 'Для выхода нажмите Ctrl+C. Access/error логи сайтов обычно лежат отдельно в /var/log/nginx/.'
+                },
+                {
+                    cat: 'services',
+                    title: 'Ошибки системы',
+                    cmd: 'journalctl -p err -n 50 --no-pager',
+                    risk: 'safe',
+                    summary: 'Последние 50 ошибок уровня err и выше по всей системе.',
+                    details: 'Собирает сообщения об ошибках ядра и всех служб без включения постраничной прокрутки (--no-pager).',
+                    tip: 'Удобный способ быстро обнаружить проблемы с диском, сетью, правами или упавшими сервисами.'
+                },
+                {
+                    cat: 'services',
+                    title: 'Reload Nginx',
+                    cmd: 'sudo systemctl reload nginx',
+                    risk: 'danger',
+                    summary: 'Мягкая перезагрузка конфигурации Nginx без разрыва соединений.',
+                    details: 'Запускает новые worker-процессы с обновлённой конфигурацией и корректно завершает старые.',
+                    tip: 'Сначала выполните nginx -t, чтобы убедиться в отсутствии синтаксических ошибок.'
+                },
+                {
+                    cat: 'services',
+                    title: 'Рестарт Gunicorn',
+                    cmd: 'sudo systemctl restart gunicorn',
+                    risk: 'danger',
+                    summary: 'Перезапуск WSGI-сервера Gunicorn.',
+                    details: 'Перечитывает Python-код и настройки Django. На 1–3 секунды HTTP-запросы могут задержаться.',
+                    tip: 'Если на проде systemd-юнит называется иначе (например, gunicorn.service или через supervisor), используйте соответствующее имя.'
+                },
+                {
+                    cat: 'services',
+                    title: 'Рестарт Daphne',
+                    cmd: 'sudo systemctl restart daphne.service',
+                    risk: 'danger',
+                    summary: 'Перезапуск ASGI-сервера Daphne (WebSocket и уведомления).',
+                    details: 'Применяет изменения в consumers.py и routing.py.',
+                    tip: 'Перезапуск Daphne кратковременно разорвёт текущую WebSocket-сессию веб-терминала — обновите вкладку или нажмите «Переподключить».'
+                },
+                {
+                    cat: 'services',
+                    title: 'Рестарт Celery',
+                    cmd: 'sudo systemctl restart celery.service',
+                    risk: 'danger',
+                    summary: 'Перезапуск обработчика фоновых задач Celery.',
+                    details: 'Необходим после изменения tasks.py или зависимостей, чтобы воркеры загрузили новый код.',
+                    tip: 'Проверьте активные задачи в /portal/celery/ перед перезапуском, чтобы не прервать долгие выгрузки.'
+                },
+                {
+                    cat: 'services',
+                    title: 'Рестарт всего стека',
+                    cmd: 'sudo systemctl restart gunicorn celery daphne.service',
+                    risk: 'danger',
+                    summary: 'Одновременный перезапуск Gunicorn, Celery и Daphne.',
+                    details: 'Комплексный рестарт прикладного стека портала после крупного обновления кода или зависимостей.',
+                    tip: 'Перед выполнением убедитесь, что python manage.py check прошёл без ошибок. Сессия терминала временно переподключится.'
+                },
+
+                // Мониторинг (9)
+                {
+                    cat: 'monitoring',
+                    title: 'df -h (диски)',
+                    cmd: 'df -h',
+                    risk: 'safe',
+                    summary: 'Свободное и занятое место на всех смонтированных разделах диска.',
+                    details: 'Флаг -h выводит объёмы в человекочитаемом формате (ГБ/МБ) и процент заполнения каждого раздела.',
+                    tip: 'При заполнении корневого раздела свыше 90% возможны сбои БД, Redis и логгирования.'
+                },
+                {
+                    cat: 'monitoring',
+                    title: 'du -sh (папки)',
+                    cmd: 'du -sh * | sort -h',
+                    risk: 'safe',
+                    summary: 'Размер всех папок и файлов в текущем каталоге по возрастанию.',
+                    details: 'Помогает быстро найти самые тяжёлые каталоги (логи, медиафайлы, бэкапы, кэш).',
+                    tip: 'На очень больших каталогах выполнение может занять несколько секунд; прервать — Ctrl+C.'
+                },
+                {
+                    cat: 'monitoring',
+                    title: 'free -m (память)',
+                    cmd: 'free -m',
+                    risk: 'safe',
+                    summary: 'Использование оперативной памяти (RAM) и файла подкачки (swap) в МБ.',
+                    details: 'Обращайте внимание на столбец available (фактически доступная память с учётом дискового кэша).',
+                    tip: 'Если swap активно растёт, проверьте «тяжёлые» процессы через htop.'
+                },
+                {
+                    cat: 'monitoring',
+                    title: 'uptime',
+                    cmd: 'uptime',
+                    risk: 'safe',
+                    summary: 'Время непрерывной работы сервера и средняя нагрузка (load average).',
+                    details: 'Показывает аптайм, число активных пользователей и Load Average за 1, 5 и 15 минут.',
+                    tip: 'Для оценки перегрузки сравнивайте Load Average с количеством ядер CPU.'
+                },
+                {
+                    cat: 'monitoring',
+                    title: 'процессы проекта',
+                    cmd: "ps aux | grep -E 'python|gunicorn|daphne|celery'",
+                    risk: 'safe',
+                    summary: 'Фильтр активных процессов Python, Gunicorn, Daphne и Celery.',
+                    details: 'Показывает PID, владельца, CPU/RAM и полную командную строку каждого процесса портала.',
+                    tip: 'Сама команда grep тоже отобразится в списке — это нормально.'
+                },
+                {
+                    cat: 'monitoring',
+                    title: 'ss -tulpn (порты)',
+                    cmd: 'ss -tulpn',
+                    risk: 'safe',
+                    summary: 'Список всех открытых прослушиваемых TCP/UDP-портов и процессов.',
+                    details: 'Флаги: -t TCP, -u UDP, -l только listening, -p процесс/PID, -n числовые порты без DNS.',
+                    tip: 'Для отображения имён всех процессов других пользователей может понадобиться запуск через sudo.'
+                },
+                {
+                    cat: 'monitoring',
+                    title: 'curl :8000',
+                    cmd: 'curl -I http://127.0.0.1:8000',
+                    risk: 'safe',
+                    summary: 'Проверка HTTP-заголовков ответа локального приложения на порту 8000.',
+                    details: 'Отправляет HEAD-запрос (-I) и показывает код ответа (200/301/302/500) и заголовки сервера.',
+                    tip: 'Помогает отличить проблему в Django/Gunicorn от проблемы в Nginx или SSL.'
+                },
+                {
+                    cat: 'monitoring',
+                    title: 'last -n 10',
+                    cmd: 'last -n 10',
+                    risk: 'safe',
+                    summary: 'Последние 10 входов пользователей в ОС и перезагрузок сервера.',
+                    details: 'Показывает логин, терминал/IP-адрес источника, дату, время и длительность сессии.',
+                    tip: 'Полезно для быстрого аудита доступов и проверки времени последнего ребута.'
+                },
+                {
+                    cat: 'monitoring',
+                    title: 'htop',
+                    cmd: 'htop',
+                    risk: 'safe',
+                    summary: 'Интерактивный диспетчер процессов, CPU и памяти в реальном времени.',
+                    details: 'Наглядно показывает загрузку по каждому ядру, дерево процессов и потребление RAM/swap.',
+                    tip: 'Для выхода из htop нажмите q или F10. На мобильных удобно пользоваться сенсорной панелью клавиш.'
+                },
+
+                // Docker (3)
+                {
+                    cat: 'docker',
+                    title: 'docker ps',
+                    cmd: 'docker ps',
+                    risk: 'safe',
+                    summary: 'Список запущенных Docker-контейнеров.',
+                    details: 'Отображает ID, образ, время работы, статус и проброшенные порты активных контейнеров.',
+                    tip: 'Чтобы увидеть также остановленные контейнеры, добавьте флаг -a: docker ps -a.'
+                },
+                {
+                    cat: 'docker',
+                    title: 'docker stats',
+                    cmd: 'docker stats --no-stream',
+                    risk: 'safe',
+                    summary: 'Однократный снимок нагрузки CPU, RAM и сети по контейнерам.',
+                    details: 'Флаг --no-stream выводит таблицу один раз и сразу возвращает управление в консоль.',
+                    tip: 'Без --no-stream команда работает непрерывно (выход — Ctrl+C).'
+                },
+                {
+                    cat: 'docker',
+                    title: 'compose ps',
+                    cmd: 'docker compose ps',
+                    risk: 'safe',
+                    summary: 'Состояние сервисов текущего стека Docker Compose.',
+                    details: 'Показывает статус всех контейнеров, описанных в docker-compose.yml в текущей директории.',
+                    tip: 'Запускайте из директории, где расположен файл docker-compose.yml.'
+                }
+            ];
+
+            function escapeHelpHtml(str) {
+                return String(str === undefined || str === null ? '' : str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#039;');
+            }
+
+            // Автопростановка подробных title-подсказок + 2-строчное превью команды на кнопках сайдбара
+            var cmdRefMap = {};
+            COMMAND_REFERENCE.forEach(function (item) { cmdRefMap[item.cmd] = item; });
+            document.querySelectorAll('.quick-cmd-btn').forEach(function (btn) {
+                var c = btn.getAttribute('data-cmd') || '';
+                var ref = cmdRefMap[c];
+                if (ref) {
+                    btn.setAttribute('title', ref.summary + ' — Команда: ' + ref.cmd);
+                }
+                var iconEl = btn.querySelector('i');
+                var labelText = btn.textContent.trim();
+                btn.textContent = '';
+                var titleSpan = document.createElement('span');
+                titleSpan.className = 'quick-cmd-title';
+                if (iconEl) {
+                    titleSpan.appendChild(iconEl);
+                }
+                titleSpan.appendChild(document.createTextNode(labelText));
+                var previewSpan = document.createElement('span');
+                previewSpan.className = 'quick-cmd-preview';
+                previewSpan.textContent = c;
+                btn.appendChild(titleSpan);
+                btn.appendChild(previewSpan);
+            });
+
+            // Живой фильтр команд в боковой панели
+            function applySidebarFilter() {
+                var q = (sidebarSearchEl ? sidebarSearchEl.value : '').trim().toLowerCase();
+                if (sidebarSearchClearBtn) {
+                    sidebarSearchClearBtn.classList.toggle('d-none', !q);
+                }
+                var panels = document.querySelectorAll('#terminalSidebar .cmd-buttons-panel');
+                if (!q) {
+                    panels.forEach(function (p) {
+                        p.classList.remove('is-filtering');
+                        p.querySelectorAll('.quick-cmd-btn').forEach(function (b) {
+                            b.classList.remove('d-none');
+                        });
+                    });
+                    return;
+                }
+                panels.forEach(function (p) {
+                    if (p.id === 'catPanel-custom') {
+                        p.classList.remove('is-filtering');
+                        return;
+                    }
+                    var anyVisible = false;
+                    p.querySelectorAll('.quick-cmd-btn').forEach(function (b) {
+                        var cmdStr = b.getAttribute('data-cmd') || '';
+                        var ref = cmdRefMap[cmdStr];
+                        var hay = (b.textContent + ' ' + cmdStr + ' ' + (ref ? (ref.summary + ' ' + ref.details) : '')).toLowerCase();
+                        var match = hay.indexOf(q) !== -1;
+                        b.classList.toggle('d-none', !match);
+                        if (match) anyVisible = true;
+                    });
+                    p.classList.toggle('is-filtering', anyVisible);
+                });
+            }
+
+            if (sidebarSearchEl) {
+                sidebarSearchEl.addEventListener('input', applySidebarFilter);
+            }
+            if (sidebarSearchClearBtn) {
+                sidebarSearchClearBtn.addEventListener('click', function () {
+                    if (sidebarSearchEl) {
+                        sidebarSearchEl.value = '';
+                        sidebarSearchEl.focus();
+                    }
+                    applySidebarFilter();
+                });
+            }
+
+            // Интерактивная логика модалки #commandsHelpModal
+            var helpModalEl = document.getElementById('commandsHelpModal');
+            var helpModal = (helpModalEl && typeof bootstrap !== 'undefined') ? bootstrap.Modal.getOrCreateInstance(helpModalEl) : null;
+            var helpSearchEl = document.getElementById('cmdHelpSearch');
+            var helpSearchClearBtn = document.getElementById('cmdHelpSearchClear');
+            var helpCountBadge = document.getElementById('cmdHelpCountBadge');
+            var helpListEl = document.getElementById('cmdHelpList');
+            var helpEmptyEl = document.getElementById('cmdHelpEmpty');
+            var helpGuideEl = document.getElementById('cmdHelpGuideSection');
+            var activeHelpCat = 'all';
+
+            function renderCommandsHelp() {
+                if (!helpListEl) return;
+                var query = (helpSearchEl ? helpSearchEl.value : '').trim().toLowerCase();
+                if (helpSearchClearBtn) {
+                    helpSearchClearBtn.classList.toggle('d-none', !query);
+                }
+
+                if (activeHelpCat === 'guide' && !query) {
+                    helpListEl.innerHTML = '';
+                    helpListEl.classList.add('d-none');
+                    if (helpEmptyEl) helpEmptyEl.classList.add('d-none');
+                    if (helpGuideEl) {
+                        helpGuideEl.classList.remove('d-none', 'mt-4', 'pt-3', 'border-top');
+                    }
+                    if (helpCountBadge) helpCountBadge.textContent = 'Режимы и клавиши';
+                    return;
+                }
+
+                helpListEl.classList.remove('d-none');
+                var filtered = COMMAND_REFERENCE.filter(function (item) {
+                    if (activeHelpCat !== 'all' && activeHelpCat !== 'guide' && item.cat !== activeHelpCat) {
+                        return false;
+                    }
+                    if (!query) return true;
+                    var haystack = (item.title + ' ' + item.cmd + ' ' + item.summary + ' ' + item.details + ' ' + (item.tip || '')).toLowerCase();
+                    return haystack.indexOf(query) !== -1;
+                });
+
+                if (helpCountBadge) {
+                    helpCountBadge.textContent = filtered.length + ' из ' + COMMAND_REFERENCE.length;
+                }
+
+                if (!filtered.length) {
+                    helpListEl.innerHTML = '';
+                    if (helpEmptyEl) helpEmptyEl.classList.remove('d-none');
+                } else {
+                    if (helpEmptyEl) helpEmptyEl.classList.add('d-none');
+                    helpListEl.innerHTML = filtered.map(function (item) {
+                        var risk = CMD_RISK_META[item.risk] || CMD_RISK_META.safe;
+                        var catLabel = CMD_CAT_LABELS[item.cat] || item.cat;
+                        var isDanger = item.risk === 'danger' ? '1' : '0';
+                        var idx = COMMAND_REFERENCE.indexOf(item);
+                        return ''
+                            + '<div class="col-12 col-lg-6">'
+                            + '<div class="cmd-help-card h-100 d-flex flex-column gap-2">'
+                            + '<div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">'
+                            + '<div class="fw-bold small">' + escapeHelpHtml(item.title) + '</div>'
+                            + '<div class="d-flex gap-1 flex-wrap">'
+                            + '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size: 0.7rem;">' + escapeHelpHtml(catLabel) + '</span>'
+                            + '<span class="badge ' + risk.cls + '" style="font-size: 0.7rem;">' + escapeHelpHtml(risk.label) + '</span>'
+                            + '</div>'
+                            + '</div>'
+                            + '<div class="d-flex align-items-stretch gap-2">'
+                            + '<code class="cmd-help-code flex-grow-1">' + escapeHelpHtml(item.cmd) + '</code>'
+                            + '<div class="d-flex flex-column gap-1 flex-shrink-0">'
+                            + '<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 btn-help-copy" data-cmd-idx="' + idx + '" title="Копировать команду"><i class="bx bx-copy"></i></button>'
+                            + '<button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 btn-help-exec" data-cmd-idx="' + idx + '" data-danger="' + isDanger + '" title="Вставить в терминал"><i class="bx bx-terminal"></i></button>'
+                            + '</div>'
+                            + '</div>'
+                            + '<div class="small"><strong>' + escapeHelpHtml(item.summary) + '</strong> ' + escapeHelpHtml(item.details) + '</div>'
+                            + (item.tip ? '<div class="cmd-help-tip mt-auto"><i class="bx bx-bulb me-1 text-warning"></i>' + escapeHelpHtml(item.tip) + '</div>' : '')
+                            + '</div>'
+                            + '</div>';
+                    }).join('');
+                }
+
+                if (helpGuideEl) {
+                    if (activeHelpCat === 'all' && !query) {
+                        helpGuideEl.classList.remove('d-none');
+                        helpGuideEl.classList.add('mt-4', 'pt-3', 'border-top');
+                    } else {
+                        helpGuideEl.classList.add('d-none');
+                    }
+                }
+            }
+
+            document.querySelectorAll('.cmd-help-cat-pill').forEach(function (pill) {
+                pill.addEventListener('click', function () {
+                    document.querySelectorAll('.cmd-help-cat-pill').forEach(function (p) { p.classList.remove('active'); });
+                    this.classList.add('active');
+                    activeHelpCat = this.getAttribute('data-help-cat') || 'all';
+                    renderCommandsHelp();
+                });
+            });
+
+            if (helpSearchEl) {
+                helpSearchEl.addEventListener('input', renderCommandsHelp);
+            }
+            if (helpSearchClearBtn) {
+                helpSearchClearBtn.addEventListener('click', function () {
+                    if (helpSearchEl) {
+                        helpSearchEl.value = '';
+                        helpSearchEl.focus();
+                    }
+                    renderCommandsHelp();
+                });
+            }
+
+            if (helpListEl) {
+                helpListEl.addEventListener('click', function (e) {
+                    var copyBtn = e.target.closest('.btn-help-copy');
+                    if (copyBtn) {
+                        var itemCopy = COMMAND_REFERENCE[parseInt(copyBtn.getAttribute('data-cmd-idx'), 10)];
+                        if (itemCopy && navigator.clipboard && navigator.clipboard.writeText) {
+                            navigator.clipboard.writeText(itemCopy.cmd).then(function () {
+                                termNotify('success', 'Команда скопирована: ' + itemCopy.cmd);
+                            }).catch(function () {
+                                termNotify('warning', 'Не удалось скопировать команду в буфер обмена.');
+                            });
+                        }
+                        return;
+                    }
+                    var execBtn = e.target.closest('.btn-help-exec');
+                    if (execBtn) {
+                        var itemExec = COMMAND_REFERENCE[parseInt(execBtn.getAttribute('data-cmd-idx'), 10)];
+                        if (itemExec) {
+                            if (helpModal) helpModal.hide();
+                            handleCommandExecution(itemExec.cmd, itemExec.risk === 'danger');
+                        }
+                    }
+                });
+            }
+
+            if (helpModalEl) {
+                helpModalEl.addEventListener('shown.bs.modal', function () {
+                    renderCommandsHelp();
+                    if (helpSearchEl && window.innerWidth >= 768) {
+                        helpSearchEl.focus();
+                    }
+                });
+            }
+
             // Инициализация при загрузке документа
             document.addEventListener('DOMContentLoaded', function () {
+                applyDesktopSidebarState();
+                updateTerminalCardHeight();
                 createTerminalTab('tab_1', 'Терминал 1');
                 loadCustomSnippets();
+                renderCommandsHelp();
+                setTimeout(function () {
+                    updateTerminalCardHeight();
+                    fitTab(activeTabId);
+                    sendResize(activeTabId);
+                }, 120);
             });
         })();
     </script>

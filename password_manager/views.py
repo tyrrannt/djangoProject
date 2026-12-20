@@ -22,12 +22,13 @@ PasswordRevealView:
 Используется стандартный LoginRequiredMixin. Если DataBaseUser является AUTH_USER_MODEL, Django автоматически привяжет request.user к вашей модели.
 """
 import json
+from collections import defaultdict
 from typing import Any, Dict
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Q, Prefetch
+from django.db.models import Q, Prefetch, Count
 from django.http import JsonResponse, Http404
 from django.utils.translation import gettext_lazy as _
 from django.shortcuts import get_object_or_404, redirect, render
@@ -60,7 +61,7 @@ class KeySetupRequiredMixin(LoginRequiredMixin):
         if not hasattr(request.user, 'encryption_key_hash'):
             messages.warning(
                 request,
-                "Для работы менеджера паролей необходимо задать ключевую фразу. 1"
+                "Для работы менеджера паролей необходимо задать ключевую фразу."
             )
             return redirect('password_manager:key_setup')
         return super().dispatch(request, *args, **kwargs)
@@ -144,64 +145,56 @@ class PasswordAccessMixin(LoginRequiredMixin):
 # =============================================================================
 # Ключевая фраза
 # =============================================================================
-class KeySetupView(FormView):
-    """Настройка или обновление ключевой фразы пользователя."""
+class KeySetupView(LoginRequiredMixin, FormView):
+    """Настройка ключевой фразы пользователя (однократная; перезапись без перешифровки запрещена)."""
     form_class = UserKeySetupForm
     template_name = 'password_manager/key_setup.html'
     success_url = reverse_lazy('password_manager:password_list')
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+        if hasattr(request.user, 'encryption_key_hash') and request.user.encryption_key_hash:
+            messages.info(request, "Ключевая фраза уже установлена.")
+            return redirect('password_manager:password_list')
+        return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):
         form.save(self.request.user)
         messages.success(self.request, "Ключевая фраза успешно установлена.")
         return super().form_valid(form)
 
-    def get(self, request, *args, **kwargs):
-        # Если фраза уже установлена, перенаправляем в список паролей
-        if hasattr(request.user, 'encryption_key_hash') and request.user.encryption_key_hash:
-            return redirect('password_manager:password_list')
-        return super().get(request, *args, **kwargs)
-
 
 # =============================================================================
 # Группы паролей (CRUD)
 # =============================================================================
 class GroupTreeDataView(LoginRequiredMixin, View):
-    """API для получения групп в формате дерева jsTree"""
+    """API для получения групп в формате дерева jsTree (1 SQL-запрос, без циклов загрузки)."""
 
     def get(self, request):
-        # Получаем корневые группы (без родителя)
-        root_groups = PasswordGroup.objects.filter(
-            owner=request.user,
-            parent_group__isnull=True
+        all_groups = list(
+            PasswordGroup.objects.filter(owner=request.user)
+            .annotate(pwd_count=Count('passwords'))
+            .order_by('name')
         )
+        children_map = defaultdict(list)
+        for group in all_groups:
+            children_map[group.parent_group_id].append(group)
 
-        # Строим дерево
-        tree_data = []
-        for group in root_groups:
-            tree_data.append(self._build_node(group))
+        def build_node(grp):
+            return {
+                'id': str(grp.id),
+                'text': grp.name,
+                'name': grp.name,
+                'count': grp.pwd_count,
+                'children': [build_node(ch) for ch in children_map.get(grp.id, [])],
+                'type': 'group',
+                'li_attr': {'data-group-id': grp.id},
+                'a_attr': {'href': '#'},
+            }
 
+        tree_data = [build_node(g) for g in children_map.get(None, [])]
         return JsonResponse(tree_data, safe=False)
-
-    def _build_node(self, group):
-        """Рекурсивное построение узла дерева"""
-        node = {
-            'id': str(group.id),
-            'text': group.name,
-            'children': [],
-            'type': 'group',
-            'li_attr': {'data-group-id': group.id},
-            'a_attr': {'href': '#'}
-        }
-
-        # Получаем дочерние группы
-        children = group.children.all()
-        if children.exists():
-            for child in children:
-                node['children'].append(self._build_node(child))
-        else:
-            node['children'] = True  # Для динамической загрузки
-
-        return node
 
 
 class GroupListView(LoginRequiredMixin, ListView):
@@ -214,7 +207,9 @@ class GroupListView(LoginRequiredMixin, ListView):
         # Иерархическая выборка: сначала корневые, затем дочерние
         return PasswordGroup.objects.filter(
             owner=self.request.user
-        ).select_related('owner', 'parent_group').order_by('parent_group', 'name')
+        ).select_related('owner', 'parent_group').annotate(
+            passwords_count=Count('passwords')
+        ).order_by('parent_group', 'name')
 
 
 class GroupCreateView(KeySetupRequiredMixin, CreateView):
@@ -268,6 +263,7 @@ class GroupUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
 
 class GroupDeleteView(KeySetupRequiredMixin, DeleteView):
     model = PasswordGroup
+    template_name = 'password_manager/confirm_delete.html'
     success_url = reverse_lazy('password_manager:group_list')
 
     def get_queryset(self):
@@ -281,7 +277,6 @@ class PasswordListView(PasswordAccessMixin, ListView):
     model = EncryptedPassword
     template_name = 'password_manager/password_list.html'
     context_object_name = 'passwords'
-    paginate_by = 15
 
     def get_queryset(self):
         """
@@ -315,6 +310,24 @@ class PasswordListView(PasswordAccessMixin, ListView):
             'shared_access',
             'shared_access__shared_with'
         ).distinct().order_by('-created_at')
+
+    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        user = self.request.user
+        user_id_str = str(user.id)
+        for pwd in context['passwords']:
+            can_delete = bool(user.is_superuser or pwd.owner_id == user.id)
+            can_edit = can_delete
+            if not can_edit:
+                try:
+                    shared = pwd.shared_access
+                except SharedPassword.DoesNotExist:
+                    shared = None
+                if shared and (shared.permissions or {}).get(user_id_str) == 'edit':
+                    can_edit = True
+            pwd.can_delete = can_delete
+            pwd.can_edit = can_edit
+        return context
 
 
 class PasswordCreateView(KeySetupRequiredMixin, PasswordAccessMixin, CreateView):
@@ -365,11 +378,9 @@ class PasswordUpdateView(PasswordAccessMixin, UserPassesTestMixin, UpdateView):
         return kwargs
 
     def test_func(self):
-        """Проверяем, что пользователь является владельцем пароля."""
+        """Доступ к редактированию: владелец, суперпользователь или совладелец с правом 'edit'."""
         password = self.get_object()
-        user = self.request.user
-
-        return password.owner == user
+        return self._check_access(password) in ('edit', 'admin')
 
     def form_valid(self, form):
         messages.success(self.request, _('Пароль успешно обновлен.'))
@@ -383,9 +394,9 @@ class PasswordDeleteView(PasswordAccessMixin, DeleteView):
 
     def get_queryset(self):
         user = self.request.user
-        return EncryptedPassword.objects.filter(
-            Q(owner=user) | Q(shared_access__shared_with=user)
-        ).distinct()
+        if user.is_superuser:
+            return EncryptedPassword.objects.all()
+        return EncryptedPassword.objects.filter(owner=user)
 
 
 class PasswordDetailView(PasswordAccessMixin, DetailView):
@@ -395,17 +406,16 @@ class PasswordDetailView(PasswordAccessMixin, DetailView):
 
     def get_queryset(self):
         user = self.request.user
-        base_qs = EncryptedPassword.objects.select_related('owner', 'group')
-
-        # Добавляем общий доступ
-        shared_qs = EncryptedPassword.objects.filter(
-            shared_access__shared_with=user
-        ).select_related('owner', 'group')
-
-        return (base_qs | shared_qs).distinct().prefetch_related(
+        if user.is_superuser:
+            qs = EncryptedPassword.objects.all()
+        else:
+            qs = EncryptedPassword.objects.filter(
+                Q(owner=user) | Q(shared_access__shared_with=user)
+            )
+        return qs.select_related('owner', 'group').prefetch_related(
             'shared_access',
             'shared_access__shared_with'
-        ).order_by('-created_at')
+        ).distinct()
 
     def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
         context = super().get_context_data(**kwargs)
@@ -430,7 +440,7 @@ class PasswordHistoryView(PasswordAccessMixin, ListView):
         self.password_entry = get_object_or_404(EncryptedPassword, pk=self.password_id)
 
         # Проверяем права доступа
-        if self.password_entry.owner != self.request.user:
+        if self.password_entry.owner != self.request.user and not self.request.user.is_superuser:
             # Проверяем общий доступ
             has_access = False
             try:
@@ -468,8 +478,8 @@ class ManageSharedAccessView(PasswordAccessMixin, View):
         """
         password_record = get_object_or_404(EncryptedPassword, pk=pk)
 
-        # Проверяем, что пользователь - владелец
-        if password_record.owner != request.user:
+        # Проверяем, что пользователь - владелец или суперпользователь
+        if password_record.owner != request.user and not request.user.is_superuser:
             messages.error(request, _("Только владелец может управлять доступом."))
             return redirect('password_manager:password_detail', pk=pk)
 
@@ -493,7 +503,7 @@ class ManageSharedAccessView(PasswordAccessMixin, View):
             'password_record': password_record,
             'shared_access': shared_access,
             'users_with_access': user_permissions,
-            'available_users': self.get_available_users(request.user, users_with_access),
+            'available_users': self.get_available_users(password_record.owner, users_with_access),
         }
 
         return render(request, self.template_name, context)
@@ -508,7 +518,9 @@ class ManageSharedAccessView(PasswordAccessMixin, View):
         excluded_users = [current_user.id]
         excluded_users.extend([user.id for user in users_with_access])
 
-        return DataBaseUser.objects.exclude(id__in=excluded_users)
+        return DataBaseUser.objects.filter(is_active=True).exclude(
+            id__in=excluded_users
+        ).order_by('last_name', 'first_name', 'surname', 'username')
 
     @transaction.atomic
     def post(self, request, pk):
@@ -517,8 +529,8 @@ class ManageSharedAccessView(PasswordAccessMixin, View):
         """
         password_record = get_object_or_404(EncryptedPassword, pk=pk)
 
-        # Проверяем, что пользователь - владелец
-        if password_record.owner != request.user:
+        # Проверяем, что пользователь - владелец или суперпользователь
+        if password_record.owner != request.user and not request.user.is_superuser:
             messages.error(request, _("Только владелец может управлять доступом."))
             return redirect('password_manager:password_detail', pk=pk)
 
@@ -663,7 +675,8 @@ class PasswordRevealView(PasswordAccessMixin, View):
                 data = json.loads(request.body)
                 passphrase = data.get('passphrase')
             except json.JSONDecodeError:
-                return JsonResponse({'error': 'Неверный формат JSON'}, status=400)
+                msg = 'Неверный формат JSON'
+                return JsonResponse({'success': False, 'error': msg, 'message': msg}, status=400)
         else:
             passphrase = request.POST.get('passphrase')
 
@@ -677,28 +690,28 @@ class PasswordRevealView(PasswordAccessMixin, View):
             else:
                 # ПОЛЬЗОВАТЕЛЬ: Обязательная проверка фразы
                 if not passphrase:
-                    return JsonResponse({'error': 'Ключевая фраза обязательна.'}, status=400)
+                    msg = 'Ключевая фраза обязательна.'
+                    return JsonResponse({'success': False, 'error': msg, 'message': msg}, status=400)
 
                 if not PasswordService.verify_passphrase(request.user, passphrase):
-                    return JsonResponse({'error': 'Неверная ключевая фраза.'}, status=403)
+                    msg = 'Неверная ключевая фраза.'
+                    return JsonResponse({'success': False, 'error': msg, 'message': msg}, status=403)
 
-                if obj.owner == request.user:
-                    # Владелец расшифровывает свою запись
+                if obj.owner == request.user and obj.encrypted_password:
+                    # Владелец расшифровывает свою запись собственным ключом
                     decrypted_password = PasswordService.decrypt_with_passphrase(
                         obj.encrypted_password, request.user, passphrase
                     )
+                elif obj.admin_encrypted_copy:
+                    # Совладелец ИЛИ запись, пароль которой сменил совладелец с правом edit
+                    decrypted_password = PasswordService.admin_decrypt(obj.admin_encrypted_copy)
                 else:
-                    # ПОЛЬЗОВАТЕЛЬ С ОБЩИМ ДОСТУПОМ:
-                    # Так как запись зашифрована не его ключом, используем admin_encrypted_copy
-                    if obj.admin_encrypted_copy:
-                        decrypted_password = PasswordService.admin_decrypt(obj.admin_encrypted_copy)
-                    else:
-                        return JsonResponse(
-                            {'error': 'Доступ ограничен. Запись не подготовлена для совместной работы.'},
-                            status=400)
+                    msg = 'Доступ ограничен. Запись не подготовлена для совместной работы.'
+                    return JsonResponse({'success': False, 'error': msg, 'message': msg}, status=400)
 
             return JsonResponse({
                 'success': True,
+                'status': 'success',
                 'password': decrypted_password,
                 'login': obj.login,
                 'url': obj.url,
@@ -706,10 +719,12 @@ class PasswordRevealView(PasswordAccessMixin, View):
             })
 
         except PermissionError as e:
-            # Ошибка, если MASTER_KEY не настроен в .env
-            return JsonResponse({'error': f'PermissionError - {str(e)}'}, status=500)
-        except ValueError as e:
-            return JsonResponse({'error': 'Ошибка дешифрования: неверный ключ или данные повреждены.'}, status=400)
+            msg = f'PermissionError - {str(e)}'
+            return JsonResponse({'success': False, 'error': msg, 'message': msg}, status=500)
+        except ValueError:
+            msg = 'Ошибка дешифрования: неверный ключ или данные повреждены.'
+            return JsonResponse({'success': False, 'error': msg, 'message': msg}, status=400)
         except Exception as e:
             logger.error(f"Error decrypting password: {str(e)}", exc_info=True)
-            return JsonResponse({'error': 'Ошибка расшифровки пароля.'}, status=500)
+            msg = 'Ошибка расшифровки пароля.'
+            return JsonResponse({'success': False, 'error': msg, 'message': msg}, status=500)

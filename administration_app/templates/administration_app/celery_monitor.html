@@ -9,7 +9,27 @@
 
 {% block custom_css %}
 <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/admin_tools_2026.css' %}"/>
 <style>
+  [data-bs-theme="dark"] .celery-card,
+  [data-bs-theme="dark"] .celery-kpi-card,
+  [data-bs-theme="dark"] .worker-card,
+  [data-bs-theme="dark"] .queue-card {
+    background-color: var(--at-surface, #131c2e) !important;
+    border-color: var(--at-border, rgba(148, 163, 184, 0.2)) !important;
+    color: var(--at-text, #f1f5f9) !important;
+  }
+  html[data-ui-style="glass"] .celery-card,
+  html[data-ui-style="glass"] .celery-kpi-card,
+  html[data-ui-style="glass"] .worker-card,
+  html[data-ui-style="glass"] .queue-card {
+    background: color-mix(in srgb, var(--at-surface, #ffffff) 78%, transparent) !important;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  @media (max-width: 767.98px) {
+    .celery-kpi-card .h3, .celery-kpi-card h3 { font-size: 1.25rem; }
+  }
     :root {
         --touch-target-size: 44px;
         --sed-brand-navy: #002b49;
@@ -236,7 +256,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
+<div class="container-fluid px-0 hrdoc-page admin-tool-2026">
     <div class="portal-hero-banner mb-3">
         <div class="portal-hero-inner p-3 p-md-4">
             <div class="row align-items-center g-3">
@@ -887,7 +907,6 @@
             </div>
         </div>
     </div>
-</div>
 
 <!-- ============================================================================== -->
 <!-- MODAL 1: Run Task with Parameters -->
@@ -992,12 +1011,14 @@
         </div>
     </div>
 </div>
+</div>
 
 <!-- Toast Container -->
 <div class="toast-container toast-container-custom" id="toastPlacement"></div>
 {% endblock %}
 
 {% block custom_script %}
+{{ initial_data_json|json_script:"celery-initial-data" }}
 <script>
     // CSRF Helper
     function getCookie(name) {
@@ -1050,7 +1071,8 @@
     // =========================================================================
     // Initial Data & State
     // =========================================================================
-    var initialPayload = {{ initial_data_json|safe }};
+    var _celeryInitialRaw = JSON.parse(document.getElementById('celery-initial-data').textContent || '{}');
+    var initialPayload = typeof _celeryInitialRaw === 'string' ? JSON.parse(_celeryInitialRaw) : (_celeryInitialRaw || {});
     var currentSelectedHour = 0;
     var runtimeTickerTimer = null;
 
@@ -1552,59 +1574,99 @@
         });
     }
 
-    function quickRunTask(taskName, btnEl) {
-        if (!confirm('Запустить задачу «' + taskName + '» сейчас?')) return;
-        var btn = $(btnEl);
-        var origHtml = btn.html();
-        btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span>');
+    function celeryConfirmAction(title, bodyText, confirmLabel, btnClass, onConfirm) {
+        var modalEl = document.getElementById('celeryConfirmModal');
+        if (!modalEl) {
+            var html = '<div class="modal fade admin-tool-2026" id="celeryConfirmModal" tabindex="-1" aria-hidden="true">'
+                + '<div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow">'
+                + '<div class="modal-header"><h6 class="modal-title fw-bold mb-0" id="celeryConfirmTitle"></h6>'
+                + '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button></div>'
+                + '<div class="modal-body" id="celeryConfirmBody"></div>'
+                + '<div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>'
+                + '<button type="button" class="btn btn-sm fw-semibold" id="celeryConfirmBtn"></button></div>'
+                + '</div></div></div>';
+            document.body.insertAdjacentHTML('beforeend', html);
+            modalEl = document.getElementById('celeryConfirmModal');
+        }
+        document.getElementById('celeryConfirmTitle').textContent = title;
+        document.getElementById('celeryConfirmBody').textContent = bodyText;
+        var btn = document.getElementById('celeryConfirmBtn');
+        btn.className = 'btn btn-sm fw-semibold ' + (btnClass || 'btn-primary');
+        btn.textContent = confirmLabel || 'Подтвердить';
+        var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        btn.onclick = function() {
+            modal.hide();
+            if (typeof onConfirm === 'function') onConfirm();
+        };
+        modal.show();
+    }
 
-        $.ajax({
-            url: '{% url "administration_app:celery_api_run" %}',
-            type: 'POST',
-            contentType: 'application/json',
-            headers: { 'X-CSRFToken': csrftoken },
-            data: JSON.stringify({ task_name: taskName, args: [], kwargs: {} }),
-            success: function(resp) {
-                btn.prop('disabled', false).html(origHtml);
-                if (resp.success) {
-                    showToast(resp.message, 'success');
-                    if (ws && ws.readyState === WebSocket.OPEN) {
-                        ws.send(JSON.stringify({ action: 'refresh' }));
+    function quickRunTask(taskName, btnEl) {
+        celeryConfirmAction(
+            'Запуск задачи Celery',
+            'Запустить задачу «' + taskName + '» сейчас?',
+            'Запустить',
+            'btn-primary',
+            function() {
+                var btn = $(btnEl);
+                var origHtml = btn.html();
+                btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span>');
+
+                $.ajax({
+                    url: '{% url "administration_app:celery_api_run" %}',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    headers: { 'X-CSRFToken': csrftoken },
+                    data: JSON.stringify({ task_name: taskName, args: [], kwargs: {} }),
+                    success: function(resp) {
+                        btn.prop('disabled', false).html(origHtml);
+                        if (resp.success) {
+                            showToast(resp.message, 'success');
+                            if (ws && ws.readyState === WebSocket.OPEN) {
+                                ws.send(JSON.stringify({ action: 'refresh' }));
+                            }
+                        } else {
+                            showToast(resp.error || resp.message, 'danger');
+                        }
+                    },
+                    error: function() {
+                        btn.prop('disabled', false).html(origHtml);
+                        showToast('Ошибка вызова API запуска', 'danger');
                     }
-                } else {
-                    showToast(resp.error || resp.message, 'danger');
-                }
-            },
-            error: function() {
-                btn.prop('disabled', false).html(origHtml);
-                showToast('Ошибка вызова API запуска', 'danger');
+                });
             }
-        });
+        );
     }
 
     function revokeTask(taskId) {
-        if (!confirm('Прервать выполнение задачи ' + taskId + '?')) return;
-
-        $.ajax({
-            url: '{% url "administration_app:celery_api_revoke" %}',
-            type: 'POST',
-            contentType: 'application/json',
-            headers: { 'X-CSRFToken': csrftoken },
-            data: JSON.stringify({ task_id: taskId, terminate: true }),
-            success: function(resp) {
-                if (resp.success) {
-                    showToast(resp.message, 'warning');
-                    if (ws && ws.readyState === WebSocket.OPEN) {
-                        ws.send(JSON.stringify({ action: 'refresh' }));
+        celeryConfirmAction(
+            'Прерывание задачи',
+            'Прервать выполнение задачи ' + taskId + '?',
+            'Прервать',
+            'btn-danger',
+            function() {
+                $.ajax({
+                    url: '{% url "administration_app:celery_api_revoke" %}',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    headers: { 'X-CSRFToken': csrftoken },
+                    data: JSON.stringify({ task_id: taskId, terminate: true }),
+                    success: function(resp) {
+                        if (resp.success) {
+                            showToast(resp.message, 'warning');
+                            if (ws && ws.readyState === WebSocket.OPEN) {
+                                ws.send(JSON.stringify({ action: 'refresh' }));
+                            }
+                        } else {
+                            showToast(resp.error || resp.message, 'danger');
+                        }
+                    },
+                    error: function() {
+                        showToast('Ошибка при отправке команды отмены', 'danger');
                     }
-                } else {
-                    showToast(resp.error || resp.message, 'danger');
-                }
-            },
-            error: function() {
-                showToast('Ошибка при отправке команды отмены', 'danger');
+                });
             }
-        });
+        );
     }
 
     function openTaskDetailModal(taskId) {

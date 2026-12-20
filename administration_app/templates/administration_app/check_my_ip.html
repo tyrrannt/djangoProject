@@ -8,6 +8,7 @@
 
 {% block custom_css %}
 <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/admin_tools_2026.css' %}"/>
 <style>
     /* Адаптивные стили диагностики IP и клиентского устройства в палитре Баркол */
     .ip-display {
@@ -54,7 +55,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
+<div class="container-fluid px-0 hrdoc-page admin-tool-2026">
     <div class="portal-hero-banner mb-4">
         <div class="portal-hero-inner p-3 p-md-4">
             <div class="row align-items-center g-3">
@@ -180,15 +181,15 @@
                             </tr>
                             <tr>
                                 <td class="text-muted">HTTP_X_FORWARDED_FOR</td>
-                                <td class="text-break">{{ x_forwarded_for|default:"<em class='text-muted'>не передан</em>" }}</td>
+                                <td class="text-break">{% if x_forwarded_for %}{{ x_forwarded_for }}{% else %}<em class="text-muted">не передан</em>{% endif %}</td>
                             </tr>
                             <tr>
                                 <td class="text-muted">HTTP_X_REAL_IP</td>
-                                <td class="text-break">{{ x_real_ip|default:"<em class='text-muted'>не передан</em>" }}</td>
+                                <td class="text-break">{% if x_real_ip %}{{ x_real_ip }}{% else %}<em class="text-muted">не передан</em>{% endif %}</td>
                             </tr>
                             <tr>
                                 <td class="text-muted">REMOTE_ADDR (сокет сервера)</td>
-                                <td class="text-break">{{ remote_addr|default:"<em class='text-muted'>—</em>" }}</td>
+                                <td class="text-break">{% if remote_addr %}{{ remote_addr }}{% else %}<em class="text-muted">—</em>{% endif %}</td>
                             </tr>
                             <tr>
                                 <td class="text-muted">HTTP_USER_AGENT</td>
