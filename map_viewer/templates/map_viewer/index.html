@@ -351,9 +351,17 @@
         const isCssFs = stagePanel.classList.contains('is-css-fullscreen');
         const isFs = isNativeFs || isCssFs;
         btnFullscreen.classList.toggle('is-active', isFs);
+        document.documentElement.classList.toggle('map-is-fullscreen', isFs);
         document.body.classList.toggle('map-is-fullscreen', isFs);
         setTimeout(() => map.invalidateSize(), 150);
     }
+
+    // Prevent mobile pull-to-refresh when dragging/pinching the map canvas itself
+    stagePanel.addEventListener('touchmove', (e) => {
+        if (e.target.closest('#map') && !e.target.closest('.map-layers-drawer')) {
+            e.preventDefault();
+        }
+    }, { passive: false });
 
     function enterCssFullscreen() {
         stagePanel.classList.add('is-css-fullscreen');
