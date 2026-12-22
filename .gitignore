@@ -26,3 +26,8 @@ celerybeat-schedule
 .idea/
 /db.sqlite3-journal
 /TECHNICAL_DOCUMENTATION/
+/2026_UI/
+/Readme/
+/djangoProject.code-workspace
+/dump.rdb
+/scripts/
