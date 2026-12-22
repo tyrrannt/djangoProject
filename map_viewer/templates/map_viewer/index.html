@@ -337,44 +337,55 @@
     });
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
 
-    // Fullscreen toggle (with CSS fallback for iOS/mobile)
+    // Fullscreen toggle: CSS fullscreen on mobile/touch (prevents Android pinch-zoom exit
+    // and native "how to exit fullscreen" black toast), native API on desktop.
+    function isMobileFullscreenPreferred() {
+        return (
+            (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+            window.innerWidth < 992
+        );
+    }
+
     function updateFullscreenUi() {
-        const isFs = document.fullscreenElement === stagePanel || stagePanel.classList.contains('is-css-fullscreen');
+        const isNativeFs = document.fullscreenElement === stagePanel;
+        const isCssFs = stagePanel.classList.contains('is-css-fullscreen');
+        const isFs = isNativeFs || isCssFs;
         btnFullscreen.classList.toggle('is-active', isFs);
+        document.body.classList.toggle('map-is-fullscreen', isFs);
         setTimeout(() => map.invalidateSize(), 150);
     }
 
-    btnFullscreen.addEventListener('click', () => {
+    function enterCssFullscreen() {
+        stagePanel.classList.add('is-css-fullscreen');
+        updateFullscreenUi();
+    }
+
+    function exitFullscreenMode() {
         if (document.fullscreenElement === stagePanel) {
             document.exitFullscreen();
-        } else if (stagePanel.classList.contains('is-css-fullscreen')) {
+        }
+        if (stagePanel.classList.contains('is-css-fullscreen')) {
             stagePanel.classList.remove('is-css-fullscreen');
             updateFullscreenUi();
-        } else if (stagePanel.requestFullscreen) {
-            stagePanel.requestFullscreen().catch(() => {
-                stagePanel.classList.add('is-css-fullscreen');
-                updateFullscreenUi();
-            });
+        }
+    }
+
+    btnFullscreen.addEventListener('click', () => {
+        if (document.fullscreenElement === stagePanel || stagePanel.classList.contains('is-css-fullscreen')) {
+            exitFullscreenMode();
+        } else if (isMobileFullscreenPreferred() || !stagePanel.requestFullscreen) {
+            enterCssFullscreen();
         } else {
-            stagePanel.classList.add('is-css-fullscreen');
-            updateFullscreenUi();
+            stagePanel.requestFullscreen().catch(enterCssFullscreen);
         }
     });
 
-    btnFullscreenExit.addEventListener('click', () => {
-        if (document.fullscreenElement === stagePanel) {
-            document.exitFullscreen();
-        } else {
-            stagePanel.classList.remove('is-css-fullscreen');
-            updateFullscreenUi();
-        }
-    });
+    btnFullscreenExit.addEventListener('click', exitFullscreenMode);
 
     document.addEventListener('fullscreenchange', updateFullscreenUi);
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && stagePanel.classList.contains('is-css-fullscreen')) {
-            stagePanel.classList.remove('is-css-fullscreen');
-            updateFullscreenUi();
+            exitFullscreenMode();
         }
     });
 })();
