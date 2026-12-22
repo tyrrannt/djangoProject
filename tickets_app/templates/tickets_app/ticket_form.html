@@ -10,27 +10,11 @@
 
 {% block custom_css %}
     <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
-    <style>
-        .btn-touch {
-            min-height: 44px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 9px 20px;
-            font-weight: 600;
-            border-radius: 8px;
-        }
-        .management-box {
-            background: var(--portal-surface-subtle, #f8fafc);
-            border: 1px solid var(--portal-border, #e6ecf2);
-            border-radius: 10px;
-            padding: 16px;
-        }
-    </style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/tickets_2026.css' %}"/>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
+<div class="container-fluid px-0 hrdoc-page tickets-2026">
     <div class="portal-hero-banner">
         <div class="portal-hero-inner p-3 p-md-4">
             <div class="row align-items-center g-3">
@@ -80,7 +64,7 @@
 
                         <!-- Title -->
                         <div class="mb-3">
-                            <label for="{{ form.title.id_for_label }}" class="form-label font-weight-bold text-dark">
+                            <label for="{{ form.title.id_for_label }}" class="form-label fw-bold text-body">
                                 Заголовок / Тема <span class="text-danger">*</span>
                             </label>
                             {{ form.title|add_class:"form-control form-control-modern" }}
@@ -92,7 +76,7 @@
 
                         <!-- Description -->
                         <div class="mb-3">
-                            <label for="{{ form.description.id_for_label }}" class="form-label font-weight-bold text-dark">
+                            <label for="{{ form.description.id_for_label }}" class="form-label fw-bold text-body">
                                 Подробное описание ситуации <span class="text-danger">*</span>
                             </label>
                             {{ form.description|add_class:"form-control form-control-modern" }}
@@ -105,7 +89,7 @@
                         <!-- Parent Ticket (Appeal) -->
                         {% if form.parent_ticket %}
                             <div class="mb-3">
-                                <label for="{{ form.parent_ticket.id_for_label }}" class="form-label font-weight-bold text-dark">
+                                <label for="{{ form.parent_ticket.id_for_label }}" class="form-label fw-bold text-body">
                                     Обжалование предыдущего сообщения (апелляция)
                                 </label>
                                 {{ form.parent_ticket|add_class:"form-control form-control-modern" }}
@@ -118,10 +102,10 @@
 
                         <!-- Confidentiality Option -->
                         {% if form.is_confidential %}
-                            <div class="card p-3 mb-3 bg-light border-0 shadow-sm" style="background-color: #f8fafc; border-left: 4px solid #10b981 !important;">
+                            <div class="p-3 mb-3 ticket-confidential-box">
                                 <div class="form-check form-switch m-0">
                                     <input class="form-check-input" type="checkbox" name="is_confidential" id="{{ form.is_confidential.id_for_label }}" {% if form.is_confidential.value %}checked{% endif %} {% if form.is_confidential.field.disabled %}disabled{% endif %}>
-                                    <label class="form-check-label font-weight-bold text-dark ms-1" for="{{ form.is_confidential.id_for_label }}">
+                                    <label class="form-check-label fw-bold text-body ms-1" for="{{ form.is_confidential.id_for_label }}">
                                         <i class="bx bx-shield-quarter text-success me-1"></i> Конфиденциально для исполнителя (рекомендуется)
                                     </label>
                                     <div class="form-text small text-muted mt-1">
@@ -137,7 +121,7 @@
                         <!-- Attachments (only on creation) -->
                         {% if not form.instance.pk and form.attachments %}
                             <div class="mb-4">
-                                <label for="{{ form.attachments.id_for_label }}" class="form-label font-weight-bold text-dark">
+                                <label for="{{ form.attachments.id_for_label }}" class="form-label fw-bold text-body">
                                     Прикрепить файлы / Фотоматериалы
                                 </label>
                                 {{ form.attachments|add_class:"form-control form-control-modern" }}
@@ -156,7 +140,7 @@
                                 <div class="management-box mb-3">
                                     <div class="row g-3">
                                         <div class="col-12 col-md-6">
-                                            <label for="{{ form.responsible.id_for_label }}" class="form-label font-weight-bold text-dark">
+                                            <label for="{{ form.responsible.id_for_label }}" class="form-label fw-bold text-body">
                                                 <i class="bx bx-user-check text-primary me-1"></i>Ответственный специалист
                                             </label>
                                             {{ form.responsible|add_class:"form-control form-control-modern" }}
@@ -165,7 +149,7 @@
                                             {% endif %}
                                         </div>
                                         <div class="col-12 col-md-6">
-                                            <label for="{{ form.status.id_for_label }}" class="form-label font-weight-bold text-dark">
+                                            <label for="{{ form.status.id_for_label }}" class="form-label fw-bold text-body">
                                                 <i class="bx bx-check-shield text-primary me-1"></i>Статус обработки
                                             </label>
                                             {{ form.status|add_class:"form-control form-control-modern" }}
@@ -191,8 +175,8 @@
             </div>
 
             {% if not form.instance.pk %}
-                <div class="alert alert-info border-0 shadow-sm p-4" style="background-color: #f0f9ff; border-left: 4px solid #0284c7 !important;">
-                    <h6 class="font-weight-bold text-dark mb-2">
+                <div class="p-4 ticket-principles-box">
+                    <h6 class="fw-bold text-body mb-2">
                         <i class="bx bx-shield-quarter text-primary me-2"></i>Принципы СДС авиакомпании «БАРКОЛ»
                     </h6>
                     <ol class="mb-0 small text-muted ps-3">

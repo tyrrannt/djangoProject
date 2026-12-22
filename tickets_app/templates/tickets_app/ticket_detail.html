@@ -9,114 +9,11 @@
 
 {% block custom_css %}
     <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
-    <style>
-        :root {
-            --touch-target-size: 44px;
-            --barkol-emerald: #10b981;
-            --barkol-amber: #f59e0b;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-            border-radius: 8px;
-        }
-        .attr-box {
-            background: var(--portal-surface-subtle, #f8fafc);
-            border: 1px solid var(--portal-border, #e6ecf2);
-            border-radius: 10px;
-            padding: 12px 16px;
-            margin-bottom: 12px;
-        }
-        .attr-label {
-            font-size: 0.76rem;
-            text-transform: uppercase;
-            color: var(--portal-text-muted, #64748b);
-            font-weight: 700;
-            margin-bottom: 4px;
-            letter-spacing: 0.5px;
-        }
-        .message-item {
-            position: relative;
-            margin-bottom: 16px;
-            padding: 18px 20px;
-            border-radius: 10px;
-            border: 1px solid var(--portal-border, #e6ecf2);
-            background: var(--portal-surface, #ffffff);
-            transition: box-shadow 0.2s ease;
-        }
-        .message-item.is-author {
-            border-left: 4px solid var(--barkol-sky, #0d5c91);
-            background: rgba(13, 92, 145, 0.05);
-        }
-        .message-item.is-responsible {
-            border-left: 4px solid var(--barkol-emerald);
-            background: rgba(16, 185, 129, 0.06);
-        }
-        .message-item.is-internal {
-            border-left: 4px solid var(--barkol-amber);
-            background: rgba(245, 158, 11, 0.08);
-        }
-        .sender-avatar {
-            width: 38px;
-            height: 38px;
-            border-radius: 50%;
-            background: var(--barkol-sky, #0d5c91);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #ffffff;
-            font-weight: 700;
-            font-size: 0.95rem;
-            flex-shrink: 0;
-        }
-        .message-item.is-responsible .sender-avatar { background: var(--barkol-emerald); }
-        .message-item.is-internal .sender-avatar { background: var(--barkol-amber); }
-        .attachment-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 6px 12px;
-            background: var(--portal-surface, #ffffff);
-            border: 1px solid var(--portal-input-border, #cbd5e1);
-            border-radius: 8px;
-            color: var(--barkol-sky, #0d5c91);
-            text-decoration: none;
-            font-size: 0.85rem;
-            font-weight: 600;
-            transition: all 0.2s ease;
-            cursor: pointer;
-        }
-        .attachment-badge:hover {
-            background: var(--portal-row-hover, #f0f7ff);
-            border-color: var(--barkol-sky, #0d5c91);
-        }
-        .modal-body .attachment-preview {
-            max-width: 100%;
-            max-height: 75vh;
-            display: block;
-            margin: 0 auto;
-            border-radius: 6px;
-        }
-        .modal-body .pdf-preview {
-            width: 100%;
-            height: 75vh;
-            border: none;
-            border-radius: 6px;
-        }
-        @media (max-width: 768px) {
-            .modal-body .pdf-preview {
-                height: 55vh;
-            }
-        }
-    </style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/tickets_2026.css' %}"/>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
+<div class="container-fluid px-0 hrdoc-page tickets-2026">
     {% if messages %}
         {% for message in messages %}
             <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show mb-3 shadow-sm border-0" role="alert">
@@ -171,7 +68,7 @@
                 </div>
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <span class="small font-weight-bold text-muted text-uppercase">Ответственный:</span>
-                    <span class="fw-bold text-dark">
+                    <span class="fw-bold text-body">
                         {% if ticket.responsible %}
                             <i class="bx bx-user-check text-success me-1"></i>{{ ticket.responsible|FIO_format|default:ticket.responsible.username }}
                         {% else %}
@@ -232,7 +129,7 @@
 
                             <div class="attr-box mb-3">
                                 <div class="attr-label">Содержание сообщения</div>
-                                <div class="fs-6 text-dark" style="white-space: pre-wrap; line-height: 1.65;">{{ ticket.description|linebreaksbr }}</div>
+                                <div class="fs-6 text-body" style="white-space: pre-wrap; line-height: 1.65;">{{ ticket.description|linebreaksbr }}</div>
                             </div>
 
                             <!-- Attachments -->
@@ -276,7 +173,7 @@
                                                 {% endif %}
                                             </div>
                                             <div>
-                                                <div class="fw-bold text-dark">
+                                                <div class="fw-bold text-body">
                                                     {% if message.sender == ticket.author and not can_view_author %}
                                                         Заявитель
                                                     {% else %}
@@ -303,7 +200,7 @@
                                         </div>
                                     </div>
 
-                                    <div class="text-dark mb-2" style="white-space: pre-wrap; line-height: 1.65;">
+                                    <div class="text-body mb-2" style="white-space: pre-wrap; line-height: 1.65;">
                                         {{ message.text|linebreaksbr }}
                                     </div>
 
@@ -334,24 +231,24 @@
                     <!-- Add Message Form -->
                     {% if not ticket.is_closed_or_resolved %}
                         {% if can_manage or ticket.author == request.user or ticket.responsible == request.user %}
-                            <div class="card detail-card mb-4">
-                                <header class="card-header">
-                                    <h5 class="card-title text-dark mb-0 font-weight-bold">
+                            <div class="portal-panel hrdoc-panel p-3 p-md-4 mb-4">
+                                <div class="pb-3 mb-3 border-bottom">
+                                    <h5 class="fw-bold text-body mb-0">
                                         <i class="bx bx-send text-primary me-2"></i>Добавить ответ / примечание
                                     </h5>
-                                </header>
-                                <div class="card-body p-3 p-md-4">
+                                </div>
+                                <div>
                                     <form method="post" action="{% url 'tickets_app:add_message' ticket.pk %}" enctype="multipart/form-data">
                                         {% csrf_token %}
                                         <div class="mb-3">
-                                            <label class="form-label font-weight-bold text-dark">Текст ответа</label>
+                                            <label class="form-label fw-bold text-body">Текст ответа</label>
                                             <textarea name="text" class="form-control" rows="4" placeholder="Введите ваш комментарий или отчет о принятых мерах..." required></textarea>
                                         </div>
 
                                         {% if can_manage or is_responsible %}
                                             <div class="form-check mb-3">
                                                 <input type="checkbox" name="is_internal" class="form-check-input" id="id_is_internal">
-                                                <label class="form-check-label text-dark font-weight-bold" for="id_is_internal">
+                                                <label class="form-check-label text-body fw-bold" for="id_is_internal">
                                                     <i class="bx bx-lock-alt text-warning me-1"></i> Внутренняя служебная заметка (скрыто от заявителя)
                                                 </label>
                                             </div>
@@ -359,7 +256,7 @@
 
                                         {% if ticket.author != request.user and can_manage or is_responsible %}
                                             <div class="mb-3">
-                                                <label class="form-label font-weight-bold text-dark">Сменить статус заявки при отправке ответа</label>
+                                                <label class="form-label fw-bold text-body">Сменить статус заявки при отправке ответа</label>
                                                 <select name="status" class="form-select">
                                                     <option value="">-- Оставить текущий статус ({{ ticket.get_status_display }}) --</option>
                                                     <option value="in_progress" {% if ticket.status == 'in_progress' %}selected{% endif %}>В работе</option>
@@ -371,7 +268,7 @@
                                         {% endif %}
 
                                         <div class="mb-4">
-                                            <label class="form-label font-weight-bold text-dark">Прикрепить файлы (PDF, JPG, PNG до 25 МБ)</label>
+                                            <label class="form-label fw-bold text-body">Прикрепить файлы (PDF, JPG, PNG до 25 МБ)</label>
                                             <input type="file" name="attachments" class="form-control" multiple accept=".pdf,.jpg,.jpeg,.png">
                                         </div>
 
@@ -410,7 +307,7 @@
 
                             <div class="attr-box">
                                 <div class="attr-label">Текущий ответственный</div>
-                                <div class="fw-bold text-dark">
+                                <div class="fw-bold text-body">
                                     {% if ticket.responsible %}
                                         <i class="bx bx-user-check text-success me-1"></i>
                                         {{ ticket.responsible|FIO_format|default:ticket.responsible.username }}
@@ -423,7 +320,7 @@
                             {% if curator %}
                                 <div class="attr-box">
                                     <div class="attr-label">Куратор СДС</div>
-                                    <div class="fw-bold text-dark">
+                                    <div class="fw-bold text-body">
                                         <i class="bx bx-user-pin text-primary me-1"></i>
                                         {{ curator|FIO_format|default:curator.username }}
                                     </div>
@@ -434,11 +331,11 @@
                                 <div class="attr-label">Конфиденциальность</div>
                                 <div>
                                     {% if ticket.is_confidential %}
-                                        <span class="badge bg-light text-success border border-success-subtle px-2 py-1">
+                                        <span class="badge ticket-pill ticket-pill-success px-2 py-1">
                                             <i class="bx bx-shield-quarter me-1"></i>Скрыто от исполнителя
                                         </span>
                                     {% else %}
-                                        <span class="badge bg-light text-secondary border px-2 py-1">
+                                        <span class="badge ticket-pill ticket-pill-muted px-2 py-1">
                                             <i class="bx bx-lock-open-alt me-1"></i>Открытые данные
                                         </span>
                                     {% endif %}
@@ -447,12 +344,12 @@
 
                             <div class="attr-box">
                                 <div class="attr-label">Дата регистрации</div>
-                                <div class="fw-bold font-monospace text-dark">{{ ticket.created_at|date:"d.m.Y H:i" }}</div>
+                                <div class="fw-bold font-monospace text-body">{{ ticket.created_at|date:"d.m.Y H:i" }}</div>
                             </div>
 
                             <div class="attr-box">
                                 <div class="attr-label">Последнее обновление</div>
-                                <div class="fw-bold font-monospace text-dark">{{ ticket.updated_at|date:"d.m.Y H:i" }}</div>
+                                <div class="fw-bold font-monospace text-body">{{ ticket.updated_at|date:"d.m.Y H:i" }}</div>
                             </div>
 
                             {% if ticket.resolved_at %}
@@ -479,11 +376,11 @@
 </div>
 
     <!-- Модальное окно для предпросмотра вложений -->
-    <div class="modal fade" id="attachmentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade tickets-2026" id="attachmentModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
-                <div class="modal-header bg-light py-3">
-                    <h5 class="modal-title font-weight-bold text-dark" id="attachmentModalLabel">Просмотр вложения</h5>
+                <div class="modal-header tickets-modal-header py-3 border-bottom">
+                    <h5 class="modal-title fw-bold text-body" id="attachmentModalLabel">Просмотр вложения</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
                 </div>
                 <div class="modal-body text-center p-3 p-md-4">
@@ -498,13 +395,13 @@
                         </div>
                     </div>
                     <div id="modalFileContainer" style="display: none;">
-                        <p><i class="bx bx-file-blank fs-1 d-block mb-2 text-primary"></i> <span id="modalFileName" class="fw-bold text-dark"></span></p>
+                        <p><i class="bx bx-file-blank fs-1 d-block mb-2 text-primary"></i> <span id="modalFileName" class="fw-bold text-body"></span></p>
                         <a id="modalFileDownload" href="#" class="btn btn-primary btn-touch" download>
                             <i class="bx bx-download me-1"></i> Скачать файл
                         </a>
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2">
+                <div class="modal-footer tickets-modal-footer py-2 border-top">
                     <a id="modalDownloadLink" href="#" class="btn btn-outline-secondary btn-touch" download>
                         <i class="bx bx-download me-1"></i> Скачать
                     </a>

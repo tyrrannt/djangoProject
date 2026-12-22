@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,62 +8,12 @@
 {% endblock %}
 
 {% block custom_css %}
-    <style>
-        :root {
-            --touch-target-size: 44px;
-        }
-        .btn-touch {
-            min-height: var(--touch-target-size);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 8px 18px;
-            font-weight: 600;
-            border-radius: 6px;
-        }
-        .kpi-card-compact {
-            border-radius: 10px;
-            border: 1px solid #e2e8f0;
-            box-shadow: 0 2px 6px rgba(0, 43, 73, 0.04);
-            background: #ffffff;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-        .kpi-card-compact:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 16px rgba(0, 43, 73, 0.08);
-        }
-        .kpi-value {
-            font-size: 1.85rem;
-            font-weight: 700;
-            line-height: 1.1;
-        }
-        @media (max-width: 768px) {
-            .kpi-value {
-                font-size: 1.4rem;
-            }
-            .kpi-title {
-                font-size: 0.72rem !important;
-            }
-            .kpi-icon {
-                display: none !important;
-            }
-        }
-        .tickets-table-card {
-            border-radius: 10px;
-            border: 1px solid #e2e8f0;
-            box-shadow: 0 2px 8px rgba(0, 43, 73, 0.04);
-            background: #ffffff;
-        }
-        .tickets-table-card .card-header {
-            background-color: #f8fafc;
-            border-bottom: 1px solid #e2e8f0;
-            padding: 14px 20px;
-        }
-    </style>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/tickets_2026.css' %}"/>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
+<div class="container-fluid px-0 hrdoc-page tickets-2026">
             <!-- Alert Messages -->
             {% if messages %}
                 {% for message in messages %}
@@ -120,10 +71,10 @@
                     <div class="card kpi-card-compact h-100">
                         <div class="card-body p-2 p-md-3 d-flex align-items-center justify-content-between">
                             <div>
-                                <div class="text-muted small text-uppercase font-weight-bold kpi-title mb-1">Всего сообщений</div>
-                                <div class="kpi-value text-primary">{{ total_count|default:"0" }}</div>
+                                <div class="small text-uppercase kpi-title mb-1">Всего сообщений</div>
+                                <div class="kpi-value kpi-val-primary">{{ total_count|default:"0" }}</div>
                             </div>
-                            <div class="p-2 p-md-3 rounded-circle text-primary kpi-icon" style="background: rgba(13, 110, 253, 0.12);">
+                            <div class="p-2 p-md-3 rounded-circle kpi-icon kpi-icon-primary">
                                 <i class="bx bx-envelope fs-3"></i>
                             </div>
                         </div>
@@ -132,13 +83,13 @@
 
                 <div class="col-6 col-md-3">
                     <a href="{% url 'tickets_app:list' %}?unassigned=1" class="text-decoration-none">
-                        <div class="card kpi-card-compact h-100 {% if request.GET.unassigned == '1' %}border-warning{% endif %}" {% if request.GET.unassigned == '1' %}style="background: rgba(255, 193, 7, 0.1);"{% endif %}>
+                        <div class="card kpi-card-compact h-100 {% if request.GET.unassigned == '1' %}is-active-warning{% endif %}">
                             <div class="card-body p-2 p-md-3 d-flex align-items-center justify-content-between">
                                 <div>
-                                    <div class="text-muted small text-uppercase font-weight-bold kpi-title mb-1">Без ответственного</div>
-                                    <div class="kpi-value text-warning">{{ unassigned_count|default:"0" }}</div>
+                                    <div class="small text-uppercase kpi-title mb-1">Без ответственного</div>
+                                    <div class="kpi-value kpi-val-warning">{{ unassigned_count|default:"0" }}</div>
                                 </div>
-                                <div class="p-2 p-md-3 rounded-circle text-warning kpi-icon" style="background: rgba(255, 193, 7, 0.14);">
+                                <div class="p-2 p-md-3 rounded-circle kpi-icon kpi-icon-warning">
                                     <i class="bx bx-user-x fs-3"></i>
                                 </div>
                             </div>
@@ -148,13 +99,13 @@
 
                 <div class="col-6 col-md-3">
                     <a href="{% url 'tickets_app:list' %}?status=in_progress" class="text-decoration-none">
-                        <div class="card kpi-card-compact h-100 {% if request.GET.status == 'in_progress' %}border-info{% endif %}" {% if request.GET.status == 'in_progress' %}style="background: rgba(13, 202, 240, 0.1);"{% endif %}>
+                        <div class="card kpi-card-compact h-100 {% if request.GET.status == 'in_progress' %}is-active-info{% endif %}">
                             <div class="card-body p-2 p-md-3 d-flex align-items-center justify-content-between">
                                 <div>
-                                    <div class="text-muted small text-uppercase font-weight-bold kpi-title mb-1">В обработке</div>
-                                    <div class="kpi-value text-info">{{ in_progress_count|default:"0" }}</div>
+                                    <div class="small text-uppercase kpi-title mb-1">В обработке</div>
+                                    <div class="kpi-value kpi-val-info">{{ in_progress_count|default:"0" }}</div>
                                 </div>
-                                <div class="p-2 p-md-3 rounded-circle text-info kpi-icon" style="background: rgba(13, 202, 240, 0.14);">
+                                <div class="p-2 p-md-3 rounded-circle kpi-icon kpi-icon-info">
                                     <i class="bx bx-time fs-3"></i>
                                 </div>
                             </div>
@@ -164,13 +115,13 @@
 
                 <div class="col-6 col-md-3">
                     <a href="{% url 'tickets_app:list' %}?status=resolved" class="text-decoration-none">
-                        <div class="card kpi-card-compact h-100 {% if request.GET.status == 'resolved' %}border-success{% endif %}" {% if request.GET.status == 'resolved' %}style="background: rgba(25, 135, 84, 0.1);"{% endif %}>
+                        <div class="card kpi-card-compact h-100 {% if request.GET.status == 'resolved' %}is-active-success{% endif %}">
                             <div class="card-body p-2 p-md-3 d-flex align-items-center justify-content-between">
                                 <div>
-                                    <div class="text-muted small text-uppercase font-weight-bold kpi-title mb-1">Решено / Закрыто</div>
-                                    <div class="kpi-value text-success">{{ resolved_count|default:"0" }}</div>
+                                    <div class="small text-uppercase kpi-title mb-1">Решено / Закрыто</div>
+                                    <div class="kpi-value kpi-val-success">{{ resolved_count|default:"0" }}</div>
                                 </div>
-                                <div class="p-2 p-md-3 rounded-circle text-success kpi-icon" style="background: rgba(25, 135, 84, 0.12);">
+                                <div class="p-2 p-md-3 rounded-circle kpi-icon kpi-icon-success">
                                     <i class="bx bx-check-double fs-3"></i>
                                 </div>
                             </div>
@@ -181,8 +132,8 @@
 
             <!-- Table Card -->
             <div class="portal-panel overflow-hidden mb-4">
-                <div class="px-4 py-3 border-bottom bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <h5 class="text-dark mb-0 font-weight-bold">
+                <div class="px-4 py-3 tickets-table-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h5 class="text-body mb-0 fw-bold">
                         <i class="bx bx-list-ul text-primary me-2"></i>
                         {% if request.GET.unassigned == '1' %}
                             Новые сообщения без ответственного
@@ -202,8 +153,8 @@
                 </div>
                 <div class="p-3 p-md-4">
                     <div class="table-responsive">
-                        <table id="ticketsTable" class="table table-hover align-middle mb-0" style="width: 100%;">
-                            <thead class="table-light">
+                        <table id="ticketsTable" class="table table-hover align-middle mb-0 tickets-table" style="width: 100%;">
+                            <thead>
                                 <tr>
                                     <th style="width: 7%;" class="d-none d-md-table-cell">ID</th>
                                     <th style="width: 40%;">Тема сообщения</th>
@@ -215,7 +166,7 @@
                             </thead>
                             <tbody>
                                 {% for ticket in tickets %}
-                                    <tr class="{% if ticket.parent_ticket %}table-warning{% endif %}">
+                                    <tr class="{% if ticket.parent_ticket %}ticket-row-appeal{% endif %}">
                                         <!-- ID (Desktop only) -->
                                         <td class="d-none d-md-table-cell">
                                             <a href="{% url 'tickets_app:detail' ticket.pk %}" class="fw-bold font-monospace text-primary text-decoration-none">
@@ -226,8 +177,8 @@
                                         <!-- Topic & Mobile meta -->
                                         <td>
                                             <div class="d-flex align-items-center gap-1">
-                                                <span class="d-md-none badge bg-light text-primary border font-monospace me-1">#{{ ticket.pk }}</span>
-                                                <a href="{% url 'tickets_app:detail' ticket.pk %}" class="fw-bold text-dark text-decoration-none">
+                                                <span class="d-md-none badge ticket-pill ticket-pill-primary font-monospace me-1">#{{ ticket.pk }}</span>
+                                                <a href="{% url 'tickets_app:detail' ticket.pk %}" class="fw-bold text-body text-decoration-none">
                                                     {{ ticket.title }}
                                                 </a>
                                             </div>
@@ -253,14 +204,14 @@
                                         <!-- Author -->
                                         <td class="d-none d-sm-table-cell">
                                             {% if is_manager or ticket.author == request.user or not ticket.is_confidential %}
-                                                <span class="text-dark">{{ ticket.author|FIO_format|default:ticket.author.username }}</span>
+                                                <span class="text-body">{{ ticket.author|FIO_format|default:ticket.author.username }}</span>
                                                 {% if ticket.is_confidential %}
-                                                    <span class="badge bg-light text-success border border-success-subtle ms-1" title="Конфиденциально для исполнителя">
+                                                    <span class="badge ticket-pill ticket-pill-success ms-1" title="Конфиденциально для исполнителя">
                                                         <i class="bx bx-shield-quarter"></i>
                                                     </span>
                                                 {% endif %}
                                             {% else %}
-                                                <span class="badge bg-light text-muted border border-secondary-subtle" title="Данные автора скрыты политикой конфиденциальности">
+                                                <span class="badge ticket-pill ticket-pill-muted" title="Данные автора скрыты политикой конфиденциальности">
                                                     <i class="bx bx-shield-quarter text-success me-1"></i>Заявитель
                                                 </span>
                                             {% endif %}
@@ -269,11 +220,11 @@
                                         <!-- Responsible -->
                                         <td>
                                             {% if ticket.responsible %}
-                                                <span class="badge bg-light text-primary border border-primary-subtle text-wrap text-start">
+                                                <span class="badge ticket-pill ticket-pill-primary text-wrap text-start">
                                                     <i class="bx bx-user me-1"></i>{{ ticket.responsible|FIO_format|default:ticket.responsible.username }}
                                                 </span>
                                             {% else %}
-                                                <span class="badge bg-light text-warning border border-warning-subtle">
+                                                <span class="badge ticket-pill ticket-pill-warning">
                                                     <i class="bx bx-time-five me-1"></i>Не назначен
                                                 </span>
                                             {% endif %}
@@ -320,8 +271,8 @@
                 <div class="modal-content border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
                     <form action="{% url 'tickets_app:set_curator' %}" method="post">
                         {% csrf_token %}
-                        <div class="modal-header bg-light py-3 border-bottom">
-                            <h5 class="modal-title font-weight-bold text-dark" id="curatorModalLabel">
+                        <div class="modal-header tickets-modal-header py-3 border-bottom">
+                            <h5 class="modal-title fw-bold text-body" id="curatorModalLabel">
                                 <i class="bx bx-user-pin text-primary me-2"></i>Назначение куратора (диспетчера) СДС
                             </h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
@@ -332,7 +283,7 @@
                             </p>
 
                             <div class="mb-3">
-                                <label for="curator_id" class="form-label fw-bold text-dark">Выберите сотрудника:</label>
+                                <label for="curator_id" class="form-label fw-bold text-body">Выберите сотрудника:</label>
                                 <select name="curator_id" id="curator_id" class="form-select form-select-lg">
                                     <option value="">-- Не назначен (обрабатывает только руководство) --</option>
                                     {% for staff_user in staff_users %}
@@ -355,7 +306,7 @@
                                 </div>
                             {% endif %}
                         </div>
-                        <div class="modal-footer bg-light py-2 border-top">
+                        <div class="modal-footer tickets-modal-footer py-2 border-top">
                             <button type="button" class="btn btn-outline-secondary btn-touch" data-bs-dismiss="modal">Отмена</button>
                             <button type="submit" class="btn btn-primary btn-touch font-weight-bold">
                                 <i class="bx bx-check me-1"></i> Сохранить назначение
