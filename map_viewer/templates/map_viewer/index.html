@@ -1,25 +1,14 @@
 {% extends 'customers_app/main.html' %}
-{% load static %}
 {% load static_version %}
-{% load custom %}
-{% load widget_tweaks %}
 
 {% block custom_css %}
     <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
-    <link rel="stylesheet" href="{% static 'admin_templates/vendor/leaflet/leaflet.css' %}"/>
-    <style>
-        #map {
-            height: 78vh;
-            min-height: 500px;
-            width: 100%;
-            background: #ccd;
-            border-radius: 10px;
-        }
-    </style>
+    <link rel="stylesheet" href="{% static_version 'admin_templates/vendor/leaflet/leaflet.css' %}"/>
+    <link rel="stylesheet" href="{% static_version 'customers_app/css/map_viewer_2026.css' %}"/>
 {% endblock %}
 
 {% block custom_top_script %}
-    <script src="{% static 'admin_templates/vendor/leaflet/leaflet-src.js' %}"></script>
+    <script src="{% static_version 'admin_templates/vendor/leaflet/leaflet-src.js' %}"></script>
 {% endblock %}
 
 {% block title %}
@@ -27,40 +16,368 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
+<div class="container-fluid px-0 hrdoc-page map-viewer-2026">
     <div class="portal-hero-banner mb-3">
         <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
                 <h2 class="h4 fw-bold text-white mb-1">
                     <i class="bx bx-map-alt me-2"></i>Интерактивная карта
                 </h2>
-                <p class="text-white-50 small mb-0">Просмотр картографических слоёв и схем</p>
+                <p class="text-white-50 small mb-0">
+                    Просмотр топографических слоёв и схем
+                    {% if active_layers_count %}
+                        · активно слоёв: <span class="text-white fw-semibold">{{ active_layers_count }}</span>
+                    {% endif %}
+                </p>
             </div>
+            {% if maps_data %}
+            <div class="map-hero-actions">
+                <button type="button" class="portal-btn-glass" id="btnToggleLayers" aria-expanded="false" aria-controls="mapLayersDrawer">
+                    <i class="bx bx-layer"></i><span>Слои</span>
+                </button>
+                <button type="button" class="portal-btn-glass" id="btnFitAll" title="Показать все доступные регионы">
+                    <i class="bx bx-target-lock"></i><span>Показать всё</span>
+                </button>
+                <button type="button" class="portal-btn-glass" id="btnNightFilter" title="Переключить ночной фильтр подложки">
+                    <i class="bx bx-moon"></i><span>Ночной фильтр</span>
+                </button>
+                <button type="button" class="portal-btn-glass" id="btnFullscreen" title="Развернуть на весь экран">
+                    <i class="bx bx-fullscreen"></i><span>Полный экран</span>
+                </button>
+            </div>
+            {% endif %}
         </div>
     </div>
 
-    <div class="portal-panel hrdoc-panel p-2">
-        <div id="map"></div>
-    </div>
-</div>
-    <script>
-        // Переключаем Leaflet в режим простых координат
-        const map = L.map('map', {
-            crs: L.CRS.Simple,
-            infinite: false // Карта не бесконечная
-        }).setView([0, 0], 8); // Начинаем с "нуля" наших данных
+    {% if maps_data %}
+        <div class="portal-panel map-stage-panel" id="mapStagePanel">
+            <div id="map" aria-label="Интерактивная карта"></div>
 
-        {% if maps %}
-            {% for m in maps %}
-                L.tileLayer('/map/tile/{{ m.id }}/{z}/{x}/{y}/', {
-                    maxZoom: 12,
-                    minZoom: 5,
-                    noWrap: true,
+            <button type="button" class="map-fs-exit-btn" id="btnFullscreenExit">
+                <i class="bx bx-exit-fullscreen"></i><span>Выход</span>
+            </button>
+
+            <aside class="map-layers-drawer is-collapsed" id="mapLayersDrawer" aria-label="Управление слоями карты">
+                <div class="map-layers-header">
+                    <h3 class="map-layers-title">
+                        <i class="bx bx-layer"></i><span>Слои карты</span>
+                    </h3>
+                    <button type="button" class="btn-close btn-sm" id="btnCloseLayers" aria-label="Закрыть панель слоёв"></button>
+                </div>
+                <div class="map-layers-body" id="mapLayersList"></div>
+                <div class="map-layers-footer">
+                    <span id="mapLayersCounter">Слоёв: 0</span>
+                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="btnShowAllLayers">Включить все</button>
+                </div>
+            </aside>
+
+            <div class="map-status-pill" id="mapStatusPill">
+                <span class="map-coords-wrap"><i class="bx bx-crosshair me-1"></i><span id="mapCoords">—</span></span>
+                <span class="sep map-coords-wrap">|</span>
+                <span><i class="bx bx-search-alt me-1"></i>Z<span id="mapZoom">—</span></span>
+                <span class="sep">|</span>
+                <span><i class="bx bx-layer me-1"></i><span id="mapActiveCount">0</span></span>
+            </div>
+        </div>
+    {% else %}
+        <div class="portal-panel map-empty-state">
+            <i class="bx bx-map-pin"></i>
+            <h3 class="h5 fw-semibold mb-1">Активные карты не найдены</h3>
+            <p class="small mb-0">Обратитесь к администратору для подключения источников тайлов.</p>
+        </div>
+    {% endif %}
+</div>
+
+{{ maps_data|json_script:"map-sources-data" }}
+{{ combined_bounds|json_script:"map-combined-bounds" }}
+
+{% if maps_data %}
+<script>
+(function () {
+    const rawMaps = JSON.parse(document.getElementById('map-sources-data').textContent || '[]');
+    const combinedBounds = JSON.parse(document.getElementById('map-combined-bounds').textContent || 'null');
+    const availableMaps = rawMaps.filter(m => m.available && m.bounds);
+
+    const stagePanel = document.getElementById('mapStagePanel');
+    const mapEl = document.getElementById('map');
+    const drawer = document.getElementById('mapLayersDrawer');
+    const layersList = document.getElementById('mapLayersList');
+    const btnToggleLayers = document.getElementById('btnToggleLayers');
+    const btnCloseLayers = document.getElementById('btnCloseLayers');
+    const btnFitAll = document.getElementById('btnFitAll');
+    const btnNightFilter = document.getElementById('btnNightFilter');
+    const btnFullscreen = document.getElementById('btnFullscreen');
+    const btnFullscreenExit = document.getElementById('btnFullscreenExit');
+    const btnShowAllLayers = document.getElementById('btnShowAllLayers');
+    const coordsEl = document.getElementById('mapCoords');
+    const zoomEl = document.getElementById('mapZoom');
+    const activeCountEl = document.getElementById('mapActiveCount');
+    const layersCounterEl = document.getElementById('mapLayersCounter');
+
+    const minZoom = availableMaps.length ? Math.min(...availableMaps.map(m => m.min_zoom)) : 5;
+    const maxZoom = availableMaps.length ? Math.max(...availableMaps.map(m => m.max_zoom)) : 12;
+
+    const map = L.map('map', {
+        minZoom: minZoom,
+        maxZoom: maxZoom,
+        zoomControl: true,
+        attributionControl: true,
+        preferCanvas: true,
+        maxBoundsViscosity: 0.85,
+    });
+
+    map.attributionControl.setPrefix(false);
+    map.attributionControl.addAttribution('БАРКОЛ · Локальные топокарты');
+
+    L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map);
+
+    if (combinedBounds) {
+        const paddedBounds = L.latLngBounds(combinedBounds).pad(0.08);
+        map.setMaxBounds(paddedBounds);
+        map.fitBounds(combinedBounds, { padding: [20, 20] });
+    } else {
+        map.setView([55.75, 37.62], 6);
+    }
+
+    const layerEntries = [];
+
+    function updateCounters() {
+        const enabled = layerEntries.filter(e => e.enabled).length;
+        activeCountEl.textContent = String(enabled);
+        layersCounterEl.textContent = `Активно: ${enabled} из ${layerEntries.length}`;
+    }
+
+    function renderLayerItems() {
+        layersList.textContent = '';
+        rawMaps.forEach((m) => {
+            const card = document.createElement('div');
+            card.className = 'map-layer-item' + (m.available ? ' is-enabled' : '');
+
+            const row = document.createElement('div');
+            row.className = 'map-layer-row';
+
+            const label = document.createElement('label');
+            label.className = 'map-layer-check';
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'form-check-input m-0';
+            checkbox.checked = Boolean(m.available);
+            checkbox.disabled = !m.available;
+
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = m.name;
+            nameSpan.title = m.name;
+
+            label.appendChild(checkbox);
+            label.appendChild(nameSpan);
+            row.appendChild(label);
+
+            if (m.available && m.bounds) {
+                const tileLayer = L.tileLayer(m.tile_url, {
+                    minZoom: m.min_zoom,
+                    maxZoom: m.max_zoom,
+                    bounds: m.bounds,
                     tileSize: 256,
-                    // Важно: в CRS.Simple инверсия Y не нужна в JS
-                    tms: false
+                    noWrap: true,
+                    opacity: 1,
                 }).addTo(map);
-            {% endfor %}
-        {% endif %}
-    </script>
+
+                const entry = { id: m.id, layer: tileLayer, bounds: m.bounds, enabled: true };
+                layerEntries.push(entry);
+
+                const fitBtn = document.createElement('button');
+                fitBtn.type = 'button';
+                fitBtn.className = 'map-layer-fit-btn';
+                fitBtn.title = 'Показать границы слоя';
+                fitBtn.setAttribute('aria-label', `Показать границы слоя ${m.name}`);
+                fitBtn.innerHTML = '<i class="bx bx-target-lock"></i>';
+                fitBtn.addEventListener('click', () => {
+                    if (!entry.enabled) {
+                        checkbox.checked = true;
+                        entry.enabled = true;
+                        card.classList.add('is-enabled');
+                        entry.layer.addTo(map);
+                        updateCounters();
+                    }
+                    map.fitBounds(entry.bounds, { padding: [24, 24] });
+                });
+                row.appendChild(fitBtn);
+
+                const opacityRow = document.createElement('div');
+                opacityRow.className = 'map-layer-opacity';
+                const opLabel = document.createElement('span');
+                opLabel.textContent = 'Прозрачность';
+                const slider = document.createElement('input');
+                slider.type = 'range';
+                slider.min = '0.2';
+                slider.max = '1';
+                slider.step = '0.05';
+                slider.value = '1';
+                slider.setAttribute('aria-label', `Прозрачность слоя ${m.name}`);
+                const opVal = document.createElement('span');
+                opVal.textContent = '100%';
+                slider.addEventListener('input', () => {
+                    const v = parseFloat(slider.value);
+                    entry.layer.setOpacity(v);
+                    opVal.textContent = `${Math.round(v * 100)}%`;
+                });
+                opacityRow.appendChild(opLabel);
+                opacityRow.appendChild(slider);
+                opacityRow.appendChild(opVal);
+
+                checkbox.addEventListener('change', () => {
+                    entry.enabled = checkbox.checked;
+                    card.classList.toggle('is-enabled', entry.enabled);
+                    if (entry.enabled) {
+                        entry.layer.addTo(map);
+                    } else {
+                        map.removeLayer(entry.layer);
+                    }
+                    updateCounters();
+                });
+
+                card.appendChild(row);
+                card.appendChild(opacityRow);
+            } else {
+                const errText = document.createElement('div');
+                errText.className = 'small text-danger mt-1';
+                errText.textContent = m.error || 'Слой недоступен';
+                card.appendChild(row);
+                card.appendChild(errText);
+            }
+
+            layersList.appendChild(card);
+        });
+        updateCounters();
+    }
+
+    renderLayerItems();
+
+    // Live coordinates and zoom
+    function updateZoom() {
+        zoomEl.textContent = String(map.getZoom());
+    }
+    updateZoom();
+    map.on('zoomend', updateZoom);
+    map.on('mousemove', (e) => {
+        coordsEl.textContent = `${e.latlng.lat.toFixed(4)}°N, ${e.latlng.lng.toFixed(4)}°E`;
+    });
+
+    // Layers drawer toggle
+    function setDrawerOpen(open) {
+        drawer.classList.toggle('is-collapsed', !open);
+        btnToggleLayers.classList.toggle('is-active', open);
+        btnToggleLayers.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    btnToggleLayers.addEventListener('click', () => {
+        setDrawerOpen(drawer.classList.contains('is-collapsed'));
+    });
+    btnCloseLayers.addEventListener('click', () => setDrawerOpen(false));
+
+    btnShowAllLayers.addEventListener('click', () => {
+        layerEntries.forEach((entry) => {
+            if (!entry.enabled) {
+                entry.enabled = true;
+                entry.layer.addTo(map);
+            }
+        });
+        layersList.querySelectorAll('.map-layer-item').forEach((card) => {
+            const cb = card.querySelector('input[type="checkbox"]');
+            if (cb && !cb.disabled) {
+                cb.checked = true;
+                card.classList.add('is-enabled');
+            }
+        });
+        updateCounters();
+    });
+
+    // Fit all regions
+    btnFitAll.addEventListener('click', () => {
+        if (combinedBounds) {
+            map.fitBounds(combinedBounds, { padding: [20, 20] });
+        }
+    });
+
+    // Night filter synced with portal theme (user can override manually)
+    const NIGHT_STORAGE_KEY = 'barkol-map-night-filter';
+    function isPortalDark() {
+        return document.documentElement.getAttribute('data-bs-theme') === 'dark';
+    }
+
+    function applyNightFilter(enabled) {
+        mapEl.classList.toggle('map-tiles-dark', enabled);
+        btnNightFilter.classList.toggle('is-active', enabled);
+    }
+
+    function syncNightFilterWithTheme() {
+        const stored = localStorage.getItem(NIGHT_STORAGE_KEY);
+        if (stored === 'on') {
+            applyNightFilter(true);
+        } else if (stored === 'off') {
+            applyNightFilter(false);
+        } else {
+            applyNightFilter(isPortalDark());
+        }
+    }
+
+    btnNightFilter.addEventListener('click', () => {
+        const next = !mapEl.classList.contains('map-tiles-dark');
+        applyNightFilter(next);
+        localStorage.setItem(NIGHT_STORAGE_KEY, next ? 'on' : 'off');
+    });
+
+    syncNightFilterWithTheme();
+
+    const themeObserver = new MutationObserver(() => {
+        // When user switches portal theme, reset manual override so map naturally follows the theme
+        localStorage.removeItem(NIGHT_STORAGE_KEY);
+        applyNightFilter(isPortalDark());
+    });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+
+    // Fullscreen toggle (with CSS fallback for iOS/mobile)
+    function updateFullscreenUi() {
+        const isFs = document.fullscreenElement === stagePanel || stagePanel.classList.contains('is-css-fullscreen');
+        btnFullscreen.classList.toggle('is-active', isFs);
+        setTimeout(() => map.invalidateSize(), 150);
+    }
+
+    btnFullscreen.addEventListener('click', () => {
+        if (document.fullscreenElement === stagePanel) {
+            document.exitFullscreen();
+        } else if (stagePanel.classList.contains('is-css-fullscreen')) {
+            stagePanel.classList.remove('is-css-fullscreen');
+            updateFullscreenUi();
+        } else if (stagePanel.requestFullscreen) {
+            stagePanel.requestFullscreen().catch(() => {
+                stagePanel.classList.add('is-css-fullscreen');
+                updateFullscreenUi();
+            });
+        } else {
+            stagePanel.classList.add('is-css-fullscreen');
+            updateFullscreenUi();
+        }
+    });
+
+    btnFullscreenExit.addEventListener('click', () => {
+        if (document.fullscreenElement === stagePanel) {
+            document.exitFullscreen();
+        } else {
+            stagePanel.classList.remove('is-css-fullscreen');
+            updateFullscreenUi();
+        }
+    });
+
+    document.addEventListener('fullscreenchange', updateFullscreenUi);
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && stagePanel.classList.contains('is-css-fullscreen')) {
+            stagePanel.classList.remove('is-css-fullscreen');
+            updateFullscreenUi();
+        }
+    });
+})();
+</script>
+{% endif %}
 {% endblock %}
