@@ -10,23 +10,11 @@
 
 {% block custom_css %}
 <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
-<style>
-    :root {
-        --touch-target-size: 44px;
-    }
-    .btn-touch {
-        min-height: var(--touch-target-size);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 8px 20px;
-        font-weight: 600;
-    }
-</style>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/events_2026.css' %}"/>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
+<div class="container-fluid px-0 hrdoc-page events-2026">
     <div class="portal-hero-banner mb-4">
         <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
@@ -36,7 +24,7 @@
                 <p class="text-white-50 small mb-0">Заполните протокол, прикрепите медиафайлы и выберите участников</p>
             </div>
             <div>
-                <a href="{% url 'library_app:event_list' %}" class="btn btn-outline-light btn-touch">
+                <a href="{% url 'library_app:event_list' %}" class="btn portal-btn-glass btn-touch">
                     <i class="bx bx-arrow-back me-1"></i> К списку событий
                 </a>
             </div>
@@ -44,13 +32,13 @@
     </div>
 
     <div class="portal-panel hrdoc-panel mb-4 overflow-hidden">
-        <div class="p-3 bg-light border-bottom">
-            <h5 class="text-dark mb-0 fw-bold h6">
+        <div class="p-3 events-panel-header">
+            <h5 class="text-body mb-0 fw-bold h6">
                 <i class="bx bx-info-circle text-primary me-2"></i>Параметры события
             </h5>
         </div>
         <div class="p-4">
-                    <form method="post" enctype="multipart/form-data" class="ecommerce-form">
+                    <form method="post" enctype="multipart/form-data" novalidate class="ecommerce-form">
                         {% csrf_token %}
                         {{ form.media }}
 
@@ -63,21 +51,21 @@
 
                         <div class="row g-3 mb-3">
                             <div class="col-12 col-md-8">
-                                <label class="form-label font-weight-bold text-dark" for="id_title">
+                                <label class="form-label fw-bold text-body" for="id_title">
                                     Название события <span class="text-danger">*</span>
                                 </label>
                                 {{ form.title|add_class:"form-control form-control-modern" }}
                             </div>
 
                             <div class="col-12 col-md-4">
-                                <label class="form-label font-weight-bold text-dark" for="id_event_date">
+                                <label class="form-label fw-bold text-body" for="id_event_date">
                                     Дата проведения <span class="text-danger">*</span>
                                 </label>
                                 {{ form.event_date|add_class:"form-control form-control-modern" }}
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label font-weight-bold text-dark" for="id_decoding">
+                                <label class="form-label fw-bold text-body" for="id_decoding">
                                     Расшифровка события (протокол)
                                 </label>
                                 <div class="ck-content">
@@ -86,7 +74,7 @@
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label font-weight-bold text-dark" for="id_results">
+                                <label class="form-label fw-bold text-body" for="id_results">
                                     Итоги и принятые решения
                                 </label>
                                 <div class="ck-content">
@@ -95,28 +83,28 @@
                             </div>
 
                             <div class="col-12 col-md-4">
-                                <label class="form-label font-weight-bold text-dark" for="id_event_report">
+                                <label class="form-label fw-bold text-body" for="id_event_report">
                                     Файл отчета (PDF/DOCX)
                                 </label>
                                 {{ form.event_report }}
                             </div>
 
                             <div class="col-12 col-md-4">
-                                <label class="form-label font-weight-bold text-dark" for="id_event_media">
+                                <label class="form-label fw-bold text-body" for="id_event_media">
                                     Аудиозапись (MP3/WAV)
                                 </label>
                                 {{ form.event_media }}
                             </div>
 
                             <div class="col-12 col-md-4">
-                                <label class="form-label font-weight-bold text-dark" for="id_event_video">
+                                <label class="form-label fw-bold text-body" for="id_event_video">
                                     Ссылка на видеозапись
                                 </label>
                                 {{ form.event_video|add_class:"form-control form-control-modern" }}
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label font-weight-bold text-dark" for="id_participants">
+                                <label class="form-label fw-bold text-body" for="id_participants">
                                     Участники встречи
                                 </label>
                                 {{ form.participants|add_class:"form-control form-control-modern" }}

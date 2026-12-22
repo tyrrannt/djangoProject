@@ -10,23 +10,11 @@
 
 {% block custom_css %}
 <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
-<style>
-    :root {
-        --touch-target-size: 44px;
-    }
-    .btn-touch {
-        min-height: var(--touch-target-size);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 8px 16px;
-        font-weight: 600;
-    }
-</style>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/events_2026.css' %}"/>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0 hrdoc-page">
+<div class="container-fluid px-0 hrdoc-page events-2026">
     <div class="portal-hero-banner mb-4">
         <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
@@ -41,7 +29,7 @@
                         <i class="bx bx-pencil me-1"></i> Редактировать
                     </a>
                 {% endif %}
-                <a href="{% url 'library_app:event_list' %}" class="btn btn-outline-light btn-touch">
+                <a href="{% url 'library_app:event_list' %}" class="btn portal-btn-glass btn-touch">
                     <i class="bx bx-arrow-back me-1"></i> К списку событий
                 </a>
             </div>
@@ -49,16 +37,16 @@
     </div>
 
     <div class="portal-panel hrdoc-panel mb-4 overflow-hidden">
-        <div class="p-3 bg-light border-bottom">
-            <h5 class="text-dark mb-0 fw-bold h6">
+        <div class="p-3 events-panel-header">
+            <h5 class="text-body mb-0 fw-bold h6">
                 <i class="bx bx-info-circle text-primary me-2"></i>Материалы и итоги события
             </h5>
         </div>
         <div class="p-4">
                     {% if user.is_superuser and object.decoding %}
                         <div class="mb-4 pb-3 border-bottom">
-                            <h6 class="font-weight-bold text-dark mb-2"><i class="bx bx-text text-primary me-1"></i>Расшифровка события:</h6>
-                            <div class="p-3 bg-light rounded text-dark fs-6 ck-content">
+                            <h6 class="fw-bold text-body mb-2"><i class="bx bx-text text-primary me-1"></i>Расшифровка события:</h6>
+                            <div class="p-3 events-content-box fs-6 ck-content">
                                 {{ object.decoding|safe }}
                             </div>
                         </div>
@@ -66,8 +54,8 @@
 
                     {% if object.results %}
                         <div class="mb-4 pb-3 border-bottom">
-                            <h6 class="font-weight-bold text-dark mb-2"><i class="bx bx-check-shield text-success me-1"></i>Итоги и решения:</h6>
-                            <div class="p-3 bg-light rounded text-dark fs-6 ck-content">
+                            <h6 class="fw-bold text-body mb-2"><i class="bx bx-check-shield text-success me-1"></i>Итоги и решения:</h6>
+                            <div class="p-3 events-content-box fs-6 ck-content">
                                 {{ object.results|safe }}
                             </div>
                         </div>
@@ -76,13 +64,13 @@
                     <!-- Медиа файлы -->
                     {% if object.event_report or object.event_video or object.event_media %}
                         <div class="mb-4 pb-3 border-bottom">
-                            <h6 class="font-weight-bold text-dark mb-3"><i class="bx bx-film text-primary me-1"></i>Медиаматериалы:</h6>
+                            <h6 class="fw-bold text-body mb-3"><i class="bx bx-film text-primary me-1"></i>Медиаматериалы:</h6>
                             <div class="row g-3">
                                 {% if object.event_report %}
                                     <div class="col-12 col-md-4">
-                                        <div class="p-3 border rounded bg-light d-flex align-items-center justify-content-between">
+                                        <div class="p-3 events-media-card d-flex align-items-center justify-content-between">
                                             <div>
-                                                <strong class="d-block text-dark">Отчет по встрече</strong>
+                                                <strong class="d-block text-body">Отчет по встрече</strong>
                                                 <small class="text-muted">Документ отчета</small>
                                             </div>
                                             <a href="{{ object.event_report.url }}?v={{ object.updated_at.timestamp }}" target="_blank" class="btn btn-sm btn-primary btn-touch">
@@ -94,9 +82,9 @@
 
                                 {% if object.event_video %}
                                     <div class="col-12 col-md-4">
-                                        <div class="p-3 border rounded bg-light d-flex align-items-center justify-content-between">
+                                        <div class="p-3 events-media-card d-flex align-items-center justify-content-between">
                                             <div>
-                                                <strong class="d-block text-dark">Видеозапись</strong>
+                                                <strong class="d-block text-body">Видеозапись</strong>
                                                 <small class="text-muted">Просмотр онлайн</small>
                                             </div>
                                             <a href="{{ object.event_video }}" target="_blank" class="btn btn-sm btn-danger btn-touch">
@@ -108,8 +96,8 @@
 
                                 {% if object.event_media %}
                                     <div class="col-12 col-md-4">
-                                        <div class="p-3 border rounded bg-light">
-                                            <strong class="d-block text-dark mb-2">Аудиозапись встречи:</strong>
+                                        <div class="p-3 events-media-card">
+                                            <strong class="d-block text-body mb-2">Аудиозапись встречи:</strong>
                                             <audio controls class="w-100" controlsList="nodownload">
                                                 <source src="{{ object.event_media.url }}?v={{ object.updated_at.timestamp }}" type="audio/mpeg">
                                                 Ваш браузер не поддерживает аудио.
@@ -124,10 +112,10 @@
                     <!-- Участники -->
                     {% if object.participants.all %}
                         <div class="mb-4 pb-3 border-bottom">
-                            <h6 class="font-weight-bold text-dark mb-3"><i class="bx bx-group text-primary me-1"></i>Участники события ({{ object.participants.count }}):</h6>
+                            <h6 class="fw-bold text-body mb-3"><i class="bx bx-group text-primary me-1"></i>Участники события ({{ object.participants.count }}):</h6>
                             <div class="table-responsive">
-                                <table class="table table-hover table-bordered align-middle mb-0">
-                                    <thead class="table-light">
+                                <table class="table table-hover table-bordered align-middle mb-0 events-table">
+                                    <thead>
                                         <tr>
                                             <th style="width: 50px;" class="text-center">№</th>
                                             <th>ФИО участника</th>
@@ -138,7 +126,7 @@
                                         {% for item in object.participants.all %}
                                             <tr>
                                                 <td class="text-center">{{ forloop.counter }}</td>
-                                                <td><strong class="text-dark">{{ item.title }}</strong></td>
+                                                <td><strong class="text-body">{{ item.title }}</strong></td>
                                                 <td class="text-muted">{{ item.user_work_profile.job.get_title|default:"—" }}</td>
                                             </tr>
                                         {% endfor %}
@@ -150,10 +138,10 @@
 
                     <!-- Лист ознакомления -->
                     <div>
-                        <h6 class="font-weight-bold text-dark mb-3"><i class="bx bx-check-double text-success me-1"></i>Лист ознакомления сотрудников:</h6>
+                        <h6 class="fw-bold text-body mb-3"><i class="bx bx-check-double text-success me-1"></i>Лист ознакомления сотрудников:</h6>
                         <div class="table-responsive">
-                            <table class="table table-hover table-bordered align-middle mb-0">
-                                <thead class="table-light">
+                            <table class="table table-hover table-bordered align-middle mb-0 events-table">
+                                <thead>
                                     <tr>
                                         <th style="width: 50px;" class="text-center">№</th>
                                         <th>ФИО сотрудника</th>
@@ -166,7 +154,7 @@
                                     {% for item in list_agree %}
                                         <tr>
                                             <td class="text-center">{{ forloop.counter }}</td>
-                                            <td><strong class="text-dark">{{ item.user.title }}</strong></td>
+                                            <td><strong class="text-body">{{ item.user.title }}</strong></td>
                                             <td class="text-muted">{{ item.user.user_work_profile.job.get_title|default:"—" }}</td>
                                             <td class="text-center font-monospace">{{ item.acknowledgment_date|date:"d.m.Y H:i" }}</td>
                                             <td class="text-center">
@@ -185,14 +173,14 @@
                 </div>
 
                 <!-- Footer / Action Bar -->
-                <div class="bg-light border-top p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="events-panel-footer p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <form id="acknowledgment-form" class="m-0 d-flex align-items-center gap-2">
                         {% csrf_token %}
                         <input type="hidden" id="content-type-id" value="{{ object|content_type_id }}">
                         <div class="form-check form-switch m-0">
                             <input class="form-check-input" type="checkbox" id="acknowledgment-checkbox" 
                                    data-object-id="{{ object.id }}" {% if agree %}checked{% endif %}>
-                            <label class="form-check-label font-weight-bold text-dark ms-2" for="acknowledgment-checkbox">
+                            <label class="form-check-label fw-bold text-body ms-2" for="acknowledgment-checkbox">
                                 Я ознакомился(-ась) с материалами
                             </label>
                         </div>
@@ -217,8 +205,10 @@
     <script>
         $(document).ready(function () {
             $('#acknowledgment-checkbox').change(function () {
+                var $checkbox = $(this);
+                var isChecked = $checkbox.is(':checked');
                 var contentTypeId = $('#content-type-id').val();
-                var objectId = $(this).data('object-id');
+                var objectId = $checkbox.data('object-id');
                 var csrfToken = $('#acknowledgment-form input[name="csrfmiddlewaretoken"]').val();
 
                 var data = {
@@ -227,7 +217,7 @@
                     'csrfmiddlewaretoken': csrfToken
                 };
 
-                var url = $(this).is(':checked') ? '{% url "hrdepartment_app:acknowledge_document" %}' : '{% url "hrdepartment_app:unacknowledge_document" %}';
+                var url = isChecked ? '{% url "hrdepartment_app:acknowledge_document" %}' : '{% url "hrdepartment_app:unacknowledge_document" %}';
 
                 $.ajax({
                     url: url,
@@ -235,19 +225,25 @@
                     data: data,
                     success: function (response) {
                         if (response.success) {
-                            if (typeof PNotify !== 'undefined') {
-                                new PNotify({
-                                    title: url.includes('acknowledge') ? 'Успешно!' : 'Внимание!',
-                                    text: url.includes('acknowledge') ? 'Вы подтвердили ознакомление.' : 'Ознакомление отменено.',
-                                    type: url.includes('acknowledge') ? 'success' : 'notice'
-                                });
+                            if (window.PortalToast) {
+                                if (isChecked) {
+                                    window.PortalToast.success('Вы подтвердили ознакомление.', 'Успешно!');
+                                } else {
+                                    window.PortalToast.info('Ознакомление отменено.', 'Внимание');
+                                }
                             }
                         } else {
-                            alert('Ошибка: ' + response.error);
+                            $checkbox.prop('checked', !isChecked);
+                            if (window.PortalToast) {
+                                window.PortalToast.error(response.error || 'Не удалось сохранить ознакомление.', 'Ошибка');
+                            }
                         }
                     },
                     error: function () {
-                        alert('Произошла ошибка при обработке запроса.');
+                        $checkbox.prop('checked', !isChecked);
+                        if (window.PortalToast) {
+                            window.PortalToast.error('Произошла ошибка при обработке запроса.', 'Ошибка');
+                        }
                     }
                 });
             });

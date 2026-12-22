@@ -1,5 +1,6 @@
 {% extends 'customers_app/main.html' %}
 {% load static %}
+{% load static_version %}
 {% load custom %}
 
 {% block title %}
@@ -7,23 +8,12 @@
 {% endblock %}
 
 {% block custom_css %}
-<style>
-    :root {
-        --touch-target-size: 44px;
-    }
-    .btn-touch {
-        min-height: var(--touch-target-size);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        padding: 8px 16px;
-        font-weight: 600;
-    }
-</style>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
+<link rel="stylesheet" href="{% static_version 'customers_app/css/events_2026.css' %}"/>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
+<div class="container-fluid px-0 hrdoc-page events-2026">
     <div class="portal-hero-banner mb-4">
         <div class="portal-hero-inner p-4">
             <div class="row align-items-center g-3">
@@ -46,10 +36,10 @@
         </div>
     </div>
 
-    <div class="portal-panel p-4 mb-4">
+    <div class="portal-panel hrdoc-panel p-4 mb-4">
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0" id="datatable-ecommerce-list" style="width: 100%;">
-                            <thead class="table-light">
+                        <table class="table table-hover align-middle mb-0 events-table" id="datatable-ecommerce-list" style="width: 100%;">
+                            <thead>
                                 <tr>
                                     <th style="width: 20%;">Дата проведения</th>
                                     <th style="width: 80%;">Наименование события</th>
@@ -65,6 +55,15 @@
 {% block custom_script %}
     <script>
         $(document).ready(function () {
+            function escapeHtml(val) {
+                return String(val == null ? '' : val)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
             $('#datatable-ecommerce-list').DataTable({
                 "sDom": 'BT<"clear">lfrtip',
                 "buttons": [
@@ -74,27 +73,28 @@
                 "language": {
                     "url": "{% static 'admin_templates/vendor/datatables/media/Russian.json' %}"
                 },
-                "fnRowCallback": function (nRow, aData, iDisplayIndex, iDisplayIndexFull) {
-                    var id = aData['pk'];
-                    $(nRow).attr("href", id + '/');
-                    $(nRow).css('cursor', 'pointer');
-                    $(nRow).click(function () {
-                        window.location = $(this).attr('href');
-                        return false;
+                "createdRow": function (row, data) {
+                    var url = encodeURIComponent(String(data.pk)) + '/';
+                    $(row).css('cursor', 'pointer').on('click', function (e) {
+                        if ($(e.target).closest('a').length || e.ctrlKey || e.metaKey || e.shiftKey) {
+                            return;
+                        }
+                        window.location = url;
                     });
                 },
                 "ordering": false,
                 "columns": [
                     {
                         "data": "event_date",
-                        "render": function(data, type, row) {
-                            return '<strong class="text-dark font-monospace"><i class="bx bx-calendar me-1 text-primary"></i>' + data + '</strong>';
+                        "render": function(data) {
+                            return '<strong class="text-body font-monospace"><i class="bx bx-calendar me-1 text-primary"></i>' + escapeHtml(data) + '</strong>';
                         }
                     },
                     {
                         "data": "title",
                         "render": function(data, type, row) {
-                            return '<strong class="text-primary">' + data + '</strong>';
+                            var url = encodeURIComponent(String(row.pk)) + '/';
+                            return '<a href="' + url + '" class="events-row-link">' + escapeHtml(data) + '</a>';
                         }
                     }
                 ]
