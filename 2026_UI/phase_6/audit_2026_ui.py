@@ -86,9 +86,9 @@ def run_audit(project_dir: str) -> int:
     client = Client()
     client.force_login(user)
 
-    with override_settings(ALLOWED_HOSTS=["*"]):
+    with override_settings(ALLOWED_HOSTS=["*"], SECURE_SSL_REDIRECT=False):
         for url in page_urls:
-            resp = client.get(url, HTTP_HOST="127.0.0.1")
+            resp = client.get(url, HTTP_HOST="127.0.0.1", secure=True)
             if resp.status_code != 200:
                 results.append((f"HTTP {url}", False, f"status={resp.status_code}"))
                 continue
@@ -134,12 +134,12 @@ def run_audit(project_dir: str) -> int:
             results.append((f"Page {url}", ok, detail))
 
         # Command Palette JSON API
-        api_resp = client.get("/users/api/command-search/", {"q": "ав"}, HTTP_HOST="127.0.0.1")
+        api_resp = client.get("/users/api/command-search/", {"q": "ав"}, HTTP_HOST="127.0.0.1", secure=True)
         api_ok = api_resp.status_code == 200 and isinstance(api_resp.json().get("results"), list)
         results.append(("API /users/api/command-search/", api_ok, f"status={api_resp.status_code}"))
 
         # Service Worker v2.0.1 + /wss/
-        sw_resp = client.get("/sw.js", HTTP_HOST="127.0.0.1")
+        sw_resp = client.get("/sw.js", HTTP_HOST="127.0.0.1", secure=True)
         sw_text = sw_resp.content.decode("utf-8") if sw_resp.status_code == 200 else ""
         sw_ok = (
             sw_resp.status_code == 200
@@ -150,7 +150,7 @@ def run_audit(project_dir: str) -> int:
         results.append(("PWA /sw.js", sw_ok, f"status={sw_resp.status_code}, cache=barkol-pwa-v2.0.1, wss=True"))
 
         # Offline page
-        off_resp = client.get("/offline/", HTTP_HOST="127.0.0.1")
+        off_resp = client.get("/offline/", HTTP_HOST="127.0.0.1", secure=True)
         results.append(("PWA /offline/", off_resp.status_code == 200, f"status={off_resp.status_code}"))
 
     # Web Manifest
