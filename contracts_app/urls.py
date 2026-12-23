@@ -1,6 +1,13 @@
 from django.urls import path
 from . import views
 from .views import contract_report_view, export_contracts_excel
+from .views_ai import (
+    ContractAIExtractView,
+    ContractAICompareView,
+    ContractAIStatusView,
+    ContractApplyAIUpdatesView,
+    ContractQuickAddDocsView,
+)
 from .views_access import (
     ContractAccessCreateView,
     ContractAccessDeleteView,
@@ -45,6 +52,11 @@ urlpatterns = [
     path('check/', views.counteragent_check, name='counteragent_check'),
     path('check/add-counteragent/', views.counteragent_add_from_dadata, name='counteragent_add_from_dadata'),
     path('api/counteragents/', views.ContractCounteragentSearchView.as_view(), name='counteragents_api'),
+    path('api/ai/status/', ContractAIStatusView.as_view(), name='ai_status'),
+    path('api/ai/extract/', ContractAIExtractView.as_view(), name='ai_extract'),
+    path('<int:pk>/quick-add-docs/', ContractQuickAddDocsView.as_view(), name='quick_add_docs'),
+    path('<int:pk>/compare/<int:slave_pk>/', ContractAICompareView.as_view(), name='ai_compare'),
+    path('<int:pk>/apply-ai-updates/', ContractApplyAIUpdatesView.as_view(), name='apply_ai_updates'),
     path("report/", contract_report_view, name="contract_report"),
     path("report/export/", export_contracts_excel, name="export_contracts_excel"),
 

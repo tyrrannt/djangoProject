@@ -402,6 +402,49 @@
                         {% endif %}
                     </div>
 
+                    {% if not_parent and contract_perms.can_add %}
+                        <div class="mb-3">
+                            <input type="file" id="quickDocsInput" multiple accept=".pdf" class="d-none">
+                            <div id="quickDocsDropzone" class="contracts-ai-dropzone" role="button" tabindex="0" aria-label="Перетащите PDF-файлы доп. документов">
+                                <i class="bx bx-cloud-upload d-block mb-1"></i>
+                                <div class="fw-semibold">Перетащите сюда один или несколько PDF (ДС, приложения, акты)</div>
+                                <div class="small">или нажмите для выбора — тип документа определится автоматически</div>
+                            </div>
+                            <div id="quickDocsQueue" class="contracts-ai-queue mt-3 d-none">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                    <div class="fw-semibold small">
+                                        <i class="bx bx-list-check me-1"></i>Очередь загрузки (<span id="quickDocsCount">0</span>)
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <button type="button" id="quickDocsAiBtn" class="btn btn-sm btn-outline-primary d-none">
+                                            <i class="bx bx-bot me-1"></i>Распознать через AI
+                                        </button>
+                                        <button type="button" id="quickDocsClearBtn" class="btn btn-sm btn-outline-secondary">
+                                            Очистить
+                                        </button>
+                                        <button type="button" id="quickDocsSaveBtn" class="btn btn-sm btn-success">
+                                            <i class="bx bx-save me-1"></i>Сохранить все
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm align-middle mb-0 contracts-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Файл</th>
+                                                <th style="min-width:190px;">Тип документа</th>
+                                                <th style="width:135px;">Дата</th>
+                                                <th style="min-width:220px;">Комментарий / суть</th>
+                                                <th style="width:42px;"></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="quickDocsTbody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+
                     {% if slaves %}
                         <div class="contracts-table-wrap">
                             <table class="table table-hover align-middle contracts-table mb-0">
@@ -413,6 +456,7 @@
                                         <th class="text-center">Дата документа</th>
                                         <th class="text-center d-none d-md-table-cell">Исполнитель</th>
                                         <th class="text-center d-none d-lg-table-cell">Дата ввода в базу</th>
+                                        <th class="text-center">Сравнение</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -436,6 +480,19 @@
                                             <td class="text-center">{{ item.date_conclusion|date:"d.m.Y"|default:"—" }}</td>
                                             <td class="text-center d-none d-md-table-cell">{{ item.executor|FIO_format }}</td>
                                             <td class="text-center d-none d-lg-table-cell">{{ item.date_entry|date:"d.m.Y"|default:"—" }}</td>
+                                            <td class="text-center">
+                                                {% if object.doc_file and item.doc_file %}
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-primary js-ai-compare-btn"
+                                                            data-compare-url="{% url 'contracts_app:ai_compare' object.pk item.pk %}"
+                                                            data-doc-title="{{ item.type_of_document }}{% if item.comment %} — {{ item.comment|truncatechars:60 }}{% endif %}"
+                                                            title="Сравнить с главным договором через AI">
+                                                        <i class="bx bx-git-compare me-1"></i>Что изменилось?
+                                                    </button>
+                                                {% else %}
+                                                    <span class="text-muted small">—</span>
+                                                {% endif %}
+                                            </td>
                                         </tr>
                                     {% endfor %}
                                 </tbody>
@@ -520,9 +577,42 @@
         </div>
     </div>
 </div>
+
+<!-- Модальное окно AI-сравнения договора и ДС -->
+<div class="modal fade contracts-ai-modal" id="aiCompareModal" tabindex="-1" aria-labelledby="aiCompareModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="aiCompareModalTitle">
+                    <i class="bx bx-git-compare text-primary me-1"></i>Сравнение с главным договором (AI)
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body" id="aiCompareModalBody">
+                <div class="text-center py-4 text-muted">
+                    <div class="spinner-border text-primary mb-2" role="status"></div>
+                    <div>Анализирую PDF-документы... Это займёт 5–10 секунд.</div>
+                </div>
+            </div>
+            <div class="modal-footer justify-content-between">
+                <div id="aiCompareMeta" class="small text-muted"></div>
+                <div class="d-flex gap-2">
+                    {% if contract_perms.can_edit %}
+                        <button type="button" id="aiApplyUpdatesBtn" class="btn btn-success btn-sm d-none">
+                            <i class="bx bx-check me-1"></i>Применить к главному договору
+                        </button>
+                    {% endif %}
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block custom_script %}
+    {{ doc_types_catalog|json_script:"docTypesCatalogData" }}
+    <script src="{% static_version 'customers_app/js/contract_doc_autodetect.js' %}"></script>
     <script>
         'use strict';
 
@@ -599,6 +689,378 @@
                 $(document).on('click', '.sidebar-toggle, .sidebar-left-toggle', function () {
                     setTimeout(refreshPdfViewer, 50);
                     setTimeout(refreshPdfViewer, 350);
+                });
+            }
+
+            // === Этап 2: Быстрая пакетная загрузка доп. документов ===
+            const csrfToken = "{{ csrf_token }}";
+            const dropzone = document.getElementById('quickDocsDropzone');
+            const quickInput = document.getElementById('quickDocsInput');
+            const quickQueueBox = document.getElementById('quickDocsQueue');
+            const quickTbody = document.getElementById('quickDocsTbody');
+            const quickCountEl = document.getElementById('quickDocsCount');
+            const quickAiBtn = document.getElementById('quickDocsAiBtn');
+            const quickClearBtn = document.getElementById('quickDocsClearBtn');
+            const quickSaveBtn = document.getElementById('quickDocsSaveBtn');
+            const defaultDateStr = "{{ object.date_conclusion|date:'d.m.Y'|default:'' }}";
+
+            let catalog = [];
+            try {
+                catalog = JSON.parse(document.getElementById('docTypesCatalogData')?.textContent || '[]');
+            } catch (_) { catalog = []; }
+
+            let queueItems = [];
+            let aiOnline = false;
+
+            function toast(msg, type) {
+                if (window.PortalToast && typeof window.PortalToast.show === 'function') {
+                    window.PortalToast.show(msg, type || 'info');
+                }
+            }
+
+            // Проверяем статус AI для быстрой загрузки и сравнения
+            fetch("{% url 'contracts_app:ai_status' %}")
+                .then(function (r) { return r.ok ? r.json() : { online: false }; })
+                .then(function (st) {
+                    aiOnline = Boolean(st && st.online);
+                    if (quickAiBtn && aiOnline) {
+                        quickAiBtn.classList.remove('d-none');
+                    }
+                })
+                .catch(function () { aiOnline = false; });
+
+            function renderQueue() {
+                if (!quickQueueBox || !quickTbody || !quickCountEl) return;
+                quickCountEl.textContent = String(queueItems.length);
+                quickQueueBox.classList.toggle('d-none', queueItems.length === 0);
+                quickTbody.innerHTML = '';
+
+                queueItems.forEach(function (item, idx) {
+                    const tr = document.createElement('tr');
+
+                    const tdName = document.createElement('td');
+                    tdName.className = 'small fw-semibold';
+                    tdName.textContent = item.file.name;
+                    tr.appendChild(tdName);
+
+                    const tdType = document.createElement('td');
+                    const sel = document.createElement('select');
+                    sel.className = 'form-select form-select-sm';
+                    catalog.forEach(function (dt) {
+                        const opt = document.createElement('option');
+                        opt.value = dt.id;
+                        opt.textContent = dt.name;
+                        if (String(item.typeId) === String(dt.id)) opt.selected = true;
+                        sel.appendChild(opt);
+                    });
+                    sel.addEventListener('change', function () { item.typeId = this.value; });
+                    tdType.appendChild(sel);
+                    tr.appendChild(tdType);
+
+                    const tdDate = document.createElement('td');
+                    const dateInp = document.createElement('input');
+                    dateInp.type = 'text';
+                    dateInp.className = 'form-control form-control-sm';
+                    dateInp.placeholder = 'ДД.ММ.ГГГГ';
+                    dateInp.value = item.date || '';
+                    dateInp.addEventListener('input', function () { item.date = this.value; });
+                    tdDate.appendChild(dateInp);
+                    tr.appendChild(tdDate);
+
+                    const tdComment = document.createElement('td');
+                    const commInp = document.createElement('input');
+                    commInp.type = 'text';
+                    commInp.className = 'form-control form-control-sm';
+                    commInp.placeholder = 'Суть документа...';
+                    commInp.value = item.comment || '';
+                    commInp.addEventListener('input', function () { item.comment = this.value; });
+                    tdComment.appendChild(commInp);
+                    tr.appendChild(tdComment);
+
+                    const tdDel = document.createElement('td');
+                    const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.className = 'btn btn-sm btn-outline-danger py-0 px-2';
+                    delBtn.innerHTML = '<i class="bx bx-x"></i>';
+                    delBtn.addEventListener('click', function () {
+                        queueItems.splice(idx, 1);
+                        renderQueue();
+                    });
+                    tdDel.appendChild(delBtn);
+                    tr.appendChild(tdDel);
+
+                    quickTbody.appendChild(tr);
+                });
+            }
+
+            function enqueueFiles(fileList) {
+                Array.from(fileList || []).forEach(function (file) {
+                    if (!file.name.toLowerCase().endsWith('.pdf')) return;
+                    let guessedTypeId = catalog.length ? catalog[0].id : '';
+                    if (window.ContractDocAutoDetect && typeof window.ContractDocAutoDetect.detectDocumentType === 'function') {
+                        const detected = window.ContractDocAutoDetect.detectDocumentType(file.name, catalog, { hasParent: true });
+                        if (detected && detected.id) guessedTypeId = String(detected.id);
+                    }
+                    queueItems.push({
+                        file: file,
+                        typeId: guessedTypeId,
+                        date: defaultDateStr,
+                        comment: file.name.replace(/\.pdf$/i, '')
+                    });
+                });
+                renderQueue();
+            }
+
+            if (dropzone && quickInput) {
+                dropzone.addEventListener('click', function () { quickInput.click(); });
+                dropzone.addEventListener('keydown', function (ev) {
+                    if (ev.key === 'Enter' || ev.key === ' ') {
+                        ev.preventDefault();
+                        quickInput.click();
+                    }
+                });
+                quickInput.addEventListener('change', function () {
+                    enqueueFiles(this.files);
+                    this.value = '';
+                });
+                ['dragenter', 'dragover'].forEach(function (evtName) {
+                    dropzone.addEventListener(evtName, function (ev) {
+                        ev.preventDefault();
+                        dropzone.classList.add('is-dragover');
+                    });
+                });
+                ['dragleave', 'drop'].forEach(function (evtName) {
+                    dropzone.addEventListener(evtName, function (ev) {
+                        ev.preventDefault();
+                        dropzone.classList.remove('is-dragover');
+                    });
+                });
+                dropzone.addEventListener('drop', function (ev) {
+                    enqueueFiles(ev.dataTransfer && ev.dataTransfer.files);
+                });
+            }
+
+            if (quickClearBtn) {
+                quickClearBtn.addEventListener('click', function () {
+                    queueItems = [];
+                    renderQueue();
+                });
+            }
+
+            if (quickAiBtn) {
+                quickAiBtn.addEventListener('click', async function () {
+                    if (!aiOnline || !queueItems.length) return;
+                    const orig = quickAiBtn.innerHTML;
+                    quickAiBtn.disabled = true;
+                    quickAiBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Анализ...';
+                    for (let i = 0; i < queueItems.length; i++) {
+                        const item = queueItems[i];
+                        const fd = new FormData();
+                        fd.append('file', item.file);
+                        try {
+                            const r = await fetch("{% url 'contracts_app:ai_extract' %}", {
+                                method: 'POST',
+                                headers: { 'X-CSRFToken': csrfToken },
+                                body: fd
+                            });
+                            if (!r.ok) continue;
+                            const d = await r.json();
+                            const f = d.fields || {};
+                            if (d.matched_doc_type_id) item.typeId = String(d.matched_doc_type_id);
+                            if (f.date_conclusion_ru) item.date = f.date_conclusion_ru;
+                            if (f.summary_comment) item.comment = f.summary_comment;
+                            else if (f.subject_contract) item.comment = f.subject_contract.slice(0, 180);
+                            renderQueue();
+                        } catch (_) {}
+                    }
+                    quickAiBtn.disabled = false;
+                    quickAiBtn.innerHTML = orig;
+                    toast('AI обновил поля в очереди загрузки.', 'success');
+                });
+            }
+
+            if (quickSaveBtn) {
+                quickSaveBtn.addEventListener('click', async function () {
+                    if (!queueItems.length) return;
+                    const orig = quickSaveBtn.innerHTML;
+                    quickSaveBtn.disabled = true;
+                    quickSaveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Сохраняю...';
+
+                    const fd = new FormData();
+                    const meta = [];
+                    queueItems.forEach(function (item) {
+                        fd.append('files', item.file);
+                        meta.push({
+                            type_of_document: item.typeId,
+                            date_conclusion: item.date,
+                            comment: item.comment
+                        });
+                    });
+                    fd.append('meta', JSON.stringify(meta));
+
+                    try {
+                        const r = await fetch("{% url 'contracts_app:quick_add_docs' object.pk %}", {
+                            method: 'POST',
+                            headers: { 'X-CSRFToken': csrfToken },
+                            body: fd
+                        });
+                        const d = await r.json();
+                        if (!r.ok) throw new Error(d.detail || 'Ошибка сохранения');
+                        toast('Добавлено документов: ' + d.count, 'success');
+                        window.location.hash = 'tab-slaves';
+                        window.location.reload();
+                    } catch (err) {
+                        toast(err.message || 'Не удалось сохранить файлы.', 'danger');
+                        quickSaveBtn.disabled = false;
+                        quickSaveBtn.innerHTML = orig;
+                    }
+                });
+            }
+
+            if (window.location.hash === '#tab-slaves') {
+                const slavesBtn = document.getElementById('tab-slaves-btn');
+                if (slavesBtn) bootstrap.Tab.getOrCreateInstance(slavesBtn).show();
+            }
+
+            // === Этап 3: AI-сравнение договора и ДС ===
+            const compareModalEl = document.getElementById('aiCompareModal');
+            const compareBody = document.getElementById('aiCompareModalBody');
+            const compareTitle = document.getElementById('aiCompareModalTitle');
+            const compareMeta = document.getElementById('aiCompareMeta');
+            const applyBtn = document.getElementById('aiApplyUpdatesBtn');
+            let lastSuggestedUpdates = null;
+
+            function renderCompareError(msg) {
+                compareBody.innerHTML = '';
+                const div = document.createElement('div');
+                div.className = 'alert alert-danger mb-0';
+                div.textContent = msg;
+                compareBody.appendChild(div);
+            }
+
+            function renderCompareResult(data) {
+                compareBody.innerHTML = '';
+
+                const summary = document.createElement('div');
+                summary.className = 'contracts-ai-summary-box mb-3';
+                summary.textContent = data.summary || 'Сравнение выполнено.';
+                compareBody.appendChild(summary);
+
+                const changes = Array.isArray(data.changes) ? data.changes : [];
+                if (changes.length) {
+                    const wrap = document.createElement('div');
+                    wrap.className = 'table-responsive mb-3';
+                    const table = document.createElement('table');
+                    table.className = 'table table-sm table-bordered contracts-ai-diff-table mb-0';
+                    const thead = document.createElement('thead');
+                    thead.innerHTML = '<tr><th>Категория</th><th>Что изменилось</th><th>Было</th><th>Стало</th></tr>';
+                    table.appendChild(thead);
+                    const tbody = document.createElement('tbody');
+                    changes.forEach(function (ch) {
+                        const tr = document.createElement('tr');
+                        [ch.category, ch.field, ch.old_value, ch.new_value].forEach(function (val, ci) {
+                            const td = document.createElement('td');
+                            td.textContent = val || '—';
+                            if (ci === 1 && ch.details) {
+                                const d = document.createElement('div');
+                                d.className = 'small text-muted mt-1';
+                                d.textContent = ch.details;
+                                td.appendChild(d);
+                            }
+                            tr.appendChild(td);
+                        });
+                        tbody.appendChild(tr);
+                    });
+                    table.appendChild(tbody);
+                    wrap.appendChild(table);
+                    compareBody.appendChild(wrap);
+                }
+
+                const risks = Array.isArray(data.risks_or_notes) ? data.risks_or_notes : [];
+                if (risks.length) {
+                    const rBox = document.createElement('div');
+                    rBox.className = 'contracts-ai-notice';
+                    const h = document.createElement('div');
+                    h.className = 'fw-semibold mb-1';
+                    h.textContent = 'На что обратить внимание:';
+                    rBox.appendChild(h);
+                    const ul = document.createElement('ul');
+                    ul.className = 'mb-0 ps-3 small';
+                    risks.forEach(function (txt) {
+                        const li = document.createElement('li');
+                        li.textContent = txt;
+                        ul.appendChild(li);
+                    });
+                    rBox.appendChild(ul);
+                    compareBody.appendChild(rBox);
+                }
+
+                if (compareMeta) {
+                    compareMeta.textContent = 'Страниц: ' + (data.base_pages || 0) + ' + ' + (data.addendum_pages || 0) +
+                        ' · Время: ' + (data.elapsed_s || 0) + ' с';
+                }
+
+                const upd = data.suggested_updates || {};
+                const hasUpdates = Boolean(upd.closing_date || (upd.cost !== null && upd.cost !== undefined) || upd.prolongation);
+                lastSuggestedUpdates = hasUpdates ? upd : null;
+                if (applyBtn) {
+                    applyBtn.classList.toggle('d-none', !hasUpdates);
+                }
+            }
+
+            document.querySelectorAll('.js-ai-compare-btn').forEach(function (btn) {
+                btn.addEventListener('click', async function () {
+                    if (!compareModalEl) return;
+                    const url = btn.getAttribute('data-compare-url');
+                    const titleText = btn.getAttribute('data-doc-title') || 'Доп. документ';
+                    if (compareTitle) {
+                        compareTitle.textContent = 'Сравнение: ' + titleText;
+                    }
+                    if (compareMeta) compareMeta.textContent = '';
+                    if (applyBtn) applyBtn.classList.add('d-none');
+                    lastSuggestedUpdates = null;
+                    compareBody.innerHTML = '<div class="text-center py-4 text-muted"><div class="spinner-border text-primary mb-2" role="status"></div><div>Анализирую PDF-документы... Это займёт 5–10 секунд.</div></div>';
+
+                    bootstrap.Modal.getOrCreateInstance(compareModalEl).show();
+
+                    try {
+                        const r = await fetch(url, {
+                            method: 'POST',
+                            headers: { 'X-CSRFToken': csrfToken }
+                        });
+                        const data = await r.json();
+                        if (!r.ok) throw new Error(data.detail || 'Не удалось сравнить документы.');
+                        renderCompareResult(data);
+                    } catch (err) {
+                        renderCompareError(err.message || 'Ошибка AI-сравнения.');
+                    }
+                });
+            });
+
+            if (applyBtn) {
+                applyBtn.addEventListener('click', async function () {
+                    if (!lastSuggestedUpdates) return;
+                    const orig = applyBtn.innerHTML;
+                    applyBtn.disabled = true;
+                    applyBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Обновляю...';
+                    try {
+                        const r = await fetch("{% url 'contracts_app:apply_ai_updates' object.pk %}", {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRFToken': csrfToken,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify(lastSuggestedUpdates)
+                        });
+                        const data = await r.json();
+                        if (!r.ok) throw new Error(data.detail || 'Ошибка обновления');
+                        toast('Карточка главного договора обновлена.', 'success');
+                        window.location.reload();
+                    } catch (err) {
+                        toast(err.message || 'Не удалось применить изменения.', 'danger');
+                        applyBtn.disabled = false;
+                        applyBtn.innerHTML = orig;
+                    }
                 });
             }
         });

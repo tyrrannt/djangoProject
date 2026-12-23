@@ -78,6 +78,15 @@
                         <label for="id_doc_file" class="contracts-field-label">Файл документа (PDF/скан)</label>
                         {{ form.doc_file }}
                         <div class="contracts-form-hint">Выберите файл, чтобы автоматически определить «Тип документа».</div>
+                        <div class="contracts-ai-bar" id="aiAutofillBar">
+                            <span class="contracts-ai-pill" id="aiStatusPill">
+                                <i class="bx bx-loader-alt bx-spin"></i>Проверка AI...
+                            </span>
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="btnAiExtractPdf" disabled>
+                                <i class="bx bx-bot me-1"></i>Заполнить из PDF (AI)
+                            </button>
+                            <span class="small text-muted" id="aiExtractHint"></span>
+                        </div>
                     </div>
 
                     <div class="col-12 col-md-6">
@@ -89,6 +98,7 @@
                     <div class="col-12 col-md-6">
                         <label for="id_contract_counteragent" class="contracts-field-label">Контрагент <span class="text-danger">*</span></label>
                         {{ form.contract_counteragent }}
+                        <div id="aiCounteragentNotice" class="contracts-ai-notice d-none"></div>
                     </div>
 
                     <div class="col-12 col-md-6">
@@ -267,6 +277,182 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     if (!accessEl.value && typeContractEl.value) {
         syncAccessFromType();
+    }
+
+    // === AI-автозаполнение карточки договора из PDF ===
+    const aiStatusPill = document.getElementById("aiStatusPill");
+    const aiBtn = document.getElementById("btnAiExtractPdf");
+    const aiHint = document.getElementById("aiExtractHint");
+    const aiCaNotice = document.getElementById("aiCounteragentNotice");
+    const fileInput = document.getElementById("id_doc_file");
+    const csrfToken = document.querySelector('#contractCreateForm [name="csrfmiddlewaretoken"]')?.value || "";
+    const checkCaUrl = "{% url 'contracts_app:counteragent_check' %}";
+
+    const touchedFields = new Set();
+    [
+        "id_type_of_document",
+        "id_contract_counteragent",
+        "id_type_of_contract",
+        "id_contract_number",
+        "id_date_conclusion",
+        "id_closing_date",
+        "id_cost",
+        "id_prolongation",
+        "id_subject_contract",
+        "id_comment"
+    ].forEach(function (fid) {
+        const el = document.getElementById(fid);
+        if (!el) return;
+        el.addEventListener("change", function (ev) { if (ev.isTrusted) touchedFields.add(fid); });
+        el.addEventListener("input", function (ev) { if (ev.isTrusted) touchedFields.add(fid); });
+    });
+
+    function showToast(msg, type) {
+        if (window.PortalToast && typeof window.PortalToast.show === "function") {
+            window.PortalToast.show(msg, type || "info");
+        }
+    }
+
+    function markFilled(el) {
+        if (!el) return;
+        el.classList.add("contracts-ai-filled");
+    }
+
+    function setSimpleField(id, value) {
+        if (value === null || value === undefined || value === "") return false;
+        if (touchedFields.has(id)) return false;
+        const el = document.getElementById(id);
+        if (!el) return false;
+        el.value = String(value);
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        if (window.jQuery && jQuery.fn.select2 && el.tagName === "SELECT") {
+            jQuery(el).trigger("change.select2");
+        }
+        markFilled(el);
+        return true;
+    }
+
+    let aiOnline = false;
+    fetch("{% url 'contracts_app:ai_status' %}")
+        .then(function (r) { return r.ok ? r.json() : { online: false }; })
+        .then(function (st) {
+            aiOnline = Boolean(st && st.online);
+            if (!aiStatusPill || !aiBtn) return;
+            if (aiOnline) {
+                aiStatusPill.className = "contracts-ai-pill is-online";
+                aiStatusPill.innerHTML = '<i class="bx bx-check-circle"></i>AI онлайн';
+                aiBtn.disabled = false;
+            } else {
+                aiStatusPill.className = "contracts-ai-pill is-offline";
+                aiStatusPill.innerHTML = '<i class="bx bx-cloud-off"></i>AI недоступен';
+                aiBtn.disabled = true;
+            }
+        })
+        .catch(function () {
+            if (aiStatusPill) {
+                aiStatusPill.className = "contracts-ai-pill is-offline";
+                aiStatusPill.innerHTML = '<i class="bx bx-cloud-off"></i>AI недоступен';
+            }
+        });
+
+    if (aiBtn && fileInput) {
+        aiBtn.addEventListener("click", async function () {
+            if (!aiOnline) return;
+            const file = fileInput.files && fileInput.files[0];
+            if (!file) {
+                if (aiHint) aiHint.textContent = "Сначала выберите PDF-файл.";
+                showToast("Сначала выберите PDF-файл договора.", "warning");
+                return;
+            }
+            if (!file.name.toLowerCase().endsWith(".pdf")) {
+                if (aiHint) aiHint.textContent = "Поддерживаются только PDF-файлы.";
+                return;
+            }
+
+            const origHtml = aiBtn.innerHTML;
+            aiBtn.disabled = true;
+            aiBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Распознаю...';
+            if (aiHint) aiHint.textContent = "OCR + извлечение реквизитов...";
+            if (aiCaNotice) {
+                aiCaNotice.classList.add("d-none");
+                aiCaNotice.innerHTML = "";
+            }
+
+            const fd = new FormData();
+            fd.append("file", file);
+
+            try {
+                const resp = await fetch("{% url 'contracts_app:ai_extract' %}", {
+                    method: "POST",
+                    headers: { "X-CSRFToken": csrfToken },
+                    body: fd
+                });
+                const data = await resp.json();
+                if (!resp.ok) {
+                    throw new Error(data.detail || "Ошибка распознавания");
+                }
+
+                const f = data.fields || {};
+                let filledCount = 0;
+
+                if (data.matched_doc_type_id && setSimpleField("id_type_of_document", data.matched_doc_type_id)) {
+                    filledCount++;
+                }
+                if (data.matched_contract_type_id && setSimpleField("id_type_of_contract", data.matched_contract_type_id)) {
+                    syncAccessFromType();
+                    filledCount++;
+                }
+                if (setSimpleField("id_contract_number", f.contract_number)) filledCount++;
+                if (setSimpleField("id_date_conclusion", f.date_conclusion_ru)) filledCount++;
+                if (setSimpleField("id_closing_date", f.closing_date_ru)) filledCount++;
+                if (f.cost !== null && f.cost !== undefined && setSimpleField("id_cost", f.cost)) filledCount++;
+                if (f.prolongation && setSimpleField("id_prolongation", f.prolongation)) filledCount++;
+                if (setSimpleField("id_subject_contract", f.subject_contract)) filledCount++;
+                if (f.summary_comment && setSimpleField("id_comment", f.summary_comment)) filledCount++;
+
+                // Контрагент через Select2 AJAX
+                if (data.matched_counteragent && !touchedFields.has("id_contract_counteragent")) {
+                    const ca = data.matched_counteragent;
+                    const caEl = document.getElementById("id_contract_counteragent");
+                    if (caEl) {
+                        if (window.jQuery && jQuery.fn.select2) {
+                            const opt = new Option(ca.text, String(ca.id), true, true);
+                            jQuery(caEl).append(opt).trigger("change");
+                        } else {
+                            caEl.value = String(ca.id);
+                        }
+                        markFilled(caEl);
+                        filledCount++;
+                    }
+                } else if ((f.counterparty_inn || f.counterparty_name) && aiCaNotice) {
+                    const parts = [];
+                    if (f.counterparty_name) parts.push(f.counterparty_name);
+                    if (f.counterparty_inn) parts.push("ИНН " + f.counterparty_inn);
+                    aiCaNotice.classList.remove("d-none");
+                    const textNode = document.createElement("span");
+                    textNode.textContent = "Контрагент не найден в базе (" + parts.join(", ") + "). ";
+                    const link = document.createElement("a");
+                    link.href = checkCaUrl;
+                    link.target = "_blank";
+                    link.rel = "noopener noreferrer";
+                    link.className = "fw-semibold";
+                    link.textContent = "Проверить / добавить через DaData →";
+                    aiCaNotice.innerHTML = "";
+                    aiCaNotice.appendChild(textNode);
+                    aiCaNotice.appendChild(link);
+                }
+
+                const sec = data.elapsed_s ? " за " + data.elapsed_s + " с" : "";
+                if (aiHint) aiHint.textContent = "Заполнено полей: " + filledCount + sec + ". Проверьте перед сохранением.";
+                showToast("AI заполнил " + filledCount + " полей" + sec + ". Проверьте данные.", "success");
+            } catch (err) {
+                if (aiHint) aiHint.textContent = err.message || "Ошибка AI";
+                showToast(err.message || "Не удалось распознать PDF.", "danger");
+            } finally {
+                aiBtn.disabled = !aiOnline;
+                aiBtn.innerHTML = origHtml;
+            }
+        });
     }
 });
 </script>

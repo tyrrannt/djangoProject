@@ -445,4 +445,8 @@ TELEGRAM_PROXY = config("TELEGRAM_PROXY", default="")
 # API-ключ для растровых подложек CARTO Basemaps (Dark Matter / Positron)
 CARTO_API_KEY = config("CARTO_API_KEY", default="")
 
+# Локальный GPU-сервер AI DocSearch (автозаполнение и сравнение договоров)
+AI_DOCSEARCH_URL = config("AI_DOCSEARCH_URL", default="http://127.0.0.1:8765")
+AI_DOCSEARCH_TIMEOUT = config("AI_DOCSEARCH_TIMEOUT", default=180, cast=int)
+
 

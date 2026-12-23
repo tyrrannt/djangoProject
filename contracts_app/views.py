@@ -180,11 +180,8 @@ class ContractAdd(ContractAccessMixin, CreateView):
             refreshed_form.access_id = refreshed_form.type_of_contract.default_access_id
         refreshed_form.official_information = refreshed_form.doc_file
         filename = str(refreshed_form.doc_file)
-        if refreshed_form.parent_category:
+        if not (refreshed_form.comment or '').strip() and filename:
             refreshed_form.comment = filename.split('/')[-1]
-        else:
-            if refreshed_form.comment == '':
-                refreshed_form.comment = filename.split('/')[-1]
 
         refreshed_form.save()
         form.save_m2m()
@@ -289,6 +286,15 @@ class ContractDetail(ContractAccessMixin, DetailView):
         context['slaves'] = slaves
         context['counteragent_docs'] = CounteragentDocuments.objects.filter(package=self.object.contract_counteragent)
         context['contract_perms'] = ContractAccessService.get_permissions_context(self.request.user, self.object)
+        context['doc_types_catalog'] = [
+            {
+                'id': str(td.pk),
+                'name': td.type_document or '',
+                'short_name': td.short_name or '',
+                'prefix': td.file_name_prefix or '',
+            }
+            for td in TypeDocuments.objects.all()
+        ]
         return context
 
     def get_queryset(self):
