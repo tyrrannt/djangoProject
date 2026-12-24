@@ -315,8 +315,31 @@
                             <div class="contracts-text-box">{{ object.subject_contract|default:"—" }}</div>
                         </div>
                         <div class="col-12">
-                            <div class="contracts-kv-label">Примечание</div>
-                            <div class="contracts-text-box">{{ object.comment|default:"—" }}</div>
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                <div class="contracts-kv-label mb-0">Примечание</div>
+                                {% if contract_perms.can_edit and object.doc_file %}
+                                    <button type="button"
+                                            id="btnDetailAiComment"
+                                            class="btn btn-outline-primary btn-sm py-0 px-2 d-none"
+                                            title="Сформировать примечание строго по тексту PDF">
+                                        <i class="bx bx-bot me-1"></i>Заполнить AI
+                                    </button>
+                                {% endif %}
+                            </div>
+                            <div class="contracts-text-box" id="detailCommentDisplay" style="white-space: pre-line;">{{ object.comment|default:"—" }}</div>
+                            {% if contract_perms.can_edit and object.doc_file %}
+                                <div id="detailCommentAiBox" class="mt-2 d-none">
+                                    <textarea id="detailCommentAiText" class="form-control form-control-sm contracts-ai-filled mb-2" rows="4" placeholder="Сгенерированное примечание..."></textarea>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <button type="button" id="btnDetailSaveComment" class="btn btn-success btn-sm">
+                                            <i class="bx bx-save me-1"></i>Сохранить
+                                        </button>
+                                        <button type="button" id="btnDetailCancelComment" class="btn btn-outline-secondary btn-sm">
+                                            <i class="bx bx-x me-1"></i>Отмена
+                                        </button>
+                                    </div>
+                                </div>
+                            {% endif %}
                         </div>
                     </div>
                 </div>
@@ -728,14 +751,18 @@
                 }
             }
 
-            // Проверяем статус AI для быстрой загрузки и сравнения
+            // Проверяем статус AI для быстрой загрузки, примечания и сравнения
             const quickAiStatus = document.getElementById('quickDocsAiStatus');
+            const btnDetailAiComment = document.getElementById('btnDetailAiComment');
             fetch("{% url 'contracts_app:ai_status' %}")
                 .then(function (r) { return r.ok ? r.json() : { online: false }; })
                 .then(function (st) {
                     aiOnline = Boolean(st && st.online);
                     if (quickAiBtn) {
                         quickAiBtn.classList.toggle('d-none', !aiOnline);
+                    }
+                    if (btnDetailAiComment) {
+                        btnDetailAiComment.classList.toggle('d-none', !aiOnline);
                     }
                     if (quickAiStatus) {
                         if (aiOnline) {
@@ -749,11 +776,90 @@
                 })
                 .catch(function () {
                     aiOnline = false;
+                    if (btnDetailAiComment) {
+                        btnDetailAiComment.classList.add('d-none');
+                    }
                     if (quickAiStatus) {
                         quickAiStatus.className = 'contracts-ai-pill is-offline';
                         quickAiStatus.innerHTML = '<i class="bx bx-cloud-off"></i>AI недоступен';
                     }
                 });
+
+            // Инлайн AI-заполнение и сохранение поля «Примечание» прямо в карточке договора
+            const detailCommentBox = document.getElementById('detailCommentAiBox');
+            const detailCommentText = document.getElementById('detailCommentAiText');
+            const detailCommentDisplay = document.getElementById('detailCommentDisplay');
+            const btnDetailSaveComment = document.getElementById('btnDetailSaveComment');
+            const btnDetailCancelComment = document.getElementById('btnDetailCancelComment');
+
+            if (btnDetailAiComment && detailCommentBox && detailCommentText) {
+                btnDetailAiComment.addEventListener('click', async function () {
+                    if (!aiOnline) return;
+                    const origHtml = btnDetailAiComment.innerHTML;
+                    btnDetailAiComment.disabled = true;
+                    btnDetailAiComment.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Генерация...';
+
+                    const fd = new FormData();
+                    fd.append('field', 'comment');
+
+                    try {
+                        const r = await fetch("{% url 'contracts_app:ai_field' object.pk %}", {
+                            method: 'POST',
+                            headers: { 'X-CSRFToken': csrfToken },
+                            body: fd
+                        });
+                        const data = await r.json();
+                        if (!r.ok) throw new Error(data.detail || 'Ошибка AI-сервера');
+                        if (data.text) {
+                            detailCommentText.value = data.text;
+                            detailCommentBox.classList.remove('d-none');
+                            const sec = data.elapsed_s ? ' за ' + data.elapsed_s + ' с' : '';
+                            toast('Примечание сформировано' + sec + '. Проверьте и нажмите «Сохранить».', 'success');
+                        } else {
+                            toast('В тексте договора не найдено данных для примечания.', 'warning');
+                        }
+                    } catch (err) {
+                        toast(err.message || 'Не удалось заполнить примечание через AI.', 'danger');
+                    } finally {
+                        btnDetailAiComment.disabled = false;
+                        btnDetailAiComment.innerHTML = origHtml;
+                    }
+                });
+            }
+
+            if (btnDetailCancelComment && detailCommentBox) {
+                btnDetailCancelComment.addEventListener('click', function () {
+                    detailCommentBox.classList.add('d-none');
+                });
+            }
+
+            if (btnDetailSaveComment && detailCommentText && detailCommentDisplay && detailCommentBox) {
+                btnDetailSaveComment.addEventListener('click', async function () {
+                    const origHtml = btnDetailSaveComment.innerHTML;
+                    btnDetailSaveComment.disabled = true;
+                    btnDetailSaveComment.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Сохраняю...';
+                    try {
+                        const r = await fetch("{% url 'contracts_app:apply_ai_updates' object.pk %}", {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRFToken': csrfToken,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ comment: detailCommentText.value })
+                        });
+                        const data = await r.json();
+                        if (!r.ok) throw new Error(data.detail || 'Ошибка сохранения');
+                        detailCommentDisplay.textContent = data.comment || '—';
+                        detailCommentBox.classList.add('d-none');
+                        toast('Примечание сохранено.', 'success');
+                    } catch (err) {
+                        toast(err.message || 'Не удалось сохранить примечание.', 'danger');
+                    } finally {
+                        btnDetailSaveComment.disabled = false;
+                        btnDetailSaveComment.innerHTML = origHtml;
+                    }
+                });
+            }
 
             function renderQueue() {
                 if (!quickQueueBox || !quickTbody || !quickCountEl) return;

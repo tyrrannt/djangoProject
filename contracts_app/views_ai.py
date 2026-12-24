@@ -247,6 +247,10 @@ class ContractApplyAIUpdatesView(ContractAccessMixin, View):
             contract.prolongation = prol
             updated_fields.append('prolongation')
 
+        if 'comment' in payload:
+            contract.comment = str(payload.get('comment') or '').strip()
+            updated_fields.append('comment')
+
         if not updated_fields:
             return JsonResponse({'detail': 'Нет данных для обновления.'}, status=400)
 
@@ -256,6 +260,7 @@ class ContractApplyAIUpdatesView(ContractAccessMixin, View):
             'closing_date_ru': contract.closing_date.strftime('%d.%m.%Y') if contract.closing_date else '',
             'cost': contract.cost,
             'prolongation': contract.get_prolongation_display() if contract.prolongation else '',
+            'comment': contract.comment,
         })
 
 
