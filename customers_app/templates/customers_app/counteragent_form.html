@@ -31,7 +31,7 @@
         <div class="portal-hero-inner p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
                 <h2 class="h4 fw-bold text-white mb-1">
-                    <i class="bx bx-buildings me-2"></i>{{ object.short_name|default:title }}
+                    <i class="bx bx-buildings me-2"></i>{{ object.short_name|default:object.full_name|default:"Контрагент" }}
                 </h2>
                 <p class="text-white-50 small mb-0">Редактирование реквизитов и контактов контрагента</p>
             </div>

@@ -1362,6 +1362,7 @@ class CounteragentDetail(LoginRequiredMixin, PermissionRequiredMixin, DetailView
         related_documents = self.get_related_documents(counteragent)
 
         context['related_documents'] = related_documents
+        context['title'] = f'Контрагент — {counteragent.short_name or counteragent.full_name or counteragent.pk}'
         return context
 
     def get_related_documents(self, counteragent):
@@ -1423,6 +1424,7 @@ class CounteragentUpdate(LoginRequiredMixin, PermissionRequiredMixin, UpdateView
         related_documents = self.get_related_documents(counteragent)
 
         context['related_documents'] = related_documents
+        context['title'] = f'Редактирование контрагента — {counteragent.short_name or counteragent.full_name or counteragent.pk}'
         return context
 
     def get_related_documents(self, counteragent):
