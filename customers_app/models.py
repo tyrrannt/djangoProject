@@ -1670,7 +1670,7 @@ class Counteragent(models.Model):
 
 def document_directory_path(instance, filename):
     name = uuid.uuid4()
-    ext = pathlib.Path(instance.document.name).suffix
+    ext = pathlib.Path(filename or (instance.document.name if instance.document else "")).suffix
     filename = f"{name}{ext}"
     return f"hr/counteragent/{instance.package.pk}/{filename}"
 
