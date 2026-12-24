@@ -111,33 +111,6 @@
 
             <div class="contracts-form-section">
                 <div class="contracts-form-section-title">
-                    <i class="bx bx-sitemap text-primary"></i>Классификация и подразделения
-                </div>
-                <div class="row g-3">
-                    <div class="col-12 col-md-6">
-                        <label for="id_divisions" class="contracts-field-label">Подразделение</label>
-                        {{ form.divisions }}
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <label for="id_type_property" class="contracts-field-label">Тип имущества</label>
-                        {{ form.type_property }}
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <label for="id_subject_contract" class="contracts-field-label">Предмет договора <span class="text-danger">*</span></label>
-                        {{ form.subject_contract }}
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <label for="id_comment" class="contracts-field-label">Примечание</label>
-                        {{ form.comment }}
-                    </div>
-                </div>
-            </div>
-
-            <div class="contracts-form-section">
-                <div class="contracts-form-section-title">
                     <i class="bx bx-slider-alt text-primary"></i>Файл, статус и финансовые параметры
                 </div>
                 <div class="row g-3">
@@ -192,6 +165,33 @@
                             {{ form.official_information }}
                         </div>
                     {% endif %}
+                </div>
+            </div>
+
+            <div class="contracts-form-section">
+                <div class="contracts-form-section-title">
+                    <i class="bx bx-sitemap text-primary"></i>Классификация и подразделения
+                </div>
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label for="id_divisions" class="contracts-field-label">Подразделение</label>
+                        {{ form.divisions }}
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label for="id_type_property" class="contracts-field-label">Тип имущества</label>
+                        {{ form.type_property }}
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label for="id_subject_contract" class="contracts-field-label">Предмет договора <span class="text-danger">*</span></label>
+                        {{ form.subject_contract }}
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label for="id_comment" class="contracts-field-label">Примечание</label>
+                        {{ form.comment }}
+                    </div>
                 </div>
             </div>
 
