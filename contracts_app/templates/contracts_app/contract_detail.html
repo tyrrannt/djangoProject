@@ -465,9 +465,10 @@
                                         <thead>
                                             <tr>
                                                 <th>Файл</th>
-                                                <th style="min-width:190px;">Тип документа</th>
-                                                <th style="width:135px;">Дата</th>
-                                                <th style="min-width:220px;">Комментарий / суть</th>
+                                                <th class="text-center" style="width:112px;" title="Сохранить в документы контрагента (/users/documents/)">Контрагенту</th>
+                                                <th style="min-width:185px;">Тип документа</th>
+                                                <th style="width:128px;">Дата</th>
+                                                <th style="min-width:210px;">Комментарий / описание</th>
                                                 <th style="width:42px;"></th>
                                             </tr>
                                         </thead>
@@ -645,6 +646,7 @@
 
 {% block custom_script %}
     {{ doc_types_catalog|json_script:"docTypesCatalogData" }}
+    {{ counteragent_doc_hashes|json_script:"counteragentDocHashesData" }}
     <script src="{% static_version 'customers_app/js/contract_doc_autodetect.js' %}"></script>
     <script>
         'use strict';
@@ -742,8 +744,27 @@
                 catalog = JSON.parse(document.getElementById('docTypesCatalogData')?.textContent || '[]');
             } catch (_) { catalog = []; }
 
+            let existingCaHashes = {};
+            try {
+                existingCaHashes = JSON.parse(document.getElementById('counteragentDocHashesData')?.textContent || '{}') || {};
+            } catch (_) { existingCaHashes = {}; }
+
+            const hasCounteragent = {% if object.contract_counteragent_id %}true{% else %}false{% endif %};
             let queueItems = [];
             let aiOnline = false;
+
+            async function sha256FileHex(file) {
+                if (!window.crypto || !window.crypto.subtle) return null;
+                try {
+                    const buf = await file.arrayBuffer();
+                    const digest = await window.crypto.subtle.digest('SHA-256', buf);
+                    return Array.from(new Uint8Array(digest)).map(function (b) {
+                        return b.toString(16).padStart(2, '0');
+                    }).join('');
+                } catch (_) {
+                    return null;
+                }
+            }
 
             function toast(msg, type) {
                 if (window.PortalToast && typeof window.PortalToast.show === 'function') {
@@ -873,11 +894,38 @@
                     const tdName = document.createElement('td');
                     tdName.className = 'small fw-semibold';
                     tdName.textContent = item.file.name;
+                    if (item.isCaDuplicate) {
+                        const dupBadge = document.createElement('div');
+                        dupBadge.className = 'small text-warning fw-normal mt-1';
+                        dupBadge.innerHTML = '<i class="bx bx-error-circle me-1"></i>' + (item.toCounteragent ? 'Уже есть у контрагента (будет пропущен)' : 'Уже есть у контрагента');
+                        if (item.duplicateDesc) {
+                            dupBadge.title = 'Совпадает по SHA-256 с: ' + item.duplicateDesc;
+                        }
+                        tdName.appendChild(dupBadge);
+                    }
                     tr.appendChild(tdName);
+
+                    const tdCa = document.createElement('td');
+                    tdCa.className = 'text-center';
+                    const caCheck = document.createElement('input');
+                    caCheck.type = 'checkbox';
+                    caCheck.className = 'form-check-input';
+                    caCheck.checked = Boolean(item.toCounteragent);
+                    caCheck.disabled = !hasCounteragent;
+                    caCheck.title = hasCounteragent
+                        ? 'Сохранить в документы контрагента (/users/documents/), комментарий станет описанием'
+                        : 'У договора не указан контрагент';
+                    caCheck.addEventListener('change', function () {
+                        item.toCounteragent = this.checked;
+                        renderQueue();
+                    });
+                    tdCa.appendChild(caCheck);
+                    tr.appendChild(tdCa);
 
                     const tdType = document.createElement('td');
                     const sel = document.createElement('select');
                     sel.className = 'form-select form-select-sm';
+                    sel.disabled = Boolean(item.toCounteragent);
                     catalog.forEach(function (dt) {
                         const opt = document.createElement('option');
                         opt.value = dt.id;
@@ -895,6 +943,7 @@
                     dateInp.className = 'form-control form-control-sm';
                     dateInp.placeholder = 'ДД.ММ.ГГГГ';
                     dateInp.value = item.date || '';
+                    dateInp.disabled = Boolean(item.toCounteragent);
                     dateInp.addEventListener('input', function () { item.date = this.value; });
                     tdDate.appendChild(dateInp);
                     tr.appendChild(tdDate);
@@ -903,7 +952,7 @@
                     const commInp = document.createElement('input');
                     commInp.type = 'text';
                     commInp.className = 'form-control form-control-sm';
-                    commInp.placeholder = 'Суть документа...';
+                    commInp.placeholder = item.toCounteragent ? 'Описание документа контрагента...' : 'Суть документа...';
                     commInp.value = item.comment || '';
                     commInp.addEventListener('input', function () { item.comment = this.value; });
                     tdComment.appendChild(commInp);
@@ -946,12 +995,25 @@
                         const detected = window.ContractDocAutoDetect.detectDocumentType(file.name, catalog, { hasParent: true });
                         if (detected && detected.id) guessedTypeId = String(detected.id);
                     }
-                    queueItems.push({
+                    const itemObj = {
                         file: file,
                         typeId: guessedTypeId,
                         date: defaultDateStr,
-                        comment: file.name.replace(/\.[^.]+$/, '')
-                    });
+                        comment: file.name.replace(/\.[^.]+$/, ''),
+                        toCounteragent: false,
+                        isCaDuplicate: false,
+                        duplicateDesc: ''
+                    };
+                    queueItems.push(itemObj);
+                    if (hasCounteragent && Object.keys(existingCaHashes).length > 0) {
+                        sha256FileHex(file).then(function (hex) {
+                            if (hex && existingCaHashes[hex]) {
+                                itemObj.isCaDuplicate = true;
+                                itemObj.duplicateDesc = existingCaHashes[hex];
+                                renderQueue();
+                            }
+                        });
+                    }
                 });
                 if (unsupported > 0) {
                     toast('Пропущено неподдерживаемых файлов: ' + unsupported, 'warning');
@@ -1070,7 +1132,8 @@
                         meta.push({
                             type_of_document: item.typeId,
                             date_conclusion: item.date,
-                            comment: item.comment
+                            comment: item.comment,
+                            to_counteragent: Boolean(item.toCounteragent)
                         });
                     });
                     fd.append('meta', JSON.stringify(meta));
@@ -1083,7 +1146,11 @@
                         });
                         const d = await r.json();
                         if (!r.ok) throw new Error(d.detail || 'Ошибка сохранения');
-                        toast('Добавлено документов: ' + d.count, 'success');
+                        const parts = [];
+                        if (d.count) parts.push('В договор: ' + d.count);
+                        if (d.counteragent_count) parts.push('Контрагенту: ' + d.counteragent_count);
+                        if (d.skipped_count) parts.push('Пропущено дублей: ' + d.skipped_count);
+                        toast(parts.length ? parts.join(' · ') : 'Готово', d.skipped_count ? 'warning' : 'success');
                         window.location.hash = 'tab-slaves';
                         window.location.reload();
                     } catch (err) {

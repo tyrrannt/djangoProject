@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 
@@ -10,6 +11,7 @@ from django.views import View
 
 from contracts_app.models import Contract, TypeContract, TypeDocuments
 from contracts_app.services.access import ContractAccessMixin, ContractAccessService
+from customers_app.models import CounteragentDocuments
 from contracts_app.services.ai_contracts import (
     call_ai_compare_contracts,
     call_ai_extract_contract,
@@ -81,8 +83,30 @@ class ContractAIExtractView(ContractAccessMixin, View):
         return JsonResponse(enriched)
 
 
+def _sha256_file_path(path: str) -> str | None:
+    try:
+        if not path or not os.path.isfile(path):
+            return None
+        h = hashlib.sha256()
+        with open(path, 'rb') as fh:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b''):
+                h.update(chunk)
+        return h.hexdigest()
+    except OSError:
+        return None
+
+
+def _sha256_uploaded_file(f) -> str:
+    h = hashlib.sha256()
+    f.seek(0)
+    for chunk in f.chunks():
+        h.update(chunk)
+    f.seek(0)
+    return h.hexdigest()
+
+
 class ContractQuickAddDocsView(ContractAccessMixin, View):
-    """Пакетное добавление дочерних документов (ДС, приложений, актов) к главному договору."""
+    """Пакетное добавление дочерних документов к договору и/или в документы контрагента с защитой от дублей по SHA-256."""
 
     contract_action = 'add'
 
@@ -109,14 +133,73 @@ class ContractQuickAddDocsView(ContractAccessMixin, View):
             or TypeDocuments.objects.first()
         )
 
+        # Кэш SHA-256 уже существующих документов контрагента для исключения дубликатов
+        existing_ca_hashes: dict[str, dict] = {}
+        if parent.contract_counteragent_id:
+            for existing in CounteragentDocuments.objects.filter(package_id=parent.contract_counteragent_id):
+                if not existing.document:
+                    continue
+                try:
+                    digest = _sha256_file_path(existing.document.path)
+                except Exception:
+                    digest = None
+                if digest:
+                    existing_ca_hashes[digest] = {
+                        'pk': existing.pk,
+                        'description': existing.description or '',
+                        'name': os.path.basename(existing.document.name),
+                    }
+
         parent_divisions = list(parent.divisions.all())
         parent_property = list(parent.type_property.all())
         parent_employees = list(parent.employee.all())
 
         created = []
+        created_counteragent = []
+        skipped_duplicates = []
+
         for idx, f in enumerate(files):
             meta = items_meta[idx] if idx < len(items_meta) and isinstance(items_meta[idx], dict) else {}
             fname = os.path.basename(f.name or f'doc_{idx + 1}.pdf')
+            comment = str(meta.get('comment') or '').strip() or fname
+            to_counteragent = bool(meta.get('to_counteragent'))
+
+            if to_counteragent:
+                if not parent.contract_counteragent_id:
+                    skipped_duplicates.append({
+                        'name': fname,
+                        'reason': 'no_counteragent',
+                        'existing_description': 'У договора не указан контрагент',
+                    })
+                    continue
+
+                file_hash = _sha256_uploaded_file(f)
+                if file_hash in existing_ca_hashes:
+                    existing_info = existing_ca_hashes[file_hash]
+                    skipped_duplicates.append({
+                        'name': fname,
+                        'reason': 'duplicate',
+                        'existing_description': existing_info['description'] or existing_info['name'],
+                    })
+                    continue
+
+                ca_doc = CounteragentDocuments(
+                    package=parent.contract_counteragent,
+                    document=f,
+                    description=comment[:400],
+                )
+                ca_doc.save()
+                existing_ca_hashes[file_hash] = {
+                    'pk': ca_doc.pk,
+                    'description': ca_doc.description,
+                    'name': fname,
+                }
+                created_counteragent.append({
+                    'pk': ca_doc.pk,
+                    'name': fname,
+                    'description': ca_doc.description,
+                })
+                continue
 
             doc_type = None
             raw_dt = meta.get('type_of_document')
@@ -126,7 +209,6 @@ class ContractQuickAddDocsView(ContractAccessMixin, View):
                 doc_type = default_doc_type
 
             doc_date = parse_flexible_date(meta.get('date_conclusion')) or parent.date_conclusion
-            comment = str(meta.get('comment') or '').strip() or fname
             contract_number = str(meta.get('contract_number') or '').strip() or parent.contract_number
 
             cost_val = parent.cost
@@ -171,7 +253,14 @@ class ContractQuickAddDocsView(ContractAccessMixin, View):
                 'comment': child.comment,
             })
 
-        return JsonResponse({'created': created, 'count': len(created)})
+        return JsonResponse({
+            'created': created,
+            'count': len(created),
+            'created_counteragent': created_counteragent,
+            'counteragent_count': len(created_counteragent),
+            'skipped_duplicates': skipped_duplicates,
+            'skipped_count': len(skipped_duplicates),
+        })
 
 
 class ContractAICompareView(ContractAccessMixin, View):

@@ -306,7 +306,29 @@ class ContractDetail(ContractAccessMixin, DetailView):
             context['not_parent'] = True
         context['posts'] = Posts.objects.filter(contract_number=self.object).select_related('responsible_person')
         context['slaves'] = slaves
-        context['counteragent_docs'] = CounteragentDocuments.objects.filter(package=self.object.contract_counteragent)
+        ca_docs = list(CounteragentDocuments.objects.filter(package=self.object.contract_counteragent))
+        context['counteragent_docs'] = ca_docs
+        ca_hashes = {}
+        try:
+            import hashlib
+            import os
+            for d in ca_docs:
+                if not d.document:
+                    continue
+                try:
+                    p = d.document.path
+                except Exception:
+                    continue
+                if not p or not os.path.isfile(p):
+                    continue
+                h = hashlib.sha256()
+                with open(p, 'rb') as fh:
+                    for chunk in iter(lambda: fh.read(1024 * 1024), b''):
+                        h.update(chunk)
+                ca_hashes[h.hexdigest()] = d.description or os.path.basename(d.document.name)
+        except Exception:
+            ca_hashes = {}
+        context['counteragent_doc_hashes'] = ca_hashes
         context['contract_perms'] = ContractAccessService.get_permissions_context(self.request.user, self.object)
         context['doc_types_catalog'] = [
             {
