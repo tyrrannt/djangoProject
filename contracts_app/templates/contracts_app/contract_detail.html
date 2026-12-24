@@ -427,16 +427,16 @@
 
                     {% if not_parent and contract_perms.can_add %}
                         <div class="mb-3">
-                            <input type="file" id="quickDocsInput" multiple accept=".pdf" class="d-none">
-                            <div id="quickDocsDropzone" class="contracts-ai-dropzone" role="button" tabindex="0" aria-label="Перетащите PDF-файлы доп. документов">
+                            <input type="file" id="quickDocsInput" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.tif,.tiff" class="d-none">
+                            <div id="quickDocsDropzone" class="contracts-ai-dropzone" role="button" tabindex="0" aria-label="Перетащите файлы доп. документов">
                                 <div class="contracts-ai-dropzone-icon">
                                     <i class="bx bx-cloud-upload"></i>
                                 </div>
-                                <div class="fw-bold contracts-ai-dropzone-title">Массовая загрузка доп. документов (PDF)</div>
-                                <div class="small text-muted mb-3">Перетащите сюда один или несколько файлов (ДС, приложения, акты) — тип документа определится автоматически</div>
+                                <div class="fw-bold contracts-ai-dropzone-title">Массовая загрузка доп. документов</div>
+                                <div class="small text-muted mb-3">Перетащите сюда файлы (PDF, Word, Excel, сканы JPG/PNG/TIFF) — тип документа определится автоматически</div>
                                 <div class="d-flex flex-wrap justify-content-center align-items-center gap-2">
                                     <span class="btn btn-primary btn-sm px-3">
-                                        <i class="bx bx-folder-open me-1"></i>Выбрать PDF-файлы
+                                        <i class="bx bx-folder-open me-1"></i>Выбрать файлы
                                     </span>
                                     <span class="contracts-ai-pill" id="quickDocsAiStatus">
                                         <i class="bx bx-loader-alt bx-spin"></i>Проверка AI...
@@ -925,9 +925,22 @@
                 });
             }
 
+            const ALLOWED_QUICK_EXTS = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.jpg', '.jpeg', '.png', '.tif', '.tiff'];
+            const AI_SUPPORTED_EXTS = ['.pdf', '.docx', '.jpg', '.jpeg', '.png', '.tif', '.tiff'];
+
+            function getFileExt(name) {
+                const m = String(name || '').toLowerCase().match(/\.[^.]+$/);
+                return m ? m[0] : '';
+            }
+
             function enqueueFiles(fileList) {
+                let unsupported = 0;
                 Array.from(fileList || []).forEach(function (file) {
-                    if (!file.name.toLowerCase().endsWith('.pdf')) return;
+                    const ext = getFileExt(file.name);
+                    if (!ALLOWED_QUICK_EXTS.includes(ext)) {
+                        unsupported++;
+                        return;
+                    }
                     let guessedTypeId = catalog.length ? catalog[0].id : '';
                     if (window.ContractDocAutoDetect && typeof window.ContractDocAutoDetect.detectDocumentType === 'function') {
                         const detected = window.ContractDocAutoDetect.detectDocumentType(file.name, catalog, { hasParent: true });
@@ -937,9 +950,12 @@
                         file: file,
                         typeId: guessedTypeId,
                         date: defaultDateStr,
-                        comment: file.name.replace(/\.pdf$/i, '')
+                        comment: file.name.replace(/\.[^.]+$/, '')
                     });
                 });
+                if (unsupported > 0) {
+                    toast('Пропущено неподдерживаемых файлов: ' + unsupported, 'warning');
+                }
                 renderQueue();
             }
 
@@ -986,9 +1002,15 @@
                     quickAiBtn.disabled = true;
                     quickAiBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Анализ...';
                     let okCount = 0;
+                    let skippedCount = 0;
                     const failed = [];
                     for (let i = 0; i < queueItems.length; i++) {
                         const item = queueItems[i];
+                        const ext = getFileExt(item.file.name);
+                        if (!AI_SUPPORTED_EXTS.includes(ext)) {
+                            skippedCount++;
+                            continue;
+                        }
                         const fd = new FormData();
                         fd.append('file', item.file);
                         try {
@@ -1020,13 +1042,16 @@
                     }
                     quickAiBtn.disabled = false;
                     quickAiBtn.innerHTML = orig;
+                    const skippedNote = skippedCount > 0 ? ' (пропущено без AI: ' + skippedCount + ')' : '';
                     if (failed.length) {
                         toast(
-                            'AI обработал ' + okCount + ' из ' + queueItems.length + '. Ошибки: ' + failed.join('; '),
+                            'AI обработал ' + okCount + skippedNote + '. Ошибки: ' + failed.join('; '),
                             okCount > 0 ? 'warning' : 'danger'
                         );
+                    } else if (okCount === 0 && skippedCount > 0) {
+                        toast('В очереди нет форматов для AI (поддерживаются PDF, DOCX, JPG, PNG, TIFF).', 'info');
                     } else {
-                        toast('AI обновил поля в очереди загрузки (' + okCount + ').', 'success');
+                        toast('AI обновил поля (' + okCount + ')' + skippedNote + '.', 'success');
                     }
                 });
             }

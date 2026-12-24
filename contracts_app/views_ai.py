@@ -20,6 +20,7 @@ from contracts_app.services.ai_contracts import (
 )
 
 MAX_AI_PDF_MB = 50
+AI_EXTRACT_EXTS = {'.pdf', '.docx', '.jpg', '.jpeg', '.png', '.tif', '.tiff', '.bmp', '.webp'}
 
 
 class ContractAIStatusView(ContractAccessMixin, View):
@@ -42,8 +43,12 @@ class ContractAIExtractView(ContractAccessMixin, View):
             return JsonResponse({'detail': 'Файл PDF не передан.'}, status=400)
 
         name = os.path.basename(upload.name or 'contract.pdf')
-        if not name.lower().endswith('.pdf'):
-            return JsonResponse({'detail': 'Поддерживаются только PDF-файлы.'}, status=400)
+        ext = os.path.splitext(name)[1].lower()
+        if ext not in AI_EXTRACT_EXTS:
+            return JsonResponse(
+                {'detail': f'Формат {ext or "(без расширения)"} не поддерживается AI.'},
+                status=400,
+            )
 
         if upload.size > MAX_AI_PDF_MB * 1024 * 1024:
             return JsonResponse(

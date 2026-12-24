@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import mimetypes
 import os
 import re
 
@@ -51,7 +52,8 @@ def call_ai_extract_contract(
     base = get_ai_base_url()
     timeout = get_ai_timeout()
     file_obj.seek(0)
-    files = {'file': (file_name, file_obj.read(), 'application/pdf')}
+    content_type = mimetypes.guess_type(file_name)[0] or 'application/octet-stream'
+    files = {'file': (file_name, file_obj.read(), content_type)}
     data = {
         'contract_types': json.dumps(contract_types or [], ensure_ascii=False),
         'doc_types': json.dumps(doc_types or [], ensure_ascii=False),
