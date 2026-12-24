@@ -31,6 +31,26 @@ from core import logger
 
 
 
+def _apply_status_legend_filters(request, query):
+    """Применяет комбинируемые фильтры легенды (Действующий/Срок истёк + Нет файла)."""
+    today = datetime.date.today()
+    status_filter = (request.GET.get('status_filter') or '').strip().lower()
+    if status_filter == 'active':
+        query &= (Q(closing_date__isnull=True) | Q(closing_date__gt=today))
+    elif status_filter == 'expired':
+        query &= Q(closing_date__isnull=False, closing_date__lte=today)
+
+    no_file = (request.GET.get('no_file') or '').strip()
+    if no_file == '1':
+        query &= (
+            Q(doc_file__isnull=True)
+            | Q(doc_file='')
+            | Q(doc_file__endswith='.')
+            | ~Q(doc_file__contains='.')
+        )
+    return query
+
+
 class ContractList(ContractAccessMixin, ListView):
     """
     Отображение списка договоров с учётом персональной матрицы доступа.
@@ -50,6 +70,7 @@ class ContractList(ContractAccessMixin, ListView):
     def get(self, request, *args, **kwargs):
         query = Q(parent_category__isnull=True) & ContractAccessService.build_contract_q(request.user)
         if request.headers.get("x-requested-with") == "XMLHttpRequest":
+            query = _apply_status_legend_filters(request, query)
             search_list = ['actuality', 'contract_number', 'date_conclusion', 'type_of_document__type_document',
                            'type_of_contract__type_contract', 'subject_contract',
                            'contract_counteragent__short_name', ]
@@ -90,6 +111,7 @@ class ContractListAdmin(ContractAccessMixin, ListView):
             & ~Q(doc_file__iendswith='.docx')
         )
         if request.headers.get("x-requested-with") == "XMLHttpRequest":
+            query = _apply_status_legend_filters(request, query)
             search_list = ['actuality', 'contract_number', 'date_conclusion',
                            'type_of_contract__type_contract', 'subject_contract',
                            'contract_counteragent__short_name', ]
