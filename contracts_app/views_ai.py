@@ -20,7 +20,10 @@ from contracts_app.services.ai_contracts import (
 )
 
 MAX_AI_PDF_MB = 50
-AI_EXTRACT_EXTS = {'.pdf', '.docx', '.jpg', '.jpeg', '.png', '.tif', '.tiff', '.bmp', '.webp'}
+AI_EXTRACT_EXTS = {
+    '.pdf', '.docx', '.doc', '.xls', '.xlsx',
+    '.jpg', '.jpeg', '.png', '.tif', '.tiff', '.bmp', '.webp',
+}
 
 
 class ContractAIStatusView(ContractAccessMixin, View):

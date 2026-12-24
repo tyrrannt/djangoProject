@@ -926,7 +926,7 @@
             }
 
             const ALLOWED_QUICK_EXTS = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.jpg', '.jpeg', '.png', '.tif', '.tiff'];
-            const AI_SUPPORTED_EXTS = ['.pdf', '.docx', '.jpg', '.jpeg', '.png', '.tif', '.tiff'];
+            const AI_SUPPORTED_EXTS = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.jpg', '.jpeg', '.png', '.tif', '.tiff'];
 
             function getFileExt(name) {
                 const m = String(name || '').toLowerCase().match(/\.[^.]+$/);
