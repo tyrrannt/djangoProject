@@ -205,6 +205,29 @@ def match_extracted_to_portal(extracted: dict) -> dict:
     }
 
 
+def call_ai_summarize_field(file_bytes: bytes, file_name: str, field: str) -> dict:
+    base_url = get_ai_base_url()
+    timeout = get_ai_timeout()
+    files = {'file': (file_name, file_bytes, 'application/pdf')}
+    data = {'field': field}
+    resp = requests.post(
+        f'{base_url}/api/summarize-contract-field',
+        files=files,
+        data=data,
+        timeout=(5, timeout),
+    )
+    if resp.status_code >= 400:
+        detail = f'Ошибка AI-сервера (HTTP {resp.status_code})'
+        try:
+            payload = resp.json()
+            if payload.get('detail'):
+                detail = str(payload['detail'])
+        except Exception:
+            pass
+        raise RuntimeError(detail)
+    return resp.json()
+
+
 def parse_flexible_date(raw: str | None):
     if not raw:
         return None

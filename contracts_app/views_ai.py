@@ -13,6 +13,7 @@ from contracts_app.services.access import ContractAccessMixin, ContractAccessSer
 from contracts_app.services.ai_contracts import (
     call_ai_compare_contracts,
     call_ai_extract_contract,
+    call_ai_summarize_field,
     check_ai_service_status,
     match_extracted_to_portal,
     parse_flexible_date,
@@ -256,3 +257,57 @@ class ContractApplyAIUpdatesView(ContractAccessMixin, View):
             'cost': contract.cost,
             'prolongation': contract.get_prolongation_display() if contract.prolongation else '',
         })
+
+
+class ContractAISummarizeFieldView(ContractAccessMixin, View):
+    """Заполняет одно поле (Предмет договора или Примечание) строго по PDF через AI-сервер."""
+
+    contract_action = 'edit'
+
+    def post(self, request, pk: int):
+        contract = get_object_or_404(Contract, pk=pk)
+        if not ContractAccessService.can_edit_contract(request.user, contract):
+            return JsonResponse({'detail': 'Недостаточно прав для редактирования договора.'}, status=403)
+
+        field = (request.POST.get('field') or '').strip().lower()
+        if field not in ('subject', 'comment'):
+            return JsonResponse({'detail': 'Некорректное поле (допустимы subject или comment).'}, status=400)
+
+        upload = request.FILES.get('file')
+        if upload:
+            file_name = os.path.basename(upload.name or 'contract.pdf')
+            if not file_name.lower().endswith('.pdf'):
+                return JsonResponse({'detail': 'Поддерживаются только PDF-файлы.'}, status=400)
+            if upload.size > MAX_AI_PDF_MB * 1024 * 1024:
+                return JsonResponse(
+                    {'detail': f'Файл слишком большой (максимум {MAX_AI_PDF_MB} МБ).'},
+                    status=400,
+                )
+            file_bytes = upload.read()
+        else:
+            if not contract.doc_file:
+                return JsonResponse({'detail': 'У договора не загружен PDF-файл.'}, status=400)
+            try:
+                path = contract.doc_file.path
+            except Exception:
+                return JsonResponse({'detail': 'Не удалось получить путь к PDF-файлу.'}, status=400)
+            if not os.path.isfile(path):
+                return JsonResponse({'detail': 'PDF-файл отсутствует на диске.'}, status=404)
+            file_name = os.path.basename(path)
+            with open(path, 'rb') as f:
+                file_bytes = f.read()
+
+        if not file_bytes:
+            return JsonResponse({'detail': 'PDF-файл пуст.'}, status=400)
+
+        try:
+            result = call_ai_summarize_field(file_bytes, file_name=file_name, field=field)
+        except (requests.ConnectionError, requests.Timeout):
+            return JsonResponse(
+                {'detail': 'AI-сервер сейчас недоступен или не успел обработать документ.'},
+                status=503,
+            )
+        except RuntimeError as exc:
+            return JsonResponse({'detail': str(exc)}, status=503)
+
+        return JsonResponse(result)

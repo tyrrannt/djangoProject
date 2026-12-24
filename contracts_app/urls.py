@@ -5,6 +5,7 @@ from .views_ai import (
     ContractAIExtractView,
     ContractAICompareView,
     ContractAIStatusView,
+    ContractAISummarizeFieldView,
     ContractApplyAIUpdatesView,
     ContractQuickAddDocsView,
 )
@@ -57,6 +58,7 @@ urlpatterns = [
     path('<int:pk>/quick-add-docs/', ContractQuickAddDocsView.as_view(), name='quick_add_docs'),
     path('<int:pk>/compare/<int:slave_pk>/', ContractAICompareView.as_view(), name='ai_compare'),
     path('<int:pk>/apply-ai-updates/', ContractApplyAIUpdatesView.as_view(), name='apply_ai_updates'),
+    path('<int:pk>/ai-field/', ContractAISummarizeFieldView.as_view(), name='ai_field'),
     path("report/", contract_report_view, name="contract_report"),
     path("report/export/", export_contracts_excel, name="export_contracts_excel"),
 

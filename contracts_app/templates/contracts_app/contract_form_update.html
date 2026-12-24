@@ -184,12 +184,32 @@
                     </div>
 
                     <div class="col-12 col-md-6">
-                        <label for="id_subject_contract" class="contracts-field-label">Предмет договора <span class="text-danger">*</span></label>
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                            <label for="id_subject_contract" class="contracts-field-label mb-0">Предмет договора <span class="text-danger">*</span></label>
+                            <button type="button"
+                                    id="btnAiFillSubject"
+                                    data-ai-field="subject"
+                                    data-target-id="id_subject_contract"
+                                    class="btn btn-outline-primary btn-sm py-0 px-2 d-none js-ai-field-btn"
+                                    title="Заполнить предмет договора строго по тексту PDF">
+                                <i class="bx bx-bot me-1"></i>Заполнить AI
+                            </button>
+                        </div>
                         {{ form.subject_contract }}
                     </div>
 
                     <div class="col-12 col-md-6">
-                        <label for="id_comment" class="contracts-field-label">Примечание</label>
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                            <label for="id_comment" class="contracts-field-label mb-0">Примечание</label>
+                            <button type="button"
+                                    id="btnAiFillComment"
+                                    data-ai-field="comment"
+                                    data-target-id="id_comment"
+                                    class="btn btn-outline-primary btn-sm py-0 px-2 d-none js-ai-field-btn"
+                                    title="Сформировать краткую выжимку ключевых условий строго по тексту PDF">
+                                <i class="bx bx-bot me-1"></i>Заполнить AI
+                            </button>
+                        </div>
                         {{ form.comment }}
                     </div>
                 </div>
@@ -258,6 +278,95 @@ document.addEventListener('DOMContentLoaded', function () {
                     console.warn('Clipboard error:', err);
                 });
             }
+        });
+    }
+
+    // === AI-заполнение отдельных полей (Предмет договора и Примечание) ===
+    const aiFieldBtns = Array.from(document.querySelectorAll('.js-ai-field-btn'));
+    const docFileInput = document.getElementById('id_doc_file');
+    const csrfToken = document.querySelector('#contractUpdateForm [name="csrfmiddlewaretoken"]')?.value || '';
+    const hasExistingPdf = {% if object.doc_file %}true{% else %}false{% endif %};
+    let aiOnline = false;
+
+    function notify(msg, type) {
+        if (window.PortalToast && typeof window.PortalToast.show === 'function') {
+            window.PortalToast.show(msg, type || 'info');
+        }
+    }
+
+    function hasAvailablePdf() {
+        if (docFileInput && docFileInput.files && docFileInput.files.length > 0) {
+            return docFileInput.files[0].name.toLowerCase().endsWith('.pdf');
+        }
+        return hasExistingPdf;
+    }
+
+    function refreshAiFieldButtons() {
+        const show = aiOnline && hasAvailablePdf();
+        aiFieldBtns.forEach(function (btn) {
+            btn.classList.toggle('d-none', !show);
+        });
+    }
+
+    if (aiFieldBtns.length) {
+        fetch('{% url "contracts_app:ai_status" %}')
+            .then(function (r) { return r.ok ? r.json() : { online: false }; })
+            .then(function (st) {
+                aiOnline = Boolean(st && st.online);
+                refreshAiFieldButtons();
+            })
+            .catch(function () {
+                aiOnline = false;
+                refreshAiFieldButtons();
+            });
+
+        if (docFileInput) {
+            docFileInput.addEventListener('change', refreshAiFieldButtons);
+        }
+
+        aiFieldBtns.forEach(function (btn) {
+            btn.addEventListener('click', async function () {
+                if (!aiOnline || !hasAvailablePdf()) return;
+                const fieldName = btn.getAttribute('data-ai-field');
+                const targetEl = document.getElementById(btn.getAttribute('data-target-id'));
+                if (!targetEl) return;
+
+                const origHtml = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Генерация...';
+
+                const fd = new FormData();
+                fd.append('field', fieldName);
+                if (docFileInput && docFileInput.files && docFileInput.files.length > 0) {
+                    fd.append('file', docFileInput.files[0]);
+                }
+
+                try {
+                    const resp = await fetch('{% url "contracts_app:ai_field" object.pk %}', {
+                        method: 'POST',
+                        headers: { 'X-CSRFToken': csrfToken },
+                        body: fd
+                    });
+                    const data = await resp.json();
+                    if (!resp.ok) {
+                        throw new Error(data.detail || 'Ошибка AI-сервера');
+                    }
+                    if (data.text) {
+                        targetEl.value = data.text;
+                        targetEl.classList.add('contracts-ai-filled');
+                        targetEl.dispatchEvent(new Event('change', { bubbles: true }));
+                        const sec = data.elapsed_s ? ' за ' + data.elapsed_s + ' с' : '';
+                        notify('Поле заполнено строго по тексту договора' + sec + '. Проверьте перед сохранением.', 'success');
+                    } else {
+                        notify('В тексте договора не найдены сведения для этого поля.', 'warning');
+                    }
+                } catch (err) {
+                    notify(err.message || 'Не удалось заполнить поле через AI.', 'danger');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+            });
         });
     }
 });
