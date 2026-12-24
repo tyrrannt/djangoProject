@@ -985,6 +985,8 @@
                     const orig = quickAiBtn.innerHTML;
                     quickAiBtn.disabled = true;
                     quickAiBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Анализ...';
+                    let okCount = 0;
+                    const failed = [];
                     for (let i = 0; i < queueItems.length; i++) {
                         const item = queueItems[i];
                         const fd = new FormData();
@@ -995,19 +997,37 @@
                                 headers: { 'X-CSRFToken': csrfToken },
                                 body: fd
                             });
-                            if (!r.ok) continue;
+                            if (!r.ok) {
+                                let errDetail = 'HTTP ' + r.status;
+                                try {
+                                    const errJson = await r.json();
+                                    if (errJson && errJson.detail) errDetail = errJson.detail;
+                                } catch (_) {}
+                                failed.push(item.file.name + ': ' + errDetail);
+                                continue;
+                            }
                             const d = await r.json();
                             const f = d.fields || {};
                             if (d.matched_doc_type_id) item.typeId = String(d.matched_doc_type_id);
                             if (f.date_conclusion_ru) item.date = f.date_conclusion_ru;
                             if (f.summary_comment) item.comment = f.summary_comment;
                             else if (f.subject_contract) item.comment = f.subject_contract.slice(0, 180);
+                            okCount++;
                             renderQueue();
-                        } catch (_) {}
+                        } catch (err) {
+                            failed.push(item.file.name + ': ' + (err.message || 'ошибка сети'));
+                        }
                     }
                     quickAiBtn.disabled = false;
                     quickAiBtn.innerHTML = orig;
-                    toast('AI обновил поля в очереди загрузки.', 'success');
+                    if (failed.length) {
+                        toast(
+                            'AI обработал ' + okCount + ' из ' + queueItems.length + '. Ошибки: ' + failed.join('; '),
+                            okCount > 0 ? 'warning' : 'danger'
+                        );
+                    } else {
+                        toast('AI обновил поля в очереди загрузки (' + okCount + ').', 'success');
+                    }
                 });
             }
 
