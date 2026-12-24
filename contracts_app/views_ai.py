@@ -3,13 +3,18 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 
 import requests
+from django.conf import settings
+from django.core.files import File
+from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.views import View
 
-from contracts_app.models import Contract, TypeContract, TypeDocuments
+from contracts_app.models import Contract, TypeContract, TypeDocuments, contract_directory_path
 from contracts_app.services.access import ContractAccessMixin, ContractAccessService
 from customers_app.models import CounteragentDocuments
 from contracts_app.services.ai_contracts import (
@@ -308,6 +313,323 @@ class ContractAICompareView(ContractAccessMixin, View):
         return JsonResponse(result)
 
 
+def _safe_rename_contract_file(
+    child: Contract,
+    new_doc_type,
+    new_date,
+    new_comment: str,
+) -> tuple[bool, str | None]:
+    """Безопасное переименование файла дочернего документа по формуле contract_directory_path.
+
+    Порядок (без риска потери файла):
+    1. Копируем старый файл на новое уникальное имя (shutil.copy2).
+    2. Проверяем, что копия существует и размер байт-в-байт совпадает.
+    3. В атомарной транзакции обновляем БД (минуя pre_save сигнал delete_old_file_on_change).
+    4. ТОЛЬКО после успешного коммита и повторной проверки удаляем старый файл.
+    """
+    child.type_of_document = new_doc_type
+    child.date_conclusion = new_date
+    child.comment = new_comment
+
+    old_path = None
+    if child.doc_file:
+        try:
+            candidate = child.doc_file.path
+            if candidate and os.path.isfile(candidate):
+                old_path = candidate
+        except Exception:
+            old_path = None
+
+    if not old_path:
+        Contract.objects.filter(pk=child.pk).update(
+            type_of_document=new_doc_type,
+            date_conclusion=new_date,
+            comment=new_comment,
+            updated_at=timezone.now(),
+        )
+        return False, None
+
+    new_rel = contract_directory_path(child, os.path.basename(old_path))
+    new_abs = os.path.join(settings.MEDIA_ROOT, new_rel)
+
+    if os.path.normpath(new_abs) == os.path.normpath(old_path):
+        Contract.objects.filter(pk=child.pk).update(
+            type_of_document=new_doc_type,
+            date_conclusion=new_date,
+            comment=new_comment,
+            updated_at=timezone.now(),
+        )
+        return False, None
+
+    if os.path.exists(new_abs):
+        # Не перезаписываем существующий файл ни при каких условиях
+        Contract.objects.filter(pk=child.pk).update(
+            type_of_document=new_doc_type,
+            date_conclusion=new_date,
+            comment=new_comment,
+            updated_at=timezone.now(),
+        )
+        return False, None
+
+    old_size = os.path.getsize(old_path)
+    os.makedirs(os.path.dirname(new_abs), exist_ok=True)
+    shutil.copy2(old_path, new_abs)
+    try:
+        if not os.path.isfile(new_abs) or os.path.getsize(new_abs) != old_size:
+            raise OSError('Ошибка проверки скопированного файла (несовпадение размера).')
+        with transaction.atomic():
+            Contract.objects.filter(pk=child.pk).update(
+                type_of_document=new_doc_type,
+                date_conclusion=new_date,
+                comment=new_comment,
+                doc_file=new_rel,
+                official_information=new_rel,
+                updated_at=timezone.now(),
+            )
+    except Exception:
+        if os.path.exists(new_abs):
+            try:
+                os.remove(new_abs)
+            except OSError:
+                pass
+        raise
+
+    if os.path.isfile(new_abs) and os.path.normpath(old_path) != os.path.normpath(new_abs):
+        try:
+            os.remove(old_path)
+        except OSError:
+            pass
+    return True, new_rel
+
+
+class ContractSlaveAIExtractView(ContractAccessMixin, View):
+    """Перераспознаёт уже загруженный дочерний документ через AI и проверяет дубликат в документах контрагента."""
+
+    contract_action = 'edit'
+
+    def post(self, request, pk: int, slave_pk: int):
+        parent = get_object_or_404(Contract, pk=pk)
+        slave = get_object_or_404(Contract, pk=slave_pk, parent_category=parent)
+        if not (
+            ContractAccessService.can_edit_contract(request.user, parent)
+            and ContractAccessService.can_edit_contract(request.user, slave)
+        ):
+            return JsonResponse({'detail': 'Недостаточно прав для редактирования документа.'}, status=403)
+
+        if not slave.doc_file:
+            return JsonResponse({'detail': 'У этого документа нет загруженного файла.'}, status=400)
+
+        try:
+            file_path = slave.doc_file.path
+        except Exception:
+            return JsonResponse({'detail': 'Не удалось получить путь к файлу.'}, status=400)
+        if not os.path.isfile(file_path):
+            return JsonResponse({'detail': 'Файл отсутствует на диске.'}, status=404)
+
+        file_name = os.path.basename(file_path)
+        ext = os.path.splitext(file_name)[1].lower()
+        if ext not in AI_EXTRACT_EXTS:
+            return JsonResponse({'detail': f'Формат {ext} не поддерживается AI.'}, status=400)
+
+        contract_types = list(TypeContract.objects.values_list('type_contract', flat=True))
+        doc_types = list(TypeDocuments.objects.values_list('type_document', flat=True))
+
+        try:
+            with open(file_path, 'rb') as fh:
+                extracted = call_ai_extract_contract(
+                    fh,
+                    file_name=file_name,
+                    contract_types=contract_types,
+                    doc_types=doc_types,
+                )
+        except (requests.ConnectionError, requests.Timeout):
+            return JsonResponse(
+                {'detail': 'AI-сервер сейчас недоступен или не успел обработать документ.'},
+                status=503,
+            )
+        except RuntimeError as exc:
+            return JsonResponse({'detail': str(exc)}, status=503)
+
+        enriched = match_extracted_to_portal(extracted)
+
+        already_in_ca = False
+        existing_ca_desc = ''
+        if parent.contract_counteragent_id:
+            slave_hash = _sha256_file_path(file_path)
+            if slave_hash:
+                for doc in CounteragentDocuments.objects.filter(package_id=parent.contract_counteragent_id):
+                    if not doc.document:
+                        continue
+                    try:
+                        dh = _sha256_file_path(doc.document.path)
+                    except Exception:
+                        dh = None
+                    if dh == slave_hash:
+                        already_in_ca = True
+                        existing_ca_desc = doc.description or os.path.basename(doc.document.name)
+                        break
+
+        enriched['already_in_counteragent'] = already_in_ca
+        enriched['existing_ca_desc'] = existing_ca_desc
+        return JsonResponse(enriched)
+
+
+class ContractSlavesBulkUpdateView(ContractAccessMixin, View):
+    """Пакетно обновляет уже существующие доп. документы (с безопасным переименованием файла) и/или переносит их в CounteragentDocuments."""
+
+    contract_action = 'edit'
+
+    def post(self, request, pk: int):
+        parent = get_object_or_404(Contract, pk=pk)
+        if not ContractAccessService.can_edit_contract(request.user, parent):
+            return JsonResponse({'detail': 'Недостаточно прав для редактирования договора.'}, status=403)
+
+        try:
+            payload = json.loads(request.body.decode('utf-8') or '{}')
+        except json.JSONDecodeError:
+            return JsonResponse({'detail': 'Некорректный JSON.'}, status=400)
+
+        items = payload.get('items')
+        if not isinstance(items, list) or not items:
+            return JsonResponse({'detail': 'Не выбрано ни одного документа.'}, status=400)
+
+        existing_ca_hashes: dict[str, dict] = {}
+        if parent.contract_counteragent_id:
+            for existing in CounteragentDocuments.objects.filter(package_id=parent.contract_counteragent_id):
+                if not existing.document:
+                    continue
+                try:
+                    ep = existing.document.path
+                except Exception:
+                    continue
+                digest = _sha256_file_path(ep)
+                if digest:
+                    existing_ca_hashes[digest] = {
+                        'pk': existing.pk,
+                        'path': ep,
+                        'description': existing.description or '',
+                    }
+
+        updated = 0
+        renamed = 0
+        moved_to_ca = 0
+        deduplicated = 0
+        errors = []
+
+        for entry in items:
+            if not isinstance(entry, dict):
+                continue
+            raw_pk = entry.get('pk')
+            if not raw_pk or not str(raw_pk).isdigit():
+                continue
+            slave = Contract.objects.filter(pk=int(raw_pk), parent_category=parent).first()
+            if not slave:
+                continue
+            if not ContractAccessService.can_edit_contract(request.user, slave):
+                errors.append(f'#{slave.pk}: недостаточно прав')
+                continue
+
+            comment = str(entry.get('comment') or '').strip()
+            move_to_ca = bool(entry.get('move_to_counteragent'))
+
+            if move_to_ca:
+                if not parent.contract_counteragent_id:
+                    errors.append(f'#{slave.pk}: у договора не указан контрагент')
+                    continue
+                if not slave.doc_file:
+                    errors.append(f'#{slave.pk}: нет файла для переноса')
+                    continue
+                try:
+                    old_path = slave.doc_file.path
+                except Exception:
+                    errors.append(f'#{slave.pk}: недоступен путь к файлу')
+                    continue
+                if not os.path.isfile(old_path):
+                    errors.append(f'#{slave.pk}: файл отсутствует на диске')
+                    continue
+
+                file_hash = _sha256_file_path(old_path)
+                if file_hash and file_hash in existing_ca_hashes and os.path.isfile(existing_ca_hashes[file_hash]['path']):
+                    dup_path = existing_ca_hashes[file_hash]['path']
+                    with transaction.atomic():
+                        slave.delete()
+                    if os.path.normpath(old_path) != os.path.normpath(dup_path):
+                        try:
+                            os.remove(old_path)
+                        except OSError:
+                            pass
+                    deduplicated += 1
+                    continue
+
+                old_size = os.path.getsize(old_path)
+                new_ca_path = None
+                try:
+                    with transaction.atomic():
+                        ca_doc = CounteragentDocuments(
+                            package=parent.contract_counteragent,
+                            description=(comment or os.path.basename(old_path))[:400],
+                        )
+                        with open(old_path, 'rb') as fh:
+                            ca_doc.document.save(os.path.basename(old_path), File(fh), save=True)
+                        new_ca_path = ca_doc.document.path
+                        if not os.path.isfile(new_ca_path) or os.path.getsize(new_ca_path) != old_size:
+                            raise OSError('Ошибка проверки перенесённого файла контрагента.')
+                        slave.delete()
+                except Exception as exc:
+                    if new_ca_path and os.path.isfile(new_ca_path) and os.path.normpath(new_ca_path) != os.path.normpath(old_path):
+                        try:
+                            os.remove(new_ca_path)
+                        except OSError:
+                            pass
+                    errors.append(f'#{slave.pk}: {exc}')
+                    continue
+
+                if file_hash:
+                    existing_ca_hashes[file_hash] = {
+                        'pk': ca_doc.pk,
+                        'path': new_ca_path,
+                        'description': ca_doc.description,
+                    }
+                if new_ca_path and os.path.normpath(old_path) != os.path.normpath(new_ca_path):
+                    try:
+                        os.remove(old_path)
+                    except OSError:
+                        pass
+                moved_to_ca += 1
+                continue
+
+            new_doc_type = slave.type_of_document
+            raw_dt = entry.get('type_of_document')
+            if raw_dt and str(raw_dt).isdigit():
+                found_dt = TypeDocuments.objects.filter(pk=int(raw_dt)).first()
+                if found_dt:
+                    new_doc_type = found_dt
+
+            raw_date = entry.get('date_conclusion')
+            new_date = parse_flexible_date(raw_date) if raw_date else slave.date_conclusion
+
+            try:
+                did_rename, _new_rel = _safe_rename_contract_file(
+                    slave,
+                    new_doc_type=new_doc_type,
+                    new_date=new_date,
+                    new_comment=comment or slave.comment,
+                )
+                updated += 1
+                if did_rename:
+                    renamed += 1
+            except Exception as exc:
+                errors.append(f'#{slave.pk}: {exc}')
+
+        return JsonResponse({
+            'updated': updated,
+            'renamed': renamed,
+            'moved_to_counteragent': moved_to_ca,
+            'deduplicated': deduplicated,
+            'errors': errors,
+        })
+
+
 class ContractApplyAIUpdatesView(ContractAccessMixin, View):
     """Применяет предложенные AI-сравнением изменения (дата закрытия, стоимость, пролонгация) к главному договору."""
 
@@ -413,3 +735,4 @@ class ContractAISummarizeFieldView(ContractAccessMixin, View):
             return JsonResponse({'detail': str(exc)}, status=503)
 
         return JsonResponse(result)
+

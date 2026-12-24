@@ -418,11 +418,19 @@
                         <div class="contracts-section-title mb-0">
                             <i class="bx bx-layer text-primary"></i>Дополнительные документы и приложения ({{ slaves|length }})
                         </div>
-                        {% if not_parent and contract_perms.can_add %}
-                            <a href="{% url 'contracts_app:create' %}?parent={{ object.pk }}" class="btn btn-sm btn-primary">
-                                <i class="bx bx-plus me-1"></i>Добавить документ
-                            </a>
-                        {% endif %}
+                        <div class="d-flex flex-wrap align-items-center gap-3">
+                            {% if slaves and contract_perms.can_edit %}
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="toggleExistingAiMode">
+                                    <label class="form-check-label small fw-semibold" for="toggleExistingAiMode">AI-разбор существующих</label>
+                                </div>
+                            {% endif %}
+                            {% if not_parent and contract_perms.can_add %}
+                                <a href="{% url 'contracts_app:create' %}?parent={{ object.pk }}" class="btn btn-sm btn-primary">
+                                    <i class="bx bx-plus me-1"></i>Добавить документ
+                                </a>
+                            {% endif %}
+                        </div>
                     </div>
 
                     {% if not_parent and contract_perms.can_add %}
@@ -480,10 +488,32 @@
                     {% endif %}
 
                     {% if slaves %}
+                        {% if contract_perms.can_edit %}
+                            <div id="existingAiToolbar" class="contracts-ai-queue d-none mb-3">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <div class="d-flex align-items-center gap-2 small">
+                                        <input type="checkbox" class="form-check-input mt-0" id="existingAiSelectAll">
+                                        <label for="existingAiSelectAll" class="fw-semibold mb-0">Выбрать все</label>
+                                        <span class="text-muted">· Выбрано: <strong id="existingAiSelectedCount">0</strong></span>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <button type="button" id="btnRunExistingAi" class="btn btn-sm btn-outline-primary" disabled>
+                                            <i class="bx bx-bot me-1"></i>Распознать выбранные (AI)
+                                        </button>
+                                        <button type="button" id="btnApplyExistingAi" class="btn btn-sm btn-success">
+                                            <i class="bx bx-save me-1"></i>Применить изменения
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
                         <div class="contracts-table-wrap">
                             <table class="table table-hover align-middle contracts-table mb-0">
                                 <thead class="contracts-thead">
                                     <tr>
+                                        {% if contract_perms.can_edit %}
+                                            <th class="text-center js-existing-ai-col d-none" style="width:40px;"></th>
+                                        {% endif %}
                                         <th>Тип документа</th>
                                         <th>Комментарий</th>
                                         <th class="text-center">Документ</th>
@@ -496,6 +526,15 @@
                                 <tbody>
                                     {% for item in slaves %}
                                         <tr>
+                                            {% if contract_perms.can_edit %}
+                                                <td class="text-center js-existing-ai-col d-none">
+                                                    <input type="checkbox"
+                                                           class="form-check-input js-slave-select"
+                                                           data-slave-pk="{{ item.pk }}"
+                                                           data-extract-url="{% url 'contracts_app:slave_ai_extract' object.pk item.pk %}"
+                                                           data-has-file="{% if item.doc_file %}1{% else %}0{% endif %}">
+                                                </td>
+                                            {% endif %}
                                             <td>
                                                 <a href="{% url 'contracts_app:detail' item.pk %}" class="contracts-cell-link contracts-cell-link--primary">
                                                     {{ item.type_of_document }}
@@ -528,6 +567,33 @@
                                                 {% endif %}
                                             </td>
                                         </tr>
+                                        {% if contract_perms.can_edit %}
+                                            <tr class="js-slave-edit-row d-none" data-slave-pk="{{ item.pk }}">
+                                                <td colspan="8" class="p-2">
+                                                    <div class="row g-2 align-items-end">
+                                                        <div class="col-12 col-md-3">
+                                                            <label class="form-label small mb-1 text-muted">Тип документа (переименует файл)</label>
+                                                            <select class="form-select form-select-sm" data-role="doc-type" data-current-val="{{ item.type_of_document_id|default:'' }}"></select>
+                                                        </div>
+                                                        <div class="col-6 col-md-2">
+                                                            <label class="form-label small mb-1 text-muted">Дата</label>
+                                                            <input type="text" class="form-control form-control-sm" data-role="doc-date" placeholder="ДД.ММ.ГГГГ" value="{{ item.date_conclusion|date:'d.m.Y'|default:'' }}">
+                                                        </div>
+                                                        <div class="col-12 col-md-4">
+                                                            <label class="form-label small mb-1 text-muted">Комментарий / описание</label>
+                                                            <input type="text" class="form-control form-control-sm" data-role="doc-comment" value="{{ item.comment|default:'' }}">
+                                                        </div>
+                                                        <div class="col-12 col-md-3">
+                                                            <div class="form-check mb-1">
+                                                                <input class="form-check-input" type="checkbox" data-role="move-ca" id="moveCa_{{ item.pk }}" {% if not object.contract_counteragent_id or not item.doc_file %}disabled{% endif %}>
+                                                                <label class="form-check-label small fw-semibold" for="moveCa_{{ item.pk }}">Перенести контрагенту</label>
+                                                            </div>
+                                                            <div class="small text-muted" data-role="row-status"></div>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        {% endif %}
                                     {% endfor %}
                                 </tbody>
                             </table>
@@ -784,6 +850,9 @@
                     }
                     if (btnDetailAiComment) {
                         btnDetailAiComment.classList.toggle('d-none', !aiOnline);
+                    }
+                    if (typeof updateExistingSelectedCount === 'function') {
+                        updateExistingSelectedCount();
                     }
                     if (quickAiStatus) {
                         if (aiOnline) {
@@ -1159,6 +1228,199 @@
                         quickSaveBtn.innerHTML = orig;
                     }
                 });
+            }
+
+            // === Режим AI-разбора уже существующих доп. документов (только can_edit) ===
+            const toggleExisting = document.getElementById('toggleExistingAiMode');
+            const existingToolbar = document.getElementById('existingAiToolbar');
+            const existingSelectAll = document.getElementById('existingAiSelectAll');
+            const existingCountEl = document.getElementById('existingAiSelectedCount');
+            const btnRunExistingAi = document.getElementById('btnRunExistingAi');
+            const btnApplyExistingAi = document.getElementById('btnApplyExistingAi');
+
+            function populateExistingSelects() {
+                document.querySelectorAll('.js-slave-edit-row select[data-role="doc-type"]').forEach(function (sel) {
+                    if (sel.options.length > 0) return;
+                    const currentVal = String(sel.getAttribute('data-current-val') || '');
+                    catalog.forEach(function (dt) {
+                        const opt = document.createElement('option');
+                        opt.value = dt.id;
+                        opt.textContent = dt.name;
+                        if (String(dt.id) === currentVal) opt.selected = true;
+                        sel.appendChild(opt);
+                    });
+                });
+            }
+
+            function updateExistingSelectedCount() {
+                const checked = document.querySelectorAll('.js-slave-select:checked').length;
+                if (existingCountEl) existingCountEl.textContent = String(checked);
+                if (btnRunExistingAi) btnRunExistingAi.disabled = !aiOnline || checked === 0;
+            }
+
+            if (toggleExisting && existingToolbar) {
+                populateExistingSelects();
+                toggleExisting.addEventListener('change', function () {
+                    const active = this.checked;
+                    existingToolbar.classList.toggle('d-none', !active);
+                    document.querySelectorAll('.js-existing-ai-col').forEach(function (el) {
+                        el.classList.toggle('d-none', !active);
+                    });
+                    if (!active) {
+                        document.querySelectorAll('.js-slave-edit-row').forEach(function (r) {
+                            r.classList.add('d-none');
+                        });
+                        document.querySelectorAll('.js-slave-select').forEach(function (cb) {
+                            cb.checked = false;
+                        });
+                        if (existingSelectAll) existingSelectAll.checked = false;
+                    }
+                    updateExistingSelectedCount();
+                });
+
+                document.querySelectorAll('.js-slave-select').forEach(function (cb) {
+                    cb.addEventListener('change', function () {
+                        const pk = this.getAttribute('data-slave-pk');
+                        const row = document.querySelector('.js-slave-edit-row[data-slave-pk="' + pk + '"]');
+                        if (row) row.classList.toggle('d-none', !this.checked);
+                        updateExistingSelectedCount();
+                    });
+                });
+
+                if (existingSelectAll) {
+                    existingSelectAll.addEventListener('change', function () {
+                        const check = this.checked;
+                        document.querySelectorAll('.js-slave-select').forEach(function (cb) {
+                            cb.checked = check;
+                            const pk = cb.getAttribute('data-slave-pk');
+                            const row = document.querySelector('.js-slave-edit-row[data-slave-pk="' + pk + '"]');
+                            if (row) row.classList.toggle('d-none', !check);
+                        });
+                        updateExistingSelectedCount();
+                    });
+                }
+
+                document.querySelectorAll('.js-slave-edit-row input[data-role="move-ca"]').forEach(function (mc) {
+                    mc.addEventListener('change', function () {
+                        const row = this.closest('.js-slave-edit-row');
+                        if (!row) return;
+                        const sel = row.querySelector('select[data-role="doc-type"]');
+                        const dateInp = row.querySelector('input[data-role="doc-date"]');
+                        if (sel) sel.disabled = this.checked;
+                        if (dateInp) dateInp.disabled = this.checked;
+                    });
+                });
+
+                if (btnRunExistingAi) {
+                    btnRunExistingAi.addEventListener('click', async function () {
+                        const selected = Array.from(document.querySelectorAll('.js-slave-select:checked'));
+                        if (!selected.length || !aiOnline) return;
+                        const orig = btnRunExistingAi.innerHTML;
+                        btnRunExistingAi.disabled = true;
+                        btnRunExistingAi.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Распознаю...';
+
+                        let okCount = 0;
+                        let errCount = 0;
+                        for (const cb of selected) {
+                            const pk = cb.getAttribute('data-slave-pk');
+                            const url = cb.getAttribute('data-extract-url');
+                            const hasFile = cb.getAttribute('data-has-file') === '1';
+                            const row = document.querySelector('.js-slave-edit-row[data-slave-pk="' + pk + '"]');
+                            const st = row ? row.querySelector('[data-role="row-status"]') : null;
+                            if (!hasFile) {
+                                if (st) st.textContent = 'Нет файла';
+                                continue;
+                            }
+                            if (st) st.textContent = 'Анализ AI...';
+                            try {
+                                const r = await fetch(url, { method: 'POST', headers: { 'X-CSRFToken': csrfToken } });
+                                const d = await r.json();
+                                if (!r.ok) throw new Error(d.detail || 'HTTP ' + r.status);
+                                const f = d.fields || {};
+                                if (row) {
+                                    const sel = row.querySelector('select[data-role="doc-type"]');
+                                    const dateInp = row.querySelector('input[data-role="doc-date"]');
+                                    const commInp = row.querySelector('input[data-role="doc-comment"]');
+                                    if (sel && d.matched_doc_type_id) sel.value = String(d.matched_doc_type_id);
+                                    if (dateInp && f.date_conclusion_ru) dateInp.value = f.date_conclusion_ru;
+                                    if (commInp && (f.summary_comment || f.subject_contract)) {
+                                        commInp.value = f.summary_comment || f.subject_contract.slice(0, 180);
+                                    }
+                                    if (st) {
+                                        if (d.already_in_counteragent) {
+                                            st.className = 'small text-warning fw-semibold';
+                                            st.textContent = 'Дубликат уже есть у контрагента';
+                                        } else {
+                                            st.className = 'small text-success';
+                                            st.textContent = 'Готово' + (d.cached ? ' (из кэша)' : '');
+                                        }
+                                    }
+                                }
+                                okCount++;
+                            } catch (err) {
+                                errCount++;
+                                if (st) {
+                                    st.className = 'small text-danger';
+                                    st.textContent = err.message || 'Ошибка';
+                                }
+                            }
+                        }
+
+                        btnRunExistingAi.innerHTML = orig;
+                        updateExistingSelectedCount();
+                        toast('AI распознал: ' + okCount + (errCount ? ', ошибок: ' + errCount : ''), errCount ? 'warning' : 'success');
+                    });
+                }
+
+                if (btnApplyExistingAi) {
+                    btnApplyExistingAi.addEventListener('click', async function () {
+                        const selected = Array.from(document.querySelectorAll('.js-slave-select:checked'));
+                        if (!selected.length) {
+                            toast('Выберите хотя бы один документ.', 'warning');
+                            return;
+                        }
+                        const items = selected.map(function (cb) {
+                            const pk = cb.getAttribute('data-slave-pk');
+                            const row = document.querySelector('.js-slave-edit-row[data-slave-pk="' + pk + '"]');
+                            return {
+                                pk: pk,
+                                type_of_document: row?.querySelector('select[data-role="doc-type"]')?.value || '',
+                                date_conclusion: row?.querySelector('input[data-role="doc-date"]')?.value || '',
+                                comment: row?.querySelector('input[data-role="doc-comment"]')?.value || '',
+                                move_to_counteragent: Boolean(row?.querySelector('input[data-role="move-ca"]')?.checked)
+                            };
+                        });
+
+                        const orig = btnApplyExistingAi.innerHTML;
+                        btnApplyExistingAi.disabled = true;
+                        btnApplyExistingAi.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Применяю...';
+                        try {
+                            const r = await fetch("{% url 'contracts_app:slaves_bulk_update' object.pk %}", {
+                                method: 'POST',
+                                headers: {
+                                    'X-CSRFToken': csrfToken,
+                                    'Content-Type': 'application/json'
+                                },
+                                body: JSON.stringify({ items: items })
+                            });
+                            const d = await r.json();
+                            if (!r.ok) throw new Error(d.detail || 'Ошибка сохранения');
+                            const parts = [];
+                            if (d.updated) parts.push('Обновлено: ' + d.updated);
+                            if (d.renamed) parts.push('Переименовано файлов: ' + d.renamed);
+                            if (d.moved_to_counteragent) parts.push('Контрагенту: ' + d.moved_to_counteragent);
+                            if (d.deduplicated) parts.push('Дублей удалено: ' + d.deduplicated);
+                            if (d.errors && d.errors.length) parts.push('Ошибки: ' + d.errors.join('; '));
+                            toast(parts.length ? parts.join(' · ') : 'Изменения применены.', (d.errors && d.errors.length) ? 'warning' : 'success');
+                            window.location.hash = 'tab-slaves';
+                            window.location.reload();
+                        } catch (err) {
+                            toast(err.message || 'Не удалось применить изменения.', 'danger');
+                            btnApplyExistingAi.disabled = false;
+                            btnApplyExistingAi.innerHTML = orig;
+                        }
+                    });
+                }
             }
 
             if (window.location.hash === '#tab-slaves') {

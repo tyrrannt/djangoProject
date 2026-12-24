@@ -8,6 +8,8 @@ from .views_ai import (
     ContractAISummarizeFieldView,
     ContractApplyAIUpdatesView,
     ContractQuickAddDocsView,
+    ContractSlaveAIExtractView,
+    ContractSlavesBulkUpdateView,
 )
 from .views_access import (
     ContractAccessCreateView,
@@ -59,6 +61,8 @@ urlpatterns = [
     path('<int:pk>/compare/<int:slave_pk>/', ContractAICompareView.as_view(), name='ai_compare'),
     path('<int:pk>/apply-ai-updates/', ContractApplyAIUpdatesView.as_view(), name='apply_ai_updates'),
     path('<int:pk>/ai-field/', ContractAISummarizeFieldView.as_view(), name='ai_field'),
+    path('<int:pk>/slaves/<int:slave_pk>/ai-extract/', ContractSlaveAIExtractView.as_view(), name='slave_ai_extract'),
+    path('<int:pk>/slaves/bulk-update/', ContractSlavesBulkUpdateView.as_view(), name='slaves_bulk_update'),
     path("report/", contract_report_view, name="contract_report"),
     path("report/export/", export_contracts_excel, name="export_contracts_excel"),
 
