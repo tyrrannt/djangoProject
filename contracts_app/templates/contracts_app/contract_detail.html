@@ -406,9 +406,19 @@
                         <div class="mb-3">
                             <input type="file" id="quickDocsInput" multiple accept=".pdf" class="d-none">
                             <div id="quickDocsDropzone" class="contracts-ai-dropzone" role="button" tabindex="0" aria-label="Перетащите PDF-файлы доп. документов">
-                                <i class="bx bx-cloud-upload d-block mb-1"></i>
-                                <div class="fw-semibold">Перетащите сюда один или несколько PDF (ДС, приложения, акты)</div>
-                                <div class="small">или нажмите для выбора — тип документа определится автоматически</div>
+                                <div class="contracts-ai-dropzone-icon">
+                                    <i class="bx bx-cloud-upload"></i>
+                                </div>
+                                <div class="fw-bold contracts-ai-dropzone-title">Массовая загрузка доп. документов (PDF)</div>
+                                <div class="small text-muted mb-3">Перетащите сюда один или несколько файлов (ДС, приложения, акты) — тип документа определится автоматически</div>
+                                <div class="d-flex flex-wrap justify-content-center align-items-center gap-2">
+                                    <span class="btn btn-primary btn-sm px-3">
+                                        <i class="bx bx-folder-open me-1"></i>Выбрать PDF-файлы
+                                    </span>
+                                    <span class="contracts-ai-pill" id="quickDocsAiStatus">
+                                        <i class="bx bx-loader-alt bx-spin"></i>Проверка AI...
+                                    </span>
+                                </div>
                             </div>
                             <div id="quickDocsQueue" class="contracts-ai-queue mt-3 d-none">
                                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
@@ -719,15 +729,31 @@
             }
 
             // Проверяем статус AI для быстрой загрузки и сравнения
+            const quickAiStatus = document.getElementById('quickDocsAiStatus');
             fetch("{% url 'contracts_app:ai_status' %}")
                 .then(function (r) { return r.ok ? r.json() : { online: false }; })
                 .then(function (st) {
                     aiOnline = Boolean(st && st.online);
-                    if (quickAiBtn && aiOnline) {
-                        quickAiBtn.classList.remove('d-none');
+                    if (quickAiBtn) {
+                        quickAiBtn.classList.toggle('d-none', !aiOnline);
+                    }
+                    if (quickAiStatus) {
+                        if (aiOnline) {
+                            quickAiStatus.className = 'contracts-ai-pill is-online';
+                            quickAiStatus.innerHTML = '<i class="bx bx-check-circle"></i>AI онлайн';
+                        } else {
+                            quickAiStatus.className = 'contracts-ai-pill is-offline';
+                            quickAiStatus.innerHTML = '<i class="bx bx-cloud-off"></i>AI недоступен';
+                        }
                     }
                 })
-                .catch(function () { aiOnline = false; });
+                .catch(function () {
+                    aiOnline = false;
+                    if (quickAiStatus) {
+                        quickAiStatus.className = 'contracts-ai-pill is-offline';
+                        quickAiStatus.innerHTML = '<i class="bx bx-cloud-off"></i>AI недоступен';
+                    }
+                });
 
             function renderQueue() {
                 if (!quickQueueBox || !quickTbody || !quickCountEl) return;
