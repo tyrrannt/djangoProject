@@ -256,29 +256,31 @@
                         <strong class="small d-flex align-items-center gap-1"><i class="bx bx-bot text-primary"></i> Черновик ответа (локальный AI)</strong>
                         <button type="button" class="btn-close" id="btnMailAiPanelClose" aria-label="Закрыть"></button>
                     </div>
-                    <div class="row g-2 align-items-end">
-                        <div class="col-12 col-md-6">
-                            <label class="form-label small mb-1 text-muted" for="mailAiThesisInput">Краткий тезис в 1–2 строки</label>
-                            <input type="text" id="mailAiThesisInput" class="form-control form-control-sm" placeholder="Например: Согласуем с понедельника, просим прислать обновлённый счёт">
+                    <div class="mb-2">
+                        <label class="form-label small mb-1 text-muted" for="mailAiThesisInput">Краткий тезис в 1–2 строки</label>
+                        <input type="text" id="mailAiThesisInput" class="form-control form-control-sm w-100" placeholder="Например: Согласуем с понедельника, просим прислать обновлённый счёт">
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <div class="d-flex align-items-center gap-1">
+                                <label class="form-label small mb-0 text-muted text-nowrap" for="mailAiToneSelect">Стиль:</label>
+                                <select id="mailAiToneSelect" class="form-select form-select-sm" style="min-width: 160px; width: auto;">
+                                    <option value="official" selected>Официальный</option>
+                                    <option value="neutral">Нейтральный</option>
+                                    <option value="short">Краткий</option>
+                                </select>
+                            </div>
+                            <div class="d-flex align-items-center gap-1">
+                                <label class="form-label small mb-0 text-muted text-nowrap" for="mailAiLangSelect">Язык:</label>
+                                <select id="mailAiLangSelect" class="form-select form-select-sm" style="min-width: 88px; width: auto;">
+                                    <option value="ru" selected>RU</option>
+                                    <option value="en">EN</option>
+                                </select>
+                            </div>
                         </div>
-                        <div class="col-6 col-md-2">
-                            <label class="form-label small mb-1 text-muted" for="mailAiToneSelect">Стиль</label>
-                            <select id="mailAiToneSelect" class="form-select form-select-sm">
-                                <option value="official" selected>Официальный</option>
-                                <option value="neutral">Нейтральный</option>
-                                <option value="short">Краткий</option>
-                            </select>
-                        </div>
-                        <div class="col-6 col-md-1">
-                            <label class="form-label small mb-1 text-muted" for="mailAiLangSelect">Язык</label>
-                            <select id="mailAiLangSelect" class="form-select form-select-sm">
-                                <option value="ru" selected>RU</option>
-                                <option value="en">EN</option>
-                            </select>
-                        </div>
-                        <div class="col-12 col-md-3 d-flex gap-1">
-                            <button type="button" class="btn btn-primary btn-sm flex-grow-1" id="btnMailAiGenerate">Сформировать</button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnMailAiImprove" title="Исправить ошибки и улучшить текущий текст в редакторе">Улучшить</button>
+                        <div class="d-flex flex-wrap gap-2 ms-auto">
+                            <button type="button" class="btn btn-outline-secondary btn-sm px-3" id="btnMailAiImprove" title="Исправить ошибки и улучшить текущий текст в редакторе">Улучшить мой текст</button>
+                            <button type="button" class="btn btn-primary btn-sm px-3" id="btnMailAiGenerate">Сформировать</button>
                         </div>
                     </div>
                 </div>
