@@ -1,7 +1,7 @@
 """Маршруты URL для приложения корпоративной почты mailbox_app."""
 
 from django.urls import path
-from mailbox_app import views
+from mailbox_app import views, views_ai
 
 app_name = "mailbox_app"
 
@@ -76,6 +76,12 @@ urlpatterns = [
     # AJAX API шаблонов ответов / писем
     path("api/templates/", views.MailboxTemplatesAPIView.as_view(), name="api_templates"),
     path("api/templates/<int:pk>/", views.MailboxTemplatesAPIView.as_view(), name="api_template_detail"),
+    # AJAX API AI-помощника почты (должно быть выше жадного path:folder)
+    path("api/ai/status/", views_ai.MailboxAIStatusAPIView.as_view(), name="api_ai_status"),
+    path("api/ai/summarize/", views_ai.MailboxAISummarizeAPIView.as_view(), name="api_ai_summarize"),
+    path("api/ai/translate/", views_ai.MailboxAITranslateAPIView.as_view(), name="api_ai_translate"),
+    path("api/ai/draft/", views_ai.MailboxAIDraftAPIView.as_view(), name="api_ai_draft"),
+    path("api/ai/check/", views_ai.MailboxAICheckAPIView.as_view(), name="api_ai_check"),
     # Просмотр конкретной папки (жадный path:folder)
     path("folder/<path:folder>/", views.MailboxFolderView.as_view(), name="folder"),
     # AJAX API действий (прочитано, удаление, звездочка)

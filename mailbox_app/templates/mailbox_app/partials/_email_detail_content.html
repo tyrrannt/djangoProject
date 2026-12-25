@@ -103,6 +103,24 @@
                     <span class="mailbox-tb-desktop-label">Официальный бланк</span>
                     <span class="mailbox-tb-mobile-label">Бланк</span>
                 </a>
+
+                <button type="button"
+                        id="btnMailAiSummarize"
+                        class="btn btn-outline-primary btn-sm mailbox-detail-sec-btn d-none d-inline-flex align-items-center gap-1 shadow-none"
+                        title="Выделить краткую суть переписки, поручения и сроки (локальный AI)">
+                    <i class="bx bx-bot font-size-16"></i>
+                    <span class="mailbox-tb-desktop-label">Суть и сроки (AI)</span>
+                    <span class="mailbox-tb-mobile-label">Суть</span>
+                </button>
+
+                <button type="button"
+                        id="btnMailAiTranslate"
+                        class="btn btn-outline-info btn-sm mailbox-detail-sec-btn d-none d-inline-flex align-items-center gap-1 shadow-none"
+                        title="Локальный перевод письма на русский язык">
+                    <i class="bx bx-transfer-alt font-size-16"></i>
+                    <span class="mailbox-tb-desktop-label">Перевести (AI)</span>
+                    <span class="mailbox-tb-mobile-label">Перевод</span>
+                </button>
             </div>
         </div>
 
@@ -219,6 +237,21 @@
                     {% if email.cc_raw %}<div><b>Копия:</b> {{ email.cc_raw }}</div>{% endif %}
                 </div>
             </div>
+        </div>
+
+        <!-- Карточка результата AI (Суть/сроки или Перевод) -->
+        <div id="mailAiResultCard" class="d-none mb-3 p-3 rounded-3 border" style="background: var(--portal-surface); border-color: var(--portal-border) !important; color: var(--portal-text);">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                <strong class="small d-flex align-items-center gap-1" id="mailAiResultTitle">
+                    <i class="bx bx-bot text-primary"></i> Анализ письма (AI)
+                </strong>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="small text-muted" id="mailAiResultMeta"></span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnMailAiCopy">Копировать</button>
+                    <button type="button" class="btn-close" id="btnMailAiClose" aria-label="Закрыть"></button>
+                </div>
+            </div>
+            <div id="mailAiResultBody" class="small" style="white-space: pre-wrap;"></div>
         </div>
 
         <!-- Тело сообщения -->
@@ -467,3 +500,229 @@
     <!-- Out-of-Band обновление боковой панели папок и мобильной шторки при HTMX-запросах -->
     {% include 'mailbox_app/includes/mailbox_sidebar.html' with is_oob=True %}
 {% endif %}
+
+<script>
+(function () {
+    'use strict';
+    const root = document.getElementById('mailboxMainContent');
+    if (!root || root.dataset.mailboxView !== 'email') return;
+
+    const btnSum = document.getElementById('btnMailAiSummarize');
+    const btnTr = document.getElementById('btnMailAiTranslate');
+    const card = document.getElementById('mailAiResultCard');
+    const titleEl = document.getElementById('mailAiResultTitle');
+    const metaEl = document.getElementById('mailAiResultMeta');
+    const bodyEl = document.getElementById('mailAiResultBody');
+    const btnCopy = document.getElementById('btnMailAiCopy');
+    const btnClose = document.getElementById('btnMailAiClose');
+    if (!btnSum || !btnTr || !card || !bodyEl) return;
+
+    function getCookie(name) {
+        const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+        return m ? decodeURIComponent(m[1]) : '';
+    }
+
+    function readEmailPlainText() {
+        const frame = document.getElementById('emailBodyFrame');
+        if (frame) {
+            try {
+                const doc = frame.contentDocument || frame.contentWindow?.document;
+                if (doc && doc.body) return (doc.body.innerText || doc.body.textContent || '').trim();
+            } catch (_) {}
+            return frame.getAttribute('srcdoc') || '';
+        }
+        const content = root.querySelector('.mailbox-message-content');
+        return content ? (content.innerText || content.textContent || '').trim() : '';
+    }
+
+    function getEmailSubject() {
+        const el = root.querySelector('.mailbox-detail-subject');
+        return el ? (el.textContent || '').trim() : '';
+    }
+
+    function getEmailSender() {
+        const el = root.querySelector('.mailbox-sender-name');
+        return el ? (el.textContent || '').trim() : '';
+    }
+
+    function showToast(msg, type) {
+        if (window.PortalToast && typeof window.PortalToast.show === 'function') {
+            window.PortalToast.show(msg, type || 'info');
+        }
+    }
+
+    let lastCopyText = '';
+
+    fetch('{% url "mailbox_app:api_ai_status" %}')
+        .then(function (r) { return r.ok ? r.json() : { online: false }; })
+        .then(function (st) {
+            const on = Boolean(st && st.online);
+            btnSum.classList.toggle('d-none', !on);
+            btnTr.classList.toggle('d-none', !on);
+        })
+        .catch(function () {});
+
+    if (btnClose) {
+        btnClose.addEventListener('click', function () {
+            card.classList.add('d-none');
+        });
+    }
+
+    if (btnCopy) {
+        btnCopy.addEventListener('click', function () {
+            if (!lastCopyText || !navigator.clipboard) return;
+            navigator.clipboard.writeText(lastCopyText).then(function () {
+                showToast('Скопировано в буфер обмена', 'success');
+            }).catch(function () {});
+        });
+    }
+
+    btnSum.addEventListener('click', async function () {
+        const text = readEmailPlainText();
+        if (!text) return;
+        const orig = btnSum.innerHTML;
+        btnSum.disabled = true;
+        btnSum.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Анализ...';
+        card.classList.remove('d-none');
+        titleEl.innerHTML = '<i class="bx bx-bot text-primary"></i> Суть и сроки переписки (AI)';
+        metaEl.textContent = '';
+        bodyEl.textContent = 'Анализирую текст письма...';
+
+        try {
+            const r = await fetch('{% url "mailbox_app:api_ai_summarize" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify({
+                    subject: getEmailSubject(),
+                    sender: getEmailSender(),
+                    body: text
+                })
+            });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.detail || 'Ошибка AI');
+
+            bodyEl.innerHTML = '';
+            const plainParts = [];
+
+            const sumP = document.createElement('div');
+            sumP.className = 'mb-2 fw-semibold';
+            sumP.textContent = d.summary || '';
+            bodyEl.appendChild(sumP);
+            plainParts.push(d.summary || '');
+
+            if (Array.isArray(d.action_items) && d.action_items.length) {
+                const h = document.createElement('div');
+                h.className = 'fw-semibold mt-2 mb-1 text-primary';
+                h.textContent = 'Поручения / вопросы, требующие ответа:';
+                bodyEl.appendChild(h);
+                const ul = document.createElement('ul');
+                ul.className = 'mb-1 ps-3';
+                d.action_items.forEach(function (it) {
+                    const li = document.createElement('li');
+                    const parts = [it.task];
+                    if (it.owner) parts.push('(' + it.owner + ')');
+                    if (it.deadline) parts.push('— до ' + it.deadline);
+                    const line = parts.join(' ');
+                    li.textContent = line;
+                    ul.appendChild(li);
+                    plainParts.push('• ' + line);
+                });
+                bodyEl.appendChild(ul);
+            }
+
+            if (Array.isArray(d.deadlines) && d.deadlines.length) {
+                const h = document.createElement('div');
+                h.className = 'fw-semibold mt-2 mb-1 text-danger';
+                h.textContent = 'Сроки и дедлайны:';
+                bodyEl.appendChild(h);
+                const ul = document.createElement('ul');
+                ul.className = 'mb-1 ps-3';
+                d.deadlines.forEach(function (dl) {
+                    const li = document.createElement('li');
+                    const line = dl.date_text + (dl.description ? ' — ' + dl.description : '');
+                    li.textContent = line;
+                    ul.appendChild(li);
+                    plainParts.push('⏰ ' + line);
+                });
+                bodyEl.appendChild(ul);
+            }
+
+            if (Array.isArray(d.key_facts) && d.key_facts.length) {
+                const h = document.createElement('div');
+                h.className = 'fw-semibold mt-2 mb-1 text-muted';
+                h.textContent = 'Ключевые факты:';
+                bodyEl.appendChild(h);
+                const ul = document.createElement('ul');
+                ul.className = 'mb-0 ps-3';
+                d.key_facts.forEach(function (kf) {
+                    const li = document.createElement('li');
+                    li.textContent = kf;
+                    ul.appendChild(li);
+                    plainParts.push('- ' + kf);
+                });
+                bodyEl.appendChild(ul);
+            }
+
+            lastCopyText = plainParts.filter(Boolean).join('\n');
+            metaEl.textContent = (d.elapsed_s || 0) + ' с' + (d.cached ? ' (кэш)' : '');
+        } catch (err) {
+            bodyEl.textContent = 'Ошибка: ' + (err.message || 'не удалось выполнить анализ');
+        } finally {
+            btnSum.disabled = false;
+            btnSum.innerHTML = orig;
+        }
+    });
+
+    btnTr.addEventListener('click', async function () {
+        const text = readEmailPlainText();
+        if (!text) return;
+        const orig = btnTr.innerHTML;
+        btnTr.disabled = true;
+        btnTr.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Перевод...';
+        card.classList.remove('d-none');
+        titleEl.innerHTML = '<i class="bx bx-transfer-alt text-info"></i> Локальный перевод (AI)';
+        metaEl.textContent = '';
+        bodyEl.textContent = 'Перевожу письмо...';
+
+        try {
+            const r = await fetch('{% url "mailbox_app:api_ai_translate" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify({
+                    subject: getEmailSubject(),
+                    body: text,
+                    target_lang: 'ru'
+                })
+            });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.detail || 'Ошибка перевода');
+
+            bodyEl.innerHTML = '';
+            if (d.translated_subject) {
+                const sub = document.createElement('div');
+                sub.className = 'fw-semibold mb-2';
+                sub.textContent = 'Тема: ' + d.translated_subject;
+                bodyEl.appendChild(sub);
+            }
+            const txt = document.createElement('div');
+            txt.style.whiteSpace = 'pre-wrap';
+            txt.textContent = d.translated_text || '';
+            bodyEl.appendChild(txt);
+
+            lastCopyText = (d.translated_subject ? 'Тема: ' + d.translated_subject + '\n\n' : '') + (d.translated_text || '');
+            metaEl.textContent = (d.detected_language ? d.detected_language.toUpperCase() + ' → RU · ' : '') + (d.elapsed_s || 0) + ' с' + (d.cached ? ' (кэш)' : '');
+        } catch (err) {
+            bodyEl.textContent = 'Ошибка: ' + (err.message || 'не удалось перевести');
+        } finally {
+            btnTr.disabled = false;
+            btnTr.innerHTML = orig;
+        }
+    });
+})();
+</script>

@@ -11,6 +11,9 @@
               data-api-contacts="{% url 'mailbox_app:api_contacts' %}"
               data-api-drafts="{% url 'mailbox_app:api_save_draft' %}"
               data-api-templates="{% url 'mailbox_app:api_templates' %}"
+              data-api-ai-status="{% url 'mailbox_app:api_ai_status' %}"
+              data-api-ai-draft="{% url 'mailbox_app:api_ai_draft' %}"
+              data-api-ai-check="{% url 'mailbox_app:api_ai_check' %}"
               data-corporate-signature="{{ corporate_signature_json|default:"''"|escape }}">
             {% csrf_token %}
             {{ form.send_mode }}
@@ -184,6 +187,19 @@
                                 <li><a class="dropdown-item d-flex align-items-center py-1 px-3 cursor-pointer" data-mail-para-margin="12pt" onmousedown="event.preventDefault()" onclick="setMailParagraphSpacing('12pt')"><span>Обычный (12 pt)</span><i class="bx bx-check text-primary ms-auto d-none spacing-check"></i></a></li>
                             </ul>
                         </div>
+                        <!-- Кнопки локального AI-помощника -->
+                        <button type="button" class="btn btn-outline-primary btn-sm d-none align-items-center gap-1 shadow-none py-1 px-2"
+                                id="btnMailAiDraftToggle" style="font-size: 12px; border-radius: 6px;"
+                                title="Сформировать деловой ответ или улучшить черновик (локальный AI)">
+                            <i class="bx bx-bot font-size-14"></i>
+                            <span>Ответ (AI)</span>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm d-none align-items-center gap-1 shadow-none py-1 px-2"
+                                id="btnMailAiCheck" style="font-size: 12px; border-radius: 6px;"
+                                title="Проверить письмо перед отправкой: ошибки, тон, забытые вложения">
+                            <i class="bx bx-check-shield text-success font-size-14"></i>
+                            <span>Проверить (AI)</span>
+                        </button>
                         <!-- Кнопка быстрой вставки официальной корпоративной подписи -->
                         <button type="button" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 shadow-none py-1 px-2"
                                 id="btnInsertSignature" onclick="insertCorporateSignature()" style="font-size: 12px; border-radius: 6px;"
@@ -234,6 +250,42 @@
                         </div>
                     </div>
                 </div>
+                <!-- Компактная панель генерации ответа (AI) -->
+                <div id="mailAiComposerPanel" class="d-none mb-2 p-3 rounded-3 border" style="background: var(--portal-surface); border-color: var(--portal-border) !important; color: var(--portal-text);">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                        <strong class="small d-flex align-items-center gap-1"><i class="bx bx-bot text-primary"></i> Черновик ответа (локальный AI)</strong>
+                        <button type="button" class="btn-close" id="btnMailAiPanelClose" aria-label="Закрыть"></button>
+                    </div>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small mb-1 text-muted" for="mailAiThesisInput">Краткий тезис в 1–2 строки</label>
+                            <input type="text" id="mailAiThesisInput" class="form-control form-control-sm" placeholder="Например: Согласуем с понедельника, просим прислать обновлённый счёт">
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <label class="form-label small mb-1 text-muted" for="mailAiToneSelect">Стиль</label>
+                            <select id="mailAiToneSelect" class="form-select form-select-sm">
+                                <option value="official" selected>Официальный</option>
+                                <option value="neutral">Нейтральный</option>
+                                <option value="short">Краткий</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-1">
+                            <label class="form-label small mb-1 text-muted" for="mailAiLangSelect">Язык</label>
+                            <select id="mailAiLangSelect" class="form-select form-select-sm">
+                                <option value="ru" selected>RU</option>
+                                <option value="en">EN</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-3 d-flex gap-1">
+                            <button type="button" class="btn btn-primary btn-sm flex-grow-1" id="btnMailAiGenerate">Сформировать</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnMailAiImprove" title="Исправить ошибки и улучшить текущий текст в редакторе">Улучшить</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Результат проверки перед отправкой (AI) -->
+                <div id="mailAiCheckBox" class="d-none mb-2 p-2 px-3 rounded-3 border small" style="background: var(--portal-surface); border-color: var(--portal-border) !important; color: var(--portal-text);"></div>
+
                 <div class="ckeditor5-compose-wrapper">
                     {{ form.body_html }}
                 </div>
