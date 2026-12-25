@@ -22,8 +22,7 @@
                    hx-target="#mailboxMainContent"
                    hx-swap="outerHTML"
                    hx-push-url="true"
-                   class="btn btn-outline-secondary btn-sm mailbox-detail-back-btn d-inline-flex align-items-center justify-content-center"
-                   style="width: 38px !important; min-width: 38px !important; height: 34px !important; padding: 0 !important; gap: 0 !important;"
+                   class="btn btn-outline-secondary btn-sm mailbox-detail-back-btn mailbox-detail-icon-btn d-inline-flex align-items-center justify-content-center"
                    title="Назад к папке" aria-label="Назад к папке">
                     <i class="bx bx-arrow-back" style="font-size: 20px; line-height: 1;"></i>
                 </a>
@@ -44,8 +43,7 @@
                     <i class="bx bx-undo font-size-16"></i> <span>Ответить</span>
                 </a>
 
-                <button type="button" class="btn btn-outline-danger btn-sm mailbox-detail-delete-btn d-inline-flex align-items-center justify-content-center shadow-none"
-                        style="width: 38px !important; min-width: 38px !important; height: 34px !important; padding: 0 !important; gap: 0 !important;"
+                <button type="button" class="btn btn-outline-danger btn-sm mailbox-detail-delete-btn mailbox-detail-icon-btn d-inline-flex align-items-center justify-content-center shadow-none"
                         onclick="deleteCurrentEmail()" title="Удалить письмо" aria-label="Удалить письмо">
                     <i class="bx bx-trash" style="font-size: 22px; line-height: 1;"></i>
                 </button>
@@ -102,19 +100,21 @@
                 <!-- Разделитель перед иконками инструментов -->
                 <span class="d-none d-md-inline-block" style="width: 1px; height: 22px; background: var(--portal-border); margin: 0 2px; flex-shrink: 0;"></span>
 
-                <!-- Кнопка официального бланка / печати (только иконка) -->
+                <!-- Кнопка официального бланка / печати -->
                 <a href="{% url 'mailbox_app:print_letterhead' current_folder email.uid %}" target="_blank"
-                   class="btn btn-outline-secondary btn-sm mailbox-detail-sec-btn d-inline-flex align-items-center justify-content-center shadow-none"
-                   style="width: 38px !important; min-width: 38px !important; height: 34px !important; padding: 0 !important; gap: 0 !important;"
+                   class="btn btn-outline-secondary btn-sm mailbox-detail-sec-btn mailbox-detail-icon-btn d-inline-flex align-items-center justify-content-center shadow-none"
                    title="Официальный бланк / печать" aria-label="Официальный бланк">
                     <i class="bx bx-printer text-primary" style="font-size: 22px; line-height: 1;"></i>
+                    <span class="mailbox-tb-mobile-label">Бланк</span>
                 </a>
+            </div>
 
+            <!-- Группа кнопок локального AI (показывается, когда AI-сервер онлайн) -->
+            <div class="mailbox-detail-toolbar-ai d-none" id="mailAiToolbarGroup">
                 <!-- Суть и сроки (AI) — крупная двухцветная SVG иконка -->
                 <button type="button"
                         id="btnMailAiSummarize"
-                        class="btn btn-outline-primary btn-sm mailbox-detail-sec-btn d-none d-inline-flex align-items-center justify-content-center shadow-none"
-                        style="width: 38px !important; min-width: 38px !important; height: 34px !important; padding: 0 !important; gap: 0 !important;"
+                        class="btn btn-outline-primary btn-sm mailbox-detail-sec-btn mailbox-detail-icon-btn mailbox-detail-ai-btn d-inline-flex align-items-center justify-content-center shadow-none"
                         title="Суть и сроки переписки (AI)" aria-label="Суть и сроки переписки (AI)">
                     <svg width="24" height="24" style="width: 24px; height: 24px; min-width: 24px; min-height: 24px; flex-shrink: 0; display: block;" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                         <defs>
@@ -125,15 +125,15 @@
                         </defs>
                         <rect x="2.5" y="4.5" width="14" height="17" rx="2.5" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.6"/>
                         <path d="M6 9.5H12.5M6 13H13M6 16.5H10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                        <path d="M17.5 1C18.1 4.6 19.4 5.9 23 6.5C19.4 7.1 18.1 8.4 17.5 12C16.9 8.4 15.6 7.1 12 6.5C15.6 5.9 16.9 4.6 17.5 1Z" fill="url(#bkAiSumStar)" stroke="#ffffff" stroke-width="0.9" stroke-linejoin="round"/>
+                        <path d="M17.5 1C18.1 4.6 19.4 5.9 23 6.5C19.4 7.1 18.1 8.4 17.5 12C16.9 8.4 15.6 7.1 12 6.5C15.6 5.9 16.9 4.6 17.5 1Z" fill="url(#bkAiSumStar)" stroke="var(--portal-surface)" stroke-width="0.9" stroke-linejoin="round"/>
                     </svg>
+                    <span class="mailbox-tb-mobile-label">Суть AI</span>
                 </button>
 
                 <!-- Перевести (AI) — крупная двухцветная SVG иконка (A/Я + AI-звезда) -->
                 <button type="button"
                         id="btnMailAiTranslate"
-                        class="btn btn-outline-info btn-sm mailbox-detail-sec-btn d-none d-inline-flex align-items-center justify-content-center shadow-none"
-                        style="width: 38px !important; min-width: 38px !important; height: 34px !important; padding: 0 !important; gap: 0 !important;"
+                        class="btn btn-outline-info btn-sm mailbox-detail-sec-btn mailbox-detail-icon-btn mailbox-detail-ai-btn d-inline-flex align-items-center justify-content-center shadow-none"
                         title="Локальный перевод письма (AI)" aria-label="Перевести письмо (AI)">
                     <svg width="24" height="24" style="width: 24px; height: 24px; min-width: 24px; min-height: 24px; flex-shrink: 0; display: block;" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                         <defs>
@@ -145,15 +145,15 @@
                         <rect x="2" y="5" width="14" height="16" rx="2.5" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.5"/>
                         <text x="5.2" y="13.5" fill="currentColor" font-size="8.5" font-weight="800" font-family="system-ui, -apple-system, sans-serif">A</text>
                         <text x="8.6" y="18.6" fill="currentColor" font-size="8.2" font-weight="800" font-family="system-ui, -apple-system, sans-serif">Я</text>
-                        <path d="M18 1C18.55 4.25 19.75 5.45 23 6C19.75 6.55 18.55 7.75 18 11C17.45 7.75 16.25 6.55 13 6C16.25 5.45 17.45 4.25 18 1Z" fill="url(#bkAiTrStar)" stroke="#ffffff" stroke-width="0.9" stroke-linejoin="round"/>
+                        <path d="M18 1C18.55 4.25 19.75 5.45 23 6C19.75 6.55 18.55 7.75 18 11C17.45 7.75 16.25 6.55 13 6C16.25 5.45 17.45 4.25 18 1Z" fill="url(#bkAiTrStar)" stroke="var(--portal-surface)" stroke-width="0.9" stroke-linejoin="round"/>
                     </svg>
+                    <span class="mailbox-tb-mobile-label">Перевод AI</span>
                 </button>
 
                 <!-- Создать задачу из письма (AI) — крупная двухцветная SVG иконка -->
                 <button type="button"
                         id="btnMailAiTask"
-                        class="btn btn-outline-success btn-sm mailbox-detail-sec-btn d-none d-inline-flex align-items-center justify-content-center shadow-none"
-                        style="width: 38px !important; min-width: 38px !important; height: 34px !important; padding: 0 !important; gap: 0 !important;"
+                        class="btn btn-outline-success btn-sm mailbox-detail-sec-btn mailbox-detail-icon-btn mailbox-detail-ai-btn d-inline-flex align-items-center justify-content-center shadow-none"
                         title="Создать задачу из письма (AI)" aria-label="Создать задачу из письма (AI)">
                     <svg width="24" height="24" style="width: 24px; height: 24px; min-width: 24px; min-height: 24px; flex-shrink: 0; display: block;" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                         <defs>
@@ -165,8 +165,9 @@
                         <rect x="2.5" y="4.5" width="14" height="17" rx="2.5" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.6"/>
                         <path d="M5.8 11.2L8.2 13.6L12.8 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                         <path d="M6 17H12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                        <path d="M17.5 1C18.1 4.6 19.4 5.9 23 6.5C19.4 7.1 18.1 8.4 17.5 12C16.9 8.4 15.6 7.1 12 6.5C15.6 5.9 16.9 4.6 17.5 1Z" fill="url(#bkAiTaskStar)" stroke="#ffffff" stroke-width="0.9" stroke-linejoin="round"/>
+                        <path d="M17.5 1C18.1 4.6 19.4 5.9 23 6.5C19.4 7.1 18.1 8.4 17.5 12C16.9 8.4 15.6 7.1 12 6.5C15.6 5.9 16.9 4.6 17.5 1Z" fill="url(#bkAiTaskStar)" stroke="var(--portal-surface)" stroke-width="0.9" stroke-linejoin="round"/>
                     </svg>
+                    <span class="mailbox-tb-mobile-label">Задача AI</span>
                 </button>
             </div>
         </div>
@@ -287,7 +288,7 @@
         </div>
 
         <!-- Карточка результата AI (Суть/сроки или Перевод) -->
-        <div id="mailAiResultCard" class="d-none mb-3 p-3 p-md-4 rounded-3 border" style="background: var(--portal-surface); border-color: var(--portal-border) !important; color: var(--portal-text);">
+        <div id="mailAiResultCard" class="d-none mb-3 p-3 p-md-4 rounded-3 border" style="background: var(--portal-surface); border-color: var(--portal-border) !important; color: var(--portal-text); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
             <div class="d-flex align-items-center justify-content-between gap-2 pb-2 mb-3 border-bottom" style="border-color: var(--portal-border) !important;">
                 <strong class="d-flex align-items-center gap-2" id="mailAiResultTitle" style="font-size: 15px;">
                     <i class="bx bx-bot text-primary" style="font-size: 18px;"></i> Анализ письма (AI)
@@ -761,13 +762,12 @@
         {% endfor %}
     ];
 
+    const aiToolbarGroup = document.getElementById('mailAiToolbarGroup');
     fetch('{% url "mailbox_app:api_ai_status" %}')
         .then(function (r) { return r.ok ? r.json() : { online: false }; })
         .then(function (st) {
             const on = Boolean(st && st.online);
-            btnSum.classList.toggle('d-none', !on);
-            btnTr.classList.toggle('d-none', !on);
-            if (btnTask) btnTask.classList.toggle('d-none', !on);
+            if (aiToolbarGroup) aiToolbarGroup.classList.toggle('d-none', !on);
         })
         .catch(function () {});
 
