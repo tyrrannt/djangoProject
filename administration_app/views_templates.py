@@ -7,7 +7,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.db.models import Q
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
-from docxtpl import DocxTemplate
+from docform import DocxTemplate
 
 from administration_app.models import TemplateDocument
 

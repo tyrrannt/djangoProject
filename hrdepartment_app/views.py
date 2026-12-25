@@ -48,7 +48,7 @@ from django.views.generic import (
     DetailView,
     DeleteView, View,
 )
-from docxtpl import DocxTemplate
+from docform import DocxTemplate
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 

@@ -13,7 +13,7 @@ from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Cm, Pt
-from docxtpl import DocxTemplate
+from docform import DocxTemplate
 
 from administration_app.models import TemplateDocument
 from hrdepartment_app.models import DocumentsOrder
