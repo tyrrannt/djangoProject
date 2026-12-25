@@ -552,6 +552,13 @@
     }
 
     let lastCopyText = '';
+    const pdfWordAttachmentParts = [
+        {% for att in email.attachments %}
+            {% with fn=att.filename|lower %}
+                {% if ".pdf" in fn or ".docx" in fn or ".doc" in fn %}{{ att.part_index }},{% endif %}
+            {% endwith %}
+        {% endfor %}
+    ];
 
     fetch('{% url "mailbox_app:api_ai_status" %}')
         .then(function (r) { return r.ok ? r.json() : { online: false }; })
@@ -579,14 +586,16 @@
 
     btnSum.addEventListener('click', async function () {
         const text = readEmailPlainText();
-        if (!text) return;
+        if (!text && !pdfWordAttachmentParts.length) return;
         const orig = btnSum.innerHTML;
         btnSum.disabled = true;
         btnSum.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Анализ...';
         card.classList.remove('d-none');
         titleEl.innerHTML = '<i class="bx bx-bot text-primary"></i> Суть и сроки переписки (AI)';
         metaEl.textContent = '';
-        bodyEl.textContent = 'Анализирую текст письма...';
+        bodyEl.textContent = pdfWordAttachmentParts.length
+            ? 'Анализирую письмо и вложения (PDF/Word)...'
+            : 'Анализирую текст письма...';
 
         try {
             const r = await fetch('{% url "mailbox_app:api_ai_summarize" %}', {
@@ -598,7 +607,10 @@
                 body: JSON.stringify({
                     subject: getEmailSubject(),
                     sender: getEmailSender(),
-                    body: text
+                    body: text,
+                    folder: root.dataset.currentFolder || '',
+                    uid: root.dataset.emailUid || '',
+                    attachment_parts: pdfWordAttachmentParts
                 })
             });
             const d = await r.json();
@@ -606,6 +618,14 @@
 
             bodyEl.innerHTML = '';
             const plainParts = [];
+
+            if (Array.isArray(d.attachments_used) && d.attachments_used.length) {
+                const attInfo = document.createElement('div');
+                attInfo.className = 'small text-muted mb-2';
+                attInfo.textContent = 'Учтены вложения (PDF/Word): ' + d.attachments_used.join(', ');
+                bodyEl.appendChild(attInfo);
+                plainParts.push('Учтены вложения: ' + d.attachments_used.join(', '));
+            }
 
             const sumP = document.createElement('div');
             sumP.className = 'mb-2 fw-semibold';

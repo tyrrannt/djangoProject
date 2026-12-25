@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import html
+import mimetypes
 import re
 
 import requests
 from django.conf import settings
+
+ALLOWED_MAIL_ATT_EXTS = {".pdf", ".docx", ".doc"}
 
 _STYLE_SCRIPT_RE = re.compile(r"<(?:style|script)\b[^>]*>.*?</(?:style|script)>", re.IGNORECASE | re.DOTALL)
 _TAG_RE = re.compile(r"<[^>]+>")
@@ -55,6 +58,41 @@ def call_mail_ai(endpoint: str, payload: dict) -> dict:
     resp = requests.post(
         f"{base}{endpoint}",
         json=payload,
+        timeout=(5, timeout),
+    )
+    if resp.status_code >= 400:
+        detail = f"Ошибка AI-сервера (HTTP {resp.status_code})"
+        try:
+            body = resp.json()
+            if body.get("detail"):
+                detail = str(body["detail"])
+        except Exception:
+            pass
+        raise RuntimeError(detail)
+    return resp.json()
+
+
+def call_mail_ai_summarize_with_attachments(
+    subject: str,
+    body_text: str,
+    sender: str,
+    attachments: list[tuple[str, bytes]],
+) -> dict:
+    base = get_ai_base_url()
+    timeout = get_ai_timeout()
+    files = []
+    for fname, raw_bytes in attachments:
+        ctype = mimetypes.guess_type(fname)[0] or "application/octet-stream"
+        files.append(("files", (fname, raw_bytes, ctype)))
+    data = {
+        "subject": subject,
+        "body_text": body_text,
+        "sender": sender,
+    }
+    resp = requests.post(
+        f"{base}/api/mail/summarize-with-attachments",
+        data=data,
+        files=files,
         timeout=(5, timeout),
     )
     if resp.status_code >= 400:

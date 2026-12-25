@@ -1,13 +1,21 @@
 from __future__ import annotations
 
 import json
+import os
 
 import requests
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import JsonResponse
 from django.views import View
 
-from mailbox_app.services.ai_mail_service import call_mail_ai, check_mail_ai_status, html_to_plain_text
+from mailbox_app.services.ai_mail_service import (
+    ALLOWED_MAIL_ATT_EXTS,
+    call_mail_ai,
+    call_mail_ai_summarize_with_attachments,
+    check_mail_ai_status,
+    html_to_plain_text,
+)
+from mailbox_app.views import MailboxBaseMixin
 
 
 def _parse_json_body(request) -> dict:
@@ -25,21 +33,53 @@ class MailboxAIStatusAPIView(LoginRequiredMixin, View):
         return JsonResponse(check_mail_ai_status())
 
 
-class MailboxAISummarizeAPIView(LoginRequiredMixin, View):
-    """Краткая суть переписки, поручения и сроки (строго по тексту письма)."""
+class MailboxAISummarizeAPIView(MailboxBaseMixin, View):
+    """Краткая суть переписки, поручения, сроки и PDF/Word-вложения (строго по тексту)."""
 
     def post(self, request):
         data = _parse_json_body(request)
         body_text = html_to_plain_text(str(data.get("body") or ""))
         subject = str(data.get("subject") or "").strip()
         sender = str(data.get("sender") or "").strip()
-        if not body_text and not subject:
+        folder = str(data.get("folder") or "").strip()
+        uid_raw = data.get("uid")
+        att_parts = data.get("attachment_parts") or []
+
+        if not body_text and not subject and not att_parts:
             return JsonResponse({"detail": "Письмо не содержит текста для анализа."}, status=400)
+
+        fetched_attachments: list[tuple[str, bytes]] = []
+        if folder and uid_raw and isinstance(att_parts, list) and att_parts:
+            try:
+                uid_int = int(uid_raw)
+                account = self.get_account()
+                with self.get_imap_service(account) as imap_svc:
+                    for p_idx in att_parts[:5]:
+                        if not str(p_idx).isdigit():
+                            continue
+                        res_att = imap_svc.download_attachment(folder, uid_int, int(p_idx))
+                        if not res_att:
+                            continue
+                        fname, _ctype, raw_bytes = res_att
+                        ext = os.path.splitext(fname or "")[1].lower()
+                        if ext in ALLOWED_MAIL_ATT_EXTS and raw_bytes and len(raw_bytes) <= 20 * 1024 * 1024:
+                            fetched_attachments.append((os.path.basename(fname), raw_bytes))
+            except Exception:
+                fetched_attachments = []
+
         try:
-            res = call_mail_ai(
-                "/api/mail/summarize",
-                {"subject": subject, "body_text": body_text, "sender": sender},
-            )
+            if fetched_attachments:
+                res = call_mail_ai_summarize_with_attachments(
+                    subject=subject,
+                    body_text=body_text,
+                    sender=sender,
+                    attachments=fetched_attachments,
+                )
+            else:
+                res = call_mail_ai(
+                    "/api/mail/summarize",
+                    {"subject": subject, "body_text": body_text, "sender": sender},
+                )
             return JsonResponse(res)
         except (requests.ConnectionError, requests.Timeout):
             return JsonResponse({"detail": "AI-сервер недоступен или превышен таймаут."}, status=503)
