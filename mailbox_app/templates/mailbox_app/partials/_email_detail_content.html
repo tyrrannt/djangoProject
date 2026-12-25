@@ -602,6 +602,86 @@
     </div>
 </div>
 
+<!-- Полупрозрачный оверлей ожидания ответа локального AI -->
+<style>
+@keyframes mailAiSpin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+@keyframes mailAiPulse {
+    0%, 100% { transform: scale(0.92); opacity: 0.78; }
+    50% { transform: scale(1.08); opacity: 1; }
+}
+#mailAiLoadingOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1080;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 23, 42, 0.28);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+#mailAiLoadingOverlay.d-none {
+    display: none !important;
+}
+#mailAiLoadingOverlay .mail-ai-overlay-card {
+    background: var(--portal-surface, rgba(255, 255, 255, 0.92));
+    border: 1px solid var(--portal-border, rgba(148, 163, 184, 0.35));
+    color: var(--portal-text, #0f172a);
+    border-radius: 18px;
+    padding: 24px 32px;
+    min-width: 240px;
+    max-width: 340px;
+    text-align: center;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+#mailAiLoadingOverlay .mail-ai-spinner-wrap {
+    position: relative;
+    width: 60px;
+    height: 60px;
+    margin: 0 auto 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+#mailAiLoadingOverlay .mail-ai-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 3px solid rgba(14, 165, 233, 0.18);
+    border-top-color: #0ea5e9;
+    border-right-color: #2563eb;
+    animation: mailAiSpin 0.9s linear infinite;
+}
+#mailAiLoadingOverlay .mail-ai-star {
+    width: 26px;
+    height: 26px;
+    animation: mailAiPulse 1.4s ease-in-out infinite;
+}
+</style>
+<div id="mailAiLoadingOverlay" class="d-none" role="status" aria-live="polite" aria-busy="true">
+    <div class="mail-ai-overlay-card">
+        <div class="mail-ai-spinner-wrap">
+            <div class="mail-ai-ring"></div>
+            <svg class="mail-ai-star" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                    <linearGradient id="bkAiOverlayStar" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#38bdf8"/>
+                        <stop offset="100%" stop-color="#2563eb"/>
+                    </linearGradient>
+                </defs>
+                <path d="M12 1.5C13.2 7.5 16.5 10.8 22.5 12C16.5 13.2 13.2 16.5 12 22.5C10.8 16.5 7.5 13.2 1.5 12C7.5 10.8 10.8 7.5 12 1.5Z" fill="url(#bkAiOverlayStar)"/>
+            </svg>
+        </div>
+        <div id="mailAiOverlayTitle" class="fw-semibold mb-1" style="font-size: 15px;">Выполняю запрос…</div>
+        <div class="small text-muted">Локальный AI · БАРКОЛ</div>
+    </div>
+</div>
+
 {% if is_htmx %}
     <!-- Out-of-Band обновление боковой панели папок и мобильной шторки при HTMX-запросах -->
     {% include 'mailbox_app/includes/mailbox_sidebar.html' with is_oob=True %}
@@ -622,7 +702,21 @@
     const bodyEl = document.getElementById('mailAiResultBody');
     const btnCopy = document.getElementById('btnMailAiCopy');
     const btnClose = document.getElementById('btnMailAiClose');
+    const overlayEl = document.getElementById('mailAiLoadingOverlay');
+    const overlayTitleEl = document.getElementById('mailAiOverlayTitle');
     if (!btnSum || !btnTr || !card || !bodyEl) return;
+
+    function setMailAiOverlay(visible, text) {
+        if (overlayEl) {
+            overlayEl.classList.toggle('d-none', !visible);
+        }
+        if (overlayTitleEl && text) {
+            overlayTitleEl.textContent = text;
+        }
+        btnSum.disabled = visible;
+        btnTr.disabled = visible;
+        if (btnTask) btnTask.disabled = visible;
+    }
 
     function getCookie(name) {
         const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
@@ -695,15 +789,14 @@
     btnSum.addEventListener('click', async function () {
         const text = readEmailPlainText();
         if (!text && !pdfWordAttachmentParts.length) return;
-        const orig = btnSum.innerHTML;
-        btnSum.disabled = true;
-        btnSum.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Анализ...';
+        const statusMsg = pdfWordAttachmentParts.length
+            ? 'Анализирую письмо и вложения (PDF/Word)…'
+            : 'Анализирую текст письма…';
+        setMailAiOverlay(true, statusMsg);
         card.classList.remove('d-none');
         titleEl.innerHTML = '<i class="bx bx-bot text-primary"></i> Суть и сроки переписки (AI)';
         metaEl.textContent = '';
-        bodyEl.textContent = pdfWordAttachmentParts.length
-            ? 'Анализирую письмо и вложения (PDF/Word)...'
-            : 'Анализирую текст письма...';
+        bodyEl.textContent = statusMsg;
 
         try {
             const r = await fetch('{% url "mailbox_app:api_ai_summarize" %}', {
@@ -799,21 +892,19 @@
         } catch (err) {
             bodyEl.textContent = 'Ошибка: ' + (err.message || 'не удалось выполнить анализ');
         } finally {
-            btnSum.disabled = false;
-            btnSum.innerHTML = orig;
+            setMailAiOverlay(false);
         }
     });
 
     btnTr.addEventListener('click', async function () {
         const text = readEmailPlainText();
         if (!text) return;
-        const orig = btnTr.innerHTML;
-        btnTr.disabled = true;
-        btnTr.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Перевод...';
+        const statusMsg = 'Перевожу письмо…';
+        setMailAiOverlay(true, statusMsg);
         card.classList.remove('d-none');
         titleEl.innerHTML = '<i class="bx bx-transfer-alt text-info"></i> Локальный перевод (AI)';
         metaEl.textContent = '';
-        bodyEl.textContent = 'Перевожу письмо...';
+        bodyEl.textContent = statusMsg;
 
         try {
             const r = await fetch('{% url "mailbox_app:api_ai_translate" %}', {
@@ -848,8 +939,7 @@
         } catch (err) {
             bodyEl.textContent = 'Ошибка: ' + (err.message || 'не удалось перевести');
         } finally {
-            btnTr.disabled = false;
-            btnTr.innerHTML = orig;
+            setMailAiOverlay(false);
         }
     });
 

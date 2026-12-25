@@ -11,6 +11,9 @@ ALLOWED_MAIL_ATT_EXTS = {".pdf", ".docx", ".doc"}
 
 _STYLE_SCRIPT_RE = re.compile(r"<(?:style|script)\b[^>]*>.*?</(?:style|script)>", re.IGNORECASE | re.DOTALL)
 _TAG_RE = re.compile(r"<[^>]+>")
+_INVISIBLE_CHARS_RE = re.compile(
+    r"[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u2000-\u200f\u202a-\u202f\u205f-\u206f\u3000\u3164\ufeff\uffa0]+"
+)
 
 
 def get_ai_base_url() -> str:
@@ -31,6 +34,7 @@ def html_to_plain_text(raw: str) -> str:
     text = re.sub(r"</(?:p|div|li|tr|h[1-6])>", "\n", text, flags=re.IGNORECASE)
     text = _TAG_RE.sub(" ", text)
     text = html.unescape(text)
+    text = _INVISIBLE_CHARS_RE.sub(" ", text)
     lines = [re.sub(r"[ \t\xa0]+", " ", ln).strip() for ln in text.splitlines()]
     return "\n".join(ln for ln in lines if ln)
 
