@@ -82,6 +82,8 @@ urlpatterns = [
     path("api/ai/translate/", views_ai.MailboxAITranslateAPIView.as_view(), name="api_ai_translate"),
     path("api/ai/draft/", views_ai.MailboxAIDraftAPIView.as_view(), name="api_ai_draft"),
     path("api/ai/check/", views_ai.MailboxAICheckAPIView.as_view(), name="api_ai_check"),
+    path("api/ai/extract-task/", views_ai.MailboxAIExtractTaskAPIView.as_view(), name="api_ai_extract_task"),
+    path("api/ai/create-task/", views_ai.MailboxAICreateTaskAPIView.as_view(), name="api_ai_create_task"),
     # Просмотр конкретной папки (жадный path:folder)
     path("folder/<path:folder>/", views.MailboxFolderView.as_view(), name="folder"),
     # AJAX API действий (прочитано, удаление, звездочка)

@@ -22,9 +22,10 @@
                    hx-target="#mailboxMainContent"
                    hx-swap="outerHTML"
                    hx-push-url="true"
-                   class="btn btn-outline-secondary btn-sm mailbox-detail-back-btn d-inline-flex align-items-center gap-1"
-                   title="Назад к папке">
-                    <i class="bx bx-arrow-back font-size-16"></i> <span class="d-none d-md-inline">Назад к папке</span>
+                   class="btn btn-outline-secondary btn-sm mailbox-detail-back-btn d-inline-flex align-items-center justify-content-center"
+                   style="width: 38px !important; min-width: 38px !important; height: 34px !important; padding: 0 !important; gap: 0 !important;"
+                   title="Назад к папке" aria-label="Назад к папке">
+                    <i class="bx bx-arrow-back" style="font-size: 20px; line-height: 1;"></i>
                 </a>
 
                 {% if is_junk %}
@@ -43,8 +44,10 @@
                     <i class="bx bx-undo font-size-16"></i> <span>Ответить</span>
                 </a>
 
-                <button type="button" class="btn btn-outline-danger btn-sm mailbox-detail-delete-btn d-inline-flex align-items-center justify-content-center gap-1 shadow-none" onclick="deleteCurrentEmail()" title="Удалить письмо">
-                    <i class="bx bx-trash font-size-16"></i> <span class="d-none d-md-inline">Удалить</span>
+                <button type="button" class="btn btn-outline-danger btn-sm mailbox-detail-delete-btn d-inline-flex align-items-center justify-content-center shadow-none"
+                        style="width: 38px !important; min-width: 38px !important; height: 34px !important; padding: 0 !important; gap: 0 !important;"
+                        onclick="deleteCurrentEmail()" title="Удалить письмо" aria-label="Удалить письмо">
+                    <i class="bx bx-trash" style="font-size: 22px; line-height: 1;"></i>
                 </button>
             </div>
 
@@ -96,30 +99,74 @@
                     </ul>
                 </div>
 
-                <!-- Кнопка официального бланка / печати -->
+                <!-- Разделитель перед иконками инструментов -->
+                <span class="d-none d-md-inline-block" style="width: 1px; height: 22px; background: var(--portal-border); margin: 0 2px; flex-shrink: 0;"></span>
+
+                <!-- Кнопка официального бланка / печати (только иконка) -->
                 <a href="{% url 'mailbox_app:print_letterhead' current_folder email.uid %}" target="_blank"
-                   class="btn btn-outline-secondary btn-sm mailbox-detail-sec-btn d-inline-flex align-items-center gap-1 shadow-none" title="Открыть и распечатать официальный служебный бланк письма">
-                    <i class="bx bx-printer font-size-16 text-primary"></i>
-                    <span class="mailbox-tb-desktop-label">Официальный бланк</span>
-                    <span class="mailbox-tb-mobile-label">Бланк</span>
+                   class="btn btn-outline-secondary btn-sm mailbox-detail-sec-btn d-inline-flex align-items-center justify-content-center shadow-none"
+                   style="width: 38px !important; min-width: 38px !important; height: 34px !important; padding: 0 !important; gap: 0 !important;"
+                   title="Официальный бланк / печать" aria-label="Официальный бланк">
+                    <i class="bx bx-printer text-primary" style="font-size: 22px; line-height: 1;"></i>
                 </a>
 
+                <!-- Суть и сроки (AI) — крупная двухцветная SVG иконка -->
                 <button type="button"
                         id="btnMailAiSummarize"
-                        class="btn btn-outline-primary btn-sm mailbox-detail-sec-btn d-none d-inline-flex align-items-center gap-1 shadow-none"
-                        title="Выделить краткую суть переписки, поручения и сроки (локальный AI)">
-                    <i class="bx bx-bot font-size-16"></i>
-                    <span class="mailbox-tb-desktop-label">Суть и сроки (AI)</span>
-                    <span class="mailbox-tb-mobile-label">Суть</span>
+                        class="btn btn-outline-primary btn-sm mailbox-detail-sec-btn d-none d-inline-flex align-items-center justify-content-center shadow-none"
+                        style="width: 38px !important; min-width: 38px !important; height: 34px !important; padding: 0 !important; gap: 0 !important;"
+                        title="Суть и сроки переписки (AI)" aria-label="Суть и сроки переписки (AI)">
+                    <svg width="24" height="24" style="width: 24px; height: 24px; min-width: 24px; min-height: 24px; flex-shrink: 0; display: block;" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="bkAiSumStar" x1="12" y1="1" x2="23" y2="12" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#0ea5e9"/>
+                                <stop offset="100%" stop-color="#2563eb"/>
+                            </linearGradient>
+                        </defs>
+                        <rect x="2.5" y="4.5" width="14" height="17" rx="2.5" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.6"/>
+                        <path d="M6 9.5H12.5M6 13H13M6 16.5H10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        <path d="M17.5 1C18.1 4.6 19.4 5.9 23 6.5C19.4 7.1 18.1 8.4 17.5 12C16.9 8.4 15.6 7.1 12 6.5C15.6 5.9 16.9 4.6 17.5 1Z" fill="url(#bkAiSumStar)" stroke="#ffffff" stroke-width="0.9" stroke-linejoin="round"/>
+                    </svg>
                 </button>
 
+                <!-- Перевести (AI) — крупная двухцветная SVG иконка (A/Я + AI-звезда) -->
                 <button type="button"
                         id="btnMailAiTranslate"
-                        class="btn btn-outline-info btn-sm mailbox-detail-sec-btn d-none d-inline-flex align-items-center gap-1 shadow-none"
-                        title="Локальный перевод письма на русский язык">
-                    <i class="bx bx-transfer-alt font-size-16"></i>
-                    <span class="mailbox-tb-desktop-label">Перевести (AI)</span>
-                    <span class="mailbox-tb-mobile-label">Перевод</span>
+                        class="btn btn-outline-info btn-sm mailbox-detail-sec-btn d-none d-inline-flex align-items-center justify-content-center shadow-none"
+                        style="width: 38px !important; min-width: 38px !important; height: 34px !important; padding: 0 !important; gap: 0 !important;"
+                        title="Локальный перевод письма (AI)" aria-label="Перевести письмо (AI)">
+                    <svg width="24" height="24" style="width: 24px; height: 24px; min-width: 24px; min-height: 24px; flex-shrink: 0; display: block;" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="bkAiTrStar" x1="13" y1="1" x2="23" y2="11" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#38bdf8"/>
+                                <stop offset="100%" stop-color="#0284c7"/>
+                            </linearGradient>
+                        </defs>
+                        <rect x="2" y="5" width="14" height="16" rx="2.5" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.5"/>
+                        <text x="5.2" y="13.5" fill="currentColor" font-size="8.5" font-weight="800" font-family="system-ui, -apple-system, sans-serif">A</text>
+                        <text x="8.6" y="18.6" fill="currentColor" font-size="8.2" font-weight="800" font-family="system-ui, -apple-system, sans-serif">Я</text>
+                        <path d="M18 1C18.55 4.25 19.75 5.45 23 6C19.75 6.55 18.55 7.75 18 11C17.45 7.75 16.25 6.55 13 6C16.25 5.45 17.45 4.25 18 1Z" fill="url(#bkAiTrStar)" stroke="#ffffff" stroke-width="0.9" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+
+                <!-- Создать задачу из письма (AI) — крупная двухцветная SVG иконка -->
+                <button type="button"
+                        id="btnMailAiTask"
+                        class="btn btn-outline-success btn-sm mailbox-detail-sec-btn d-none d-inline-flex align-items-center justify-content-center shadow-none"
+                        style="width: 38px !important; min-width: 38px !important; height: 34px !important; padding: 0 !important; gap: 0 !important;"
+                        title="Создать задачу из письма (AI)" aria-label="Создать задачу из письма (AI)">
+                    <svg width="24" height="24" style="width: 24px; height: 24px; min-width: 24px; min-height: 24px; flex-shrink: 0; display: block;" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="bkAiTaskStar" x1="12" y1="1" x2="23" y2="12" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#14b8a6"/>
+                                <stop offset="100%" stop-color="#16a34a"/>
+                            </linearGradient>
+                        </defs>
+                        <rect x="2.5" y="4.5" width="14" height="17" rx="2.5" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.6"/>
+                        <path d="M5.8 11.2L8.2 13.6L12.8 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M6 17H12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        <path d="M17.5 1C18.1 4.6 19.4 5.9 23 6.5C19.4 7.1 18.1 8.4 17.5 12C16.9 8.4 15.6 7.1 12 6.5C15.6 5.9 16.9 4.6 17.5 1Z" fill="url(#bkAiTaskStar)" stroke="#ffffff" stroke-width="0.9" stroke-linejoin="round"/>
+                    </svg>
                 </button>
             </div>
         </div>
@@ -496,6 +543,65 @@
     </div>
 </div>
 
+<!-- Модальное окно создания задачи из письма (AI) -->
+<div class="modal fade" id="mailAiTaskModal" tabindex="-1" aria-labelledby="mailAiTaskModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content" style="background: var(--portal-surface); color: var(--portal-text); border-color: var(--portal-border);">
+            <div class="modal-header" style="border-color: var(--portal-border);">
+                <h5 class="modal-title fw-bold d-flex align-items-center gap-2" id="mailAiTaskModalLabel">
+                    <i class="bx bx-task text-success"></i> Создание задачи из письма (AI)
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <div id="mailTaskLoading" class="text-center py-4 text-muted">
+                    <div class="spinner-border text-primary mb-2" role="status"></div>
+                    <div>Формирую задачу из письма и вложений (PDF/Word)…</div>
+                </div>
+                <div id="mailTaskFormWrap" class="d-none">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" for="mailTaskTitle">Название задачи <span class="text-danger">*</span></label>
+                        <input type="text" id="mailTaskTitle" class="form-control" maxlength="200">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" for="mailTaskDescription">Описание</label>
+                        <textarea id="mailTaskDescription" class="form-control" rows="5"></textarea>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold" for="mailTaskDeadline">Срок исполнения (дедлайн)</label>
+                            <input type="datetime-local" id="mailTaskDeadline" class="form-control">
+                            <div class="form-text" id="mailTaskDeadlineHint"></div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold" for="mailTaskPriority">Важность</label>
+                            <select id="mailTaskPriority" class="form-select">
+                                <option value="primary">Основной (Обычный)</option>
+                                <option value="warning">Внимание (Средний)</option>
+                                <option value="info">Информационный (Низкий)</option>
+                                <option value="danger">Высокий (Срочный)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="mailTaskAttHint" class="small text-muted mt-2 d-none"></div>
+                </div>
+                <div id="mailTaskError" class="alert alert-danger d-none mb-0"></div>
+            </div>
+            <div class="modal-footer justify-content-between" style="border-color: var(--portal-border);">
+                <a href="#" id="mailTaskCreatedLink" class="btn btn-outline-success btn-sm d-none">
+                    <i class="bx bx-link-external me-1"></i>Открыть задачу
+                </a>
+                <div class="d-flex gap-2 ms-auto">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
+                    <button type="button" class="btn btn-success btn-sm" id="btnMailTaskSubmit" disabled>
+                        <i class="bx bx-check me-1"></i>Создать задачу
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% if is_htmx %}
     <!-- Out-of-Band обновление боковой панели папок и мобильной шторки при HTMX-запросах -->
     {% include 'mailbox_app/includes/mailbox_sidebar.html' with is_oob=True %}
@@ -509,6 +615,7 @@
 
     const btnSum = document.getElementById('btnMailAiSummarize');
     const btnTr = document.getElementById('btnMailAiTranslate');
+    const btnTask = document.getElementById('btnMailAiTask');
     const card = document.getElementById('mailAiResultCard');
     const titleEl = document.getElementById('mailAiResultTitle');
     const metaEl = document.getElementById('mailAiResultMeta');
@@ -566,6 +673,7 @@
             const on = Boolean(st && st.online);
             btnSum.classList.toggle('d-none', !on);
             btnTr.classList.toggle('d-none', !on);
+            if (btnTask) btnTask.classList.toggle('d-none', !on);
         })
         .catch(function () {});
 
@@ -744,5 +852,117 @@
             btnTr.innerHTML = orig;
         }
     });
+
+    // === Создание задачи в /tasks/ из письма (AI) ===
+    const taskModalEl = document.getElementById('mailAiTaskModal');
+    const taskLoading = document.getElementById('mailTaskLoading');
+    const taskFormWrap = document.getElementById('mailTaskFormWrap');
+    const taskError = document.getElementById('mailTaskError');
+    const taskTitle = document.getElementById('mailTaskTitle');
+    const taskDesc = document.getElementById('mailTaskDescription');
+    const taskDeadline = document.getElementById('mailTaskDeadline');
+    const taskDeadlineHint = document.getElementById('mailTaskDeadlineHint');
+    const taskPriority = document.getElementById('mailTaskPriority');
+    const taskAttHint = document.getElementById('mailTaskAttHint');
+    const btnTaskSubmit = document.getElementById('btnMailTaskSubmit');
+    const taskCreatedLink = document.getElementById('mailTaskCreatedLink');
+
+    if (btnTask && taskModalEl) {
+        btnTask.addEventListener('click', async function () {
+            const text = readEmailPlainText();
+            if (!text && !pdfWordAttachmentParts.length) return;
+
+            taskLoading.classList.remove('d-none');
+            taskFormWrap.classList.add('d-none');
+            taskError.classList.add('d-none');
+            taskCreatedLink.classList.add('d-none');
+            taskAttHint.classList.add('d-none');
+            btnTaskSubmit.disabled = true;
+            btnTaskSubmit.classList.remove('d-none');
+
+            bootstrap.Modal.getOrCreateInstance(taskModalEl).show();
+
+            try {
+                const r = await fetch('{% url "mailbox_app:api_ai_extract_task" %}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    body: JSON.stringify({
+                        subject: getEmailSubject(),
+                        sender: getEmailSender(),
+                        body: text,
+                        folder: root.dataset.currentFolder || '',
+                        uid: root.dataset.emailUid || '',
+                        attachment_parts: pdfWordAttachmentParts
+                    })
+                });
+                const d = await r.json();
+                if (!r.ok) throw new Error(d.detail || 'Ошибка AI');
+
+                taskTitle.value = d.title || getEmailSubject() || '';
+                taskDesc.value = d.description || '';
+                taskPriority.value = d.priority || 'primary';
+                if (d.deadline_iso) {
+                    taskDeadline.value = d.deadline_iso;
+                    taskDeadlineHint.textContent = 'Дедлайн найден AI в тексте письма (можно изменить).';
+                } else {
+                    taskDeadline.value = '';
+                    taskDeadlineHint.textContent = 'Дедлайн в письме не найден — укажите срок вручную (необязательно).';
+                }
+                if (Array.isArray(d.attachments_used) && d.attachments_used.length) {
+                    taskAttHint.textContent = 'Учтены вложения (PDF/Word): ' + d.attachments_used.join(', ');
+                    taskAttHint.classList.remove('d-none');
+                }
+                taskLoading.classList.add('d-none');
+                taskFormWrap.classList.remove('d-none');
+                btnTaskSubmit.disabled = false;
+            } catch (err) {
+                taskLoading.classList.add('d-none');
+                taskError.textContent = err.message || 'Не удалось сформировать задачу.';
+                taskError.classList.remove('d-none');
+            }
+        });
+
+        btnTaskSubmit.addEventListener('click', async function () {
+            const titleVal = (taskTitle.value || '').trim();
+            if (!titleVal) {
+                taskTitle.focus();
+                return;
+            }
+            const orig = btnTaskSubmit.innerHTML;
+            btnTaskSubmit.disabled = true;
+            btnTaskSubmit.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Создаю...';
+            taskError.classList.add('d-none');
+            try {
+                const r = await fetch('{% url "mailbox_app:api_ai_create_task" %}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    body: JSON.stringify({
+                        title: titleVal,
+                        description: taskDesc.value || '',
+                        end_date: taskDeadline.value || '',
+                        priority: taskPriority.value || 'primary'
+                    })
+                });
+                const d = await r.json();
+                if (!r.ok) throw new Error(d.detail || 'Не удалось создать задачу');
+                taskCreatedLink.href = d.url || '/tasks/';
+                taskCreatedLink.classList.remove('d-none');
+                btnTaskSubmit.classList.add('d-none');
+                showToast('Задача создана: ' + d.title, 'success');
+            } catch (err) {
+                taskError.textContent = err.message || 'Ошибка создания задачи';
+                taskError.classList.remove('d-none');
+                btnTaskSubmit.disabled = false;
+            } finally {
+                btnTaskSubmit.innerHTML = orig;
+            }
+        });
+    }
 })();
 </script>

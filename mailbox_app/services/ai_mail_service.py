@@ -105,3 +105,40 @@ def call_mail_ai_summarize_with_attachments(
             pass
         raise RuntimeError(detail)
     return resp.json()
+
+
+def call_mail_ai_extract_task(
+    subject: str,
+    body_text: str,
+    sender: str,
+    today_iso: str,
+    attachments: list[tuple[str, bytes]],
+) -> dict:
+    base = get_ai_base_url()
+    timeout = get_ai_timeout()
+    files = []
+    for fname, raw_bytes in attachments:
+        ctype = mimetypes.guess_type(fname)[0] or "application/octet-stream"
+        files.append(("files", (fname, raw_bytes, ctype)))
+    data = {
+        "subject": subject,
+        "body_text": body_text,
+        "sender": sender,
+        "today_iso": today_iso,
+    }
+    resp = requests.post(
+        f"{base}/api/mail/extract-task",
+        data=data,
+        files=files if files else None,
+        timeout=(5, timeout),
+    )
+    if resp.status_code >= 400:
+        detail = f"Ошибка AI-сервера (HTTP {resp.status_code})"
+        try:
+            body = resp.json()
+            if body.get("detail"):
+                detail = str(body["detail"])
+        except Exception:
+            pass
+        raise RuntimeError(detail)
+    return resp.json()
