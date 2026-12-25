@@ -287,10 +287,10 @@
         </div>
 
         <!-- Карточка результата AI (Суть/сроки или Перевод) -->
-        <div id="mailAiResultCard" class="d-none mb-3 p-3 rounded-3 border" style="background: var(--portal-surface); border-color: var(--portal-border) !important; color: var(--portal-text);">
-            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                <strong class="small d-flex align-items-center gap-1" id="mailAiResultTitle">
-                    <i class="bx bx-bot text-primary"></i> Анализ письма (AI)
+        <div id="mailAiResultCard" class="d-none mb-3 p-3 p-md-4 rounded-3 border" style="background: var(--portal-surface); border-color: var(--portal-border) !important; color: var(--portal-text);">
+            <div class="d-flex align-items-center justify-content-between gap-2 pb-2 mb-3 border-bottom" style="border-color: var(--portal-border) !important;">
+                <strong class="d-flex align-items-center gap-2" id="mailAiResultTitle" style="font-size: 15px;">
+                    <i class="bx bx-bot text-primary" style="font-size: 18px;"></i> Анализ письма (AI)
                 </strong>
                 <div class="d-flex align-items-center gap-2">
                     <span class="small text-muted" id="mailAiResultMeta"></span>
@@ -298,7 +298,7 @@
                     <button type="button" class="btn-close" id="btnMailAiClose" aria-label="Закрыть"></button>
                 </div>
             </div>
-            <div id="mailAiResultBody" class="small" style="white-space: pre-wrap;"></div>
+            <div id="mailAiResultBody" style="white-space: pre-wrap; font-size: 15px; line-height: 1.6;"></div>
         </div>
 
         <!-- Тело сообщения -->
@@ -794,7 +794,7 @@
             : 'Анализирую текст письма…';
         setMailAiOverlay(true, statusMsg);
         card.classList.remove('d-none');
-        titleEl.innerHTML = '<i class="bx bx-bot text-primary"></i> Суть и сроки переписки (AI)';
+        titleEl.innerHTML = '<i class="bx bx-bot text-primary" style="font-size: 18px;"></i> Суть и сроки переписки (AI)';
         metaEl.textContent = '';
         bodyEl.textContent = statusMsg;
 
@@ -841,6 +841,7 @@
                 bodyEl.appendChild(h);
                 const ul = document.createElement('ul');
                 ul.className = 'mb-1 ps-3';
+                ul.style.lineHeight = '1.6';
                 d.action_items.forEach(function (it) {
                     const li = document.createElement('li');
                     const parts = [it.task];
@@ -861,6 +862,7 @@
                 bodyEl.appendChild(h);
                 const ul = document.createElement('ul');
                 ul.className = 'mb-1 ps-3';
+                ul.style.lineHeight = '1.6';
                 d.deadlines.forEach(function (dl) {
                     const li = document.createElement('li');
                     const line = dl.date_text + (dl.description ? ' — ' + dl.description : '');
@@ -878,6 +880,7 @@
                 bodyEl.appendChild(h);
                 const ul = document.createElement('ul');
                 ul.className = 'mb-0 ps-3';
+                ul.style.lineHeight = '1.6';
                 d.key_facts.forEach(function (kf) {
                     const li = document.createElement('li');
                     li.textContent = kf;
@@ -902,7 +905,7 @@
         const statusMsg = 'Перевожу письмо…';
         setMailAiOverlay(true, statusMsg);
         card.classList.remove('d-none');
-        titleEl.innerHTML = '<i class="bx bx-transfer-alt text-info"></i> Локальный перевод (AI)';
+        titleEl.innerHTML = '<i class="bx bx-transfer-alt text-info" style="font-size: 18px;"></i> Локальный перевод (AI)';
         metaEl.textContent = '';
         bodyEl.textContent = statusMsg;
 
@@ -926,6 +929,7 @@
             if (d.translated_subject) {
                 const sub = document.createElement('div');
                 sub.className = 'fw-semibold mb-2';
+                sub.style.fontSize = '15.5px';
                 sub.textContent = 'Тема: ' + d.translated_subject;
                 bodyEl.appendChild(sub);
             }
