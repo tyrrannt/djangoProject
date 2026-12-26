@@ -123,8 +123,9 @@ class UniversalTelegramServiceTests(SimpleTestCase):
         mock_send_sync.assert_called_once()
 
 
+from django.contrib.auth.models import Permission
 from django.test import TestCase
-from customers_app.models import DataBaseUser
+from customers_app.models import DataBaseUser, DataBaseUserWorkProfile, Division, Job
 from tasks_app.models import Task, TaskStatus
 from telegram_app.models import ChatID
 from telegram_app.bot.keyboards import (
@@ -135,6 +136,19 @@ from telegram_app.bot.keyboards import (
     get_notifications_keyboard,
     get_unlink_confirm_keyboard,
     get_help_keyboard,
+    get_contacts_menu_keyboard,
+    get_contact_card_keyboard,
+    get_birthdays_keyboard,
+)
+from telegram_app.bot.handlers.birthdays_router import (
+    fetch_birthdays_data,
+    format_birthdays_text,
+)
+from telegram_app.bot.handlers.contacts_router import (
+    can_view_personal_contacts,
+    fetch_contact_card_data,
+    format_contact_card_text,
+    search_contacts_data,
 )
 from telegram_app.bot.handlers.settings_router import (
     toggle_chat_notification,
@@ -216,6 +230,36 @@ class TelegramBotKeyboardsTestCase(SimpleTestCase):
         self.assertEqual(len(kb.inline_keyboard), 4)
         self.assertIn("🟢 Вкл", kb.inline_keyboard[0][0].text)
         self.assertIn("⚪ Откл", kb.inline_keyboard[0][1].text)
+
+    def test_get_contacts_menu_keyboard(self):
+        """Проверяет стартовую клавиатуру справочника коллег."""
+        kb = get_contacts_menu_keyboard()
+        self.assertEqual(len(kb.inline_keyboard), 1)
+        self.assertEqual(kb.inline_keyboard[0][0].callback_data, "contacts_divs:1")
+        self.assertEqual(kb.inline_keyboard[0][1].callback_data, "contacts_search_prompt")
+
+    def test_get_contact_card_keyboard(self):
+        """Проверяет отображение ссылки на портал в карточке контакта по правам."""
+        kb_limited = get_contact_card_keyboard(user_id=5, can_view_portal=False, portal_url="")
+        self.assertEqual(len(kb_limited.inline_keyboard), 1)
+
+        kb_full = get_contact_card_keyboard(
+            user_id=5,
+            can_view_portal=True,
+            portal_url="https://corp.barkol.ru/users/staff/5/",
+            back_callback="contacts_div:2:1",
+        )
+        self.assertEqual(len(kb_full.inline_keyboard), 3)
+        self.assertEqual(kb_full.inline_keyboard[0][0].url, "https://corp.barkol.ru/users/staff/5/")
+        self.assertEqual(kb_full.inline_keyboard[2][0].callback_data, "contacts_div:2:1")
+
+    def test_get_birthdays_keyboard(self):
+        """Проверяет генерацию вкладок и пагинации календаря дней рождения."""
+        kb = get_birthdays_keyboard(active_tab="week", page=2, total_pages=3)
+        self.assertEqual(len(kb.inline_keyboard), 3)
+        self.assertIn("👉", kb.inline_keyboard[0][1].text)
+        self.assertEqual(kb.inline_keyboard[1][0].callback_data, "bday_tab:week:1")
+        self.assertEqual(kb.inline_keyboard[1][2].callback_data, "bday_tab:week:3")
 
 
 class TelegramBotDatabaseTestCase(TestCase):
@@ -314,3 +358,157 @@ class TelegramBotDatabaseTestCase(TestCase):
         await self.task1.arefresh_from_db()
         self.assertEqual(self.task1.status, TaskStatus.COMPLETED)
         self.assertTrue(self.task1.completed)
+
+
+class TelegramContactsAndBirthdaysTestCase(TestCase):
+    """Тестирование Этапа 3: Справочник коллег (Вариант 1) и Дни рождения."""
+
+    def setUp(self):
+        import datetime
+
+        self.division = Division.objects.create(name="Инженерно-авиационная служба", code="IAS")
+        self.job = Job.objects.create(name="Инженер")
+
+        wp_target = DataBaseUserWorkProfile.objects.create(
+            internal_phone="123",
+            job=self.job,
+            divisions=self.division,
+        )
+        self.regular_user = DataBaseUser.objects.create_user(
+            username="regular_emp",
+            first_name="Алексей",
+            last_name="Сидоров",
+            title="Сидоров Алексей",
+            email="sidorov@barkol.ru",
+            personal_phone="+79991112233",
+            birthday=datetime.date(1990, 12, 30),
+            user_work_profile=wp_target,
+            is_active=True,
+        )
+
+        self.hr_user = DataBaseUser.objects.create_user(
+            username="hr_emp",
+            first_name="Мария",
+            last_name="Смирнова",
+            title="Смирнова Мария",
+            birthday=datetime.date(1988, 1, 2),
+            is_active=True,
+        )
+        perm = Permission.objects.get(
+            content_type__app_label="customers_app",
+            codename="view_databaseuser",
+        )
+        self.hr_user.user_permissions.add(perm)
+
+        self.staff_user = DataBaseUser.objects.create_user(
+            username="staff_emp",
+            first_name="Олег",
+            last_name="Волков",
+            title="Волков Олег",
+            birthday=datetime.date(1985, 12, 15),
+            is_staff=True,
+            is_active=True,
+        )
+        self.super_user = DataBaseUser.objects.create_user(
+            username="super_emp",
+            first_name="Админ",
+            last_name="Тестов",
+            title="Тестов Админ",
+            is_superuser=True,
+            is_active=True,
+        )
+
+        # Исключаемые записи
+        self.inactive_user = DataBaseUser.objects.create_user(
+            username="dismissed_emp",
+            first_name="Бывший",
+            last_name="Сотрудник",
+            title="Сотрудник Бывший",
+            birthday=datetime.date(1991, 12, 30),
+            is_active=False,
+        )
+        self.ppa_user = DataBaseUser.objects.create_user(
+            username="ppa_terminal",
+            first_name="Терминал",
+            last_name="МПД",
+            title="МПД Терминал",
+            birthday=datetime.date(1992, 12, 30),
+            is_ppa=True,
+            is_active=True,
+        )
+        self.proxmox_user = DataBaseUser.objects.create_user(
+            username="proxmox",
+            first_name="Системный",
+            last_name="Аккаунт",
+            title="Аккаунт Системный",
+            is_active=True,
+        )
+
+    def test_can_view_personal_contacts_permissions(self):
+        """Проверяет матрицу прав доступа к личным контактам."""
+        self.assertFalse(can_view_personal_contacts(self.regular_user))
+        self.assertTrue(can_view_personal_contacts(self.hr_user))
+        self.assertTrue(can_view_personal_contacts(self.staff_user))
+        self.assertTrue(can_view_personal_contacts(self.super_user))
+
+    async def test_search_contacts_filters_and_matching(self):
+        """Проверяет исключение уволенных/МПД/proxmox и поиск по ФИО и внутреннему номеру."""
+        rows_by_name, _, _, total = await search_contacts_data("Сидоров")
+        self.assertEqual(total, 1)
+        self.assertEqual(rows_by_name[0]["id"], self.regular_user.id)
+
+        rows_by_ext, _, _, total_ext = await search_contacts_data("123")
+        self.assertEqual(total_ext, 1)
+        self.assertEqual(rows_by_ext[0]["id"], self.regular_user.id)
+
+        for hidden_q in ("dismissed_emp", "Бывший", "МПД", "proxmox"):
+            _, _, _, cnt = await search_contacts_data(hidden_q)
+            self.assertEqual(cnt, 0, f"Не должен находиться скрытый аккаунт: {hidden_q}")
+
+    async def test_contact_card_hides_personal_phone_for_regular_user(self):
+        """Проверяет скрытие личного телефона и ссылки портала для обычного сотрудника."""
+        card_reg = await fetch_contact_card_data(self.regular_user.id, self.regular_user)
+        self.assertIsNotNone(card_reg)
+        self.assertFalse(card_reg["can_view_personal"])
+        self.assertEqual(card_reg["personal_phone"], "")
+        self.assertEqual(card_reg["portal_url"], "")
+        self.assertEqual(card_reg["internal_phone"], "123")
+        html_reg = format_contact_card_text(card_reg)
+        self.assertNotIn("+79991112233", html_reg)
+        self.assertIn("123", html_reg)
+        self.assertIn("sidorov@barkol.ru", html_reg)
+
+        card_hr = await fetch_contact_card_data(self.regular_user.id, self.hr_user)
+        self.assertIsNotNone(card_hr)
+        self.assertTrue(card_hr["can_view_personal"])
+        self.assertEqual(card_hr["personal_phone"], "+79991112233")
+        self.assertIn(f"/users/staff/{self.regular_user.id}/", card_hr["portal_url"])
+        html_hr = format_contact_card_text(card_hr)
+        self.assertIn("+79991112233", html_hr)
+
+    async def test_birthdays_today_week_month_and_privacy(self):
+        """Проверяет вкладки сегодня/7 дней (переход года)/месяц и отсутствие года рождения."""
+        import datetime
+
+        ref_date = datetime.date(2026, 12, 30)
+
+        today_items, _, _, today_cnt = await fetch_birthdays_data(tab="today", today=ref_date)
+        self.assertEqual(today_cnt, 1)
+        self.assertEqual(today_items[0]["id"], self.regular_user.id)
+        self.assertTrue(today_items[0]["is_today"])
+        today_html = format_birthdays_text(today_items, tab="today", total_count=today_cnt, today=ref_date)
+        self.assertNotIn("1990", today_html)
+        self.assertNotIn("36", today_html)
+        self.assertIn("30 декабря", today_html)
+
+        week_items, _, _, week_cnt = await fetch_birthdays_data(tab="week", today=ref_date)
+        self.assertEqual(week_cnt, 2)
+        self.assertEqual([it["id"] for it in week_items], [self.regular_user.id, self.hr_user.id])
+        week_html = format_birthdays_text(week_items, tab="week", total_count=week_cnt, today=ref_date)
+        self.assertNotIn("1990", week_html)
+        self.assertNotIn("1988", week_html)
+        self.assertIn("2 января", week_html)
+
+        month_items, _, _, month_cnt = await fetch_birthdays_data(tab="month", today=ref_date)
+        self.assertEqual(month_cnt, 2)
+        self.assertEqual([it["id"] for it in month_items], [self.staff_user.id, self.regular_user.id])

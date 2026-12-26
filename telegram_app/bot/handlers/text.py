@@ -12,11 +12,14 @@ from email.utils import parseaddr
 from typing import Optional
 
 from aiogram import Router, types
+from aiogram.fsm.context import FSMContext
 from asgiref.sync import sync_to_async
 from django.db.models import Q
 
 from customers_app.models import DataBaseUser
 from telegram_app.models import ChatID
+from .birthdays_router import handle_birthdays_command
+from .contacts_router import handle_contacts_command
 from .help_router import handle_help_command
 from .settings_router import handle_profile_command
 from .tasks_router import handle_tasks_command
@@ -33,7 +36,7 @@ router = Router(name="text_router")
 
 
 @router.message()
-async def handle_text(message: types.Message) -> None:
+async def handle_text(message: types.Message, state: FSMContext) -> None:
     """Обрабатывает текстовые сообщения, Reply-кнопки меню, ввод УИН и email.
 
     Args:
@@ -96,15 +99,26 @@ async def handle_text(message: types.Message) -> None:
 
     # 2. Роутинг основных разделов меню
     if clean_lower in ["📋 мои задачи", "мои задачи", "задачи", "/tasks", "поручения"]:
+        await state.clear()
         await handle_tasks_command(message)
         return
 
     if clean_lower in ["⚙️ профиль", "⚙️ профиль и уведомления", "профиль", "/profile", "настройки"]:
+        await state.clear()
         await handle_profile_command(message)
         return
 
     if clean_lower in ["ℹ️ справка и помощь", "ℹ️ справка", "справка", "помощь", "/help"]:
+        await state.clear()
         await handle_help_command(message)
+        return
+
+    if clean_lower in ["👥 справочник коллег", "справочник коллег", "контакты", "/contacts"]:
+        await handle_contacts_command(message, state)
+        return
+
+    if clean_lower in ["🎂 дни рождения", "дни рождения", "/birthdays"]:
+        await handle_birthdays_command(message, state)
         return
 
     if clean_lower in ["🔐 привязать аккаунт", "привязать аккаунт", "авторизоваться"]:
@@ -133,29 +147,11 @@ async def handle_text(message: types.Message) -> None:
         )
         return
 
-    if clean_lower in ["👥 справочник коллег", "справочник коллег", "контакты", "/contacts"]:
-        await message.answer(
-            "👥 <b>Раздел «Справочник коллег»</b>\n\n"
-            "Интерактивный поиск контактов, телефонов и должностей сотрудников компании "
-            "будет активирован в рамках Этапа 3 дорожной карты.",
-            parse_mode="HTML",
-        )
-        return
-
     if clean_lower in ["✈️ летный план / мпд", "✈️ летный план", "летный план", "мпд", "/flight"]:
         await message.answer(
             "✈️ <b>Раздел «Летный план и МПД»</b>\n\n"
             "Информация по назначениям экипажей, воздушным судам и метеорологическим "
             "сводкам METAR/TAF будет подключена в рамках Этапа 4 дорожной карты.",
-            parse_mode="HTML",
-        )
-        return
-
-    if clean_lower in ["🎂 дни рождения", "дни рождения"]:
-        await message.answer(
-            "🎂 <b>Раздел «Дни рождения»</b>\n\n"
-            "Календарь корпоративных дней рождения сотрудников подразделений "
-            "подключается в рамках Этапа 3 дорожной карты.",
             parse_mode="HTML",
         )
         return

@@ -370,6 +370,223 @@ def get_help_keyboard(is_authenticated: bool = False) -> InlineKeyboardMarkup:
     )
 
 
+def get_contacts_menu_keyboard() -> InlineKeyboardMarkup:
+    """Формирует стартовую инлайн-клавиатуру справочника коллег."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="🏢 По подразделениям",
+                    callback_data="contacts_divs:1",
+                ),
+                InlineKeyboardButton(
+                    text="🔍 Найти коллегу",
+                    callback_data="contacts_search_prompt",
+                ),
+            ]
+        ]
+    )
+
+
+def get_contacts_divisions_keyboard(
+    divisions: List[Dict[str, Any]],
+    page: int = 1,
+    total_pages: int = 1,
+) -> InlineKeyboardMarkup:
+    """Формирует инлайн-клавиатуру списка подразделений с пагинацией."""
+    inline_keyboard: List[List[InlineKeyboardButton]] = []
+
+    for div in divisions:
+        div_id = div.get("id")
+        name = str(div.get("name") or f"Подразделение #{div_id}")
+        count = div.get("emp_count", 0)
+        suffix = f" ({count})" if count else ""
+        max_name = max(12, 38 - len(suffix))
+        short_name = (name[: max_name - 1] + "…") if len(name) > max_name else name
+        inline_keyboard.append(
+            [
+                InlineKeyboardButton(
+                    text=f"🏢 {short_name}{suffix}",
+                    callback_data=f"contacts_div:{div_id}:1",
+                )
+            ]
+        )
+
+    nav_row: List[InlineKeyboardButton] = []
+    if page > 1:
+        nav_row.append(
+            InlineKeyboardButton(text="◀️ Назад", callback_data=f"contacts_divs:{page - 1}")
+        )
+    nav_row.append(
+        InlineKeyboardButton(
+            text=f"Стр. {page}/{max(1, total_pages)}",
+            callback_data=f"contacts_divs:{page}",
+        )
+    )
+    if page < total_pages:
+        nav_row.append(
+            InlineKeyboardButton(text="Вперед ▶️", callback_data=f"contacts_divs:{page + 1}")
+        )
+    if total_pages > 1:
+        inline_keyboard.append(nav_row)
+
+    inline_keyboard.append(
+        [
+            InlineKeyboardButton(
+                text="🔍 Поиск по тексту",
+                callback_data="contacts_search_prompt",
+            )
+        ]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
+
+
+def get_contacts_list_keyboard(
+    users: List[Dict[str, Any]],
+    page: int = 1,
+    total_pages: int = 1,
+    page_prefix: str = "contacts_search_page",
+    back_callback: str = "contacts_menu",
+    back_token: str = "m",
+) -> InlineKeyboardMarkup:
+    """Формирует инлайн-список найденных сотрудников с пагинацией."""
+    inline_keyboard: List[List[InlineKeyboardButton]] = []
+
+    for u in users:
+        uid = u.get("id")
+        title = str(u.get("title") or f"Сотрудник #{uid}")
+        ext = str(u.get("internal_phone") or "").strip()
+        suffix = f" · вн. {ext}" if ext else ""
+        max_len = max(12, 38 - len(suffix))
+        short_title = (title[: max_len - 1] + "…") if len(title) > max_len else title
+        cb_data = f"contacts_view:{uid}:{back_token}"
+        if len(cb_data.encode("utf-8")) > 64:
+            cb_data = f"contacts_view:{uid}"
+        inline_keyboard.append(
+            [
+                InlineKeyboardButton(
+                    text=f"👤 {short_title}{suffix}",
+                    callback_data=cb_data,
+                )
+            ]
+        )
+
+    if total_pages > 1:
+        nav_row: List[InlineKeyboardButton] = []
+        if page > 1:
+            nav_row.append(
+                InlineKeyboardButton(text="◀️ Назад", callback_data=f"{page_prefix}:{page - 1}")
+            )
+        nav_row.append(
+            InlineKeyboardButton(
+                text=f"Стр. {page}/{max(1, total_pages)}",
+                callback_data=f"{page_prefix}:{page}",
+            )
+        )
+        if page < total_pages:
+            nav_row.append(
+                InlineKeyboardButton(text="Вперед ▶️", callback_data=f"{page_prefix}:{page + 1}")
+            )
+        inline_keyboard.append(nav_row)
+
+    inline_keyboard.append(
+        [
+            InlineKeyboardButton(text="🔍 Новый поиск", callback_data="contacts_search_prompt"),
+            InlineKeyboardButton(
+                text="⬅️ Назад" if back_callback != "contacts_menu" else "🏢 Подразделения",
+                callback_data=back_callback if back_callback != "contacts_menu" else "contacts_divs:1",
+            ),
+        ]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
+
+
+def get_contact_card_keyboard(
+    user_id: int,
+    can_view_portal: bool = False,
+    portal_url: str = "",
+    back_callback: str = "contacts_menu",
+) -> InlineKeyboardMarkup:
+    """Формирует клавиатуру карточки контакта сотрудника."""
+    inline_keyboard: List[List[InlineKeyboardButton]] = []
+
+    if can_view_portal and portal_url:
+        inline_keyboard.append(
+            [
+                InlineKeyboardButton(
+                    text="🌐 Карточка на портале",
+                    url=portal_url,
+                )
+            ]
+        )
+
+    inline_keyboard.append(
+        [
+            InlineKeyboardButton(text="🔍 Новый поиск", callback_data="contacts_search_prompt"),
+            InlineKeyboardButton(text="🏢 Подразделения", callback_data="contacts_divs:1"),
+        ]
+    )
+
+    if back_callback and back_callback != "contacts_menu":
+        inline_keyboard.append(
+            [
+                InlineKeyboardButton(
+                    text="⬅️ Назад к списку",
+                    callback_data=back_callback,
+                )
+            ]
+        )
+
+    return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
+
+
+def get_birthdays_keyboard(
+    active_tab: str = "today",
+    page: int = 1,
+    total_pages: int = 1,
+) -> InlineKeyboardMarkup:
+    """Формирует инлайн-клавиатуру календаря дней рождения."""
+    tab_today = "👉 🎉 Сегодня" if active_tab == "today" else "🎉 Сегодня"
+    tab_week = "👉 📅 7 дней" if active_tab == "week" else "📅 7 дней"
+    tab_month = "👉 🗓 Месяц" if active_tab == "month" else "🗓 Месяц"
+
+    inline_keyboard: List[List[InlineKeyboardButton]] = [
+        [
+            InlineKeyboardButton(text=tab_today, callback_data="bday_tab:today:1"),
+            InlineKeyboardButton(text=tab_week, callback_data="bday_tab:week:1"),
+            InlineKeyboardButton(text=tab_month, callback_data="bday_tab:month:1"),
+        ]
+    ]
+
+    if total_pages > 1:
+        nav_row: List[InlineKeyboardButton] = []
+        if page > 1:
+            nav_row.append(
+                InlineKeyboardButton(text="◀️ Назад", callback_data=f"bday_tab:{active_tab}:{page - 1}")
+            )
+        nav_row.append(
+            InlineKeyboardButton(
+                text=f"Стр. {page}/{max(1, total_pages)}",
+                callback_data=f"bday_tab:{active_tab}:{page}",
+            )
+        )
+        if page < total_pages:
+            nav_row.append(
+                InlineKeyboardButton(text="Вперед ▶️", callback_data=f"bday_tab:{active_tab}:{page + 1}")
+            )
+        inline_keyboard.append(nav_row)
+
+    inline_keyboard.append(
+        [
+            InlineKeyboardButton(
+                text="🔄 Обновить",
+                callback_data=f"bday_tab:{active_tab}:{page}",
+            )
+        ]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
+
+
 # Устаревшие клавиатуры для сохранения полной обратной совместимости
 subscribe_keyboard = InlineKeyboardMarkup(
     inline_keyboard=[
