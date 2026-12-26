@@ -196,7 +196,8 @@ def format_birthdays_text(
                 p_lines.append(f"🏢 {html.escape(person['division'])}")
             person_blocks.append("\n".join(p_lines))
 
-        lines.append(f"<blockquote>{'\n\n'.join(person_blocks)}</blockquote>")
+        joined_blocks = "\n\n".join(person_blocks)
+        lines.append(f"<blockquote>{joined_blocks}</blockquote>")
 
     if total_pages > 1:
         lines.append("")

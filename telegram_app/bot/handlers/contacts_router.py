@@ -11,7 +11,7 @@
 
 import html
 import logging
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from aiogram import F, Router, types
 from aiogram.filters import Command
@@ -261,7 +261,7 @@ def _contacts_intro_text() -> str:
     )
 
 
-async def _send_unauth_contacts(message_or_cb: types.Message | types.CallbackQuery) -> None:
+async def _send_unauth_contacts(message_or_cb: Union[types.Message, types.CallbackQuery]) -> None:
     text = (
         "🔒 <b>Доступ ограничен</b>\n\n"
         "Справочник коллег доступен только привязанным сотрудникам компании.\n"
