@@ -21,6 +21,7 @@ from telegram_app.models import ChatID
 from .birthdays_router import handle_birthdays_command
 from .contacts_router import handle_contacts_command
 from .help_router import handle_help_command
+from .memos_router import handle_memos_command
 from .settings_router import handle_profile_command
 from .tasks_router import handle_tasks_command
 from ..keyboards import (
@@ -117,6 +118,10 @@ async def handle_text(message: types.Message, state: FSMContext) -> None:
         await handle_contacts_command(message, state)
         return
 
+    if clean_lower in ["📑 служебные записки", "служебные записки", "/memos"]:
+        await handle_memos_command(message, state)
+        return
+
     if clean_lower in ["🎂 дни рождения", "дни рождения", "/birthdays"]:
         await handle_birthdays_command(message, state)
         return
@@ -136,17 +141,6 @@ async def handle_text(message: types.Message, state: FSMContext) -> None:
         return
 
     # 3. Информативные подсказки по разделам будущих этапов дорожной карты
-    if clean_lower in ["📑 служебные записки", "служебные записки", "/memos"]:
-        await message.answer(
-            "📑 <b>Раздел «Служебные записки»</b>\n\n"
-            "Реестры «На визировании» и «Мои служебные записки» развертываются в рамках Этапа 2 "
-            "модернизации бота.\n\n"
-            "<i>Примечание: согласование служебных записок уже активно работает через входящие "
-            "интерактивные уведомления с кнопками «Согласовать» и «Отклонить».</i>",
-            parse_mode="HTML",
-        )
-        return
-
     if clean_lower in ["✈️ летный план / мпд", "✈️ летный план", "летный план", "мпд", "/flight"]:
         await message.answer(
             "✈️ <b>Раздел «Летный план и МПД»</b>\n\n"

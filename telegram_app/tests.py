@@ -139,6 +139,8 @@ from telegram_app.bot.keyboards import (
     get_contacts_menu_keyboard,
     get_contact_card_keyboard,
     get_birthdays_keyboard,
+    get_memos_list_keyboard,
+    get_memo_card_keyboard,
 )
 from telegram_app.bot.handlers.birthdays_router import (
     fetch_birthdays_data,
@@ -149,6 +151,11 @@ from telegram_app.bot.handlers.contacts_router import (
     fetch_contact_card_data,
     format_contact_card_text,
     search_contacts_data,
+)
+from telegram_app.bot.handlers.memos_router import (
+    fetch_memo_card_data,
+    fetch_memos_page_data,
+    format_memo_card_text,
 )
 from telegram_app.bot.handlers.settings_router import (
     toggle_chat_notification,
@@ -260,6 +267,43 @@ class TelegramBotKeyboardsTestCase(SimpleTestCase):
         self.assertIn("👉", kb.inline_keyboard[0][1].text)
         self.assertEqual(kb.inline_keyboard[1][0].callback_data, "bday_tab:week:1")
         self.assertEqual(kb.inline_keyboard[1][2].callback_data, "bday_tab:week:3")
+
+    def test_get_memos_list_keyboard(self):
+        """Проверяет вкладки и список кнопок реестра служебных записок."""
+        memos = [{"id": 77, "label": "Иванов (26.12)", "badge": "⏳"}]
+        kb_emp = get_memos_list_keyboard(
+            active_tab="mine", page=1, total_pages=1, memos_list=memos, show_approval_tab=False
+        )
+        self.assertEqual(len(kb_emp.inline_keyboard[0]), 2)
+        self.assertEqual(kb_emp.inline_keyboard[1][0].callback_data, "memo_view:77:mine:1")
+
+        kb_boss = get_memos_list_keyboard(
+            active_tab="approval", page=1, total_pages=2, memos_list=memos, show_approval_tab=True
+        )
+        self.assertEqual(len(kb_boss.inline_keyboard[0]), 3)
+        self.assertIn("👉", kb_boss.inline_keyboard[0][0].text)
+
+    def test_get_memo_card_keyboard(self):
+        """Проверяет отображение кнопок согласования в карточке СЗ."""
+        kb_ro = get_memo_card_keyboard(
+            process_id=12,
+            can_approve=False,
+            portal_url="https://corp.barkol.ru/hr/bpmemo/12/update/",
+            back_tab="mine",
+            back_page=1,
+        )
+        self.assertEqual(len(kb_ro.inline_keyboard), 2)
+        self.assertEqual(kb_ro.inline_keyboard[0][0].url, "https://corp.barkol.ru/hr/bpmemo/12/update/")
+
+        kb_appr = get_memo_card_keyboard(
+            process_id=12,
+            can_approve=True,
+            portal_url="https://corp.barkol.ru/hr/bpmemo/12/update/",
+            back_tab="approval",
+            back_page=1,
+        )
+        self.assertEqual(kb_appr.inline_keyboard[0][0].callback_data, "bpmemo_approve:12")
+        self.assertEqual(kb_appr.inline_keyboard[0][1].callback_data, "bpmemo_reject:12")
 
 
 class TelegramBotDatabaseTestCase(TestCase):
@@ -579,3 +623,121 @@ class TelegramContactsAndBirthdaysTestCase(TestCase):
             mock_query.answer = AsyncMock()
             await inline_search(mock_query)
             mock_query.answer.assert_awaited_once_with([], cache_time=5, is_personal=True)
+
+
+class TelegramMemosTestCase(TestCase):
+    """Тестирование Этапа 2: Реестры и карточки служебных записок (/memos)."""
+
+    def setUp(self):
+        import datetime
+        from hrdepartment_app.models import (
+            ApprovalOficialMemoProcess,
+            OfficialMemo,
+            PlaceProductionActivity,
+            Purpose,
+        )
+
+        self.emp = DataBaseUser.objects.create_user(
+            username="memo_emp",
+            first_name="Иван",
+            last_name="Иванов",
+            title="Иванов Иван",
+            is_active=True,
+        )
+        self.approver = DataBaseUser.objects.create_user(
+            username="memo_boss",
+            first_name="Сергей",
+            last_name="Петров",
+            title="Петров Сергей",
+            is_active=True,
+        )
+        self.stranger = DataBaseUser.objects.create_user(
+            username="memo_stranger",
+            first_name="Ольга",
+            last_name="Сидорова",
+            title="Сидорова Ольга",
+            is_active=True,
+        )
+        self.purpose = Purpose.objects.create(title="Техническое обслуживание ВС")
+        self.place = PlaceProductionActivity.objects.create(name="Остафьево")
+
+        memo_active = OfficialMemo.objects.create(
+            person=self.emp,
+            purpose_trip=self.purpose,
+            period_from=datetime.date(2026, 12, 26),
+            period_for=datetime.date(2026, 12, 28),
+            type_trip="2",
+            accommodation="2",
+            comments="Срочный вылет <тест>",
+        )
+        memo_active.place_production_activity.add(self.place)
+        self.proc_active = ApprovalOficialMemoProcess.objects.create(
+            document=memo_active,
+            person_executor=self.emp,
+            person_agreement=self.approver,
+            submit_for_approval=True,
+            document_not_agreed=False,
+            cancellation=False,
+        )
+
+        memo_done = OfficialMemo.objects.create(
+            person=self.emp,
+            purpose_trip=self.purpose,
+            period_from=datetime.date(2026, 11, 10),
+            period_for=datetime.date(2026, 11, 12),
+        )
+        memo_done.place_production_activity.add(self.place)
+        self.proc_done = ApprovalOficialMemoProcess.objects.create(
+            document=memo_done,
+            person_executor=self.emp,
+            person_agreement=self.approver,
+            submit_for_approval=True,
+            document_not_agreed=True,
+            accepted_accounting=True,
+        )
+
+    async def test_memos_tabs_approval_mine_archive(self):
+        """Проверяет выборку вкладок «На визировании», «Мои СЗ» и «Архив»."""
+        appr_items, _, _, appr_cnt, show_appr, resolved = await fetch_memos_page_data(
+            self.approver, tab="approval"
+        )
+        self.assertTrue(show_appr)
+        self.assertEqual(resolved, "approval")
+        self.assertEqual(appr_cnt, 1)
+        self.assertEqual(appr_items[0]["id"], self.proc_active.id)
+
+        mine_items, _, _, mine_cnt, show_emp_appr, resolved_emp = await fetch_memos_page_data(
+            self.emp, tab="approval"
+        )
+        self.assertFalse(show_emp_appr)
+        self.assertEqual(resolved_emp, "mine")
+        self.assertEqual(mine_cnt, 1)
+        self.assertEqual(mine_items[0]["id"], self.proc_active.id)
+
+        arch_items, _, _, arch_cnt, _, _ = await fetch_memos_page_data(self.emp, tab="archive")
+        self.assertEqual(arch_cnt, 1)
+        self.assertEqual(arch_items[0]["id"], self.proc_done.id)
+
+    async def test_memo_card_blocks_unrelated_user(self):
+        """Посторонний не видит чужую СЗ; автор видит без прав визирования; согласующий — с правами."""
+        self.assertIsNone(await fetch_memo_card_data(self.proc_active.id, self.stranger))
+
+        emp_card = await fetch_memo_card_data(self.proc_active.id, self.emp)
+        self.assertIsNotNone(emp_card)
+        self.assertFalse(emp_card["can_approve"])
+
+        boss_card = await fetch_memo_card_data(self.proc_active.id, self.approver)
+        self.assertIsNotNone(boss_card)
+        self.assertTrue(boss_card["can_approve"])
+
+    async def test_memo_stage_tracker_formatting(self):
+        """Проверяет HTML-форматирование карточки СЗ, экранирование и трекер этапов."""
+        card = await fetch_memo_card_data(self.proc_active.id, self.emp)
+        card["comments"] = "Срочный вылет <тест>"
+        text = format_memo_card_text(card)
+        self.assertIn("26.12.2026 — 28.12.2026", text)
+        self.assertIn("Остафьево", text)
+        self.assertIn("&lt;тест&gt;", text)
+        self.assertIn("<blockquote><b>Этапы процесса:</b>", text)
+        self.assertIn("✅ Подана на согласование", text)
+        self.assertIn("⏳ Согласована", text)

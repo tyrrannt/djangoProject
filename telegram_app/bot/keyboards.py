@@ -587,6 +587,135 @@ def get_birthdays_keyboard(
     return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
 
 
+def get_memos_list_keyboard(
+    active_tab: str = "mine",
+    page: int = 1,
+    total_pages: int = 1,
+    memos_list: Optional[List[Dict[str, Any]]] = None,
+    show_approval_tab: bool = False,
+) -> InlineKeyboardMarkup:
+    """Формирует инлайн-клавиатуру реестра служебных записок с вкладками и пагинацией."""
+    tabs_row: List[InlineKeyboardButton] = []
+    if show_approval_tab:
+        appr_prefix = "👉 " if active_tab == "approval" else ""
+        tabs_row.append(
+            InlineKeyboardButton(
+                text=f"{appr_prefix}✍️ На визировании",
+                callback_data="memo_tab:approval:1",
+            )
+        )
+    mine_prefix = "👉 " if active_tab == "mine" else ""
+    arch_prefix = "👉 " if active_tab == "archive" else ""
+    tabs_row.append(
+        InlineKeyboardButton(
+            text=f"{mine_prefix}📤 Мои СЗ",
+            callback_data="memo_tab:mine:1",
+        )
+    )
+    tabs_row.append(
+        InlineKeyboardButton(
+            text=f"{arch_prefix}✅ Архив",
+            callback_data="memo_tab:archive:1",
+        )
+    )
+
+    inline_keyboard: List[List[InlineKeyboardButton]] = [tabs_row]
+
+    if memos_list:
+        for m in memos_list:
+            badge = m.get("badge", "📑")
+            memo_id = m.get("id")
+            label = str(m.get("label") or f"СЗ #{memo_id}")
+            short_label = (label[:28] + "…") if len(label) > 29 else label
+            inline_keyboard.append(
+                [
+                    InlineKeyboardButton(
+                        text=f"{badge} #{memo_id} {short_label}",
+                        callback_data=f"memo_view:{memo_id}:{active_tab}:{page}",
+                    )
+                ]
+            )
+
+    if total_pages > 1:
+        nav_row: List[InlineKeyboardButton] = []
+        if page > 1:
+            nav_row.append(
+                InlineKeyboardButton(
+                    text="◀️ Назад",
+                    callback_data=f"memo_tab:{active_tab}:{page - 1}",
+                )
+            )
+        nav_row.append(
+            InlineKeyboardButton(
+                text=f"Стр. {page}/{max(1, total_pages)}",
+                callback_data=f"memo_tab:{active_tab}:{page}",
+            )
+        )
+        if page < total_pages:
+            nav_row.append(
+                InlineKeyboardButton(
+                    text="Вперед ▶️",
+                    callback_data=f"memo_tab:{active_tab}:{page + 1}",
+                )
+            )
+        inline_keyboard.append(nav_row)
+
+    inline_keyboard.append(
+        [
+            InlineKeyboardButton(
+                text="🔄 Обновить список",
+                callback_data=f"memo_tab:{active_tab}:{page}",
+            )
+        ]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
+
+
+def get_memo_card_keyboard(
+    process_id: int,
+    can_approve: bool = False,
+    portal_url: str = "",
+    back_tab: str = "mine",
+    back_page: int = 1,
+) -> InlineKeyboardMarkup:
+    """Формирует инлайн-клавиатуру карточки служебной записки."""
+    inline_keyboard: List[List[InlineKeyboardButton]] = []
+
+    if can_approve:
+        inline_keyboard.append(
+            [
+                InlineKeyboardButton(
+                    text="✅ Согласовать",
+                    callback_data=f"bpmemo_approve:{process_id}",
+                ),
+                InlineKeyboardButton(
+                    text="❌ Отклонить",
+                    callback_data=f"bpmemo_reject:{process_id}",
+                ),
+            ]
+        )
+
+    if portal_url:
+        inline_keyboard.append(
+            [
+                InlineKeyboardButton(
+                    text="📄 Открыть на портале",
+                    url=portal_url,
+                )
+            ]
+        )
+
+    inline_keyboard.append(
+        [
+            InlineKeyboardButton(
+                text="⬅️ Назад к списку СЗ",
+                callback_data=f"memo_tab:{back_tab}:{back_page}",
+            )
+        ]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
+
+
 # Устаревшие клавиатуры для сохранения полной обратной совместимости
 subscribe_keyboard = InlineKeyboardMarkup(
     inline_keyboard=[

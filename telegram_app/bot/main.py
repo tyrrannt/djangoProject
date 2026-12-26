@@ -21,6 +21,7 @@ from .handlers import (
     contacts_router,
     help_router,
     inline,
+    memos_router,
     settings_router,
     start,
     tasks_router,
@@ -95,6 +96,7 @@ def create_dispatcher() -> Dispatcher:
     dp.include_router(help_router.router)
     dp.include_router(tasks_router.router)
     dp.include_router(settings_router.router)
+    dp.include_router(memos_router.router)
     dp.include_router(birthdays_router.router)
     dp.include_router(contacts_router.router)
     dp.include_router(bpmemo.router)
@@ -183,13 +185,14 @@ async def main() -> None:
                 [
                     BotCommand(command="start", description="Главное меню / Статус"),
                     BotCommand(command="tasks", description="Мои задачи и поручения"),
+                    BotCommand(command="memos", description="Служебные записки"),
                     BotCommand(command="contacts", description="Справочник коллег"),
                     BotCommand(command="birthdays", description="Дни рождения коллег"),
                     BotCommand(command="profile", description="Профиль и уведомления"),
                     BotCommand(command="help", description="Справка и команды"),
                 ]
             )
-            logger.info("[TelegramBot] Системные команды (/start, /tasks, /contacts, /birthdays, /profile, /help) успешно зарегистрированы.")
+            logger.info("[TelegramBot] Системные команды (/start, /tasks, /memos, /contacts, /birthdays, /profile, /help) успешно зарегистрированы.")
         except Exception as cmd_err:
             logger.warning("[TelegramBot] Не удалось зарегистрировать команды set_my_commands: %s", cmd_err)
 
