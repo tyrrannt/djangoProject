@@ -15,6 +15,7 @@ from asgiref.sync import sync_to_async
 from django.conf import settings
 
 from .handlers import (
+    ai_router,
     birthdays_router,
     bpmemo,
     callbacks,
@@ -104,6 +105,7 @@ def create_dispatcher() -> Dispatcher:
     dp.include_router(bpmemo.router)
     dp.include_router(callbacks.router)
     dp.include_router(inline.router)
+    dp.include_router(ai_router.router)
     dp.include_router(text.router)
     return dp
 

@@ -859,6 +859,49 @@ def get_flight_mpd_card_keyboard(mpd_id: int) -> InlineKeyboardMarkup:
     )
 
 
+def get_ai_voice_result_keyboard() -> InlineKeyboardMarkup:
+    """Клавиатура под расшифровкой голосового сообщения."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="✅ Сформировать задачу", callback_data="ai_voice_to_task"),
+                InlineKeyboardButton(text="❌ Закрыть", callback_data="ai_dismiss"),
+            ]
+        ]
+    )
+
+
+def get_ai_task_confirm_keyboard() -> InlineKeyboardMarkup:
+    """Клавиатура подтверждения создания задачи из голосового."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="💾 Создать задачу в /tasks/", callback_data="ai_task_confirm"),
+                InlineKeyboardButton(text="❌ Отмена", callback_data="ai_dismiss"),
+            ]
+        ]
+    )
+
+
+def get_ai_photo_mode_keyboard() -> InlineKeyboardMarkup:
+    """Клавиатура выбора режима Vision-распознавания фото документа."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="📄 Извлечь текст", callback_data="ai_vision_run:text"),
+                InlineKeyboardButton(text="📊 Таблица", callback_data="ai_vision_run:table"),
+            ],
+            [
+                InlineKeyboardButton(text="📑 Реквизиты договора", callback_data="ai_vision_run:contract"),
+                InlineKeyboardButton(text="🪪 Документ / справка", callback_data="ai_vision_run:document"),
+            ],
+            [
+                InlineKeyboardButton(text="❌ Отмена", callback_data="ai_dismiss"),
+            ],
+        ]
+    )
+
+
 # Устаревшие клавиатуры для сохранения полной обратной совместимости
 subscribe_keyboard = InlineKeyboardMarkup(
     inline_keyboard=[

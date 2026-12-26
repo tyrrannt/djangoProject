@@ -143,6 +143,9 @@ from telegram_app.bot.keyboards import (
     get_memo_card_keyboard,
     get_flight_menu_keyboard,
     get_flight_weather_card_keyboard,
+    get_ai_voice_result_keyboard,
+    get_ai_task_confirm_keyboard,
+    get_ai_photo_mode_keyboard,
 )
 from telegram_app.bot.handlers.birthdays_router import (
     fetch_birthdays_data,
@@ -960,3 +963,72 @@ class TelegramFlightTestCase(TestCase):
         text = format_mpd_overview_text(data)
         self.assertIn("Остафьево", text)
         self.assertIn("RA-22999", text)
+
+
+class TelegramBotAITestCase(TestCase):
+    """Тестирование интеграции Telegram-бота с локальным БАРКОЛ AI."""
+
+    def setUp(self):
+        self.user = DataBaseUser.objects.create_user(
+            username="ai_emp",
+            first_name="Иван",
+            last_name="Тестов",
+            title="Тестов Иван",
+            telegram_id="33445566",
+            is_active=True,
+        )
+
+    def test_ai_keyboards(self):
+        kb_voice = get_ai_voice_result_keyboard()
+        self.assertEqual(kb_voice.inline_keyboard[0][0].callback_data, "ai_voice_to_task")
+
+        kb_confirm = get_ai_task_confirm_keyboard()
+        self.assertEqual(kb_confirm.inline_keyboard[0][0].callback_data, "ai_task_confirm")
+
+        kb_photo = get_ai_photo_mode_keyboard()
+        self.assertEqual(len(kb_photo.inline_keyboard), 3)
+        self.assertEqual(kb_photo.inline_keyboard[0][0].callback_data, "ai_vision_run:text")
+        self.assertEqual(kb_photo.inline_keyboard[1][0].callback_data, "ai_vision_run:contract")
+
+    @patch("telegram_app.services.ai_bot_service.requests.get")
+    def test_check_ai_online_and_offline(self, mock_get):
+        from telegram_app.services.ai_bot_service import check_ai_online
+
+        mock_resp = MagicMock(status_code=200)
+        mock_get.return_value = mock_resp
+        self.assertTrue(check_ai_online(force=True))
+
+        mock_get.side_effect = ConnectionError("offline")
+        self.assertFalse(check_ai_online(force=True))
+
+    async def test_create_task_from_ai_draft(self):
+        from tasks_app.models import TaskHistory
+        from telegram_app.bot.handlers.ai_router import create_task_from_ai_draft
+
+        draft = {
+            "title": "Проверить счёт поставщика",
+            "description": "Сверить сумму по договору",
+            "deadline_iso": "2026-12-30",
+            "priority": "warning",
+        }
+        task = await create_task_from_ai_draft(self.user, draft)
+        self.assertEqual(task.title, "Проверить счёт поставщика")
+        self.assertEqual(task.priority, "warning")
+        self.assertIsNotNone(task.end_date)
+        self.assertEqual(task.responsible_id, self.user.id)
+        has_hist = await TaskHistory.objects.filter(task=task).aexists()
+        self.assertTrue(has_hist)
+
+    def test_format_vision_result_text_json_and_escape(self):
+        from telegram_app.bot.handlers.ai_router import format_vision_result_text
+
+        raw_json = (
+            '```json\n'
+            '{"doc_type": "Договор", "counterparty": "ООО <Тест>", "inn": "7701234567", "kpp": null}\n'
+            '```'
+        )
+        text = format_vision_result_text(raw_json, mode="contract")
+        self.assertIn("Тип документа:", text)
+        self.assertIn("ООО &lt;Тест&gt;", text)
+        self.assertIn("7701234567", text)
+        self.assertNotIn("КПП:", text)
