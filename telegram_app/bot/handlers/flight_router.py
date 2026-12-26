@@ -475,7 +475,7 @@ def fetch_mpds_overview_list(
     if not can_view_flight_mpd_overview(user):
         return None
 
-    qs = PlaceProductionActivity.objects.all().order_by("name")
+    qs = PlaceProductionActivity.objects.filter(use_team_orders=True).order_by("name")
     total_count = qs.count()
     total_pages = max(1, (total_count + per_page - 1) // per_page)
     safe_page = min(max(1, page), total_pages)

@@ -157,6 +157,7 @@ from telegram_app.bot.handlers.contacts_router import (
 from telegram_app.bot.handlers.flight_router import (
     can_view_flight_mpd_overview,
     fetch_mpd_overview_data,
+    fetch_mpds_overview_list,
     fetch_my_assignments_data,
     fetch_my_checks_data,
     fetch_weather_by_icao_data,
@@ -828,7 +829,12 @@ class TelegramFlightTestCase(TestCase):
             is_active=True,
         )
 
-        self.mpd = PlaceProductionActivity.objects.create(name="Остафьево", icao_code="UUMO")
+        self.mpd = PlaceProductionActivity.objects.create(
+            name="Остафьево", icao_code="UUMO", use_team_orders=True
+        )
+        self.mpd_hidden = PlaceProductionActivity.objects.create(
+            name="Вспомогательная точка", icao_code="UUEE", use_team_orders=False
+        )
         self.aircraft = Estate.objects.create(
             registration_number="RA-22999",
             release_date=datetime.date(2020, 1, 1),
@@ -938,7 +944,14 @@ class TelegramFlightTestCase(TestCase):
         self.assertIn("TAF UUMO", text)
 
     async def test_mpd_overview_requires_permission(self):
+        self.assertIsNone(await fetch_mpds_overview_list(self.pilot))
         self.assertIsNone(await fetch_mpd_overview_data(self.mpd.id, self.pilot, today=self.today))
+
+        list_res = await fetch_mpds_overview_list(self.planner)
+        self.assertIsNotNone(list_res)
+        mpds, _, _, total_mpds = list_res
+        self.assertEqual(total_mpds, 1)
+        self.assertEqual(mpds[0]["id"], self.mpd.id)
 
         data = await fetch_mpd_overview_data(self.mpd.id, self.planner, today=self.today)
         self.assertIsNotNone(data)
