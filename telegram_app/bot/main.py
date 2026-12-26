@@ -26,6 +26,7 @@ from .handlers import (
     tasks_router,
     text,
 )
+from customers_app.models import DataBaseUser
 from ..models import TelegramNotification
 
 logger = logging.getLogger(__name__)
@@ -120,9 +121,27 @@ async def background_notifier(bot: Bot) -> None:
             )
 
             for note in notifications:
-                respondents = await sync_to_async(list)(note.respondents.all())
+                respondents = await sync_to_async(list)(note.respondents.filter(is_active=True))
                 for chat in respondents:
                     try:
+                        chat_id_str = str(chat.chat_id or "").strip()
+                        if not chat_id_str:
+                            continue
+                        # Для личных чатов (не групп/каналов) проверяем, что сотрудник активен
+                        if not chat_id_str.startswith("-"):
+                            is_active_user = await sync_to_async(
+                                DataBaseUser.objects.filter(
+                                    telegram_id=chat_id_str,
+                                    is_active=True,
+                                ).exists
+                            )()
+                            if not is_active_user:
+                                logger.warning(
+                                    "[TelegramBot] Пропуск рассылки для неактивного/отвязанного chat_id=%s",
+                                    chat_id_str,
+                                )
+                                continue
+
                         text_msg = f"<b>{note.message}</b>"
                         if note.document_url:
                             text_msg += f"\n<a href='{note.document_url}'>Ссылка на документ</a>"

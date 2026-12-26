@@ -512,3 +512,41 @@ class TelegramContactsAndBirthdaysTestCase(TestCase):
         month_items, _, _, month_cnt = await fetch_birthdays_data(tab="month", today=ref_date)
         self.assertEqual(month_cnt, 2)
         self.assertEqual([it["id"] for it in month_items], [self.staff_user.id, self.regular_user.id])
+
+    def test_dismissed_user_signal_deactivates_chat_and_clears_telegram_id(self):
+        """Проверяет автоотключение ChatID и очистку telegram_id при деактивации сотрудника."""
+        emp = DataBaseUser.objects.create_user(
+            username="signal_emp",
+            first_name="Тест",
+            last_name="Уволенный",
+            title="Уволенный Тест",
+            telegram_id="55443322",
+            person_ref_key="aaaa1111-2222-3333-4444-555566667777",
+            is_active=True,
+        )
+        chat = ChatID.objects.create(
+            chat_id="55443322",
+            ref_key=emp.person_ref_key,
+            is_active=True,
+        )
+
+        emp.is_active = False
+        emp.save()
+
+        emp.refresh_from_db()
+        chat.refresh_from_db()
+        self.assertEqual(emp.telegram_id, "")
+        self.assertFalse(chat.is_active)
+
+    async def test_inline_search_blocks_unlinked_and_dismissed_users(self):
+        """Проверяет блокировку инлайн-поиска для непривязанных и уволенных сотрудников."""
+        from unittest.mock import AsyncMock
+        from telegram_app.bot.handlers.inline import inline_search
+
+        for tg_id in (777000111, 888000222):
+            mock_query = MagicMock()
+            mock_query.from_user = MagicMock(id=tg_id)
+            mock_query.query = "справка"
+            mock_query.answer = AsyncMock()
+            await inline_search(mock_query)
+            mock_query.answer.assert_awaited_once_with([], cache_time=5, is_personal=True)

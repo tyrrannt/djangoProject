@@ -855,6 +855,8 @@ def _apply_dismissals_sync(
     reactivated = 0
     deactivated_list: List[Dict[str, str]] = []
     reactivated_list: List[Dict[str, str]] = []
+    deactivated_chat_ids: List[str] = []
+    deactivated_ref_keys: List[str] = []
 
     for user in users_qs:
         if not user.ref_key:
@@ -866,6 +868,14 @@ def _apply_dismissals_sync(
         if dism_date is not None and dism_date <= today:
             if user.is_active:
                 user.is_active = False
+                tg_id = (user.telegram_id or "").strip()
+                if tg_id:
+                    deactivated_chat_ids.append(tg_id)
+                if user.ref_key:
+                    deactivated_ref_keys.append(user.ref_key.strip())
+                if getattr(user, "person_ref_key", None):
+                    deactivated_ref_keys.append(user.person_ref_key.strip())
+                user.telegram_id = ""
                 users_to_update.append(user)
                 deactivated += 1
                 deactivated_list.append({
@@ -894,11 +904,24 @@ def _apply_dismissals_sync(
 
     with transaction.atomic():
         if users_to_update:
-            DataBaseUser.objects.bulk_update(users_to_update, fields=["is_active"], batch_size=500)
+            DataBaseUser.objects.bulk_update(
+                users_to_update,
+                fields=["is_active", "telegram_id"],
+                batch_size=500,
+            )
         if wp_to_update:
             DataBaseUserWorkProfile.objects.bulk_update(
                 wp_to_update, fields=["date_of_dismissal"], batch_size=500
             )
+        if deactivated_chat_ids or deactivated_ref_keys:
+            from telegram_app.models import ChatID
+
+            chat_q = Q()
+            if deactivated_chat_ids:
+                chat_q |= Q(chat_id__in=deactivated_chat_ids)
+            if deactivated_ref_keys:
+                chat_q |= Q(ref_key__in=deactivated_ref_keys)
+            ChatID.objects.filter(chat_q, is_active=True).update(is_active=False)
 
     return {
         "deactivated": deactivated,
