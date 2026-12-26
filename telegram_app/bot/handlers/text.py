@@ -20,6 +20,7 @@ from customers_app.models import DataBaseUser
 from telegram_app.models import ChatID
 from .birthdays_router import handle_birthdays_command
 from .contacts_router import handle_contacts_command
+from .flight_router import handle_flight_command
 from .help_router import handle_help_command
 from .memos_router import handle_memos_command
 from .settings_router import handle_profile_command
@@ -126,6 +127,10 @@ async def handle_text(message: types.Message, state: FSMContext) -> None:
         await handle_birthdays_command(message, state)
         return
 
+    if clean_lower in ["✈️ летный план / мпд", "✈️ летный план", "летный план", "мпд", "/flight"]:
+        await handle_flight_command(message, state)
+        return
+
     if clean_lower in ["🔐 привязать аккаунт", "привязать аккаунт", "авторизоваться"]:
         await message.answer(
             "🔑 <b>Привязка аккаунта сотрудника</b>\n\n"
@@ -140,17 +145,7 @@ async def handle_text(message: types.Message, state: FSMContext) -> None:
         )
         return
 
-    # 3. Информативные подсказки по разделам будущих этапов дорожной карты
-    if clean_lower in ["✈️ летный план / мпд", "✈️ летный план", "летный план", "мпд", "/flight"]:
-        await message.answer(
-            "✈️ <b>Раздел «Летный план и МПД»</b>\n\n"
-            "Информация по назначениям экипажей, воздушным судам и метеорологическим "
-            "сводкам METAR/TAF будет подключена в рамках Этапа 4 дорожной карты.",
-            parse_mode="HTML",
-        )
-        return
-
-    # 4. Устаревшие кнопки для обратной совместимости
+    # 3. Устаревшие кнопки для обратной совместимости
     if clean_lower in ["пользователи", "👥 пользователи", "/users", "пользователь"]:
         await message.answer(
             "👥 <b>Раздел «Пользователи»</b>\nВыберите интересующий вариант:",

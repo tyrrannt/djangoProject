@@ -141,6 +141,8 @@ from telegram_app.bot.keyboards import (
     get_birthdays_keyboard,
     get_memos_list_keyboard,
     get_memo_card_keyboard,
+    get_flight_menu_keyboard,
+    get_flight_weather_card_keyboard,
 )
 from telegram_app.bot.handlers.birthdays_router import (
     fetch_birthdays_data,
@@ -151,6 +153,15 @@ from telegram_app.bot.handlers.contacts_router import (
     fetch_contact_card_data,
     format_contact_card_text,
     search_contacts_data,
+)
+from telegram_app.bot.handlers.flight_router import (
+    can_view_flight_mpd_overview,
+    fetch_mpd_overview_data,
+    fetch_my_assignments_data,
+    fetch_my_checks_data,
+    fetch_weather_by_icao_data,
+    format_mpd_overview_text,
+    format_weather_text,
 )
 from telegram_app.bot.handlers.memos_router import (
     fetch_memo_card_data,
@@ -304,6 +315,24 @@ class TelegramBotKeyboardsTestCase(SimpleTestCase):
         )
         self.assertEqual(kb_appr.inline_keyboard[0][0].callback_data, "bpmemo_approve:12")
         self.assertEqual(kb_appr.inline_keyboard[0][1].callback_data, "bpmemo_reject:12")
+
+    def test_get_flight_menu_keyboard(self):
+        """Проверяет скрытие кнопки «МПД и ВС» без прав доступа."""
+        kb_no_perm = get_flight_menu_keyboard(can_view_mpd=False)
+        self.assertEqual(len(kb_no_perm.inline_keyboard[1]), 1)
+        self.assertEqual(kb_no_perm.inline_keyboard[1][0].callback_data, "flight_weather_menu:1")
+
+        kb_with_perm = get_flight_menu_keyboard(can_view_mpd=True)
+        self.assertEqual(len(kb_with_perm.inline_keyboard[1]), 2)
+        self.assertEqual(kb_with_perm.inline_keyboard[1][1].callback_data, "flight_mpds:1")
+
+    def test_get_flight_weather_card_keyboard(self):
+        """Проверяет callback обновления погоды по МПД и по коду ICAO."""
+        kb_mpd = get_flight_weather_card_keyboard(mpd_id=15, icao="UUMO")
+        self.assertEqual(kb_mpd.inline_keyboard[0][0].callback_data, "flight_weather_mpd:15")
+
+        kb_icao = get_flight_weather_card_keyboard(mpd_id=None, icao="ULAA")
+        self.assertEqual(kb_icao.inline_keyboard[0][0].callback_data, "flight_weather_icao:ULAA")
 
 
 class TelegramBotDatabaseTestCase(TestCase):
@@ -741,3 +770,180 @@ class TelegramMemosTestCase(TestCase):
         self.assertIn("<blockquote><b>Этапы процесса:</b>", text)
         self.assertIn("✅ Подана на согласование", text)
         self.assertIn("⏳ Согласована", text)
+
+
+class TelegramFlightTestCase(TestCase):
+    """Тестирование Этапа 4: Лётный план, МПД, метео и периодические проверки (/flight)."""
+
+    def setUp(self):
+        import datetime
+        from django.utils import timezone
+        from contracts_app.models import Estate
+        from flight_planning.models import (
+            AircraftMovement,
+            AviationWeatherForecast,
+            AviationWeatherObservation,
+            CrewMember,
+            FlightCrew,
+            PeriodicCheckRecord,
+            PeriodicCheckType,
+            PilotAssignment,
+        )
+        from hrdepartment_app.models import PlaceProductionActivity
+
+        self.today = timezone.localdate()
+        self.pilot = DataBaseUser.objects.create_user(
+            username="fl_pilot",
+            first_name="Иван",
+            last_name="Лётов",
+            title="Лётов Иван",
+            is_active=True,
+        )
+        self.other = DataBaseUser.objects.create_user(
+            username="fl_other",
+            first_name="Пётр",
+            last_name="Крылов",
+            title="Крылов Пётр",
+            is_active=True,
+        )
+        self.planner = DataBaseUser.objects.create_user(
+            username="fl_planner",
+            first_name="Анна",
+            last_name="Диспетчерова",
+            title="Диспетчерова Анна",
+            is_active=True,
+        )
+        perm = Permission.objects.get(
+            content_type__app_label="flight_planning",
+            codename="can_view_flight_planning",
+        )
+        self.planner.user_permissions.add(perm)
+
+        self.staff_user = DataBaseUser.objects.create_user(
+            username="fl_staff",
+            first_name="Олег",
+            last_name="Штабов",
+            title="Штабов Олег",
+            is_staff=True,
+            is_active=True,
+        )
+
+        self.mpd = PlaceProductionActivity.objects.create(name="Остафьево", icao_code="UUMO")
+        self.aircraft = Estate.objects.create(
+            registration_number="RA-22999",
+            release_date=datetime.date(2020, 1, 1),
+        )
+        AircraftMovement.objects.create(
+            aircraft=self.aircraft,
+            mpd=self.mpd,
+            date=self.today,
+        )
+        self.crew = FlightCrew.objects.create(
+            mpd=self.mpd,
+            aircraft=self.aircraft,
+            date=self.today,
+            flight_type="standard",
+        )
+        CrewMember.objects.create(crew=self.crew, member=self.pilot, role="commander")
+        PilotAssignment.objects.create(
+            pilot=self.pilot,
+            mpd=self.mpd,
+            date=self.today,
+            crew=self.crew,
+            role_in_crew="commander",
+        )
+
+        check_vlek = PeriodicCheckType.objects.create(name="ВЛЭК", code="VLEK_T")
+        check_kpk = PeriodicCheckType.objects.create(name="КПК", code="KPK_T")
+        # Старая просроченная запись ВЛЭК и свежая действующая — должна остаться только свежая
+        PeriodicCheckRecord.objects.create(
+            employee=self.pilot,
+            check_type=check_vlek,
+            start_date=self.today - datetime.timedelta(days=400),
+            end_date=self.today - datetime.timedelta(days=30),
+        )
+        PeriodicCheckRecord.objects.create(
+            employee=self.pilot,
+            check_type=check_vlek,
+            start_date=self.today - datetime.timedelta(days=10),
+            end_date=self.today + datetime.timedelta(days=120),
+        )
+        PeriodicCheckRecord.objects.create(
+            employee=self.pilot,
+            check_type=check_kpk,
+            start_date=self.today - datetime.timedelta(days=100),
+            end_date=self.today + datetime.timedelta(days=10),
+        )
+        PeriodicCheckRecord.objects.create(
+            employee=self.other,
+            check_type=check_kpk,
+            start_date=self.today - datetime.timedelta(days=100),
+            end_date=self.today - datetime.timedelta(days=5),
+        )
+
+        now_utc = timezone.now()
+        AviationWeatherObservation.objects.create(
+            icao_code="UUMO",
+            observation_time=now_utc,
+            report_type="METAR",
+            raw_text="METAR UUMO 261200Z 27005MPS 9999 SCT030 M02/M05 Q1018",
+            flight_category="VFR",
+            wind_direction=270,
+            wind_speed=5,
+            visibility_meters=9999,
+            cloud_coverage="SCT",
+            cloud_base_meters=900,
+            temperature=-2,
+            dew_point=-5,
+            pressure_hpa=1018,
+            pressure_mmhg=764,
+        )
+        AviationWeatherForecast.objects.create(
+            icao_code="UUMO",
+            issued_at=now_utc,
+            valid_from=now_utc,
+            valid_to=now_utc + datetime.timedelta(hours=24),
+            raw_text="TAF UUMO 261200Z 2612/2712 27005MPS 9999 SCT030",
+        )
+
+    def test_can_view_flight_mpd_overview_permissions(self):
+        self.assertFalse(can_view_flight_mpd_overview(self.pilot))
+        self.assertTrue(can_view_flight_mpd_overview(self.planner))
+        self.assertTrue(can_view_flight_mpd_overview(self.staff_user))
+
+    async def test_my_assignments_and_checks_privacy(self):
+        asgn, _, _, cnt = await fetch_my_assignments_data(self.pilot, today=self.today)
+        self.assertEqual(cnt, 1)
+        self.assertEqual(asgn[0]["aircraft"], "RA-22999")
+
+        asgn_other, _, _, cnt_other = await fetch_my_assignments_data(self.other, today=self.today)
+        self.assertEqual(cnt_other, 0)
+        self.assertEqual(asgn_other, [])
+
+        checks, _, _, c_cnt = await fetch_my_checks_data(self.pilot, today=self.today)
+        self.assertEqual(c_cnt, 2)
+        self.assertEqual(checks[0]["name"], "КПК")
+        self.assertEqual(checks[0]["badge"], "🟡")
+        self.assertEqual(checks[1]["name"], "ВЛЭК")
+        self.assertEqual(checks[1]["badge"], "🟢")
+
+    async def test_weather_by_icao_and_formatting(self):
+        data = await fetch_weather_by_icao_data("uumo")
+        self.assertIsNotNone(data)
+        self.assertTrue(data["has_weather"])
+        text = format_weather_text(data)
+        self.assertIn("UUMO", text)
+        self.assertIn("🟢 VFR", text)
+        self.assertIn("METAR UUMO", text)
+        self.assertIn("TAF UUMO", text)
+
+    async def test_mpd_overview_requires_permission(self):
+        self.assertIsNone(await fetch_mpd_overview_data(self.mpd.id, self.pilot, today=self.today))
+
+        data = await fetch_mpd_overview_data(self.mpd.id, self.planner, today=self.today)
+        self.assertIsNotNone(data)
+        self.assertIn("RA-22999", data["aircraft_regs"])
+        self.assertEqual(len(data["crews_today"]), 1)
+        text = format_mpd_overview_text(data)
+        self.assertIn("Остафьево", text)
+        self.assertIn("RA-22999", text)

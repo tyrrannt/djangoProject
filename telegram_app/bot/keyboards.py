@@ -716,6 +716,149 @@ def get_memo_card_keyboard(
     return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
 
 
+def get_flight_menu_keyboard(can_view_mpd: bool = False) -> InlineKeyboardMarkup:
+    """Формирует стартовое меню раздела «Летный план / МПД»."""
+    row2: List[InlineKeyboardButton] = [
+        InlineKeyboardButton(text="🌤 Метео (METAR/TAF)", callback_data="flight_weather_menu:1"),
+    ]
+    if can_view_mpd:
+        row2.append(
+            InlineKeyboardButton(text="📍 МПД и ВС", callback_data="flight_mpds:1")
+        )
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="📅 Мои назначения", callback_data="flight_tab:my:1"),
+                InlineKeyboardButton(text="🩺 Мои проверки", callback_data="flight_tab:checks:1"),
+            ],
+            row2,
+        ]
+    )
+
+
+def _flight_pager_row(prefix: str, page: int, total_pages: int) -> Optional[List[InlineKeyboardButton]]:
+    if total_pages <= 1:
+        return None
+    row: List[InlineKeyboardButton] = []
+    if page > 1:
+        row.append(InlineKeyboardButton(text="◀️ Назад", callback_data=f"{prefix}:{page - 1}"))
+    row.append(InlineKeyboardButton(text=f"Стр. {page}/{max(1, total_pages)}", callback_data=f"{prefix}:{page}"))
+    if page < total_pages:
+        row.append(InlineKeyboardButton(text="Вперед ▶️", callback_data=f"{prefix}:{page + 1}"))
+    return row
+
+
+def get_flight_my_keyboard(page: int = 1, total_pages: int = 1) -> InlineKeyboardMarkup:
+    inline_keyboard: List[List[InlineKeyboardButton]] = []
+    pager = _flight_pager_row("flight_tab:my", page, total_pages)
+    if pager:
+        inline_keyboard.append(pager)
+    inline_keyboard.append(
+        [
+            InlineKeyboardButton(text="🔄 Обновить", callback_data=f"flight_tab:my:{page}"),
+            InlineKeyboardButton(text="⬅️ Меню", callback_data="flight_menu"),
+        ]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
+
+
+def get_flight_checks_keyboard(page: int = 1, total_pages: int = 1) -> InlineKeyboardMarkup:
+    inline_keyboard: List[List[InlineKeyboardButton]] = []
+    pager = _flight_pager_row("flight_tab:checks", page, total_pages)
+    if pager:
+        inline_keyboard.append(pager)
+    inline_keyboard.append(
+        [
+            InlineKeyboardButton(text="🔄 Обновить", callback_data=f"flight_tab:checks:{page}"),
+            InlineKeyboardButton(text="⬅️ Меню", callback_data="flight_menu"),
+        ]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
+
+
+def get_flight_weather_list_keyboard(
+    mpds: List[Dict[str, Any]],
+    page: int = 1,
+    total_pages: int = 1,
+) -> InlineKeyboardMarkup:
+    inline_keyboard: List[List[InlineKeyboardButton]] = []
+    for m in mpds:
+        mid = m.get("id")
+        name = str(m.get("name") or f"МПД #{mid}")
+        icao = str(m.get("icao") or "").strip()
+        suffix = f" ({icao})" if icao else ""
+        max_len = max(12, 38 - len(suffix))
+        short_name = (name[: max_len - 1] + "…") if len(name) > max_len else name
+        inline_keyboard.append(
+            [InlineKeyboardButton(text=f"🌤 {short_name}{suffix}", callback_data=f"flight_weather_mpd:{mid}")]
+        )
+    pager = _flight_pager_row("flight_weather_menu", page, total_pages)
+    if pager:
+        inline_keyboard.append(pager)
+    inline_keyboard.append(
+        [
+            InlineKeyboardButton(text="🔎 Ввести код ICAO", callback_data="flight_weather_icao_prompt"),
+            InlineKeyboardButton(text="⬅️ Меню", callback_data="flight_menu"),
+        ]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
+
+
+def get_flight_weather_card_keyboard(
+    mpd_id: Optional[int] = None,
+    icao: str = "",
+) -> InlineKeyboardMarkup:
+    refresh_cb = f"flight_weather_mpd:{mpd_id}" if mpd_id else f"flight_weather_icao:{icao}"
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="🔄 Обновить", callback_data=refresh_cb),
+                InlineKeyboardButton(text="🔎 Другой ICAO", callback_data="flight_weather_icao_prompt"),
+            ],
+            [
+                InlineKeyboardButton(text="⬅️ К списку МПД", callback_data="flight_weather_menu:1"),
+            ],
+        ]
+    )
+
+
+def get_flight_mpds_keyboard(
+    mpds: List[Dict[str, Any]],
+    page: int = 1,
+    total_pages: int = 1,
+) -> InlineKeyboardMarkup:
+    inline_keyboard: List[List[InlineKeyboardButton]] = []
+    for m in mpds:
+        mid = m.get("id")
+        name = str(m.get("name") or f"МПД #{mid}")
+        icao = str(m.get("icao") or "").strip()
+        suffix = f" ({icao})" if icao else ""
+        max_len = max(12, 38 - len(suffix))
+        short_name = (name[: max_len - 1] + "…") if len(name) > max_len else name
+        inline_keyboard.append(
+            [InlineKeyboardButton(text=f"📍 {short_name}{suffix}", callback_data=f"flight_mpd_view:{mid}")]
+        )
+    pager = _flight_pager_row("flight_mpds", page, total_pages)
+    if pager:
+        inline_keyboard.append(pager)
+    inline_keyboard.append([InlineKeyboardButton(text="⬅️ Меню", callback_data="flight_menu")])
+    return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
+
+
+def get_flight_mpd_card_keyboard(mpd_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="🌤 Погода на МПД", callback_data=f"flight_weather_mpd:{mpd_id}"),
+                InlineKeyboardButton(text="🔄 Обновить", callback_data=f"flight_mpd_view:{mpd_id}"),
+            ],
+            [
+                InlineKeyboardButton(text="⬅️ К списку МПД", callback_data="flight_mpds:1"),
+            ],
+        ]
+    )
+
+
 # Устаревшие клавиатуры для сохранения полной обратной совместимости
 subscribe_keyboard = InlineKeyboardMarkup(
     inline_keyboard=[
