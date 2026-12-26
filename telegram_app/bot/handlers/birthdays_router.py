@@ -148,7 +148,7 @@ def format_birthdays_text(
     total_count: int = 0,
     today: Optional[datetime.date] = None,
 ) -> str:
-    """Форматирует список дней рождения в HTML (строго без года рождения и возраста)."""
+    """Форматирует список дней рождения в HTML с группировкой по дате (без года и возраста)."""
     ref_date = today or timezone.localdate()
     norm_tab = tab if tab in ("today", "week", "month") else "today"
 
@@ -165,17 +165,38 @@ def format_birthdays_text(
     if not items:
         return f"{header}\n\n{empty_text}"
 
-    lines = [header, f"Всего: <b>{total_count}</b>", ""]
+    # Группируем именинников по дате (месяц, день) с сохранением порядка
+    grouped: Dict[Tuple[int, int], Dict[str, Any]] = {}
     for item in items:
-        title = html.escape(item.get("title") or "")
-        date_label = html.escape(item.get("date_label") or "")
-        meta_parts = [p for p in (item.get("job"), item.get("division")) if p]
-        meta = html.escape(" · ".join(meta_parts))
-        today_badge = " 🎉 <i>Сегодня!</i>" if item.get("is_today") else ""
-        line = f"• <b>{date_label}</b> — {title}{today_badge}"
-        if meta:
-            line += f"\n   <i>{meta}</i>"
-        lines.append(line)
+        key = (int(item.get("month") or 0), int(item.get("day") or 0))
+        if key not in grouped:
+            grouped[key] = {
+                "date_label": item.get("date_label") or "",
+                "is_today": bool(item.get("is_today")),
+                "people": [],
+            }
+        grouped[key]["people"].append(item)
+
+    lines = [header, f"Всего: <b>{total_count}</b>"]
+    for group in grouped.values():
+        date_label = html.escape(group["date_label"])
+        if group["is_today"]:
+            date_header = f"\n📅 <b>{date_label}</b> · 🎉 <b>Сегодня!</b>"
+        else:
+            date_header = f"\n📅 <b>{date_label}</b>"
+        lines.append(date_header)
+
+        person_blocks: List[str] = []
+        for person in group["people"]:
+            title = html.escape(person.get("title") or "")
+            p_lines = [f"👤 <b>{title}</b>"]
+            if person.get("job"):
+                p_lines.append(f"💼 {html.escape(person['job'])}")
+            if person.get("division"):
+                p_lines.append(f"🏢 {html.escape(person['division'])}")
+            person_blocks.append("\n".join(p_lines))
+
+        lines.append(f"<blockquote>{'\n\n'.join(person_blocks)}</blockquote>")
 
     if total_pages > 1:
         lines.append("")

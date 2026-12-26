@@ -513,6 +513,35 @@ class TelegramContactsAndBirthdaysTestCase(TestCase):
         self.assertEqual(month_cnt, 2)
         self.assertEqual([it["id"] for it in month_items], [self.staff_user.id, self.regular_user.id])
 
+        # Проверяем группировку двух именинников на одну дату внутри одного blockquote
+        grouped_items = [
+            {
+                "id": 1,
+                "title": "Иванов Иван",
+                "day": 30,
+                "month": 12,
+                "date_label": "30 декабря",
+                "is_today": True,
+                "job": "Пилот",
+                "division": "Лётная служба",
+            },
+            {
+                "id": 2,
+                "title": "Петрова Анна",
+                "day": 30,
+                "month": 12,
+                "date_label": "30 декабря",
+                "is_today": True,
+                "job": "Инженер",
+                "division": "ИАС",
+            },
+        ]
+        grouped_html = format_birthdays_text(grouped_items, tab="today", total_count=2, today=ref_date)
+        self.assertEqual(grouped_html.count("📅 <b>30 декабря</b>"), 1)
+        self.assertEqual(grouped_html.count("<blockquote>"), 1)
+        self.assertIn("👤 <b>Иванов Иван</b>\n💼 Пилот\n🏢 Лётная служба", grouped_html)
+        self.assertIn("👤 <b>Петрова Анна</b>\n💼 Инженер\n🏢 ИАС", grouped_html)
+
     def test_dismissed_user_signal_deactivates_chat_and_clears_telegram_id(self):
         """Проверяет автоотключение ChatID и очистку telegram_id при деактивации сотрудника."""
         emp = DataBaseUser.objects.create_user(
