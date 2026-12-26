@@ -864,7 +864,7 @@ def get_ai_voice_result_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(text="✅ Сформировать задачу", callback_data="ai_voice_to_task"),
+                InlineKeyboardButton(text="✅ В задачу", callback_data="ai_voice_to_task"),
                 InlineKeyboardButton(text="❌ Закрыть", callback_data="ai_dismiss"),
             ]
         ]
