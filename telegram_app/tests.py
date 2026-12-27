@@ -1252,3 +1252,32 @@ class TelegramBindingTestCase(TestCase):
         chat.refresh_from_db()
         self.assertEqual(self.user.telegram_id, "")
         self.assertFalse(chat.is_active)
+
+    async def test_channel_invite_fallback_get_chat_and_username(self):
+        from types import SimpleNamespace
+        from django.test import override_settings
+        from telegram_app.bot.handlers.start import build_channel_invite_markup
+
+        class FakeBotNoInvitePerm:
+            async def create_chat_invite_link(self, **kwargs):
+                raise RuntimeError("not enough rights to manage invite links")
+
+            async def get_chat(self, chat_id):
+                return SimpleNamespace(username="barkol_news", invite_link=None)
+
+        with override_settings(TELEGRAM_CHAT_ID="-1001234567890", TELEGRAM_CHANNEL_INVITE_URL=""):
+            kb = await build_channel_invite_markup(FakeBotNoInvitePerm(), "Иванов И.И.")
+        self.assertIsNotNone(kb)
+        self.assertEqual(kb.inline_keyboard[0][0].url, "https://t.me/barkol_news")
+
+        class FakeBotFailAll:
+            async def create_chat_invite_link(self, **kwargs):
+                raise RuntimeError("fail")
+
+            async def get_chat(self, chat_id):
+                raise RuntimeError("fail")
+
+        with override_settings(TELEGRAM_CHAT_ID="@barkol_channel", TELEGRAM_CHANNEL_INVITE_URL=""):
+            kb2 = await build_channel_invite_markup(FakeBotFailAll(), "Иванов И.И.")
+        self.assertIsNotNone(kb2)
+        self.assertEqual(kb2.inline_keyboard[0][0].url, "https://t.me/barkol_channel")

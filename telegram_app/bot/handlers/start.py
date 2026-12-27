@@ -30,10 +30,13 @@ router = Router(name="start_router")
 
 
 async def build_channel_invite_markup(bot, user_title: str) -> Optional[InlineKeyboardMarkup]:
-    """Создаёт inline-кнопку с персональной одноразовой ссылкой-приглашением на канал БАРКОЛ."""
+    """Создаёт inline-кнопку со ссылкой-приглашением на корпоративный канал БАРКОЛ (с фоллбэками)."""
     invite_url = ""
-    channel_id = getattr(settings, "TELEGRAM_CHAT_ID", "")
+    raw_channel = str(getattr(settings, "TELEGRAM_CHAT_ID", "") or "").strip().strip('"').strip("'")
+    channel_id = int(raw_channel) if raw_channel.lstrip("-").isdigit() else raw_channel
+
     if channel_id and bot is not None:
+        # 1. Персональная одноразовая ссылка на 24 часа
         try:
             expire_dt = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=24)
             short_title = (user_title or "Сотрудник")[:22]
@@ -45,8 +48,32 @@ async def build_channel_invite_markup(bot, user_title: str) -> Optional[InlineKe
             )
             invite_url = invite.invite_link
         except Exception as exc:
-            logger.warning("[TelegramBot:Start] Не удалось создать одноразовую ссылку в канал: %s", exc)
+            logger.warning("[TelegramBot:Start] create_chat_invite_link (1-use) не сработал для %s: %s", raw_channel, exc)
 
+        # 2. Упрощённое создание ссылки без лимита/срока
+        if not invite_url:
+            try:
+                invite = await bot.create_chat_invite_link(chat_id=channel_id)
+                invite_url = invite.invite_link
+            except Exception as exc:
+                logger.warning("[TelegramBot:Start] create_chat_invite_link (default) не сработал для %s: %s", raw_channel, exc)
+
+        # 3. Публичный @username или существующий invite_link из get_chat
+        if not invite_url:
+            try:
+                chat_info = await bot.get_chat(chat_id=channel_id)
+                if getattr(chat_info, "username", None):
+                    invite_url = f"https://t.me/{chat_info.username}"
+                elif getattr(chat_info, "invite_link", None):
+                    invite_url = str(chat_info.invite_link)
+            except Exception as exc:
+                logger.warning("[TelegramBot:Start] get_chat не сработал для %s: %s", raw_channel, exc)
+
+    # 4. Если TELEGRAM_CHAT_ID задан как @username
+    if not invite_url and raw_channel.startswith("@") and len(raw_channel) > 1:
+        invite_url = f"https://t.me/{raw_channel[1:]}"
+
+    # 5. Резервная ссылка из .env (TELEGRAM_CHANNEL_INVITE_URL)
     if not invite_url:
         invite_url = (getattr(settings, "TELEGRAM_CHANNEL_INVITE_URL", "") or "").strip()
 
