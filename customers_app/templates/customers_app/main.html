@@ -122,11 +122,16 @@
                 </svg>
             </div>
         {% endif %}
-        {% if portal_holiday.effect == 'ribbon_victory' %}
+        {% if portal_holiday.has_victory_ribbon or portal_holiday.effect == 'ribbon_victory' %}
             <div class="portal-holiday-victory-ribbon" aria-hidden="true"></div>
         {% endif %}
-        {% if portal_holiday.effect == 'new_year' or portal_holiday.effect == 'petals' or portal_holiday.effect == 'confetti' %}
-            <canvas id="portalHolidayCanvas" class="portal-holiday-canvas" data-holiday-effect="{{ portal_holiday.effect }}" aria-hidden="true"></canvas>
+        {% if portal_holiday.effect and portal_holiday.effect != 'none' %}
+            <canvas id="portalHolidayCanvas"
+                    class="portal-holiday-canvas"
+                    data-holiday-effect="{{ portal_holiday.effect }}"
+                    data-holiday-intensity="{{ portal_holiday.intensity|default:'medium' }}"
+                    data-holiday-accent="{{ portal_holiday.accent|default:'sky' }}"
+                    aria-hidden="true"></canvas>
         {% endif %}
     {% endif %}
 

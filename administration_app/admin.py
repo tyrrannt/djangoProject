@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils.html import format_html
 
-from .models import PortalProperty, MainMenu, Notification, TemplateDocument, WebTerminalSession
+from .models import PortalProperty, MainMenu, Notification, TemplateDocument, WebTerminalSession, PortalHoliday
 from unfold.admin import ModelAdmin
 from unfold.decorators import display
 
@@ -143,3 +143,74 @@ class WebTerminalSessionAdmin(ModelAdmin):
         if minutes > 0:
             return f"{minutes} мин {seconds} сек"
         return f"{seconds} сек"
+
+
+@admin.register(PortalHoliday)
+class PortalHolidayAdmin(ModelAdmin):
+    """Гибкое управление праздничными и профессиональными днями портала в Django Unfold."""
+
+    list_display = [
+        "icon",
+        "name",
+        "date_rule_display",
+        "effect",
+        "intensity",
+        "has_garland",
+        "is_personal_display",
+        "priority",
+        "is_active",
+        "preview_link",
+    ]
+    list_display_links = ["name"]
+    list_editable = ["is_active", "priority"]
+    list_filter = ["is_active", "date_rule", "effect", "intensity", "has_garland", "accent"]
+    search_fields = ["name", "slug", "badge_text", "target_keywords"]
+    compressed_fields = True
+    warn_unsaved_form = True
+
+    fieldsets = (
+        ("Основное", {
+            "fields": ("name", "slug", "badge_text", "icon", "is_active", "priority"),
+        }),
+        ("Правило даты", {
+            "fields": (
+                "date_rule",
+                ("start_month", "start_day"),
+                ("end_month", "end_day"),
+                ("weekday", "nth_week"),
+                "day_of_year_num",
+            ),
+        }),
+        ("Спецэффекты и оформление", {
+            "fields": ("effect", "intensity", "accent", "has_garland", "has_victory_ribbon"),
+        }),
+        ("Таргетинг по должностям / подразделениям", {
+            "fields": ("target_keywords",),
+            "description": "Оставьте пустым для общего праздника (виден всем сотрудникам).",
+        }),
+    )
+
+    @display(description="Дата / правило")
+    def date_rule_display(self, obj: PortalHoliday) -> str:
+        if obj.date_rule == "fixed" and obj.start_month and obj.start_day:
+            return f"{obj.start_day:02d}.{obj.start_month:02d}"
+        if obj.date_rule == "range" and obj.start_month and obj.start_day and obj.end_month and obj.end_day:
+            return f"{obj.start_day:02d}.{obj.start_month:02d} — {obj.end_day:02d}.{obj.end_month:02d}"
+        if obj.date_rule == "nth_weekday" and obj.start_month and obj.weekday is not None and obj.nth_week:
+            wd_name = dict(PortalHoliday.WEEKDAY_CHOICES).get(obj.weekday, str(obj.weekday))
+            week_lbl = "посл." if obj.nth_week == -1 else f"{obj.nth_week}-й"
+            return f"{week_lbl} {wd_name.lower()} ({obj.start_month:02d})"
+        if obj.date_rule == "day_of_year" and obj.day_of_year_num:
+            return f"{obj.day_of_year_num}-й день года"
+        return obj.get_date_rule_display()
+
+    @display(description="Тип")
+    def is_personal_display(self, obj: PortalHoliday) -> str:
+        return "Профессиональный" if (obj.target_keywords or "").strip() else "Общий"
+
+    @display(description="Превью")
+    def preview_link(self, obj: PortalHoliday):
+        return format_html(
+            '<a href="/?holiday_preview={}" target="_blank" style="white-space:nowrap;">Открыть ↗</a>',
+            obj.slug,
+        )

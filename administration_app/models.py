@@ -359,3 +359,246 @@ class WebTerminalSession(models.Model):
             delta = self.ended_at - self.started_at
             self.duration_seconds = max(0, int(delta.total_seconds()))
 
+
+class PortalHoliday(models.Model):
+    """Гибкая модель праздничных и профессиональных дней оформления портала БАРКОЛ."""
+
+    DATE_RULE_CHOICES = [
+        ("fixed", "Фиксированная дата (месяц/день)"),
+        ("range", "Диапазон дат (с ... по ...)"),
+        ("nth_weekday", "N-й день недели месяца"),
+        ("day_of_year", "День года по номеру (1..366)"),
+    ]
+
+    WEEKDAY_CHOICES = [
+        (0, "Понедельник"),
+        (1, "Вторник"),
+        (2, "Среда"),
+        (3, "Четверг"),
+        (4, "Пятница"),
+        (5, "Суббота"),
+        (6, "Воскресенье"),
+    ]
+
+    EFFECT_CHOICES = [
+        ("none", "Без анимации"),
+        ("snowflakes", "Снежинки (6-лучевые)"),
+        ("petals", "Парящие лепестки"),
+        ("sparks", "Золотые искры (вверх)"),
+        ("stars", "Мерцающие звёзды"),
+        ("confetti", "Праздничное конфетти"),
+        ("sparkles", "Мерцающие огоньки/искорки"),
+    ]
+
+    INTENSITY_CHOICES = [
+        ("low", "Лёгкая"),
+        ("medium", "Средняя"),
+        ("high", "Насыщенная"),
+    ]
+
+    ACCENT_CHOICES = [
+        ("new_year", "Новогодний (ледяной синий)"),
+        ("sky", "Небесный / Авиационный"),
+        ("navy", "Торжественный синий"),
+        ("rose", "Весенний розовый"),
+        ("victory", "Победный золотой"),
+        ("birthday", "День рождения (золотой)"),
+        ("pro", "Профессиональный (изумрудный)"),
+    ]
+
+    name = models.CharField(
+        max_length=150,
+        verbose_name="Название / поздравление",
+        help_text="Показывается во всплывающей подсказке кнопки в шапке.",
+    )
+    slug = models.SlugField(
+        max_length=64,
+        unique=True,
+        verbose_name="Код (slug)",
+        help_text="Используется для предпросмотра: /?holiday_preview=<slug>",
+    )
+    badge_text = models.CharField(
+        max_length=60,
+        verbose_name="Короткий текст на пилюле",
+    )
+    icon = models.CharField(
+        max_length=16,
+        default="🎉",
+        verbose_name="Эмодзи / иконка",
+    )
+    is_active = models.BooleanField(
+        default=True,
+        verbose_name="Включён",
+    )
+
+    date_rule = models.CharField(
+        max_length=20,
+        choices=DATE_RULE_CHOICES,
+        default="fixed",
+        verbose_name="Правило даты",
+    )
+    start_month = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="Месяц (начала)", help_text="1–12"
+    )
+    start_day = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="День (начала)", help_text="1–31"
+    )
+    end_month = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="Месяц окончания", help_text="Только для диапазона (1–12)"
+    )
+    end_day = models.PositiveSmallIntegerField(
+        null=True, blank=True, verbose_name="День окончания", help_text="Только для диапазона (1–31)"
+    )
+    weekday = models.PositiveSmallIntegerField(
+        null=True, blank=True, choices=WEEKDAY_CHOICES, verbose_name="День недели"
+    )
+    nth_week = models.SmallIntegerField(
+        null=True,
+        blank=True,
+        verbose_name="Номер недели",
+        help_text="1..4 или -1 (последний в месяце)",
+    )
+    day_of_year_num = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        verbose_name="Номер дня в году",
+        help_text="Например, 256 для Дня программиста",
+    )
+
+    effect = models.CharField(
+        max_length=24,
+        choices=EFFECT_CHOICES,
+        default="sparkles",
+        verbose_name="Спецэффект",
+    )
+    intensity = models.CharField(
+        max_length=16,
+        choices=INTENSITY_CHOICES,
+        default="medium",
+        verbose_name="Интенсивность",
+    )
+    has_garland = models.BooleanField(
+        default=False,
+        verbose_name="Новогодняя гирлянда",
+    )
+    has_victory_ribbon = models.BooleanField(
+        default=False,
+        verbose_name="Георгиевская лента",
+    )
+    accent = models.CharField(
+        max_length=24,
+        choices=ACCENT_CHOICES,
+        default="sky",
+        verbose_name="Цветовой акцент пилюли",
+    )
+
+    target_keywords = models.TextField(
+        blank=True,
+        default="",
+        verbose_name="Ключевые слова должностей/отделов",
+        help_text="Через запятую (в нижнем регистре). Если пусто — праздник общий для всех сотрудников.",
+    )
+    priority = models.PositiveSmallIntegerField(
+        default=50,
+        verbose_name="Приоритет",
+        help_text="Выше значение — важнее при совпадении дат (общие: 50, проф.: 70).",
+    )
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Обновлено")
+
+    class Meta:
+        verbose_name = "Праздничное оформление"
+        verbose_name_plural = "Праздничные оформления"
+        ordering = ["-priority", "start_month", "start_day", "name"]
+
+    def __str__(self) -> str:
+        return f"{self.icon} {self.badge_text} ({self.slug})"
+
+    def matches_date(self, ref_date) -> bool:
+        """Проверяет, попадает ли дата ref_date под правило праздника."""
+        import calendar
+        import datetime
+
+        if not ref_date:
+            return False
+        md = (ref_date.month, ref_date.day)
+
+        if self.date_rule == "fixed":
+            return bool(self.start_month and self.start_day and md == (self.start_month, self.start_day))
+
+        if self.date_rule == "range":
+            if not (self.start_month and self.start_day and self.end_month and self.end_day):
+                return False
+            start_md = (self.start_month, self.start_day)
+            end_md = (self.end_month, self.end_day)
+            if start_md <= end_md:
+                return start_md <= md <= end_md
+            # Переход через Новый год (например 15.12 – 14.01)
+            return md >= start_md or md <= end_md
+
+        if self.date_rule == "nth_weekday":
+            if not (self.start_month and self.weekday is not None and self.nth_week):
+                return False
+            if ref_date.month != self.start_month or ref_date.weekday() != self.weekday:
+                return False
+            last_day = calendar.monthrange(ref_date.year, self.start_month)[1]
+            if self.nth_week > 0:
+                matches = [
+                    d
+                    for d in range(1, last_day + 1)
+                    if datetime.date(ref_date.year, self.start_month, d).weekday() == self.weekday
+                ]
+                return 0 < self.nth_week <= len(matches) and ref_date.day == matches[self.nth_week - 1]
+            matches_rev = [
+                d
+                for d in range(last_day, 0, -1)
+                if datetime.date(ref_date.year, self.start_month, d).weekday() == self.weekday
+            ]
+            idx = abs(self.nth_week) - 1
+            return idx < len(matches_rev) and ref_date.day == matches_rev[idx]
+
+        if self.date_rule == "day_of_year":
+            if not self.day_of_year_num:
+                return False
+            target = datetime.date(ref_date.year, 1, 1) + datetime.timedelta(days=self.day_of_year_num - 1)
+            return ref_date == target
+
+        return False
+
+    def matches_user_role(self, role_blob: str) -> bool:
+        """Проверяет, подходит ли праздник сотруднику по его должности/подразделению."""
+        raw = (self.target_keywords or "").strip()
+        if not raw:
+            return True
+        if not role_blob:
+            return False
+        keywords = [kw.strip().lower() for kw in raw.split(",") if kw.strip()]
+        return any(kw in role_blob for kw in keywords)
+
+    def to_context_dict(self, *, is_preview: bool = False, force_garland: bool = False) -> dict:
+        return {
+            "key": self.slug,
+            "title": self.name,
+            "badge_text": self.badge_text,
+            "icon": self.icon,
+            "effect": self.effect,
+            "intensity": self.intensity,
+            "accent": self.accent,
+            "has_garland": bool(self.has_garland or force_garland),
+            "has_victory_ribbon": bool(self.has_victory_ribbon),
+            "is_preview": is_preview,
+        }
+
+    def save(self, *args, **kwargs):
+        from django.core.cache import cache
+
+        super().save(*args, **kwargs)
+        cache.delete("portal_holidays_active_list_v1")
+
+    def delete(self, *args, **kwargs):
+        from django.core.cache import cache
+
+        res = super().delete(*args, **kwargs)
+        cache.delete("portal_holidays_active_list_v1")
+        return res
+
+

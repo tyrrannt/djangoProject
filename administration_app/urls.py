@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import views, views_holidays
 from .views import PortalPropertyList, test_1c_odata_request, get_1c_metadata
 from .views_templates import (
     TemplateDocumentCreateView,
@@ -20,6 +20,10 @@ urlpatterns = [
     path('property/api/user-permissions/<int:user_id>/', views.portal_user_permissions_api, name='user_permissions_api'),
     path('property/api/manage-personal-group/', views.portal_manage_personal_group_api, name='manage_personal_group_api'),
     path('property/api/ui-style-default/', views.portal_ui_style_default_api, name='ui_style_default_api'),
+    path('holidays/', views_holidays.holidays_list_view, name='holidays_list'),
+    path('holidays/api/save/', views_holidays.holidays_save_api, name='holidays_save_api'),
+    path('holidays/api/<int:pk>/toggle/', views_holidays.holidays_toggle_api, name='holidays_toggle_api'),
+    path('holidays/api/<int:pk>/delete/', views_holidays.holidays_delete_api, name='holidays_delete_api'),
     path('json/', views.import_data, name='json'),
     path('monitoring/', views.system_monitor, name='monitoring'),
     path('monitoring/api/data/', views.system_monitor_data_api, name='monitoring_api_data'),
