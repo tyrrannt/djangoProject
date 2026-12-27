@@ -502,11 +502,17 @@ class TelegramContactsAndBirthdaysTestCase(TestCase):
             birthday=datetime.date(1988, 1, 2),
             is_active=True,
         )
-        perm = Permission.objects.get(
+        view_perm = Permission.objects.get(
             content_type__app_label="customers_app",
             codename="view_databaseuser",
         )
-        self.hr_user.user_permissions.add(perm)
+        change_perm = Permission.objects.get(
+            content_type__app_label="customers_app",
+            codename="change_databaseuser",
+        )
+        # Обычный сотрудник имеет только view_databaseuser — НЕ должен видеть личные телефоны!
+        self.regular_user.user_permissions.add(view_perm)
+        self.hr_user.user_permissions.add(change_perm)
 
         self.staff_user = DataBaseUser.objects.create_user(
             username="staff_emp",
