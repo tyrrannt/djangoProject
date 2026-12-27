@@ -8,7 +8,8 @@ from typing import Any, Dict, List, Optional
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
@@ -201,6 +202,15 @@ def holidays_toggle_api(request, pk: int):
     obj.is_active = not obj.is_active
     obj.save(update_fields=["is_active", "updated_at"])
     return JsonResponse({"ok": True, "id": obj.pk, "is_active": obj.is_active})
+
+
+@login_required
+def holidays_preview_redirect(request, slug: str):
+    """Перенаправляет на страницу профиля текущего пользователя с параметром предпросмотра."""
+    if not request.user.is_superuser:
+        raise PermissionDenied("Доступ разрешён только администраторам портала.")
+    profile_url = reverse("customers_app:profile", args=[request.user.pk])
+    return redirect(f"{profile_url}?holiday_preview={slug}")
 
 
 @login_required

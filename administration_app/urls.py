@@ -21,6 +21,7 @@ urlpatterns = [
     path('property/api/manage-personal-group/', views.portal_manage_personal_group_api, name='manage_personal_group_api'),
     path('property/api/ui-style-default/', views.portal_ui_style_default_api, name='ui_style_default_api'),
     path('holidays/', views_holidays.holidays_list_view, name='holidays_list'),
+    path('holidays/preview/<slug:slug>/', views_holidays.holidays_preview_redirect, name='holidays_preview'),
     path('holidays/api/save/', views_holidays.holidays_save_api, name='holidays_save_api'),
     path('holidays/api/<int:pk>/toggle/', views_holidays.holidays_toggle_api, name='holidays_toggle_api'),
     path('holidays/api/<int:pk>/delete/', views_holidays.holidays_delete_api, name='holidays_delete_api'),

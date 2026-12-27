@@ -210,7 +210,10 @@ class PortalHolidayAdmin(ModelAdmin):
 
     @display(description="Превью")
     def preview_link(self, obj: PortalHoliday):
+        from django.urls import reverse
+
+        url = reverse("administration_app:holidays_preview", args=[obj.slug])
         return format_html(
-            '<a href="/?holiday_preview={}" target="_blank" style="white-space:nowrap;">Открыть ↗</a>',
-            obj.slug,
+            '<a href="{}" target="_blank" style="white-space:nowrap;">Открыть ↗</a>',
+            url,
         )
