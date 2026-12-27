@@ -31,6 +31,8 @@ def reverse_seed(apps, schema_editor):
 
 class Migration(migrations.Migration):
 
+    atomic = False
+
     dependencies = [
         ("administration_app", "0007_portalholiday"),
     ]
