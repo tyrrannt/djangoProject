@@ -418,3 +418,69 @@ class UnifiedEmailTemplatesRenderTestCase(TestCase):
                 [expected_bg, expected_phrase, "Замечание по безопасности", "Принято в работу", "https://corp.barkol.ru/tickets/15/"],
             )
 
+    def test_system_email_templates_view_and_preview_api(self):
+        import json
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        User = get_user_model()
+        admin = User.objects.create_user(
+            username="sys_tpl_admin",
+            password="pw",
+            is_superuser=True,
+            is_staff=True,
+            first_name="Админ",
+            last_name="Тестов",
+            email="admin@barkol.ru",
+        )
+        regular = User.objects.create_user(
+            username="sys_tpl_reg",
+            password="pw",
+            is_superuser=False,
+            first_name="Иван",
+            last_name="Иванов",
+        )
+
+        # Обычный пользователь получает 403
+        self.client.force_login(regular)
+        r_forbid = self.client.post(
+            reverse("administration_app:system_email_preview_api"),
+            data=json.dumps({"key": "hr_trip"}),
+            content_type="application/json",
+        )
+        self.assertEqual(r_forbid.status_code, 403)
+
+        # Суперпользователь видит все системные шаблоны и их пути на странице настроек
+        self.client.force_login(admin)
+        r_list = self.client.get(reverse("administration_app:holidays_list"))
+        self.assertEqual(r_list.status_code, 200)
+        self.assertContains(r_list, "hrdepartment_app/templates/hrdepartment_app/email_template.html")
+        self.assertContains(r_list, "tasks_app/templates/tasks_app/emails/task_notification.html")
+        self.assertContains(r_list, "tickets_app/templates/tickets_app/email_notification.html")
+
+        # Превью tasks_notify с вариантом overdue
+        r_task = self.client.post(
+            reverse("administration_app:system_email_preview_api"),
+            data=json.dumps({"key": "tasks_notify", "variant": "overdue"}),
+            content_type="application/json",
+        )
+        self.assertEqual(r_task.status_code, 200)
+        d_task = r_task.json()
+        self.assertTrue(d_task["ok"])
+        self.assertEqual(d_task["file_path"], "tasks_app/templates/tasks_app/emails/task_notification.html")
+        self.assertIn("АВИАКОМПАНИЯ «БАРКОЛ»", d_task["html"])
+        self.assertIn("#991b1b", d_task["html"])
+
+        # Превью tickets_notify с вариантом resolved
+        r_ticket = self.client.post(
+            reverse("administration_app:system_email_preview_api"),
+            data=json.dumps({"key": "tickets_notify", "variant": "resolved"}),
+            content_type="application/json",
+        )
+        self.assertEqual(r_ticket.status_code, 200)
+        d_ticket = r_ticket.json()
+        self.assertTrue(d_ticket["ok"])
+        self.assertIn("АВИАКОМПАНИЯ «БАРКОЛ»", d_ticket["html"])
+        self.assertIn("#166534", d_ticket["html"])
+
+

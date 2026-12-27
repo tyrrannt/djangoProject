@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 """Веб-интерфейс и JSON API управления праздничным оформлением портала БАРКОЛ."""
 
+import datetime
 import json
 import uuid
-from typing import Any, Dict, List, Optional
+from types import SimpleNamespace
+from typing import Any, Dict, List, Optional, Tuple
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
@@ -11,6 +13,7 @@ from django.core import mail as django_mail
 from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.html import strip_tags
 from django.utils.text import slugify
@@ -22,6 +25,234 @@ from administration_app.email_templates_service import (
     request_ai_greeting,
 )
 from administration_app.models import PortalEmailTemplate, PortalHoliday
+
+
+SYSTEM_EMAIL_TEMPLATES: List[Dict[str, Any]] = [
+    {
+        "key": "hr_trip",
+        "name": "Направление / служебная записка",
+        "module": "Служебные записки",
+        "template_name": "hrdepartment_app/email_template.html",
+        "file_path": "hrdepartment_app/templates/hrdepartment_app/email_template.html",
+        "variants": [],
+    },
+    {
+        "key": "hr_cancel",
+        "name": "Отмена служебной записки",
+        "module": "Служебные записки",
+        "template_name": "hrdepartment_app/email_cancel_bpmemo.html",
+        "file_path": "hrdepartment_app/templates/hrdepartment_app/email_cancel_bpmemo.html",
+        "variants": [],
+    },
+    {
+        "key": "hr_change",
+        "name": "Изменение служебной записки",
+        "module": "Служебные записки",
+        "template_name": "hrdepartment_app/email_change_bpmemo.html",
+        "file_path": "hrdepartment_app/templates/hrdepartment_app/email_change_bpmemo.html",
+        "variants": [],
+    },
+    {
+        "key": "hr_team",
+        "name": "Приказ о назначении бригады",
+        "module": "Бригады (ИАС)",
+        "template_name": "hrdepartment_app/creatingteam_email.html",
+        "file_path": "hrdepartment_app/templates/hrdepartment_app/creatingteam_email.html",
+        "variants": [],
+    },
+    {
+        "key": "tasks_notify",
+        "name": "Уведомления по поручениям",
+        "module": "Поручения",
+        "template_name": "tasks_app/emails/task_notification.html",
+        "file_path": "tasks_app/templates/tasks_app/emails/task_notification.html",
+        "variants": [
+            {"value": "assigned", "label": "Новое поручение"},
+            {"value": "deadline_reminder_24h", "label": "Напоминание за 24 ч"},
+            {"value": "overdue", "label": "Просрочено"},
+            {"value": "completed", "label": "Завершено"},
+        ],
+    },
+    {
+        "key": "tickets_notify",
+        "name": "Уведомления СДС",
+        "module": "СДС",
+        "template_name": "tickets_app/email_notification.html",
+        "file_path": "tickets_app/templates/tickets_app/email_notification.html",
+        "variants": [
+            {"value": "new", "label": "Новое обращение"},
+            {"value": "assigned", "label": "Назначен ответственный"},
+            {"value": "resolved", "label": "Обращение решено"},
+            {"value": "message", "label": "Новый комментарий"},
+        ],
+    },
+    {
+        "key": "hr_birthday_legacy",
+        "name": "День рождения (резервный HTML-шаблон)",
+        "module": "Кадры (legacy)",
+        "template_name": "hrdepartment_app/happy_birthday.html",
+        "file_path": "hrdepartment_app/templates/hrdepartment_app/happy_birthday.html",
+        "variants": [],
+    },
+]
+
+
+def _get_system_template_meta(key: str) -> Optional[Dict[str, Any]]:
+    for item in SYSTEM_EMAIL_TEMPLATES:
+        if item["key"] == key:
+            return item
+    return None
+
+
+def _render_system_email_sample(
+    key: str,
+    variant: str,
+    user,
+) -> Optional[Tuple[str, str, Dict[str, Any]]]:
+    meta = _get_system_template_meta(key)
+    if not meta:
+        return None
+
+    vars_map = _sample_vars_for_user(user)
+    now = datetime.datetime.now()
+    today_str = now.strftime("%d.%m.%Y")
+    year_val = now.year
+    fio = vars_map["fio"]
+    first_name = vars_map["first_name"]
+    surname = vars_map["surname"]
+
+    if key == "hr_trip":
+        subject = "Направление · Приказ № 125-К"
+        ctx: Dict[str, Any] = {
+            "greetings": "Уважаемый",
+            "person": fio,
+            "type_trip": "Командировка",
+            "place": "г. Тюмень",
+            "purpose_trip": "Техническое обслуживание ВС",
+            "type_trip_variant": "командировке",
+            "order_number": "125-К",
+            "order_date": today_str,
+            "delta": "5 дней",
+            "period_from": today_str,
+            "period_for": (now + datetime.timedelta(days=4)).strftime("%d.%m.%Y"),
+            "accommodation": "Гостиница «Восток»",
+            "type_trip_variant_second": "командировку",
+            "person_executor": "Петрова А.А.",
+            "person_distributor": "Сидоров В.В.",
+            "type_trip_extension": "Продление согласовано в установленном порядке",
+            "mail_to_copy": "hr@barkol.ru",
+            "Year": year_val,
+        }
+    elif key == "hr_cancel":
+        subject = "Отмена служебной записки · Приказ № 125-К"
+        ctx = {
+            "title": "Служебная записка № 42 (командировка)",
+            "order_number": "125-К",
+            "order_date": today_str,
+            "reason_cancellation": "Перенос сроков плановых работ",
+            "person_executor": "Петрова А.А.",
+            "person_distributor": "Сидоров В.В.",
+            "person_department_staff": "Кузнецова М.В.",
+            "mail_to_copy": "hr@barkol.ru",
+            "Year": year_val,
+        }
+    elif key == "hr_change":
+        subject = "Изменение служебной записки · Приказ № 126-К"
+        ctx = {
+            "title": "Служебная записка № 43 (командировка)",
+            "order_number": "126-К",
+            "order_date": today_str,
+            "message": "Изменена дата возвращения на <b>"
+            + (now + datetime.timedelta(days=6)).strftime("%d.%m.%Y")
+            + " г.</b>",
+            "person_distributor": "Сидоров В.В.",
+            "person_department_staff": "Кузнецова М.В.",
+            "person_executor": "Петрова А.А.",
+            "mail_to_copy": "hr@barkol.ru",
+            "Year": year_val,
+        }
+    elif key == "hr_team":
+        subject = "Официальное уведомление · Бригады"
+        ctx = {
+            "name": first_name,
+            "surname": surname,
+            "text": "Вы назначены старшим бригады на <b>ВС Ми-8Т</b> с " + today_str + ".",
+            "sign": "С уважением, <i>Инженерно-авиационная служба</i>",
+            "color": "#0284c7",
+        }
+    elif key == "tasks_notify":
+        allowed = {"assigned", "deadline_reminder_24h", "overdue", "completed"}
+        ev_type = variant if variant in allowed else "assigned"
+        title_map = {
+            "assigned": "Новое поручение",
+            "deadline_reminder_24h": "Напоминание о сроке исполнения (24 ч)",
+            "overdue": "Поручение просрочено",
+            "completed": "Поручение выполнено",
+        }
+        status_map = {
+            "assigned": "Назначено",
+            "deadline_reminder_24h": "В работе",
+            "overdue": "Просрочено",
+            "completed": "Завершено",
+        }
+        task_user = SimpleNamespace(
+            first_name=first_name,
+            username=getattr(user, "username", "user"),
+            title=fio,
+            get_full_name=lambda: fio,
+        )
+        task_obj = SimpleNamespace(
+            id=77,
+            title="Подготовить сводку по готовности ВС",
+            description="Сверить данные с отделами\nи загрузить итоговый отчёт на портал.",
+            user=task_user,
+            responsible=task_user,
+            get_status_display=lambda: status_map.get(ev_type, "В работе"),
+            get_priority_display=lambda: "Высокий",
+            is_overdue=(ev_type == "overdue"),
+            end_date=now + datetime.timedelta(days=2),
+        )
+        subject = title_map.get(ev_type, "Уведомление по поручению")
+        ctx = {
+            "event_type": ev_type,
+            "event_title": subject,
+            "user": task_user,
+            "task": task_obj,
+            "comment": "Просьба уделить повышенное внимание к сроку.",
+            "task_url": "https://corp.barkol.ru/tasks/77/",
+        }
+    elif key == "tickets_notify":
+        allowed = {"new", "assigned", "resolved", "message"}
+        ev_type = variant if variant in allowed else "new"
+        subj_map = {
+            "new": "СДС #15 · Новое обращение",
+            "assigned": "СДС #15 · Назначен ответственный",
+            "resolved": "СДС #15 · Обращение решено",
+            "message": "СДС #15 · Новый комментарий",
+        }
+        subject = subj_map.get(ev_type, "Уведомление СДС")
+        ctx = {
+            "event_type": ev_type,
+            "ticket_pk": 15,
+            "ticket_title": "Предложение по улучшению регламента",
+            "author_name": fio,
+            "sender_name": "Петрова А.А.",
+            "new_message_text": "Обращение принято в работу, уточним детали до конца недели." if ev_type == "message" else "",
+            "ticket_description": "Подробное описание добровольного сообщения для демонстрации вёрстки уведомления.",
+            "ticket_url": "https://corp.barkol.ru/tickets/15/",
+            "year": year_val,
+        }
+    else:
+        subject = f"С днём рождения, {first_name} {surname}!"
+        ctx = {
+            "name": first_name,
+            "surname": surname,
+            "text": "Желаем крепкого здоровья, отличного настроения, чистого неба и новых профессиональных успехов!",
+            "sign": "С уважением, коллектив авиакомпании «БАРКОЛ»",
+        }
+
+    html_out = render_to_string(meta["template_name"], ctx)
+    return subject, html_out, meta
 
 
 def _format_rule_label(obj: PortalHoliday) -> str:
@@ -140,6 +371,9 @@ def holidays_list_view(request):
         "holidays_json": json.dumps(holidays, ensure_ascii=False),
         "email_templates": email_templates,
         "email_templates_json": json.dumps(email_templates, ensure_ascii=False),
+        "system_email_templates": SYSTEM_EMAIL_TEMPLATES,
+        "system_email_templates_json": json.dumps(SYSTEM_EMAIL_TEMPLATES, ensure_ascii=False),
+        "email_templates_total_count": len(email_templates) + len(SYSTEM_EMAIL_TEMPLATES),
         "email_category_choices": PortalEmailTemplate.CATEGORY_CHOICES,
         "total_count": total_count,
         "active_count": active_count,
@@ -457,6 +691,73 @@ def email_templates_send_test_api(request, pk: int):
     try:
         django_mail.send_mail(
             subject,
+            strip_tags(html_out),
+            settings.EMAIL_HOST_USER,
+            [to_email],
+            html_message=html_out,
+        )
+    except Exception as exc:
+        return JsonResponse({"ok": False, "detail": f"Ошибка отправки: {exc}"}, status=500)
+    return JsonResponse({"ok": True, "email": to_email})
+
+
+@login_required
+@require_POST
+def system_email_preview_api(request):
+    """Возвращает HTML-превью системного шаблона письма с тестовыми данными."""
+    if not request.user.is_superuser:
+        return JsonResponse({"ok": False, "detail": "Доступ запрещён."}, status=403)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except Exception:
+        return JsonResponse({"ok": False, "detail": "Некорректный JSON."}, status=400)
+
+    key = str(payload.get("key") or "").strip()
+    variant = str(payload.get("variant") or "").strip()
+    rendered = _render_system_email_sample(key, variant, request.user)
+    if not rendered:
+        return JsonResponse({"ok": False, "detail": "Системный шаблон не найден."}, status=404)
+
+    subject, html_out, meta = rendered
+    return JsonResponse({
+        "ok": True,
+        "key": meta["key"],
+        "name": meta["name"],
+        "file_path": meta["file_path"],
+        "variants": meta["variants"],
+        "subject": subject,
+        "html": html_out,
+    })
+
+
+@login_required
+@require_POST
+def system_email_send_test_api(request):
+    """Отправляет тестовое письмо по системному шаблону на почту администратора."""
+    if not request.user.is_superuser:
+        return JsonResponse({"ok": False, "detail": "Доступ запрещён."}, status=403)
+
+    to_email = (getattr(request.user, "email", "") or "").strip()
+    if not to_email:
+        return JsonResponse({"ok": False, "detail": "У вашего профиля не указан email."}, status=400)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except Exception:
+        return JsonResponse({"ok": False, "detail": "Некорректный JSON."}, status=400)
+
+    key = str(payload.get("key") or "").strip()
+    variant = str(payload.get("variant") or "").strip()
+    rendered = _render_system_email_sample(key, variant, request.user)
+    if not rendered:
+        return JsonResponse({"ok": False, "detail": "Системный шаблон не найден."}, status=404)
+
+    subject, html_out, _meta = rendered
+    full_subject = "[ТЕСТ] " + subject
+    try:
+        django_mail.send_mail(
+            full_subject,
             strip_tags(html_out),
             settings.EMAIL_HOST_USER,
             [to_email],

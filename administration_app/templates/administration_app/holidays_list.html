@@ -98,7 +98,7 @@
         <li class="nav-item" role="presentation">
             <button class="nav-link d-inline-flex align-items-center gap-1" id="tab-emails-btn" data-bs-toggle="pill" data-bs-target="#tab-emails-pane" type="button" role="tab">
                 <span>✉️</span><span>Шаблоны писем</span>
-                <span class="badge bg-body-secondary text-body ms-1">{{ email_templates|length }}</span>
+                <span class="badge bg-body-secondary text-body ms-1">{{ email_templates_total_count }}</span>
             </button>
         </li>
     </ul>
@@ -293,8 +293,95 @@
                 </table>
             </div>
         </div>
+
+        <div class="hol-card p-3 mt-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div>
+                    <h6 class="fw-bold mb-1 d-inline-flex align-items-center gap-2">
+                        <span>Системные HTML-шаблоны модулей</span>
+                        <span class="badge bg-body-secondary text-body">{{ system_email_templates|length }}</span>
+                    </h6>
+                    <div class="small text-muted">
+                        Файловые шаблоны уведомлений на едином базовом каркасе
+                        <code class="small user-select-all">administration_app/templates/administration_app/emails/base_corporate_email.html</code>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table hol-table table-hover mb-0" id="systemEmailTemplatesTable">
+                    <thead>
+                        <tr>
+                            <th>Шаблон</th>
+                            <th>Файл шаблона</th>
+                            <th class="text-end">Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for st in system_email_templates %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ st.name }}</div>
+                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle mt-1">{{ st.module }}</span>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <code class="small user-select-all" style="word-break: break-all;">{{ st.file_path }}</code>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1 js-copy-path flex-shrink-0"
+                                            data-path="{{ st.file_path }}" title="Копировать путь">
+                                        <i class="bx bx-copy"></i>
+                                    </button>
+                                </div>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <button type="button" class="btn btn-outline-info btn-sm py-1 px-2 js-sys-tpl-preview"
+                                        data-key="{{ st.key }}" title="Предпросмотр письма">
+                                    <i class="bx bx-show"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-success btn-sm py-1 px-2 js-sys-tpl-send-test"
+                                        data-key="{{ st.key }}" title="Отправить тест на {{ user.email|default:'почту' }}">
+                                    <i class="bx bx-mail-send"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div> <!-- /tab-emails-pane -->
     </div> <!-- /tab-content -->
+</div>
+
+<!-- Модальное окно предпросмотра системного HTML-шаблона -->
+<div class="modal fade" id="systemEmailPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content" style="background: var(--portal-surface); color: var(--portal-text); border-color: var(--portal-border);">
+            <div class="modal-header" style="border-color: var(--portal-border);">
+                <h5 class="modal-title fw-bold" id="systemEmailPreviewModalLabel">Предпросмотр шаблона</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <div class="d-flex align-items-center gap-2 small" style="min-width: 0;">
+                        <code id="sysTplFilePath" class="user-select-all" style="word-break: break-all;"></code>
+                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1 js-copy-path flex-shrink-0"
+                                id="btnSysTplCopyPath" data-path="" title="Копировать путь">
+                            <i class="bx bx-copy"></i>
+                        </button>
+                    </div>
+                    <select id="sysTplVariant" class="form-select form-select-sm d-none" style="width: auto;"></select>
+                </div>
+                <iframe id="sysTplPreviewFrame" title="Предпросмотр системного письма" class="w-100 border rounded-3" style="min-height: 480px; background: #f1f5f9;"></iframe>
+            </div>
+            <div class="modal-footer" style="border-color: var(--portal-border);">
+                <button type="button" class="btn btn-outline-success btn-sm" id="btnSysTplSendTest">
+                    <i class="bx bx-mail-send me-1"></i>Отправить тест на мой email
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <!-- Модальное окно редактора шаблона письма (с AI и живым превью) -->
@@ -915,6 +1002,114 @@
                 showToast(err.message || 'Ошибка отправки теста', 'error');
             } finally {
                 btn.disabled = false;
+            }
+        });
+    });
+
+    // === Системные HTML-шаблоны модулей ===
+    var sysTplItems = {{ system_email_templates_json|safe }};
+    var sysModalEl = document.getElementById('systemEmailPreviewModal');
+    var sysFrame = document.getElementById('sysTplPreviewFrame');
+    var sysVariantSel = document.getElementById('sysTplVariant');
+    var sysCurrentKey = '';
+
+    async function loadSysTplPreview(key, variant) {
+        try {
+            var r = await fetch('{% url "administration_app:system_email_preview_api" %}', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+                body: JSON.stringify({key: key, variant: variant || ''})
+            });
+            var d = await r.json();
+            if (!r.ok || !d.ok) throw new Error(d.detail || 'Ошибка загрузки превью');
+            sysFrame.setAttribute('srcdoc', d.html || '');
+            document.getElementById('systemEmailPreviewModalLabel').textContent = d.name || 'Предпросмотр шаблона';
+            document.getElementById('sysTplFilePath').textContent = d.file_path || '';
+            document.getElementById('btnSysTplCopyPath').setAttribute('data-path', d.file_path || '');
+        } catch (err) {
+            showToast(err.message || 'Не удалось загрузить превью', 'error');
+        }
+    }
+
+    document.querySelectorAll('.js-sys-tpl-preview').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var key = btn.getAttribute('data-key');
+            var meta = sysTplItems.find(function (item) { return item.key === key; });
+            sysCurrentKey = key;
+            sysVariantSel.innerHTML = '';
+            var variants = (meta && meta.variants) ? meta.variants : [];
+            if (variants.length > 0) {
+                variants.forEach(function (v) {
+                    var opt = document.createElement('option');
+                    opt.value = v.value;
+                    opt.textContent = v.label;
+                    sysVariantSel.appendChild(opt);
+                });
+                sysVariantSel.classList.remove('d-none');
+            } else {
+                sysVariantSel.classList.add('d-none');
+            }
+            bootstrap.Modal.getOrCreateInstance(sysModalEl).show();
+            loadSysTplPreview(key, variants.length > 0 ? variants[0].value : '');
+        });
+    });
+
+    sysVariantSel.addEventListener('change', function () {
+        if (sysCurrentKey) {
+            loadSysTplPreview(sysCurrentKey, sysVariantSel.value);
+        }
+    });
+
+    async function sendSysTplTest(key, variant, btn) {
+        if (btn) btn.disabled = true;
+        try {
+            var r = await fetch('{% url "administration_app:system_email_send_test_api" %}', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+                body: JSON.stringify({key: key, variant: variant || ''})
+            });
+            var d = await r.json();
+            if (!r.ok || !d.ok) throw new Error(d.detail || 'Ошибка отправки');
+            showToast('Тестовое письмо отправлено на ' + d.email, 'success');
+        } catch (err) {
+            showToast(err.message || 'Ошибка отправки теста', 'error');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    document.querySelectorAll('.js-sys-tpl-send-test').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var key = btn.getAttribute('data-key');
+            sendSysTplTest(key, '', btn);
+        });
+    });
+
+    document.getElementById('btnSysTplSendTest').addEventListener('click', function () {
+        if (sysCurrentKey) {
+            var variant = sysVariantSel.classList.contains('d-none') ? '' : sysVariantSel.value;
+            sendSysTplTest(sysCurrentKey, variant, this);
+        }
+    });
+
+    document.querySelectorAll('.js-copy-path').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            var path = btn.getAttribute('data-path') || '';
+            if (!path) return;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(path);
+                } else {
+                    var ta = document.createElement('textarea');
+                    ta.value = path;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                }
+                showToast('Путь к файлу скопирован', 'success');
+            } catch (_) {
+                showToast('Не удалось скопировать путь', 'error');
             }
         });
     });
