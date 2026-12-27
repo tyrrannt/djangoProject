@@ -10,6 +10,7 @@
 и (при наличии прав) кнопки «Согласовать» / «Отклонить» через `bpmemo.py`.
 """
 
+import datetime
 import html
 import logging
 from typing import Any, Dict, List, Optional, Tuple
@@ -19,6 +20,7 @@ from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from asgiref.sync import sync_to_async
 from django.db.models import Q
+from django.utils import timezone
 
 from customers_app.models import DataBaseUser
 from hrdepartment_app.models import (
@@ -141,14 +143,39 @@ def _build_approval_queryset(user: DataBaseUser):
     return qs.filter(cond).distinct()
 
 
+def _to_local_dt(dt: datetime.datetime) -> datetime.datetime:
+    if timezone.is_aware(dt):
+        return timezone.localtime(dt)
+    return dt
+
+
+def _year_bounds(year: int) -> Tuple[datetime.datetime, datetime.datetime]:
+    start = datetime.datetime(year, 1, 1, 0, 0, 0)
+    end = datetime.datetime(year + 1, 1, 1, 0, 0, 0)
+    if timezone.is_naive(start):
+        start = timezone.make_aware(start, timezone.get_current_timezone())
+        end = timezone.make_aware(end, timezone.get_current_timezone())
+    return start, end
+
+
+def _month_bounds(year: int, month: int) -> Tuple[datetime.datetime, datetime.datetime]:
+    start = datetime.datetime(year, month, 1, 0, 0, 0)
+    if month == 12:
+        end = datetime.datetime(year + 1, 1, 1, 0, 0, 0)
+    else:
+        end = datetime.datetime(year, month + 1, 1, 0, 0, 0)
+    if timezone.is_naive(start):
+        start = timezone.make_aware(start, timezone.get_current_timezone())
+        end = timezone.make_aware(end, timezone.get_current_timezone())
+    return start, end
+
+
 def _build_archive_queryset(user: DataBaseUser):
-    qs = _base_memos_qs().filter(Q(accepted_accounting=True) | Q(cancellation=True))
-    if user.is_superuser:
-        return qs.distinct()
+    """Архив содержит только те СЗ/К, в которых сам сотрудник направлялся (document__person=user)."""
     return (
-        qs.filter(
-            Q(document__person=user) | Q(person_executor=user) | Q(person_agreement=user)
-        )
+        _base_memos_qs()
+        .filter(document__person=user)
+        .filter(Q(accepted_accounting=True) | Q(cancellation=True))
         .distinct()
     )
 
@@ -327,7 +354,7 @@ def fetch_archive_years(user: DataBaseUser) -> Tuple[List[Dict[str, int]], bool]
     for dt in dates:
         if dt is None:
             continue
-        y = dt.year
+        y = _to_local_dt(dt).year
         counts[y] = counts.get(y, 0) + 1
     years_list = [{"year": y, "count": counts[y]} for y in sorted(counts.keys(), reverse=True)]
     return years_list, show_approval
@@ -337,16 +364,17 @@ def fetch_archive_years(user: DataBaseUser) -> Tuple[List[Dict[str, int]], bool]
 def fetch_archive_months(user: DataBaseUser, year: int) -> Tuple[List[Dict[str, Any]], bool]:
     """Возвращает список месяцев выбранного года архива СЗ (по убыванию месяца)."""
     show_approval = can_user_see_approval_tab(user)
+    y_start, y_end = _year_bounds(year)
     dates = (
         _build_archive_queryset(user)
-        .filter(date_of_creation__year=year)
+        .filter(date_of_creation__gte=y_start, date_of_creation__lt=y_end)
         .values_list("date_of_creation", flat=True)
     )
     counts: Dict[int, int] = {}
     for dt in dates:
         if dt is None:
             continue
-        m = dt.month
+        m = _to_local_dt(dt).month
         counts[m] = counts.get(m, 0) + 1
     months_list = [
         {"month": m, "label": MONTH_NAMES_RU.get(m, str(m)), "count": counts[m]}
@@ -365,9 +393,10 @@ def fetch_archive_month_page(
 ) -> Tuple[List[Dict[str, Any]], int, int, int, bool]:
     """Возвращает страницу архивных СЗ за выбранные год и месяц."""
     show_approval = can_user_see_approval_tab(user)
+    m_start, m_end = _month_bounds(year, month)
     qs = (
         _build_archive_queryset(user)
-        .filter(date_of_creation__year=year, date_of_creation__month=month)
+        .filter(date_of_creation__gte=m_start, date_of_creation__lt=m_end)
         .order_by("-date_of_creation")
     )
     total_count = qs.count()

@@ -864,12 +864,30 @@ class TelegramMemosTestCase(TestCase):
         self.assertTrue(allowed)
 
     async def test_memo_archive_grouped_by_year_and_month(self):
-        """Проверяет группировку архива СЗ по годам и месяцам."""
+        """Проверяет группировку архива СЗ по годам и месяцам и фильтр только по document.person."""
+        from asgiref.sync import sync_to_async
+        from django.contrib.auth import get_user_model
         from telegram_app.bot.handlers.memos_router import (
             fetch_archive_month_page,
             fetch_archive_months,
             fetch_archive_years,
         )
+
+        # Даже суперпользователь, не указанный в document.person, не видит чужие архивные СЗ
+        User = get_user_model()
+        admin = await sync_to_async(User.objects.create_superuser)(
+            username="arch_admin_check",
+            password="pw",
+            email="arch_admin@barkol.ru",
+            first_name="Админ",
+            last_name="Тестов",
+        )
+        admin_years, _ = await fetch_archive_years(admin)
+        self.assertEqual(admin_years, [])
+
+        # Согласующий (approver), не являющийся командируемым, также не видит чужие СЗ в архиве
+        appr_years, _ = await fetch_archive_years(self.approver)
+        self.assertEqual(appr_years, [])
 
         years, _ = await fetch_archive_years(self.emp)
         self.assertGreaterEqual(len(years), 1)
