@@ -29,6 +29,7 @@ from hrdepartment_app.models import (
     BusinessProcessRoutes,
 )
 from hrdepartment_app.services.memo_notification_service import MemoNotificationService
+from .contacts_router import format_short_fio
 from ..keyboards import (
     get_main_menu,
     get_memo_archive_list_keyboard,
@@ -446,9 +447,9 @@ def fetch_memo_card_data(process_id: int, user: DataBaseUser) -> Optional[Dict[s
 
     return {
         "id": proc.pk,
-        "person_name": doc.person.title if (doc and doc.person and doc.person.title) else "Не указан",
-        "executor_name": proc.person_executor.title if (proc.person_executor and proc.person_executor.title) else "Не указан",
-        "agreement_name": proc.person_agreement.title if (proc.person_agreement and proc.person_agreement.title) else "Не назначен",
+        "person_name": format_short_fio(doc.person) if (doc and doc.person) else "Не указан",
+        "executor_name": format_short_fio(proc.person_executor) if proc.person_executor else "Не указан",
+        "agreement_name": format_short_fio(proc.person_agreement) if proc.person_agreement else "Не назначен",
         "period_str": _format_period(doc),
         "places_str": places_str,
         "purpose_str": purpose_str,

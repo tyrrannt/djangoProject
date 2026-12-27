@@ -816,6 +816,10 @@ class TelegramMemosTestCase(TestCase):
         self.assertIn("<blockquote><b>Этапы процесса:</b>", text)
         self.assertIn("✅ Подана на согласование", text)
         self.assertIn("⏳ Согласована", text)
+        from telegram_app.bot.handlers.contacts_router import format_short_fio
+        self.assertEqual(card["person_name"], format_short_fio(self.emp))
+        self.assertEqual(card["executor_name"], format_short_fio(self.emp))
+        self.assertEqual(card["agreement_name"], format_short_fio(self.approver))
 
     async def test_non_superuser_approver_via_business_process_routes(self):
         """Обычный сотрудник-согласующий (is_superuser=False) видит СЗ через BusinessProcessRoutes без FieldError."""
