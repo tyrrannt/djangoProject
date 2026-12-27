@@ -86,11 +86,49 @@
     <!-- Единая нормализация тёмной темы и Enterprise Glass (после custom_css шаблонов) -->
     <link rel="stylesheet" href="{% static_version 'customers_app/css/portal_dark.css' %}"/>
     <link rel="stylesheet" href="{% static_version 'customers_app/css/portal_glass.css' %}"/>
+    {% if portal_holiday %}
+        <link rel="stylesheet" href="{% static_version 'customers_app/css/portal_holidays.css' %}"/>
+    {% endif %}
 
     {% block custom_top_script %}
     {% endblock %}
 </head>
 <body>
+    {% if portal_holiday %}
+        {% if portal_holiday.has_garland %}
+            <div class="portal-holiday-garland" aria-hidden="true">
+                <svg viewBox="0 0 1200 26" preserveAspectRatio="xMidYMin slice" xmlns="http://www.w3.org/2000/svg">
+                    <path class="hg-wire" d="M0,4 Q60,20 120,4 T240,4 T360,4 T480,4 T600,4 T720,4 T840,4 T960,4 T1080,4 T1200,4"/>
+                    <circle class="hg-bulb hg-b1" cx="30" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b2" cx="90" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b3" cx="150" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b4" cx="210" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b5" cx="270" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b1" cx="330" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b2" cx="390" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b3" cx="450" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b4" cx="510" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b5" cx="570" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b1" cx="630" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b2" cx="690" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b3" cx="750" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b4" cx="810" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b5" cx="870" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b1" cx="930" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b2" cx="990" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b3" cx="1050" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b4" cx="1110" cy="11" r="3.4"/>
+                    <circle class="hg-bulb hg-b5" cx="1170" cy="11" r="3.4"/>
+                </svg>
+            </div>
+        {% endif %}
+        {% if portal_holiday.effect == 'ribbon_victory' %}
+            <div class="portal-holiday-victory-ribbon" aria-hidden="true"></div>
+        {% endif %}
+        {% if portal_holiday.effect == 'new_year' or portal_holiday.effect == 'petals' or portal_holiday.effect == 'confetti' %}
+            <canvas id="portalHolidayCanvas" class="portal-holiday-canvas" data-holiday-effect="{{ portal_holiday.effect }}" aria-hidden="true"></canvas>
+        {% endif %}
+    {% endif %}
 
     <section class="body">
         <!-- Шапка портала (Header) -->
@@ -102,6 +140,14 @@
                 </a>
 
                 <div class="mobile-header-actions d-md-none">
+                    {% if portal_holiday %}
+                    <button type="button" class="mobile-header-icon-btn"
+                            data-portal-holiday-toggle
+                            title="{{ portal_holiday.title }} — нажмите, чтобы выключить/включить оформление"
+                            aria-label="{{ portal_holiday.title }}">
+                        <span class="portal-holiday-icon" aria-hidden="true">{{ portal_holiday.icon }}</span>
+                    </button>
+                    {% endif %}
                     <button type="button" class="mobile-header-icon-btn"
                             data-portal-cmd-trigger aria-label="Быстрый поиск">
                         <i class="bx bx-search" aria-hidden="true"></i>
@@ -137,6 +183,16 @@
             {% block notifications %}
                 <div class="header-right">
                     <div class="portal-header-tools">
+                        {% if portal_holiday %}
+                        <button type="button"
+                                class="portal-holiday-pill portal-holiday-pill--{{ portal_holiday.accent }}"
+                                data-portal-holiday-toggle
+                                title="{{ portal_holiday.title }} — нажмите, чтобы выключить/включить оформление"
+                                aria-label="{{ portal_holiday.title }}">
+                            <span class="portal-holiday-icon" aria-hidden="true">{{ portal_holiday.icon }}</span>
+                            <span class="d-none d-xl-inline">{{ portal_holiday.badge_text }}</span>
+                        </button>
+                        {% endif %}
                         <button type="button" id="btn-command-palette" class="portal-cmd-trigger"
                                 title="Быстрый поиск (Ctrl+K)" aria-label="Быстрый поиск по порталу">
                             <i class="bx bx-search" aria-hidden="true"></i>
@@ -317,6 +373,9 @@
     <!-- Ядро клиентских скриптов портала и контроллер оболочки 2026 -->
     <script src="{% static_version 'customers_app/js/portal_core.js' %}"></script>
     <script src="{% static_version 'customers_app/js/portal_shell.js' %}" defer></script>
+    {% if portal_holiday %}
+        <script src="{% static_version 'customers_app/js/portal_holidays.js' %}" defer></script>
+    {% endif %}
 
     <!-- Менеджер PWA (Service Worker и баннер установки) -->
     <script src="{% static_version 'customers_app/js/pwa_manager.js' %}" defer></script>

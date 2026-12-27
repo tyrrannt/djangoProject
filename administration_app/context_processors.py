@@ -477,7 +477,17 @@ def portal_ui_context(request) -> dict:
             logger.error(f"portal_ui_context error: {ex}")
             style = "standard"
         cache.set(PORTAL_UI_STYLE_CACHE_KEY, style, 300)
-    return {"portal_default_ui_style": style}
+    holiday = None
+    try:
+        from administration_app.holidays_service import get_active_holiday_for_user
+
+        holiday = get_active_holiday_for_user(
+            getattr(request, "user", None),
+            preview_key=request.GET.get("holiday_preview", ""),
+        )
+    except Exception as ex:
+        logger.error(f"portal_ui_context holiday error: {ex}")
+    return {"portal_default_ui_style": style, "portal_holiday": holiday}
 
 
 # скрипт до изменения
