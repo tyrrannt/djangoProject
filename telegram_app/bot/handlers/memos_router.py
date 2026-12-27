@@ -2,9 +2,9 @@
 """Обработчик команды /memos и раздела «Служебные записки» Telegram-бота (aiogram 3.31.0).
 
 Предоставляет реестры служебных записок с вкладками и пагинацией:
-- «На визировании» (только для руководителей/согласующих);
+- «На визировании» (для руководителей/согласующих по BusinessProcessRoutes и фоллбэку);
 - «Мои СЗ» (командируемый или инициатор);
-- «Архив» (принятые в бухгалтерии или аннулированные).
+- «Архив» (принятые в бухгалтерии или аннулированные) с группировкой Год → Месяц → Список.
 
 Из карточки СЗ доступны статус-трекер этапов процесса, ссылка на портал
 и (при наличии прав) кнопки «Согласовать» / «Отклонить» через `bpmemo.py`.
@@ -21,10 +21,17 @@ from asgiref.sync import sync_to_async
 from django.db.models import Q
 
 from customers_app.models import DataBaseUser
-from hrdepartment_app.models import ApprovalOficialMemoProcess, BusinessProcessDirection
+from hrdepartment_app.models import (
+    ApprovalOficialMemoProcess,
+    BusinessProcessDirection,
+    BusinessProcessRoutes,
+)
 from hrdepartment_app.services.memo_notification_service import MemoNotificationService
 from ..keyboards import (
     get_main_menu,
+    get_memo_archive_list_keyboard,
+    get_memo_archive_months_keyboard,
+    get_memo_archive_years_keyboard,
     get_memo_card_keyboard,
     get_memos_list_keyboard,
 )
@@ -33,22 +40,51 @@ logger = logging.getLogger(__name__)
 
 router = Router(name="memos_router")
 
+MONTH_NAMES_RU: Dict[int, str] = {
+    1: "Январь",
+    2: "Февраль",
+    3: "Март",
+    4: "Апрель",
+    5: "Май",
+    6: "Июнь",
+    7: "Июль",
+    8: "Август",
+    9: "Сентябрь",
+    10: "Октябрь",
+    11: "Ноябрь",
+    12: "Декабрь",
+}
+
 
 def _get_user_job(user: Optional[DataBaseUser]):
     wp = getattr(user, "user_work_profile", None) if user else None
     return getattr(wp, "job", None) if wp else None
 
 
+def _get_approvable_executor_user_ids(user: DataBaseUser) -> List[int]:
+    """Возвращает ID сотрудников-исполнителей из актуальной таблицы BusinessProcessRoutes."""
+    raw_ids = (
+        BusinessProcessRoutes.objects.filter(
+            business_process_type="1",
+            person_agreement=user,
+        )
+        .values_list("person_executor__pk", flat=True)
+        .distinct()
+    )
+    return [uid for uid in raw_ids if uid is not None]
+
+
 def _get_approvable_executor_job_ids(user: DataBaseUser) -> List[int]:
-    """Возвращает ID должностей исполнителей, чьи СЗ пользователь вправе согласовывать."""
+    """Резервный фоллбэк: ID должностей исполнителей из BusinessProcessDirection (ManyToMany)."""
     job = _get_user_job(user)
     if not job:
         return []
-    return list(
-        BusinessProcessDirection.objects.filter(person_agreement=job).values_list(
-            "person_executor_id", flat=True
-        )
+    raw_ids = (
+        BusinessProcessDirection.objects.filter(person_agreement=job)
+        .values_list("person_executor__id", flat=True)
+        .distinct()
     )
+    return [jid for jid in raw_ids if jid is not None]
 
 
 def can_user_see_approval_tab(user: Optional[DataBaseUser]) -> bool:
@@ -59,6 +95,11 @@ def can_user_see_approval_tab(user: Optional[DataBaseUser]) -> bool:
         return True
     job = _get_user_job(user)
     if job and getattr(job, "right_to_approval", False):
+        return True
+    if BusinessProcessRoutes.objects.filter(
+        business_process_type="1",
+        person_agreement=user,
+    ).exists():
         return True
     if job and BusinessProcessDirection.objects.filter(person_agreement=job).exists():
         return True
@@ -84,14 +125,32 @@ def _build_approval_queryset(user: DataBaseUser):
     if user.is_superuser:
         return qs
 
-    approvable_job_ids = _get_approvable_executor_job_ids(user)
     cond = Q(person_agreement=user)
+    approvable_user_ids = _get_approvable_executor_user_ids(user)
+    if approvable_user_ids:
+        cond |= Q(
+            person_agreement__isnull=True,
+            person_executor_id__in=approvable_user_ids,
+        )
+    approvable_job_ids = _get_approvable_executor_job_ids(user)
     if approvable_job_ids:
         cond |= Q(
             person_agreement__isnull=True,
             person_executor__user_work_profile__job_id__in=approvable_job_ids,
         )
     return qs.filter(cond).distinct()
+
+
+def _build_archive_queryset(user: DataBaseUser):
+    qs = _base_memos_qs().filter(Q(accepted_accounting=True) | Q(cancellation=True))
+    if user.is_superuser:
+        return qs.distinct()
+    return (
+        qs.filter(
+            Q(document__person=user) | Q(person_executor=user) | Q(person_agreement=user)
+        )
+        .distinct()
+    )
 
 
 def can_user_approve_memo(process: ApprovalOficialMemoProcess, user: Optional[DataBaseUser]) -> bool:
@@ -105,6 +164,13 @@ def can_user_approve_memo(process: ApprovalOficialMemoProcess, user: Optional[Da
     job = _get_user_job(user)
     if job and getattr(job, "right_to_approval", False):
         return True
+    if process.person_agreement_id is None and process.person_executor_id:
+        if BusinessProcessRoutes.objects.filter(
+            business_process_type="1",
+            person_agreement=user,
+            person_executor=process.person_executor_id,
+        ).exists():
+            return True
     if process.person_agreement_id is None and job:
         exec_job = _get_user_job(process.person_executor)
         if exec_job and BusinessProcessDirection.objects.filter(
@@ -157,6 +223,23 @@ def _format_period(doc) -> str:
     d_from = doc.period_from.strftime("%d.%m.%Y") if doc.period_from else "?"
     d_for = doc.period_for.strftime("%d.%m.%Y") if doc.period_for else "?"
     return f"{d_from} — {d_for}"
+
+
+def _serialize_memo_brief(proc: ApprovalOficialMemoProcess) -> Dict[str, Any]:
+    doc = proc.document
+    badge, stage_text = get_memo_stage_info(proc)
+    person_name = doc.person.title if (doc and doc.person and doc.person.title) else "Сотрудник"
+    short_person = person_name.split()[0] if person_name else "Сотрудник"
+    d_from = doc.period_from.strftime("%d.%m") if (doc and doc.period_from) else ""
+    label = f"{short_person} ({d_from})" if d_from else short_person
+    return {
+        "id": proc.pk,
+        "label": label,
+        "person_name": person_name,
+        "period_str": _format_period(doc),
+        "badge": badge,
+        "stage_text": stage_text,
+    }
 
 
 def _build_stages_tracker(process: ApprovalOficialMemoProcess) -> List[str]:
@@ -216,15 +299,7 @@ def fetch_memos_page_data(
     if resolved_tab == "approval":
         qs = _build_approval_queryset(user).order_by("-date_of_creation")
     elif resolved_tab == "archive":
-        qs = (
-            _base_memos_qs()
-            .filter(
-                Q(document__person=user) | Q(person_executor=user) | Q(person_agreement=user)
-            )
-            .filter(Q(accepted_accounting=True) | Q(cancellation=True))
-            .distinct()
-            .order_by("-date_of_creation")
-        )
+        qs = _build_archive_queryset(user).order_by("-date_of_creation")
     else:  # mine
         qs = (
             _base_memos_qs()
@@ -239,26 +314,69 @@ def fetch_memos_page_data(
     safe_page = min(max(1, page), total_pages)
     offset = (safe_page - 1) * per_page
 
-    items: List[Dict[str, Any]] = []
-    for proc in qs[offset : offset + per_page]:
-        doc = proc.document
-        badge, stage_text = get_memo_stage_info(proc)
-        person_name = doc.person.title if (doc and doc.person and doc.person.title) else "Сотрудник"
-        short_person = person_name.split()[0] if person_name else "Сотрудник"
-        d_from = doc.period_from.strftime("%d.%m") if (doc and doc.period_from) else ""
-        label = f"{short_person} ({d_from})" if d_from else short_person
-        items.append(
-            {
-                "id": proc.pk,
-                "label": label,
-                "person_name": person_name,
-                "period_str": _format_period(doc),
-                "badge": badge,
-                "stage_text": stage_text,
-            }
-        )
-
+    items = [_serialize_memo_brief(proc) for proc in qs[offset : offset + per_page]]
     return items, safe_page, total_pages, total_count, show_approval, resolved_tab
+
+
+@sync_to_async
+def fetch_archive_years(user: DataBaseUser) -> Tuple[List[Dict[str, int]], bool]:
+    """Возвращает список лет архива СЗ с количеством записей (по убыванию года)."""
+    show_approval = can_user_see_approval_tab(user)
+    dates = _build_archive_queryset(user).values_list("date_of_creation", flat=True)
+    counts: Dict[int, int] = {}
+    for dt in dates:
+        if dt is None:
+            continue
+        y = dt.year
+        counts[y] = counts.get(y, 0) + 1
+    years_list = [{"year": y, "count": counts[y]} for y in sorted(counts.keys(), reverse=True)]
+    return years_list, show_approval
+
+
+@sync_to_async
+def fetch_archive_months(user: DataBaseUser, year: int) -> Tuple[List[Dict[str, Any]], bool]:
+    """Возвращает список месяцев выбранного года архива СЗ (по убыванию месяца)."""
+    show_approval = can_user_see_approval_tab(user)
+    dates = (
+        _build_archive_queryset(user)
+        .filter(date_of_creation__year=year)
+        .values_list("date_of_creation", flat=True)
+    )
+    counts: Dict[int, int] = {}
+    for dt in dates:
+        if dt is None:
+            continue
+        m = dt.month
+        counts[m] = counts.get(m, 0) + 1
+    months_list = [
+        {"month": m, "label": MONTH_NAMES_RU.get(m, str(m)), "count": counts[m]}
+        for m in sorted(counts.keys(), reverse=True)
+    ]
+    return months_list, show_approval
+
+
+@sync_to_async
+def fetch_archive_month_page(
+    user: DataBaseUser,
+    year: int,
+    month: int,
+    page: int = 1,
+    per_page: int = 5,
+) -> Tuple[List[Dict[str, Any]], int, int, int, bool]:
+    """Возвращает страницу архивных СЗ за выбранные год и месяц."""
+    show_approval = can_user_see_approval_tab(user)
+    qs = (
+        _build_archive_queryset(user)
+        .filter(date_of_creation__year=year, date_of_creation__month=month)
+        .order_by("-date_of_creation")
+    )
+    total_count = qs.count()
+    total_pages = max(1, (total_count + per_page - 1) // per_page)
+    safe_page = min(max(1, page), total_pages)
+    offset = (safe_page - 1) * per_page
+
+    items = [_serialize_memo_brief(proc) for proc in qs[offset : offset + per_page]]
+    return items, safe_page, total_pages, total_count, show_approval
 
 
 @sync_to_async
@@ -345,6 +463,43 @@ def format_memos_list_text(
     return "\n".join(lines)
 
 
+def format_archive_years_text(years: List[Dict[str, int]]) -> str:
+    """Форматирует экран выбора года архива СЗ."""
+    title = "✅ <b>Архив служебных записок</b>"
+    if not years:
+        return f"{title}\n\nВ архиве пока нет завершённых или аннулированных СЗ."
+    return f"{title}\n\nВыберите год:"
+
+
+def format_archive_months_text(year: int, months: List[Dict[str, Any]]) -> str:
+    """Форматирует экран выбора месяца выбранного года архива СЗ."""
+    title = f"✅ <b>Архив СЗ · {year} год</b>"
+    if not months:
+        return f"{title}\n\nЗа {year} год архивных записей не найдено."
+    return f"{title}\n\nВыберите месяц:"
+
+
+def format_archive_month_list_text(
+    year: int,
+    month: int,
+    items: List[Dict[str, Any]],
+    page: int,
+    total_pages: int,
+    total_count: int,
+) -> str:
+    """Форматирует список архивных СЗ за выбранные год и месяц."""
+    month_label = MONTH_NAMES_RU.get(month, str(month))
+    title = f"✅ <b>Архив СЗ · {month_label} {year}</b>"
+    if not items:
+        return f"{title}\n\nЗа этот месяц архивных записей не найдено."
+    lines = [title, f"Всего: <b>{total_count}</b>"]
+    if total_pages > 1:
+        lines.append(f"<i>Страница {page} из {total_pages}</i>")
+    lines.append("")
+    lines.append("Выберите запись ниже для просмотра деталей и статуса:")
+    return "\n".join(lines)
+
+
 def format_memo_card_text(card: Dict[str, Any]) -> str:
     """Форматирует карточку служебной записки со статус-трекером этапов (HTML)."""
     person_name = html.escape(card.get("person_name") or "Не указан")
@@ -394,60 +549,22 @@ async def handle_memos_command(
     if state is not None:
         await state.clear()
 
-    viewer = await get_viewer_by_chat_id(message.chat.id)
-    if not viewer:
-        await message.answer(
-            "🔒 <b>Доступ ограничен</b>\n\n"
-            "Раздел служебных записок доступен только привязанным сотрудникам компании.",
-            reply_markup=get_main_menu(is_authenticated=False),
-            parse_mode="HTML",
-        )
-        return
-
-    default_tab = await fetch_default_memos_tab(viewer)
-    items, safe_page, total_pages, total_count, show_approval, resolved_tab = (
-        await fetch_memos_page_data(viewer, tab=default_tab, page=1)
-    )
-    await message.answer(
-        format_memos_list_text(items, resolved_tab, safe_page, total_pages, total_count),
-        reply_markup=get_memos_list_keyboard(
-            active_tab=resolved_tab,
-            page=safe_page,
-            total_pages=total_pages,
-            memos_list=items,
-            show_approval_tab=show_approval,
-        ),
-        parse_mode="HTML",
-    )
-
-
-@router.message(Command("memos"))
-async def cmd_memos(message: types.Message, state: FSMContext) -> None:
-    """Обрабатывает команду /memos."""
-    await handle_memos_command(message, state=state)
-
-
-@router.callback_query(F.data.startswith("memo_tab:"))
-async def cb_memos_tab(callback: types.CallbackQuery, state: FSMContext) -> None:
-    viewer = await get_viewer_by_chat_id(callback.from_user.id)
-    if not viewer:
-        await state.clear()
-        await callback.answer("Сначала привяжите аккаунт сотрудника.", show_alert=True)
-        return
-
-    parts = (callback.data or "").split(":")
-    tab = parts[1] if len(parts) > 1 else "mine"
     try:
-        page = int(parts[2]) if len(parts) > 2 else 1
-    except ValueError:
-        page = 1
+        viewer = await get_viewer_by_chat_id(message.chat.id)
+        if not viewer:
+            await message.answer(
+                "🔒 <b>Доступ ограничен</b>\n\n"
+                "Раздел служебных записок доступен только привязанным сотрудникам компании.",
+                reply_markup=get_main_menu(is_authenticated=False),
+                parse_mode="HTML",
+            )
+            return
 
-    items, safe_page, total_pages, total_count, show_approval, resolved_tab = (
-        await fetch_memos_page_data(viewer, tab=tab, page=page)
-    )
-    await callback.answer()
-    if callback.message:
-        await callback.message.edit_text(
+        default_tab = await fetch_default_memos_tab(viewer)
+        items, safe_page, total_pages, total_count, show_approval, resolved_tab = (
+            await fetch_memos_page_data(viewer, tab=default_tab, page=1)
+        )
+        await message.answer(
             format_memos_list_text(items, resolved_tab, safe_page, total_pages, total_count),
             reply_markup=get_memos_list_keyboard(
                 active_tab=resolved_tab,
@@ -458,44 +575,187 @@ async def cb_memos_tab(callback: types.CallbackQuery, state: FSMContext) -> None
             ),
             parse_mode="HTML",
         )
+    except Exception:
+        logger.exception("[TelegramBot:Memos] Ошибка открытия раздела СЗ для chat_id=%s", message.chat.id)
+        await message.answer(
+            "⚠️ Не удалось загрузить раздел служебных записок. Попробуйте позже или обратитесь к администратору.",
+            parse_mode="HTML",
+        )
+
+
+@router.message(Command("memos"))
+async def cmd_memos(message: types.Message, state: FSMContext) -> None:
+    """Обрабатывает команду /memos."""
+    await handle_memos_command(message, state=state)
+
+
+@router.callback_query(F.data.startswith("memo_tab:"))
+async def cb_memos_tab(callback: types.CallbackQuery, state: FSMContext) -> None:
+    try:
+        viewer = await get_viewer_by_chat_id(callback.from_user.id)
+        if not viewer:
+            await state.clear()
+            await callback.answer("Сначала привяжите аккаунт сотрудника.", show_alert=True)
+            return
+
+        parts = (callback.data or "").split(":")
+        tab = parts[1] if len(parts) > 1 else "mine"
+        try:
+            page = int(parts[2]) if len(parts) > 2 else 1
+        except ValueError:
+            page = 1
+
+        if tab == "archive":
+            years, show_approval = await fetch_archive_years(viewer)
+            await callback.answer()
+            if callback.message:
+                await callback.message.edit_text(
+                    format_archive_years_text(years),
+                    reply_markup=get_memo_archive_years_keyboard(
+                        years=years,
+                        show_approval_tab=show_approval,
+                    ),
+                    parse_mode="HTML",
+                )
+            return
+
+        items, safe_page, total_pages, total_count, show_approval, resolved_tab = (
+            await fetch_memos_page_data(viewer, tab=tab, page=page)
+        )
+        await callback.answer()
+        if callback.message:
+            await callback.message.edit_text(
+                format_memos_list_text(items, resolved_tab, safe_page, total_pages, total_count),
+                reply_markup=get_memos_list_keyboard(
+                    active_tab=resolved_tab,
+                    page=safe_page,
+                    total_pages=total_pages,
+                    memos_list=items,
+                    show_approval_tab=show_approval,
+                ),
+                parse_mode="HTML",
+            )
+    except Exception:
+        logger.exception("[TelegramBot:Memos] Ошибка в cb_memos_tab data=%s user=%s", callback.data, callback.from_user.id)
+        await callback.answer("Ошибка загрузки списка СЗ. Попробуйте позже.", show_alert=True)
+
+
+@router.callback_query(F.data.startswith("memo_arch_y:"))
+async def cb_memo_archive_year(callback: types.CallbackQuery, state: FSMContext) -> None:
+    try:
+        viewer = await get_viewer_by_chat_id(callback.from_user.id)
+        if not viewer:
+            await state.clear()
+            await callback.answer("Сначала привяжите аккаунт сотрудника.", show_alert=True)
+            return
+
+        parts = (callback.data or "").split(":")
+        try:
+            year = int(parts[1])
+        except (IndexError, ValueError):
+            await callback.answer("Некорректный год.", show_alert=True)
+            return
+
+        months, show_approval = await fetch_archive_months(viewer, year=year)
+        await callback.answer()
+        if callback.message:
+            await callback.message.edit_text(
+                format_archive_months_text(year, months),
+                reply_markup=get_memo_archive_months_keyboard(
+                    year=year,
+                    months=months,
+                    show_approval_tab=show_approval,
+                ),
+                parse_mode="HTML",
+            )
+    except Exception:
+        logger.exception("[TelegramBot:Memos] Ошибка в cb_memo_archive_year data=%s", callback.data)
+        await callback.answer("Ошибка загрузки архива СЗ.", show_alert=True)
+
+
+@router.callback_query(F.data.startswith("memo_arch_m:"))
+async def cb_memo_archive_month(callback: types.CallbackQuery, state: FSMContext) -> None:
+    try:
+        viewer = await get_viewer_by_chat_id(callback.from_user.id)
+        if not viewer:
+            await state.clear()
+            await callback.answer("Сначала привяжите аккаунт сотрудника.", show_alert=True)
+            return
+
+        parts = (callback.data or "").split(":")
+        try:
+            year = int(parts[1])
+            month = int(parts[2])
+        except (IndexError, ValueError):
+            await callback.answer("Некорректная дата.", show_alert=True)
+            return
+        try:
+            page = int(parts[3]) if len(parts) > 3 else 1
+        except ValueError:
+            page = 1
+
+        items, safe_page, total_pages, total_count, show_approval = await fetch_archive_month_page(
+            viewer, year=year, month=month, page=page
+        )
+        await callback.answer()
+        if callback.message:
+            await callback.message.edit_text(
+                format_archive_month_list_text(year, month, items, safe_page, total_pages, total_count),
+                reply_markup=get_memo_archive_list_keyboard(
+                    year=year,
+                    month=month,
+                    page=safe_page,
+                    total_pages=total_pages,
+                    memos_list=items,
+                    show_approval_tab=show_approval,
+                ),
+                parse_mode="HTML",
+            )
+    except Exception:
+        logger.exception("[TelegramBot:Memos] Ошибка в cb_memo_archive_month data=%s", callback.data)
+        await callback.answer("Ошибка загрузки архива СЗ.", show_alert=True)
 
 
 @router.callback_query(F.data.startswith("memo_view:"))
 async def cb_memo_view(callback: types.CallbackQuery, state: FSMContext) -> None:
-    viewer = await get_viewer_by_chat_id(callback.from_user.id)
-    if not viewer:
-        await state.clear()
-        await callback.answer("Сначала привяжите аккаунт сотрудника.", show_alert=True)
-        return
-
-    parts = (callback.data or "").split(":")
     try:
-        process_id = int(parts[1])
-    except (IndexError, ValueError):
-        await callback.answer("Некорректный идентификатор СЗ.", show_alert=True)
-        return
+        viewer = await get_viewer_by_chat_id(callback.from_user.id)
+        if not viewer:
+            await state.clear()
+            await callback.answer("Сначала привяжите аккаунт сотрудника.", show_alert=True)
+            return
 
-    back_tab = parts[2] if len(parts) > 2 else "mine"
-    try:
-        back_page = int(parts[3]) if len(parts) > 3 else 1
-    except ValueError:
-        back_page = 1
+        parts = (callback.data or "").split(":")
+        try:
+            process_id = int(parts[1])
+        except (IndexError, ValueError):
+            await callback.answer("Некорректный идентификатор СЗ.", show_alert=True)
+            return
 
-    card = await fetch_memo_card_data(process_id, viewer)
-    if not card:
-        await callback.answer("Служебная записка не найдена или доступ запрещён.", show_alert=True)
-        return
+        back_tab = parts[2] if len(parts) > 2 else "mine"
+        try:
+            back_page = int(parts[3]) if len(parts) > 3 else 1
+        except ValueError:
+            back_page = 1
 
-    await callback.answer()
-    if callback.message:
-        await callback.message.edit_text(
-            format_memo_card_text(card),
-            reply_markup=get_memo_card_keyboard(
-                process_id=card["id"],
-                can_approve=card["can_approve"],
-                portal_url=card["portal_url"],
-                back_tab=back_tab,
-                back_page=back_page,
-            ),
-            parse_mode="HTML",
-        )
+        card = await fetch_memo_card_data(process_id, viewer)
+        if not card:
+            await callback.answer("Служебная записка не найдена или доступ запрещён.", show_alert=True)
+            return
+
+        await callback.answer()
+        if callback.message:
+            await callback.message.edit_text(
+                format_memo_card_text(card),
+                reply_markup=get_memo_card_keyboard(
+                    process_id=card["id"],
+                    can_approve=card["can_approve"],
+                    portal_url=card["portal_url"],
+                    back_tab=back_tab,
+                    back_page=back_page,
+                ),
+                parse_mode="HTML",
+            )
+    except Exception:
+        logger.exception("[TelegramBot:Memos] Ошибка в cb_memo_view data=%s", callback.data)
+        await callback.answer("Ошибка загрузки карточки СЗ.", show_alert=True)

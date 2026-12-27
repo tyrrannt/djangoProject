@@ -10,7 +10,7 @@ from asgiref.sync import sync_to_async
 from django.utils import timezone
 
 from customers_app.models import DataBaseUser, HistoryChange
-from hrdepartment_app.models import ApprovalOficialMemoProcess
+from hrdepartment_app.models import ApprovalOficialMemoProcess, BusinessProcessRoutes
 
 logger = logging.getLogger(__name__)
 
@@ -62,12 +62,23 @@ def approve_memo_process(process_id: int, user_obj: DataBaseUser) -> tuple[bool,
     if process.cancellation:
         return False, "Служебная записка аннулирована, согласование невозможно."
 
-    # Проверка прав: согласующее лицо, либо суперпользователь
+    # Проверка прав: согласующее лицо, суперпользователь, право на подпись или маршрут BusinessProcessRoutes
     is_allowed = (
         process.person_agreement_id == user_obj.pk
         or user_obj.is_superuser
-        or getattr(getattr(user_obj, "user_work_profile", None), "job", None)
-        and user_obj.user_work_profile.job.right_to_approval
+        or (
+            getattr(getattr(user_obj, "user_work_profile", None), "job", None)
+            and user_obj.user_work_profile.job.right_to_approval
+        )
+        or (
+            process.person_agreement_id is None
+            and process.person_executor_id
+            and BusinessProcessRoutes.objects.filter(
+                business_process_type="1",
+                person_agreement=user_obj,
+                person_executor=process.person_executor_id,
+            ).exists()
+        )
     )
 
     if not is_allowed:

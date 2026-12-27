@@ -454,18 +454,18 @@ def get_contacts_list_keyboard(
 
     for u in users:
         uid = u.get("id")
-        title = str(u.get("title") or f"Сотрудник #{uid}")
+        short_name = str(u.get("short_name") or u.get("title") or f"Сотрудник #{uid}").strip()
         ext = str(u.get("internal_phone") or "").strip()
-        suffix = f" · вн. {ext}" if ext else ""
-        max_len = max(12, 38 - len(suffix))
-        short_title = (title[: max_len - 1] + "…") if len(title) > max_len else title
+        suffix = f" - вн. {ext}" if ext else ""
+        max_len = max(12, 42 - len(suffix))
+        disp_name = (short_name[: max_len - 1] + "…") if len(short_name) > max_len else short_name
         cb_data = f"contacts_view:{uid}:{back_token}"
         if len(cb_data.encode("utf-8")) > 64:
             cb_data = f"contacts_view:{uid}"
         inline_keyboard.append(
             [
                 InlineKeyboardButton(
-                    text=f"👤 {short_title}{suffix}",
+                    text=f"👤 {disp_name}{suffix}",
                     callback_data=cb_data,
                 )
             ]
@@ -671,6 +671,132 @@ def get_memos_list_keyboard(
     return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
 
 
+def _build_memo_tabs_row(active_tab: str, show_approval_tab: bool = False) -> List[InlineKeyboardButton]:
+    tabs_row: List[InlineKeyboardButton] = []
+    if show_approval_tab:
+        appr_prefix = "👉 " if active_tab == "approval" else ""
+        tabs_row.append(
+            InlineKeyboardButton(
+                text=f"{appr_prefix}✍️ На визировании",
+                callback_data="memo_tab:approval:1",
+            )
+        )
+    mine_prefix = "👉 " if active_tab == "mine" else ""
+    arch_prefix = "👉 " if active_tab == "archive" else ""
+    tabs_row.append(
+        InlineKeyboardButton(
+            text=f"{mine_prefix}📤 Мои СЗ",
+            callback_data="memo_tab:mine:1",
+        )
+    )
+    tabs_row.append(
+        InlineKeyboardButton(
+            text=f"{arch_prefix}✅ Архив",
+            callback_data="memo_tab:archive:1",
+        )
+    )
+    return tabs_row
+
+
+def get_memo_archive_years_keyboard(
+    years: List[Dict[str, int]],
+    show_approval_tab: bool = False,
+) -> InlineKeyboardMarkup:
+    """Клавиатура выбора года в разделе «Архив СЗ»."""
+    inline_keyboard: List[List[InlineKeyboardButton]] = [
+        _build_memo_tabs_row("archive", show_approval_tab=show_approval_tab)
+    ]
+    row: List[InlineKeyboardButton] = []
+    for item in years:
+        y = item["year"]
+        cnt = item["count"]
+        row.append(InlineKeyboardButton(text=f"📅 {y} ({cnt})", callback_data=f"memo_arch_y:{y}"))
+        if len(row) == 2:
+            inline_keyboard.append(row)
+            row = []
+    if row:
+        inline_keyboard.append(row)
+    return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
+
+
+def get_memo_archive_months_keyboard(
+    year: int,
+    months: List[Dict[str, Any]],
+    show_approval_tab: bool = False,
+) -> InlineKeyboardMarkup:
+    """Клавиатура выбора месяца выбранного года в разделе «Архив СЗ»."""
+    inline_keyboard: List[List[InlineKeyboardButton]] = [
+        _build_memo_tabs_row("archive", show_approval_tab=show_approval_tab)
+    ]
+    row: List[InlineKeyboardButton] = []
+    for item in months:
+        m = item["month"]
+        lbl = item["label"]
+        cnt = item["count"]
+        row.append(
+            InlineKeyboardButton(text=f"{lbl} ({cnt})", callback_data=f"memo_arch_m:{year}:{m}:1")
+        )
+        if len(row) == 2:
+            inline_keyboard.append(row)
+            row = []
+    if row:
+        inline_keyboard.append(row)
+    inline_keyboard.append(
+        [InlineKeyboardButton(text="◀️ К выбору года", callback_data="memo_tab:archive:1")]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
+
+
+def get_memo_archive_list_keyboard(
+    year: int,
+    month: int,
+    page: int = 1,
+    total_pages: int = 1,
+    memos_list: Optional[List[Dict[str, Any]]] = None,
+    show_approval_tab: bool = False,
+) -> InlineKeyboardMarkup:
+    """Клавиатура списка архивных СЗ за выбранные год и месяц."""
+    inline_keyboard: List[List[InlineKeyboardButton]] = [
+        _build_memo_tabs_row("archive", show_approval_tab=show_approval_tab)
+    ]
+    back_token = f"arch_{year}_{month}"
+    if memos_list:
+        for m in memos_list:
+            badge = m.get("badge", "📑")
+            memo_id = m.get("id")
+            label = str(m.get("label") or f"СЗ #{memo_id}")
+            short_label = (label[:28] + "…") if len(label) > 29 else label
+            inline_keyboard.append(
+                [
+                    InlineKeyboardButton(
+                        text=f"{badge} #{memo_id} {short_label}",
+                        callback_data=f"memo_view:{memo_id}:{back_token}:{page}",
+                    )
+                ]
+            )
+    if total_pages > 1:
+        nav_row: List[InlineKeyboardButton] = []
+        if page > 1:
+            nav_row.append(
+                InlineKeyboardButton(text="◀️ Назад", callback_data=f"memo_arch_m:{year}:{month}:{page - 1}")
+            )
+        nav_row.append(
+            InlineKeyboardButton(
+                text=f"Стр. {page}/{max(1, total_pages)}",
+                callback_data=f"memo_arch_m:{year}:{month}:{page}",
+            )
+        )
+        if page < total_pages:
+            nav_row.append(
+                InlineKeyboardButton(text="Вперед ▶️", callback_data=f"memo_arch_m:{year}:{month}:{page + 1}")
+            )
+        inline_keyboard.append(nav_row)
+    inline_keyboard.append(
+        [InlineKeyboardButton(text=f"◀️ К месяцам {year}", callback_data=f"memo_arch_y:{year}")]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=inline_keyboard)
+
+
 def get_memo_card_keyboard(
     process_id: int,
     can_approve: bool = False,
@@ -705,11 +831,20 @@ def get_memo_card_keyboard(
             ]
         )
 
+    if back_tab.startswith("arch_"):
+        parts = back_tab.split("_")
+        if len(parts) == 3 and parts[1].isdigit() and parts[2].isdigit():
+            back_cb = f"memo_arch_m:{parts[1]}:{parts[2]}:{back_page}"
+        else:
+            back_cb = "memo_tab:archive:1"
+    else:
+        back_cb = f"memo_tab:{back_tab}:{back_page}"
+
     inline_keyboard.append(
         [
             InlineKeyboardButton(
                 text="⬅️ Назад к списку СЗ",
-                callback_data=f"memo_tab:{back_tab}:{back_page}",
+                callback_data=back_cb,
             )
         ]
     )

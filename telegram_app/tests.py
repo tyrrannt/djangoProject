@@ -390,6 +390,37 @@ class TelegramBotDatabaseTestCase(TestCase):
         updated2 = await toggle_chat_notification(99887766, "tasks")
         self.assertTrue(updated2.notify_tasks)
 
+    def test_format_profile_text_tenure_and_clean_labels(self):
+        """Профиль выводит подразделение и должность без подписей, а также стаж."""
+        import datetime
+        from types import SimpleNamespace
+        from telegram_app.bot.handlers.settings_router import format_profile_text
+
+        wp = SimpleNamespace(
+            job=SimpleNamespace(name="Инженер"),
+            divisions=SimpleNamespace(name="ИАС"),
+            internal_phone="155",
+            seniority_start_date=None,
+            date_of_employment=datetime.date(2020, 1, 10),
+        )
+        fake_user = SimpleNamespace(
+            pk=1,
+            title="Иванов Иван Иванович",
+            last_name="Иванов",
+            first_name="Иван",
+            surname="Иванович",
+            email="ivanov@barkol.ru",
+            personal_phone="+79990001122",
+            service_number="001",
+            user_work_profile=wp,
+        )
+        text = format_profile_text(fake_user, 123456)
+        self.assertNotIn("Подразделение:", text)
+        self.assertNotIn("Должность:", text)
+        self.assertIn("🏢 ИАС", text)
+        self.assertIn("💼 Инженер", text)
+        self.assertIn("Стаж:", text)
+
     async def test_unlink_user_account(self):
         """Проверяет отвязку аккаунта сотрудника от Telegram."""
         success = await unlink_user_account(99887766)
@@ -552,8 +583,19 @@ class TelegramContactsAndBirthdaysTestCase(TestCase):
         self.assertEqual(card_reg["internal_phone"], "123")
         html_reg = format_contact_card_text(card_reg)
         self.assertNotIn("+79991112233", html_reg)
+        self.assertNotIn("Должность:", html_reg)
+        self.assertNotIn("Подразделение:", html_reg)
         self.assertIn("123", html_reg)
         self.assertIn("sidorov@barkol.ru", html_reg)
+
+        from telegram_app.bot.handlers.contacts_router import format_short_fio
+        from telegram_app.bot.keyboards import get_contacts_list_keyboard
+
+        self.assertEqual(format_short_fio("Сидоров Иван Петрович"), "Сидоров И.П.")
+        kb = get_contacts_list_keyboard(
+            [{"id": self.regular_user.id, "short_name": "Сидоров И.П.", "internal_phone": "123"}]
+        )
+        self.assertEqual(kb.inline_keyboard[0][0].text, "👤 Сидоров И.П. - вн. 123")
 
         card_hr = await fetch_contact_card_data(self.regular_user.id, self.hr_user)
         self.assertIsNotNone(card_hr)
@@ -774,6 +816,77 @@ class TelegramMemosTestCase(TestCase):
         self.assertIn("<blockquote><b>Этапы процесса:</b>", text)
         self.assertIn("✅ Подана на согласование", text)
         self.assertIn("⏳ Согласована", text)
+
+    async def test_non_superuser_approver_via_business_process_routes(self):
+        """Обычный сотрудник-согласующий (is_superuser=False) видит СЗ через BusinessProcessRoutes без FieldError."""
+        import datetime
+        from asgiref.sync import sync_to_async
+        from hrdepartment_app.models import ApprovalOficialMemoProcess, BusinessProcessRoutes, OfficialMemo
+        from telegram_app.bot.handlers.memos_router import (
+            can_user_approve_memo,
+            fetch_default_memos_tab,
+        )
+
+        def _setup():
+            route = BusinessProcessRoutes.objects.create(business_process_type="1")
+            route.person_executor.add(self.emp)
+            route.person_agreement.add(self.stranger)  # обычный сотрудник, не superuser
+            doc = OfficialMemo.objects.create(
+                person=self.emp,
+                period_from=datetime.date(2026, 12, 29),
+                period_for=datetime.date(2026, 12, 30),
+                purpose_trip=self.purpose,
+                type_trip="1",
+            )
+            proc = ApprovalOficialMemoProcess.objects.create(
+                document=doc,
+                person_executor=self.emp,
+                person_agreement=None,
+                submit_for_approval=True,
+                document_not_agreed=False,
+                cancellation=False,
+            )
+            return proc
+
+        proc = await sync_to_async(_setup)()
+        default_tab = await fetch_default_memos_tab(self.stranger)
+        self.assertEqual(default_tab, "approval")
+
+        items, _, _, cnt, show_appr, resolved = await fetch_memos_page_data(
+            self.stranger, tab="approval"
+        )
+        self.assertTrue(show_appr)
+        self.assertEqual(resolved, "approval")
+        self.assertIn(proc.id, [item["id"] for item in items])
+        self.assertGreaterEqual(cnt, 1)
+
+        allowed = await sync_to_async(can_user_approve_memo)(proc, self.stranger)
+        self.assertTrue(allowed)
+
+    async def test_memo_archive_grouped_by_year_and_month(self):
+        """Проверяет группировку архива СЗ по годам и месяцам."""
+        from telegram_app.bot.handlers.memos_router import (
+            fetch_archive_month_page,
+            fetch_archive_months,
+            fetch_archive_years,
+        )
+
+        years, _ = await fetch_archive_years(self.emp)
+        self.assertGreaterEqual(len(years), 1)
+        year = years[0]["year"]
+        self.assertGreaterEqual(years[0]["count"], 1)
+
+        months, _ = await fetch_archive_months(self.emp, year)
+        self.assertGreaterEqual(len(months), 1)
+        month = months[0]["month"]
+
+        items, safe_page, total_pages, total_count, _ = await fetch_archive_month_page(
+            self.emp, year, month, page=1
+        )
+        self.assertEqual(safe_page, 1)
+        self.assertGreaterEqual(total_pages, 1)
+        self.assertGreaterEqual(total_count, 1)
+        self.assertIn(self.proc_done.id, [i["id"] for i in items])
 
 
 class TelegramFlightTestCase(TestCase):

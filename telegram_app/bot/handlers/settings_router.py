@@ -5,6 +5,7 @@
 уведомлений по категориям (задачи, СЗ, почта, дни рождения, полеты) и безопасную отвязку аккаунта.
 """
 
+import html
 import logging
 from typing import Optional, Tuple
 
@@ -12,6 +13,7 @@ from aiogram import F, Router, types
 from aiogram.filters import Command
 from asgiref.sync import sync_to_async
 
+from administration_app.utils import get_today_data_delta
 from customers_app.models import DataBaseUser
 from telegram_app.models import ChatID
 from ..keyboards import (
@@ -114,10 +116,11 @@ def format_profile_text(user: Optional[DataBaseUser], chat_id: int) -> str:
             "уведомлений привяжите свой аккаунт, отправив <b>УИН</b> из профиля портала."
         )
 
-    fio = user.title or f"{user.last_name} {user.first_name} {user.surname}".strip()
+    fio = html.escape(user.title or f"{user.last_name} {user.first_name} {user.surname}".strip())
     job_name = "Не указана"
     div_name = "Не указано"
     int_phone = "-"
+    experience_line = ""
 
     if hasattr(user, "user_work_profile") and user.user_work_profile:
         wp = user.user_work_profile
@@ -127,18 +130,30 @@ def format_profile_text(user: Optional[DataBaseUser], chat_id: int) -> str:
             div_name = wp.divisions.name
         if wp.internal_phone:
             int_phone = wp.internal_phone
+        start_date = getattr(wp, "seniority_start_date", None) or getattr(wp, "date_of_employment", None)
+        if start_date and getattr(start_date, "year", 0) > 1901:
+            try:
+                exp_str = get_today_data_delta(start_date, 0)
+                if exp_str:
+                    experience_line = f"⏳ <b>Стаж:</b> {html.escape(exp_str)}\n"
+            except Exception as exp_err:
+                logger.warning("[TelegramBot:Profile] Ошибка расчёта стажа для user_id=%s: %s", user.pk, exp_err)
 
-    email = user.email or "Не указан"
-    personal_phone = user.personal_phone or "-"
-    service_num = user.service_number or "-"
+    job_safe = html.escape(str(job_name))
+    div_safe = html.escape(str(div_name))
+    email = html.escape(str(user.email or "Не указан"))
+    personal_phone = html.escape(str(user.personal_phone or "-"))
+    service_num = html.escape(str(user.service_number or "-"))
+    int_phone_safe = html.escape(str(int_phone))
 
     return (
         f"⚙️ <b>Профиль сотрудника: {fio}</b>\n\n"
-        f"🏢 <b>Подразделение:</b> {div_name}\n"
-        f"💼 <b>Должность:</b> {job_name}\n"
+        f"🏢 {div_safe}\n"
+        f"💼 {job_safe}\n"
+        f"{experience_line}"
         f"🔢 <b>Табельный номер:</b> <code>{service_num}</code>\n\n"
         f"📧 <b>Корп. почта:</b> <code>{email}</code>\n"
-        f"📞 <b>Телефоны:</b> вн. <code>{int_phone}</code> | моб. <code>{personal_phone}</code>\n\n"
+        f"📞 <b>Телефоны:</b> вн. <code>{int_phone_safe}</code> | моб. <code>{personal_phone}</code>\n\n"
         f"🆔 <b>Telegram ID:</b> <code>{chat_id}</code>\n"
         f"Статус: 🟢 <b>Подключен к порталу БАРКОЛ</b>"
     )

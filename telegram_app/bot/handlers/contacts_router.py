@@ -96,11 +96,37 @@ def _base_employees_qs():
     )
 
 
+def format_short_fio(user_or_title: Any) -> str:
+    """Форматирует ФИО в краткий вид: «Фамилия И.О.»."""
+    if isinstance(user_or_title, str):
+        parts = [p for p in user_or_title.strip().split() if p]
+        if not parts:
+            return ""
+        last_name = parts[0]
+        first_i = f"{parts[1][0].upper()}." if len(parts) > 1 else ""
+        sur_i = f"{parts[2][0].upper()}." if len(parts) > 2 else ""
+        initials = f"{first_i}{sur_i}"
+        return f"{last_name} {initials}" if initials else last_name
+
+    last_name = (getattr(user_or_title, "last_name", "") or "").strip()
+    first_name = (getattr(user_or_title, "first_name", "") or "").strip()
+    surname = (getattr(user_or_title, "surname", "") or "").strip()
+    if last_name and first_name:
+        initials = f"{first_name[0].upper()}."
+        if surname:
+            initials += f"{surname[0].upper()}."
+        return f"{last_name} {initials}"
+
+    title = (getattr(user_or_title, "title", "") or getattr(user_or_title, "username", "") or "").strip()
+    return format_short_fio(title)
+
+
 def _serialize_employee_brief(user: DataBaseUser) -> Dict[str, Any]:
     wp = getattr(user, "user_work_profile", None)
     return {
         "id": user.id,
         "title": user.title or user.username,
+        "short_name": format_short_fio(user),
         "job": wp.job.name if (wp and wp.job) else "",
         "division": wp.divisions.name if (wp and wp.divisions) else "",
         "internal_phone": wp.internal_phone if (wp and wp.internal_phone) else "",
@@ -230,8 +256,8 @@ def format_contact_card_text(card: Dict[str, Any]) -> str:
 
     lines = [
         f"👤 <b>{title}</b>",
-        f"💼 Должность: {job}",
-        f"🏢 Подразделение: {division}",
+        f"💼 {job}",
+        f"🏢 {division}",
         "",
         f"☎️ Вн. телефон: <code>{internal_phone}</code>" if internal_phone else "☎️ Вн. телефон: не указан",
         f"📧 Email: <code>{email}</code>" if email else "📧 Email: не указан",
