@@ -25,7 +25,7 @@ app.conf.beat_schedule = {
     },
     'birthday_gift': {
         'task': 'hrdepartment_app.tasks.happy_birthday',
-        'schedule': crontab(minute='*/1'),
+        'schedule': crontab(hour='7', minute='0'),
     },
     'birthday_channel_telegram': {
         'task': 'hrdepartment_app.tasks.birthday_telegram',

@@ -195,67 +195,35 @@ def change_sign():
 
 def send_mail(person: DataBaseUser, age: int, record: Posts):
     """
-    Отправляет поздравительное email-сообщение пользователю с днем рождения.
-
-    Функция проверяет, было ли уже отправлено сообщение (через флаг `record.email_send`),
-    и если нет — формирует персонализированное поздравление, в зависимости от пола и возраста
-    пользователя. Сообщение отправляется по электронной почте в HTML и текстовом формате.
-
-    Args:
-        person (DataBaseUser): Пользователь, которому отправляется поздравление.
-        age (int): Возраст пользователя.
-        record (Posts): Объект модели, связанный с записью о рождении, используемый для
-                        отслеживания статуса отправки (`email_send`).
+    Отправляет поздравительное email-сообщение пользователю с днем рождения
+    в едином корпоративном стиле (с AI-генерацией и фоллбэком на HappyBirthdayGreetings).
     """
-    if not record.email_send:
-        mail_to = person.email
-        gender = person.gender
-        if gender == "male":
-            color = "#b5e0ff"
-        else:
-            color = "#ffc0cb"
-        subject_mail = (
-            f"{person.first_name} {person.surname} поздравляем Вас с днем рождения!"
-        )
-        greet = HappyBirthdayGreetings.objects.filter(
-            Q(gender=gender) & Q(age_from__lte=age) & Q(age_to__gte=age)
-        )
-        # print('Печать: ', greet)
-        rec_no = randrange(len(greet))
-        text = greet[rec_no].greetings
-        current_context = {
-            "name": person.first_name,
-            "surname": person.surname,
-            "text": greet[rec_no].greetings,
-            "sign": greet[rec_no].sign,
-            "color": color,
-        }
-        logger.debug(f"Email string: {current_context}")
-        text_content = render_to_string(
-            "hrdepartment_app/happy_birthday.html", current_context
-        )
-        html_content = render_to_string(
-            "hrdepartment_app/happy_birthday.html", current_context
-        )
-        plain_message = strip_tags(html_content)
-        # first_msg = EmailMultiAlternatives(subject_mail, text_content, EMAIL_HOST_USER,
-        #                                    [mail_to, ])
-        # first_msg.attach_alternative(html_content, "text/html")
-        try:
-            mail.send_mail(
-                subject_mail,
-                plain_message,
+    if record.email_send:
+        return
+    mail_to = (person.email or "").strip()
+    if not mail_to:
+        logger.warning(f"Skip birthday email for user pk={person.pk}: empty email")
+        return
+
+    from administration_app.email_templates_service import build_birthday_email
+
+    subject_mail, html_content = build_birthday_email(person, age)
+    plain_message = strip_tags(html_content)
+    try:
+        mail.send_mail(
+            subject_mail,
+            plain_message,
+            EMAIL_HOST_USER,
+            [
+                mail_to,
                 EMAIL_HOST_USER,
-                [
-                    mail_to,
-                    EMAIL_HOST_USER,
-                ],
-                html_message=html_content,
-            )
-            record.email_send = True
-            record.save()
-        except Exception as _ex:
-            logger.error(f"Failed to send email. {_ex}")
+            ],
+            html_message=html_content,
+        )
+        record.email_send = True
+        record.save()
+    except Exception as _ex:
+        logger.error(f"Failed to send email. {_ex}")
 
 
 @app.task()
@@ -269,17 +237,30 @@ def birthday_telegram():
         None.
     """
     today = datetime.datetime.today()
-    list_obj = DataBaseUser.objects.filter(Q(birthday__day=today.day) & Q(birthday__month=today.month)).exclude(
-        is_active=False).order_by('title')
+    list_obj = (
+        DataBaseUser.objects.filter(Q(birthday__day=today.day) & Q(birthday__month=today.month))
+        .exclude(is_active=False)
+        .exclude(is_ppa=True)
+        .order_by('title')
+    )
+    from administration_app.email_templates_service import build_birthday_telegram_wish
+
     api_url = f'https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage'
     messages = f'<b>\U0001F382 Сегодня {today.strftime("%d.%m.%Y")}:\n</b>'
     count = 0
     for item in list_obj:
+        job_name = (
+            item.user_work_profile.job.name
+            if (getattr(item, "user_work_profile", None) and getattr(item.user_work_profile, "job", None))
+            else ""
+        )
+        ai_wish = build_birthday_telegram_wish(item)
+        wish_line = f"\n<i>{ai_wish}</i>" if ai_wish else ""
         if item.gender == "male":
             age = today.year - item.birthday.year
-            messages += f'\n<blockquote>{item.user_work_profile.job.name}\n<b>{item.title}</b>\nпразднует свой {age}-й день рождения!</blockquote>\n'
+            messages += f'\n<blockquote>{job_name}\n<b>{item.title}</b>\nпразднует свой {age}-й день рождения!{wish_line}</blockquote>\n'
         else:
-            messages += f'\n<blockquote>{item.user_work_profile.job.name}\n<b>{item.title}</b>\nпразднует свой 18-й день рождения! \U0001F339 </blockquote>\n'
+            messages += f'\n<blockquote>{job_name}\n<b>{item.title}</b>\nпразднует свой 18-й день рождения! \U0001F339{wish_line}</blockquote>\n'
         count += 1
     messages += '\n<b>Поздравляем\nС Днём Рождения! \U0001f389 \U0001f389 \U0001f389</b>'
     # Вставка картинки в сообщение, если есть. &#8205; - это символ невидимого неразрывного пробела
@@ -401,9 +382,13 @@ def happy_birthday():
     today = datetime.datetime.today()
     posts_dict = dict()
     division = [item.pk for item in Division.objects.filter(active=True)]
-    list_birthday_people = DataBaseUser.objects.filter(
-        Q(birthday__day=today.day) & Q(birthday__month=today.month)
-    ).exclude(is_active=False)
+    list_birthday_people = (
+        DataBaseUser.objects.filter(
+            Q(birthday__day=today.day) & Q(birthday__month=today.month)
+        )
+        .exclude(is_active=False)
+        .exclude(is_ppa=True)
+    )
     description = ""
     for item in list_birthday_people:
         age = today.year - item.birthday.year

@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils.html import format_html
 
-from .models import PortalProperty, MainMenu, Notification, TemplateDocument, WebTerminalSession, PortalHoliday
+from .models import PortalProperty, MainMenu, Notification, TemplateDocument, WebTerminalSession, PortalHoliday, PortalEmailTemplate
 from unfold.admin import ModelAdmin
 from unfold.decorators import display
 
@@ -217,3 +217,15 @@ class PortalHolidayAdmin(ModelAdmin):
             '<a href="{}" target="_blank" style="white-space:nowrap;">Открыть ↗</a>',
             url,
         )
+
+
+@admin.register(PortalEmailTemplate)
+class PortalEmailTemplateAdmin(ModelAdmin):
+    """Администрирование единых шаблонов корпоративных писем."""
+
+    list_display = ["name", "slug", "category", "use_ai_greeting", "is_active", "updated_at"]
+    list_editable = ["use_ai_greeting", "is_active"]
+    list_filter = ["category", "use_ai_greeting", "is_active"]
+    search_fields = ["name", "slug", "subject", "headline", "body_text"]
+    compressed_fields = True
+    warn_unsaved_form = True

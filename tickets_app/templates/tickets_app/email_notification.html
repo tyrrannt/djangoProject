@@ -1,171 +1,77 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
-        "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml">
-<head>
-    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Уведомление // СДС БАРКОЛ</title>
-    <style type="text/css">
-        body {
-            width: 100% !important;
-            background-color: #f1f5f9;
-            margin: 0;
-            padding: 0;
-            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            -webkit-text-size-adjust: 100%;
-            -ms-text-size-adjust: 100%;
-        }
+{% extends "administration_app/emails/base_corporate_email.html" %}
 
-        .card {
-            background-color: #ffffff;
-            border-radius: 10px;
-            border: 1px solid #cbd5e1;
-            overflow: hidden;
-        }
+{% block email_title %}Уведомление // СДС БАРКОЛ{% endblock %}
 
-        .content-padding {
-            padding: 36px 32px;
-        }
+{% block email_header_bg %}{% if event_type == 'resolved' %}linear-gradient(135deg, #166534 0%, #15803d 100%){% elif event_type == 'assigned' %}linear-gradient(135deg, #854d0e 0%, #a16207 100%){% elif event_type == 'message' %}linear-gradient(135deg, #0369a1 0%, #0284c7 100%){% else %}linear-gradient(135deg, #002b49 0%, #0f4c81 100%){% endif %}{% endblock %}
+{% block email_header_fallback %}{% if event_type == 'resolved' %}#166534{% elif event_type == 'assigned' %}#854d0e{% elif event_type == 'message' %}#0369a1{% else %}#002b49{% endif %}{% endblock %}
+{% block email_accent_color %}{% if event_type == 'resolved' %}#16a34a{% elif event_type == 'assigned' %}#f59e0b{% elif event_type == 'message' %}#38bdf8{% else %}#0088cc{% endif %}{% endblock %}
 
-        .status-badge {
-            display: inline-block;
-            padding: 5px 14px;
-            border-radius: 20px;
-            font-size: 11px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-bottom: 16px;
-            {% if event_type == 'new' %} background-color: #e0f2fe; color: #0284c7;
-            {% elif event_type == 'assigned' %} background-color: #fef3c7; color: #d97706;
-            {% elif event_type == 'resolved' %} background-color: #d1fae5; color: #059669;
-            {% else %} background-color: #e2e8f0; color: #475569; {% endif %}
-        }
+{% block email_badge %}
+    <div style="display:inline-block; margin-top:8px; padding:4px 10px; border-radius:999px; background-color:rgba(255,255,255,0.2); font-size:12px; font-weight:600; color:#ffffff;">
+        {% if event_type == 'new' %}СДС · Новое обращение
+        {% elif event_type == 'assigned' %}СДС · Назначен ответственный
+        {% elif event_type == 'resolved' %}СДС · Обращение решено
+        {% elif event_type == 'message' %}СДС · Новый комментарий
+        {% else %}Система добровольных сообщений (СДС){% endif %}
+    </div>
+{% endblock %}
 
-        .btn-primary {
-            background-color: #002b49;
-            border-radius: 6px;
-            color: #ffffff !important;
-            display: inline-block;
-            font-size: 15px;
-            font-weight: 600;
-            padding: 12px 26px;
-            text-decoration: none;
-        }
+{% block email_icon %}{% if event_type == 'resolved' %}✅{% elif event_type == 'assigned' %}🛠️{% elif event_type == 'message' %}💬{% else %}🎫{% endif %}{% endblock %}
 
-        @media only screen and (max-width: 640px) {
-            .container590 {
-                width: 92% !important;
-            }
+{% block email_headline %}
+    <h1 style="margin:14px 0 0 0; font-size:21px; line-height:1.3; font-weight:700; color:#ffffff;">
+        #{{ ticket_pk }}: {{ ticket_title }}
+    </h1>
+{% endblock %}
 
-            .content-padding {
-                padding: 24px 18px !important;
-            }
-        }
-    </style>
-</head>
+{% block email_body %}
+    <div style="color:#1e293b; font-size:15px; line-height:1.65; margin-bottom:18px;">
+        {% if event_type == 'new' %}
+            Зарегистрировано новое добровольное сообщение от сотрудника:
+            <strong style="color:#002b49;">{{ author_name }}</strong>.
+        {% elif event_type == 'assigned' %}
+            Вам поручено рассмотрение добровольного сообщения от:
+            <strong style="color:#002b49;">{{ author_name }}</strong>.
+        {% elif event_type == 'resolved' %}
+            Ваше добровольное сообщение переведено в статус
+            <strong style="color:#15803d;">«Решено»</strong>.
+        {% elif event_type == 'message' %}
+            В переписке по обращению опубликовано новое сообщение от
+            <strong style="color:#002b49;">{{ sender_name }}</strong>.
+        {% endif %}
+    </div>
 
-<body bgcolor="#f1f5f9">
-<table border="0" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f1f5f9">
-    <tr>
-        <td align="center" style="padding: 28px 0;">
-            <table border="0" align="center" width="590" cellpadding="0" cellspacing="0" class="container590">
-                <!-- Header Logo -->
-                <tr>
-                    <td align="center" style="padding-bottom: 20px;">
-                        <div style="font-size: 18px; color: #002b49; font-weight: 800; letter-spacing: 1.5px;">
-                            ООО АВИАКОМПАНИЯ «БАРКОЛ»
-                        </div>
-                        <div style="font-size: 11px; color: #64748b; letter-spacing: 2px; font-weight: 600; text-transform: uppercase; margin-top: 4px;">
-                            Система добровольных сообщений (СДС)
-                        </div>
-                    </td>
-                </tr>
+    {% if new_message_text %}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:20px; background-color:#f8fafc; border-left:4px solid #0284c7; border-radius:6px;">
+            <tr>
+                <td style="padding:14px 16px; color:#1e293b; font-size:14px; line-height:1.6;">
+                    <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.5px; font-weight:700; color:#64748b; margin-bottom:6px;">Текст комментария</div>
+                    {{ new_message_text|linebreaksbr }}
+                </td>
+            </tr>
+        </table>
+    {% elif ticket_description %}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:20px; background-color:#f8fafc; border-left:4px solid #002b49; border-radius:6px;">
+            <tr>
+                <td style="padding:14px 16px; color:#334155; font-size:14px; line-height:1.6;">
+                    <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.5px; font-weight:700; color:#64748b; margin-bottom:6px;">Содержание сообщения</div>
+                    {{ ticket_description|truncatewords:45 }}
+                </td>
+            </tr>
+        </table>
+    {% endif %}
 
-                <!-- Main Card -->
-                <tr>
-                    <td align="left" class="card" bgcolor="#ffffff">
-                        <table border="0" width="100%" cellpadding="0" cellspacing="0">
-                            <!-- Top colored stripe -->
-                            <tr>
-                                <td height="5" style="font-size: 5px; line-height: 5px;
-                                        {% if event_type == 'new' %} background-color: #0284c7;
-                                        {% elif event_type == 'assigned' %} background-color: #f59e0b;
-                                        {% elif event_type == 'resolved' %} background-color: #10b981;
-                                        {% else %} background-color: #002b49; {% endif %}">
-                                    &nbsp;
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="content-padding">
-                                    <div class="status-badge">
-                                        {% if event_type == 'new' %}Новое обращение
-                                        {% elif event_type == 'assigned' %}Назначен ответственный
-                                        {% elif event_type == 'resolved' %}Обращение решено
-                                        {% elif event_type == 'message' %}Новый комментарий
-                                        {% else %}Уведомление системы{% endif %}
-                                    </div>
+    {% if ticket_url %}
+        <div style="margin-top:24px;">
+            <a href="{{ ticket_url }}" target="_blank" style="display:inline-block; background-color:#002b49; color:#ffffff; text-decoration:none; font-size:14px; font-weight:600; padding:11px 22px; border-radius:8px;">
+                Перейти к обращению #{{ ticket_pk }} →
+            </a>
+        </div>
+    {% endif %}
+{% endblock %}
 
-                                    <h2 style="color: #002b49; font-size: 20px; font-weight: 700; line-height: 28px; margin: 0 0 16px 0;">
-                                        #{{ ticket_pk }}: {{ ticket_title }}
-                                    </h2>
-
-                                    <div style="color: #334155; font-size: 15px; line-height: 24px;">
-                                        {% if event_type == 'new' %}
-                                            Зарегистрировано новое добровольное сообщение от сотрудника:
-                                            <strong style="color: #002b49;">{{ author_name }}</strong>.
-                                        {% elif event_type == 'assigned' %}
-                                            Вам поручено рассмотрение добровольного сообщения от:
-                                            <strong style="color: #002b49;">{{ author_name }}</strong>.
-                                        {% elif event_type == 'resolved' %}
-                                            Ваше добровольное сообщение переведено в статус
-                                            <strong style="color: #059669;">«Решено»</strong>.
-                                        {% elif event_type == 'message' %}
-                                            В переписке по обращению опубликовано новое сообщение от
-                                            <strong style="color: #002b49;">{{ sender_name }}</strong>.
-                                        {% endif %}
-
-                                        {% if new_message_text %}
-                                            <div style="margin: 18px 0; padding: 14px 16px; background-color: #f8fafc; border-left: 4px solid #0284c7; border-radius: 4px; color: #1e293b; font-size: 14px; line-height: 22px;">
-                                                <div style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: #64748b; margin-bottom: 6px;">Текст комментария:</div>
-                                                {{ new_message_text|linebreaksbr }}
-                                            </div>
-                                        {% elif ticket_description %}
-                                            <div style="margin: 18px 0; padding: 14px 16px; background-color: #f8fafc; border-left: 4px solid #002b49; border-radius: 4px; color: #334155; font-size: 14px; line-height: 22px;">
-                                                <div style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: #64748b; margin-bottom: 6px;">Содержание сообщения:</div>
-                                                {{ ticket_description|truncatewords:45 }}
-                                            </div>
-                                        {% endif %}
-                                    </div>
-
-                                    <table border="0" cellpadding="0" cellspacing="0" style="margin-top: 28px;">
-                                        <tr>
-                                            <td align="center">
-                                                <a href="{{ ticket_url }}" target="_blank" class="btn-primary">
-                                                    Перейти к обращению #{{ ticket_pk }} &rarr;
-                                                </a>
-                                            </td>
-                                        </tr>
-                                    </table>
-                                </td>
-                            </tr>
-                        </table>
-                    </td>
-                </tr>
-
-                <!-- Footer -->
-                <tr>
-                    <td align="center" style="padding-top: 24px;">
-                        <div style="font-size: 12px; color: #64748b; line-height: 20px; margin: 0;">
-                            <strong>ООО Авиакомпания "БАРКОЛ"</strong> &bull; Корпоративный портал<br/>
-                            Это автоматическое системное уведомление СДС, отвечать на него не требуется.<br/>
-                            <a href="https://corp.barkol.ru" style="color: #0284c7; text-decoration: none;">© {{ year|default:2026 }} Все права защищены</a>
-                        </div>
-                    </td>
-                </tr>
-            </table>
-        </td>
-    </tr>
-</table>
-</body>
-</html>
+{% block email_footer %}
+    <strong>ООО Авиакомпания «БАРКОЛ»</strong> · Система добровольных сообщений (СДС)<br>
+    Это автоматическое системное уведомление, отвечать на него не требуется.<br>
+    <a href="https://corp.barkol.ru" style="color:#0284c7; text-decoration:none;">© {{ year|default:2026 }} Все права защищены</a>
+{% endblock %}

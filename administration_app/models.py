@@ -602,3 +602,80 @@ class PortalHoliday(models.Model):
         return res
 
 
+class PortalEmailTemplate(models.Model):
+    """Единые корпоративные шаблоны email-писем портала БАРКОЛ (4 категории)."""
+
+    CATEGORY_CHOICES = [
+        ("general_holiday", "Общие праздники"),
+        ("personal_holiday", "Персональные / профессиональные"),
+        ("birthday", "День рождения"),
+        ("official_notice", "Официальное уведомление"),
+    ]
+
+    slug = models.SlugField(
+        max_length=64,
+        unique=True,
+        verbose_name="Код шаблона (slug)",
+    )
+    name = models.CharField(
+        max_length=150,
+        verbose_name="Название шаблона",
+    )
+    category = models.CharField(
+        max_length=32,
+        choices=CATEGORY_CHOICES,
+        default="official_notice",
+        verbose_name="Категория",
+    )
+    subject = models.CharField(
+        max_length=200,
+        verbose_name="Тема письма",
+        help_text="Доступны переменные: {fio}, {first_name}, {surname}, {job}, {division}, {holiday_name}",
+    )
+    headline = models.CharField(
+        max_length=200,
+        verbose_name="Заголовок внутри письма",
+    )
+    body_text = models.TextField(
+        verbose_name="Текст письма (резервный / базовый)",
+        help_text="Используется напрямую или как fallback при недоступности локального AI.",
+    )
+    button_text = models.CharField(
+        max_length=80,
+        blank=True,
+        default="",
+        verbose_name="Текст кнопки (необязательно)",
+    )
+    button_url = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        verbose_name="Ссылка кнопки (необязательно)",
+    )
+    signature = models.CharField(
+        max_length=200,
+        blank=True,
+        default="С уважением, коллектив авиакомпании «БАРКОЛ»",
+        verbose_name="Подпись",
+    )
+    use_ai_greeting = models.BooleanField(
+        default=False,
+        verbose_name="Использовать AI-генерацию текста",
+        help_text="Если локальный AI недоступен, автоматически подставится шаблонный текст.",
+    )
+    is_active = models.BooleanField(
+        default=True,
+        verbose_name="Активен",
+    )
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Обновлено")
+
+    class Meta:
+        verbose_name = "Шаблон корпоративного письма"
+        verbose_name_plural = "Шаблоны корпоративных писем"
+        ordering = ["category", "name"]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.get_category_display()})"
+
+
+

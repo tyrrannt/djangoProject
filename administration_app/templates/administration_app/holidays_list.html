@@ -62,10 +62,10 @@
         <div>
             <h4 class="fw-bold mb-1 d-flex align-items-center gap-2">
                 <i class="bx bx-party text-primary"></i>
-                <span>Праздничное оформление портала</span>
+                <span>Праздники и шаблоны писем</span>
             </h4>
             <div class="small text-muted">
-                Управление датами, гирляндой, 6-лучевыми снежинками и спецэффектами для всех и по должностям
+                Управление датами, гирляндой, спецэффектами и едиными корпоративными шаблонами писем (с AI-генерацией)
             </div>
         </div>
         <div class="d-flex flex-wrap gap-2">
@@ -81,8 +81,30 @@
                 <i class="bx bx-plus"></i>
                 <span>Добавить праздник</span>
             </button>
+            <button type="button" class="btn btn-success btn-sm d-inline-flex align-items-center gap-1" id="btnAddEmailTemplate">
+                <i class="bx bx-envelope"></i>
+                <span>Новый шаблон</span>
+            </button>
         </div>
     </div>
+
+    <!-- Вкладки раздела -->
+    <ul class="nav nav-pills mb-3 gap-2" id="holidaySectionTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active d-inline-flex align-items-center gap-1" id="tab-holidays-btn" data-bs-toggle="pill" data-bs-target="#tab-holidays-pane" type="button" role="tab">
+                <span>🎉</span><span>Праздничное оформление</span>
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link d-inline-flex align-items-center gap-1" id="tab-emails-btn" data-bs-toggle="pill" data-bs-target="#tab-emails-pane" type="button" role="tab">
+                <span>✉️</span><span>Шаблоны писем</span>
+                <span class="badge bg-body-secondary text-body ms-1">{{ email_templates|length }}</span>
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="holidaySectionTabContent">
+    <div class="tab-pane fade show active" id="tab-holidays-pane" role="tabpanel">
 
     <!-- Мини-счётчики -->
     <div class="row g-2 g-md-3 mb-3">
@@ -200,6 +222,173 @@
                     {% endfor %}
                 </tbody>
             </table>
+        </div>
+    </div>
+    </div> <!-- /tab-holidays-pane -->
+
+    <!-- Вкладка: Шаблоны писем -->
+    <div class="tab-pane fade" id="tab-emails-pane" role="tabpanel">
+        <div class="hol-card p-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div class="d-flex flex-wrap gap-2" id="emailFilterChips">
+                    <button type="button" class="hol-filter-btn is-active" data-cat="all">Все категории</button>
+                    {% for val, lbl in email_category_choices %}
+                        <button type="button" class="hol-filter-btn" data-cat="{{ val }}">{{ lbl }}</button>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table hol-table table-hover mb-0" id="emailTemplatesTable">
+                    <thead>
+                        <tr>
+                            <th>Шаблон</th>
+                            <th>Категория</th>
+                            <th>Тема письма</th>
+                            <th class="text-center">AI-текст</th>
+                            <th class="text-end">Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tpl in email_templates %}
+                        <tr data-tpl-id="{{ tpl.id }}" data-cat="{{ tpl.category }}">
+                            <td>
+                                <div class="fw-semibold">{{ tpl.name }}</div>
+                                <div class="small text-muted"><code>{{ tpl.slug }}</code></div>
+                            </td>
+                            <td>
+                                <span class="badge {% if tpl.category == 'birthday' %}bg-warning-subtle text-warning border border-warning-subtle{% elif tpl.category == 'personal_holiday' %}bg-success-subtle text-success border border-success-subtle{% elif tpl.category == 'general_holiday' %}bg-info-subtle text-info border border-info-subtle{% else %}bg-primary-subtle text-primary border border-primary-subtle{% endif %}">
+                                    {{ tpl.category_label }}
+                                </span>
+                            </td>
+                            <td class="small">{{ tpl.subject }}</td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-inline-flex justify-content-center m-0">
+                                    <input class="form-check-input js-tpl-toggle-ai" type="checkbox" role="switch"
+                                           data-id="{{ tpl.id }}" {% if tpl.use_ai_greeting %}checked{% endif %}
+                                           aria-label="AI для {{ tpl.name }}">
+                                </div>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <button type="button" class="btn btn-outline-info btn-sm py-1 px-2 js-tpl-preview"
+                                        data-id="{{ tpl.id }}" title="Предпросмотр письма">
+                                    <i class="bx bx-show"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-success btn-sm py-1 px-2 js-tpl-send-test"
+                                        data-id="{{ tpl.id }}" title="Отправить тест на {{ user.email|default:'почту' }}">
+                                    <i class="bx bx-mail-send"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-primary btn-sm py-1 px-2 js-tpl-edit"
+                                        data-id="{{ tpl.id }}" title="Редактировать">
+                                    <i class="bx bx-edit-alt"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">Шаблоны писем пока не созданы.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div> <!-- /tab-emails-pane -->
+    </div> <!-- /tab-content -->
+</div>
+
+<!-- Модальное окно редактора шаблона письма (с AI и живым превью) -->
+<div class="modal fade" id="emailTemplateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content" style="background: var(--portal-surface); color: var(--portal-text); border-color: var(--portal-border);">
+            <div class="modal-header" style="border-color: var(--portal-border);">
+                <h5 class="modal-title fw-bold" id="emailTemplateModalLabel">Редактор шаблона письма</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="etId">
+                <div id="etError" class="alert alert-danger d-none py-2 small"></div>
+                <div class="row g-3">
+                    <div class="col-12 col-lg-6">
+                        <div class="row g-2">
+                            <div class="col-12 col-md-7">
+                                <label class="form-label small fw-semibold" for="etName">Название шаблона *</label>
+                                <input type="text" class="form-control form-control-sm" id="etName">
+                            </div>
+                            <div class="col-12 col-md-5">
+                                <label class="form-label small fw-semibold" for="etCategory">Категория</label>
+                                <select class="form-select form-select-sm" id="etCategory">
+                                    {% for val, lbl in email_category_choices %}
+                                        <option value="{{ val }}">{{ lbl }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-7">
+                                <label class="form-label small fw-semibold" for="etSlug">Код (slug)</label>
+                                <input type="text" class="form-control form-control-sm" id="etSlug" placeholder="автогенерация, если пусто">
+                            </div>
+                            <div class="col-12 col-md-5 d-flex align-items-end">
+                                <div class="form-check form-switch mb-1">
+                                    <input class="form-check-input" type="checkbox" id="etUseAi">
+                                    <label class="form-check-label small" for="etUseAi">Генерация через AI</label>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold" for="etSubject">Тема письма *</label>
+                                <input type="text" class="form-control form-control-sm" id="etSubject">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold" for="etHeadline">Заголовок внутри открытки</label>
+                                <input type="text" class="form-control form-control-sm" id="etHeadline">
+                            </div>
+                            <div class="col-12">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                    <label class="form-label small fw-semibold mb-0" for="etBody">Текст письма *</label>
+                                    <div class="d-flex align-items-center gap-1">
+                                        <select class="form-select form-select-sm" id="etAiTone" style="width: auto;">
+                                            <option value="warm">Тёплый</option>
+                                            <option value="official">Официальный</option>
+                                            <option value="short">Краткий</option>
+                                        </select>
+                                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" id="btnEtAiGenerate">
+                                            ✨ Сгенерировать (AI)
+                                        </button>
+                                    </div>
+                                </div>
+                                <textarea class="form-control form-control-sm" id="etBody" rows="6"></textarea>
+                                <div class="form-text">Переменные: <code>{fio}</code>, <code>{first_name}</code>, <code>{surname}</code>, <code>{job}</code>, <code>{division}</code>, <code>{holiday_name}</code></div>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold" for="etBtnText">Текст кнопки</label>
+                                <input type="text" class="form-control form-control-sm" id="etBtnText" placeholder="необязательно">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold" for="etBtnUrl">Ссылка кнопки</label>
+                                <input type="text" class="form-control form-control-sm" id="etBtnUrl" placeholder="https://corp.barkol.ru">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold" for="etSignature">Подпись</label>
+                                <input type="text" class="form-control form-control-sm" id="etSignature">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-lg-6 d-flex flex-column">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <span class="small fw-semibold">Живой предпросмотр письма</span>
+                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" id="btnEtRefreshPreview">
+                                <i class="bx bx-refresh"></i> Обновить
+                            </button>
+                        </div>
+                        <iframe id="etPreviewFrame" title="Предпросмотр письма" class="w-100 flex-grow-1 border rounded-3" style="min-height: 440px; background: #f1f5f9;"></iframe>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" style="border-color: var(--portal-border);">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnSaveEmailTemplate">
+                    <i class="bx bx-save me-1"></i>Сохранить шаблон
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -367,6 +556,7 @@
 </div>
 
 <script id="holidaysDataJson" type="application/json">{{ holidays_json|safe }}</script>
+<script id="emailTemplatesDataJson" type="application/json">{{ email_templates_json|safe }}</script>
 <script>
 (function () {
     'use strict';
@@ -556,6 +746,177 @@
         } catch (err) {
             showToast(err.message || 'Ошибка удаления', 'error');
         }
+    });
+
+    // =========================================================================
+    // Вкладка «Шаблоны писем»
+    // =========================================================================
+    var tplItems = [];
+    try {
+        tplItems = JSON.parse(document.getElementById('emailTemplatesDataJson').textContent || '[]');
+    } catch (_) {}
+
+    var etModalEl = document.getElementById('emailTemplateModal');
+    var etErr = document.getElementById('etError');
+    var etFrame = document.getElementById('etPreviewFrame');
+
+    document.querySelectorAll('#emailFilterChips .hol-filter-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.querySelectorAll('#emailFilterChips .hol-filter-btn').forEach(function (b) {
+                b.classList.remove('is-active');
+            });
+            btn.classList.add('is-active');
+            var cat = btn.getAttribute('data-cat') || 'all';
+            document.querySelectorAll('#emailTemplatesTable tbody tr[data-tpl-id]').forEach(function (tr) {
+                tr.classList.toggle('d-none', cat !== 'all' && tr.getAttribute('data-cat') !== cat);
+            });
+        });
+    });
+
+    function collectEtPayload() {
+        return {
+            id: document.getElementById('etId').value || null,
+            name: document.getElementById('etName').value.trim(),
+            slug: document.getElementById('etSlug').value.trim(),
+            category: document.getElementById('etCategory').value,
+            subject: document.getElementById('etSubject').value.trim(),
+            headline: document.getElementById('etHeadline').value.trim(),
+            body_text: document.getElementById('etBody').value,
+            button_text: document.getElementById('etBtnText').value.trim(),
+            button_url: document.getElementById('etBtnUrl').value.trim(),
+            signature: document.getElementById('etSignature').value.trim(),
+            use_ai_greeting: document.getElementById('etUseAi').checked,
+            is_active: true
+        };
+    }
+
+    async function refreshEtPreview() {
+        try {
+            var r = await fetch('{% url "administration_app:email_templates_preview_api" %}', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+                body: JSON.stringify(collectEtPayload())
+            });
+            var d = await r.json();
+            if (r.ok && d.ok) {
+                etFrame.setAttribute('srcdoc', d.html || '');
+            }
+        } catch (_) {}
+    }
+
+    function openEtModal(tpl) {
+        etErr.classList.add('d-none');
+        document.getElementById('emailTemplateModalLabel').textContent = tpl ? 'Редактировать шаблон письма' : 'Новый шаблон письма';
+        document.getElementById('etId').value = tpl ? tpl.id : '';
+        document.getElementById('etName').value = tpl ? tpl.name : '';
+        document.getElementById('etSlug').value = tpl ? tpl.slug : '';
+        document.getElementById('etCategory').value = tpl ? tpl.category : 'general_holiday';
+        document.getElementById('etSubject').value = tpl ? tpl.subject : '';
+        document.getElementById('etHeadline').value = tpl ? tpl.headline : '';
+        document.getElementById('etBody').value = tpl ? tpl.body_text : '';
+        document.getElementById('etBtnText').value = tpl ? (tpl.button_text || '') : '';
+        document.getElementById('etBtnUrl').value = tpl ? (tpl.button_url || '') : '';
+        document.getElementById('etSignature').value = tpl ? (tpl.signature || '') : 'С уважением, коллектив авиакомпании «БАРКОЛ»';
+        document.getElementById('etUseAi').checked = tpl ? Boolean(tpl.use_ai_greeting) : false;
+        bootstrap.Modal.getOrCreateInstance(etModalEl).show();
+        refreshEtPreview();
+    }
+
+    document.getElementById('btnAddEmailTemplate').addEventListener('click', function () {
+        openEtModal(null);
+    });
+    document.getElementById('btnEtRefreshPreview').addEventListener('click', refreshEtPreview);
+    document.getElementById('etCategory').addEventListener('change', refreshEtPreview);
+
+    document.querySelectorAll('.js-tpl-edit, .js-tpl-preview').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var id = Number(btn.getAttribute('data-id'));
+            var found = tplItems.find(function (t) { return t.id === id; });
+            if (found) openEtModal(found);
+        });
+    });
+
+    document.getElementById('btnEtAiGenerate').addEventListener('click', async function () {
+        var btn = this;
+        var orig = btn.innerHTML;
+        btn.disabled = true;
+        btn.textContent = 'Генерация…';
+        etErr.classList.add('d-none');
+        try {
+            var r = await fetch('{% url "administration_app:email_templates_ai_generate_api" %}', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+                body: JSON.stringify({
+                    category: document.getElementById('etCategory').value,
+                    name: document.getElementById('etName').value.trim(),
+                    tone: document.getElementById('etAiTone').value
+                })
+            });
+            var d = await r.json();
+            if (!r.ok || !d.ok) throw new Error(d.detail || 'Ошибка AI');
+            if (d.generated.subject) document.getElementById('etSubject').value = d.generated.subject;
+            if (d.generated.headline) document.getElementById('etHeadline').value = d.generated.headline;
+            if (d.generated.body_text) document.getElementById('etBody').value = d.generated.body_text;
+            await refreshEtPreview();
+            showToast('Черновик поздравления сформирован AI', 'success');
+        } catch (err) {
+            etErr.textContent = err.message || 'Не удалось сгенерировать текст';
+            etErr.classList.remove('d-none');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = orig;
+        }
+    });
+
+    document.getElementById('btnSaveEmailTemplate').addEventListener('click', async function () {
+        etErr.classList.add('d-none');
+        try {
+            var r = await fetch('{% url "administration_app:email_templates_save_api" %}', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+                body: JSON.stringify(collectEtPayload())
+            });
+            var d = await r.json();
+            if (!r.ok || !d.ok) throw new Error(d.detail || 'Ошибка сохранения');
+            window.location.reload();
+        } catch (err) {
+            etErr.textContent = err.message || 'Не удалось сохранить шаблон';
+            etErr.classList.remove('d-none');
+        }
+    });
+
+    document.querySelectorAll('.js-tpl-toggle-ai').forEach(function (chk) {
+        chk.addEventListener('change', async function () {
+            var id = chk.getAttribute('data-id');
+            try {
+                var urlTpl = '{% url "administration_app:email_templates_toggle_ai_api" 0 %}'.replace('/0/', '/' + id + '/');
+                var r = await fetch(urlTpl, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}});
+                var d = await r.json();
+                if (!r.ok || !d.ok) throw new Error(d.detail || 'Ошибка');
+                showToast(d.use_ai_greeting ? 'AI-генерация включена' : 'Используется шаблонный текст', 'success');
+            } catch (_) {
+                chk.checked = !chk.checked;
+                showToast('Не удалось переключить AI', 'error');
+            }
+        });
+    });
+
+    document.querySelectorAll('.js-tpl-send-test').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            var id = btn.getAttribute('data-id');
+            btn.disabled = true;
+            try {
+                var urlTpl = '{% url "administration_app:email_templates_send_test_api" 0 %}'.replace('/0/', '/' + id + '/');
+                var r = await fetch(urlTpl, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}});
+                var d = await r.json();
+                if (!r.ok || !d.ok) throw new Error(d.detail || 'Ошибка отправки');
+                showToast('Тестовое письмо отправлено на ' + d.email, 'success');
+            } catch (err) {
+                showToast(err.message || 'Ошибка отправки теста', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        });
     });
 })();
 </script>

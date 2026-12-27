@@ -5,15 +5,23 @@ import json
 import uuid
 from typing import Any, Dict, List, Optional
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.core import mail as django_mail
 from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.html import strip_tags
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
-from administration_app.models import PortalHoliday
+from administration_app.email_templates_service import (
+    apply_template_vars,
+    render_corporate_email,
+    request_ai_greeting,
+)
+from administration_app.models import PortalEmailTemplate, PortalHoliday
 
 
 def _format_rule_label(obj: PortalHoliday) -> str:
@@ -66,14 +74,60 @@ def _to_opt_int(val: Any) -> Optional[int]:
     return int(str(val).strip())
 
 
+def _serialize_email_template(obj: PortalEmailTemplate) -> Dict[str, Any]:
+    return {
+        "id": obj.pk,
+        "slug": obj.slug,
+        "name": obj.name,
+        "category": obj.category,
+        "category_label": obj.get_category_display(),
+        "subject": obj.subject,
+        "headline": obj.headline,
+        "body_text": obj.body_text,
+        "button_text": obj.button_text or "",
+        "button_url": obj.button_url or "",
+        "signature": obj.signature or "",
+        "use_ai_greeting": bool(obj.use_ai_greeting),
+        "is_active": bool(obj.is_active),
+    }
+
+
+def _sample_vars_for_user(user) -> Dict[str, str]:
+    first_name = (getattr(user, "first_name", "") or "Иван").strip()
+    surname = (getattr(user, "surname", "") or "Иванович").strip()
+    fio = (getattr(user, "title", "") or f"{first_name} {surname}").strip()
+    job_name = "Специалист"
+    div_name = "Авиакомпания «БАРКОЛ»"
+    try:
+        wp = getattr(user, "user_work_profile", None)
+        if wp:
+            if getattr(wp, "job", None) and wp.job.name:
+                job_name = str(wp.job.name)
+            if getattr(wp, "divisions", None) and wp.divisions.name:
+                div_name = str(wp.divisions.name)
+    except Exception:
+        pass
+    return {
+        "fio": fio,
+        "first_name": first_name,
+        "surname": surname,
+        "job": job_name,
+        "division": div_name,
+        "holiday_name": "День работника гражданской авиации",
+    }
+
+
 @login_required
 def holidays_list_view(request):
-    """Страница управления праздничным оформлением и спецэффектами (только superuser)."""
+    """Страница управления праздничным оформлением и шаблонами писем (только superuser)."""
     if not request.user.is_superuser:
         raise PermissionDenied("Доступ разрешён только администраторам портала.")
 
     qs = list(PortalHoliday.objects.all().order_by("-priority", "start_month", "start_day", "name"))
     holidays: List[Dict[str, Any]] = [_serialize_holiday(h) for h in qs]
+
+    tpl_qs = list(PortalEmailTemplate.objects.all().order_by("category", "name"))
+    email_templates: List[Dict[str, Any]] = [_serialize_email_template(t) for t in tpl_qs]
 
     total_count = len(holidays)
     active_count = sum(1 for h in holidays if h["is_active"])
@@ -81,9 +135,12 @@ def holidays_list_view(request):
     general_count = total_count - pro_count
 
     context = {
-        "title": "Праздничное оформление портала",
+        "title": "Праздники и шаблоны писем",
         "holidays": holidays,
         "holidays_json": json.dumps(holidays, ensure_ascii=False),
+        "email_templates": email_templates,
+        "email_templates_json": json.dumps(email_templates, ensure_ascii=False),
+        "email_category_choices": PortalEmailTemplate.CATEGORY_CHOICES,
         "total_count": total_count,
         "active_count": active_count,
         "general_count": general_count,
@@ -223,3 +280,188 @@ def holidays_delete_api(request, pk: int):
     obj = get_object_or_404(PortalHoliday, pk=pk)
     obj.delete()
     return JsonResponse({"ok": True, "id": pk})
+
+
+@login_required
+@require_POST
+def email_templates_save_api(request):
+    """Создаёт или обновляет корпоративный шаблон письма."""
+    if not request.user.is_superuser:
+        return JsonResponse({"ok": False, "detail": "Доступ запрещён."}, status=403)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except Exception:
+        return JsonResponse({"ok": False, "detail": "Некорректный JSON."}, status=400)
+
+    name = str(payload.get("name") or "").strip()[:150]
+    subject = str(payload.get("subject") or "").strip()[:200]
+    headline = str(payload.get("headline") or "").strip()[:200]
+    body_text = str(payload.get("body_text") or "").strip()
+    if not name or not subject or not body_text:
+        return JsonResponse({"ok": False, "detail": "Заполните название, тему и текст письма."}, status=400)
+
+    pk = _to_opt_int(payload.get("id"))
+    if pk:
+        obj = get_object_or_404(PortalEmailTemplate, pk=pk)
+    else:
+        obj = PortalEmailTemplate()
+
+    raw_slug = str(payload.get("slug") or "").strip()
+    if raw_slug:
+        slug_val = slugify(raw_slug)[:64]
+    elif obj.slug:
+        slug_val = obj.slug
+    else:
+        base_slug = slugify(name)[:50] or "tpl"
+        slug_val = f"{base_slug}-{uuid.uuid4().hex[:6]}"
+
+    dup_qs = PortalEmailTemplate.objects.filter(slug=slug_val)
+    if obj.pk:
+        dup_qs = dup_qs.exclude(pk=obj.pk)
+    if dup_qs.exists():
+        return JsonResponse({"ok": False, "detail": f"Шаблон с кодом «{slug_val}» уже существует."}, status=400)
+
+    category = str(payload.get("category") or "official_notice")
+    if category not in dict(PortalEmailTemplate.CATEGORY_CHOICES):
+        category = "official_notice"
+
+    obj.name = name
+    obj.slug = slug_val
+    obj.category = category
+    obj.subject = subject
+    obj.headline = headline or subject
+    obj.body_text = body_text
+    obj.button_text = str(payload.get("button_text") or "").strip()[:80]
+    obj.button_url = str(payload.get("button_url") or "").strip()[:255]
+    obj.signature = str(payload.get("signature") or "").strip()[:200]
+    obj.use_ai_greeting = bool(payload.get("use_ai_greeting", False))
+    obj.is_active = bool(payload.get("is_active", True))
+    obj.save()
+    return JsonResponse({"ok": True, "template": _serialize_email_template(obj)})
+
+
+@login_required
+@require_POST
+def email_templates_toggle_ai_api(request, pk: int):
+    """Переключает флаг AI-генерации для шаблона письма."""
+    if not request.user.is_superuser:
+        return JsonResponse({"ok": False, "detail": "Доступ запрещён."}, status=403)
+
+    obj = get_object_or_404(PortalEmailTemplate, pk=pk)
+    obj.use_ai_greeting = not obj.use_ai_greeting
+    obj.save(update_fields=["use_ai_greeting", "updated_at"])
+    return JsonResponse({"ok": True, "id": obj.pk, "use_ai_greeting": obj.use_ai_greeting})
+
+
+@login_required
+@require_POST
+def email_templates_preview_api(request):
+    """Возвращает HTML-превью письма в едином корпоративном макете."""
+    if not request.user.is_superuser:
+        return JsonResponse({"ok": False, "detail": "Доступ запрещён."}, status=403)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except Exception:
+        return JsonResponse({"ok": False, "detail": "Некорректный JSON."}, status=400)
+
+    vars_map = _sample_vars_for_user(request.user)
+    category = str(payload.get("category") or "official_notice")
+    subject = apply_template_vars(str(payload.get("subject") or ""), vars_map)
+    headline = apply_template_vars(str(payload.get("headline") or ""), vars_map)
+    body_text = apply_template_vars(str(payload.get("body_text") or ""), vars_map)
+    button_text = str(payload.get("button_text") or "").strip()
+    button_url = str(payload.get("button_url") or "").strip()
+    signature = str(payload.get("signature") or "").strip()
+
+    html_out = render_corporate_email(
+        category=category,
+        subject=subject,
+        headline=headline,
+        body_text=body_text,
+        button_text=button_text,
+        button_url=button_url,
+        signature=signature,
+    )
+    return JsonResponse({"ok": True, "subject": subject, "html": html_out})
+
+
+@login_required
+@require_POST
+def email_templates_ai_generate_api(request):
+    """Генерирует черновик темы, заголовка и текста письма через локальный AI."""
+    if not request.user.is_superuser:
+        return JsonResponse({"ok": False, "detail": "Доступ запрещён."}, status=403)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except Exception:
+        return JsonResponse({"ok": False, "detail": "Некорректный JSON."}, status=400)
+
+    category = str(payload.get("category") or "general_holiday")
+    tone = str(payload.get("tone") or "warm")
+    holiday_name = str(payload.get("name") or payload.get("holiday_name") or "").strip()
+    vars_map = _sample_vars_for_user(request.user)
+
+    kind_map = {
+        "birthday": "birthday",
+        "personal_holiday": "professional",
+        "general_holiday": "general",
+        "official_notice": "official",
+    }
+    res = request_ai_greeting(
+        kind=kind_map.get(category, "general"),
+        holiday_name=holiday_name,
+        recipient_name="{first_name} {surname}" if category in ("birthday", "personal_holiday") else "коллеги",
+        job_title=vars_map["job"] if category in ("birthday", "personal_holiday") else "",
+        division=vars_map["division"] if category in ("birthday", "personal_holiday") else "",
+        tone=tone,
+        channel="email",
+        timeout=30.0,
+    )
+    if not res:
+        return JsonResponse(
+            {"ok": False, "detail": "Локальный AI-сервер сейчас недоступен. Попробуйте позже."},
+            status=503,
+        )
+    return JsonResponse({"ok": True, "generated": res})
+
+
+@login_required
+@require_POST
+def email_templates_send_test_api(request, pk: int):
+    """Отправляет тестовое письмо по шаблону на почту текущего администратора."""
+    if not request.user.is_superuser:
+        return JsonResponse({"ok": False, "detail": "Доступ запрещён."}, status=403)
+
+    to_email = (getattr(request.user, "email", "") or "").strip()
+    if not to_email:
+        return JsonResponse({"ok": False, "detail": "У вашего профиля не указан email."}, status=400)
+
+    obj = get_object_or_404(PortalEmailTemplate, pk=pk)
+    vars_map = _sample_vars_for_user(request.user)
+    subject = "[ТЕСТ] " + apply_template_vars(obj.subject, vars_map)
+    headline = apply_template_vars(obj.headline, vars_map)
+    body_text = apply_template_vars(obj.body_text, vars_map)
+
+    html_out = render_corporate_email(
+        category=obj.category,
+        subject=subject,
+        headline=headline,
+        body_text=body_text,
+        button_text=obj.button_text,
+        button_url=obj.button_url,
+        signature=obj.signature,
+    )
+    try:
+        django_mail.send_mail(
+            subject,
+            strip_tags(html_out),
+            settings.EMAIL_HOST_USER,
+            [to_email],
+            html_message=html_out,
+        )
+    except Exception as exc:
+        return JsonResponse({"ok": False, "detail": f"Ошибка отправки: {exc}"}, status=500)
+    return JsonResponse({"ok": True, "email": to_email})

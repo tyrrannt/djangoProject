@@ -161,7 +161,7 @@ class PortalHolidaysViewsTestCase(TestCase):
         self.client.force_login(self.admin)
         resp = self.client.get(reverse("administration_app:holidays_list"))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "Праздничное оформление портала")
+        self.assertContains(resp, "Праздники и шаблоны писем")
 
         save_resp = self.client.post(
             reverse("administration_app:holidays_save_api"),
@@ -191,3 +191,230 @@ class PortalHolidaysViewsTestCase(TestCase):
         del_resp = self.client.post(reverse("administration_app:holidays_delete_api", args=[hid]))
         self.assertEqual(del_resp.status_code, 200)
         self.assertFalse(PortalHoliday.objects.filter(pk=hid).exists())
+
+    def test_email_templates_seeded_and_apis(self):
+        import json
+        from unittest.mock import patch
+        from django.urls import reverse
+        from administration_app.email_templates_service import build_birthday_email
+        from administration_app.models import PortalEmailTemplate
+
+        self.assertGreaterEqual(PortalEmailTemplate.objects.count(), 4)
+        self.assertTrue(PortalEmailTemplate.objects.filter(slug="birthday_default", use_ai_greeting=True).exists())
+
+        # Обычный пользователь получает 403
+        self.client.force_login(self.regular)
+        self.assertEqual(
+            self.client.post(
+                reverse("administration_app:email_templates_preview_api"),
+                data="{}",
+                content_type="application/json",
+            ).status_code,
+            403,
+        )
+
+        # Превью и сохранение от администратора
+        self.client.force_login(self.admin)
+        prev = self.client.post(
+            reverse("administration_app:email_templates_preview_api"),
+            data=json.dumps({
+                "category": "general_holiday",
+                "subject": "С праздником, {first_name}!",
+                "headline": "Поздравляем!",
+                "body_text": "Тёплые пожелания от БАРКОЛ",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(prev.status_code, 200)
+        self.assertIn("АВИАКОМПАНИЯ «БАРКОЛ»", prev.json()["html"])
+
+        # Фоллбэк build_birthday_email при недоступном AI
+        with patch("administration_app.email_templates_service.request_ai_greeting", return_value=None):
+            subj, html_body = build_birthday_email(self.regular, age=35)
+            self.assertIn("Иван", subj)
+            self.assertIn("АВИАКОМПАНИЯ «БАРКОЛ»", html_body)
+
+        # AI-генерация в build_birthday_email
+        with patch(
+            "administration_app.email_templates_service.request_ai_greeting",
+            return_value={
+                "subject": "Иван, с Днём рождения!",
+                "headline": "Яркого дня!",
+                "body_text": "Чистого неба и больших побед!",
+            },
+        ):
+            subj_ai, html_ai = build_birthday_email(self.regular, age=35)
+            self.assertEqual(subj_ai, "Иван, с Днём рождения!")
+            self.assertIn("Чистого неба и больших побед!", html_ai)
+
+
+class UnifiedEmailTemplatesRenderTestCase(TestCase):
+    """Проверяет, что все 7 корпоративных HTML-шаблонов рендерятся на едином каркасе без внешних CDN."""
+
+    def _assert_unified_html(self, html, expected_tokens):
+        self.assertIn("АВИАКОМПАНИЯ «БАРКОЛ»", html)
+        self.assertNotIn("fonts.googleapis.com", html)
+        self.assertNotIn("cdnjs.cloudflare.com", html)
+        for token in expected_tokens:
+            self.assertIn(token, html)
+
+    def test_hr_email_templates_render(self):
+        from django.template.loader import render_to_string
+
+        html_trip = render_to_string(
+            "hrdepartment_app/email_template.html",
+            {
+                "greetings": "Уважаемый",
+                "person": "Иванов И.И.",
+                "type_trip": "Командировка",
+                "place": "г. Тюмень",
+                "purpose_trip": "Техническое обслуживание",
+                "type_trip_variant": "командировке",
+                "order_number": "125-К",
+                "order_date": "27.12.2026",
+                "delta": "5 дней",
+                "period_from": "10.01.2027",
+                "period_for": "14.01.2027",
+                "accommodation": "Гостиница Восток",
+                "type_trip_variant_second": "командировку",
+                "person_executor": "Петрова А.А.",
+                "person_distributor": "Сидоров В.В.",
+                "type_trip_extension": "Продление согласовано",
+                "mail_to_copy": "hr@barkol.ru",
+                "Year": 2026,
+            },
+        )
+        self._assert_unified_html(
+            html_trip,
+            ["Иванов И.И.", "125-К", "г. Тюмень", "Гостиница Восток", "hr@barkol.ru", "Продление согласовано"],
+        )
+
+        html_cancel = render_to_string(
+            "hrdepartment_app/email_cancel_bpmemo.html",
+            {
+                "title": "СЗ № 42",
+                "order_number": "125-К",
+                "order_date": "27.12.2026",
+                "reason_cancellation": "Перенос сроков работ",
+                "person_executor": "Петрова А.А.",
+                "person_distributor": "Сидоров В.В.",
+                "person_department_staff": "Кузнецова М.В.",
+                "mail_to_copy": "hr@barkol.ru",
+                "Year": 2026,
+            },
+        )
+        self._assert_unified_html(
+            html_cancel,
+            ["СЗ № 42", "125-К", "Перенос сроков работ", "Кузнецова М.В.", "hr@barkol.ru"],
+        )
+
+        html_change = render_to_string(
+            "hrdepartment_app/email_change_bpmemo.html",
+            {
+                "title": "СЗ № 43",
+                "order_number": "126-К",
+                "order_date": "28.12.2026",
+                "message": "Изменена дата возвращения на <b>16.01.2027</b>",
+                "person_distributor": "Сидоров В.В.",
+                "person_department_staff": "Кузнецова М.В.",
+                "person_executor": "Петрова А.А.",
+                "mail_to_copy": "hr@barkol.ru",
+                "Year": 2026,
+            },
+        )
+        self._assert_unified_html(
+            html_change,
+            ["СЗ № 43", "126-К", "<b>16.01.2027</b>", "Сидоров В.В."],
+        )
+
+        html_team = render_to_string(
+            "hrdepartment_app/creatingteam_email.html",
+            {
+                "name": "Алексей",
+                "surname": "Морозов",
+                "text": "Вы назначены старшим бригады на <b>ВС Ми-8</b>.",
+                "sign": "С уважением, <i>ИАС</i>",
+                "color": "#0284c7",
+            },
+        )
+        self._assert_unified_html(
+            html_team,
+            ["Алексей", "Морозов", "<b>ВС Ми-8</b>", "Инженерно-авиационная служба"],
+        )
+
+        html_bday = render_to_string(
+            "hrdepartment_app/happy_birthday.html",
+            {
+                "name": "Елена",
+                "surname": "Соколова",
+                "text": "Желаем здоровья и ясного неба!",
+                "sign": "Команда БАРКОЛ",
+            },
+        )
+        self._assert_unified_html(
+            html_bday,
+            ["Елена", "Соколова", "Желаем здоровья и ясного неба!", "Команда БАРКОЛ"],
+        )
+
+    def test_task_and_ticket_email_templates_render(self):
+        from django.template.loader import render_to_string
+
+        task_user = SimpleNamespace(first_name="Иван", username="ivanov", title="Иванов И.И.", get_full_name=lambda: "Иванов Иван")
+        task_obj = SimpleNamespace(
+            id=77,
+            title="Проверить отчёт",
+            description="Нужно сверить данные\nза декабрь",
+            user=task_user,
+            responsible=task_user,
+            get_status_display=lambda: "В работе",
+            get_priority_display=lambda: "Высокий",
+            is_overdue=True,
+            end_date=datetime.datetime(2026, 12, 30, 18, 0),
+        )
+        for ev_type, expected_bg in [
+            ("assigned", "#002b49"),
+            ("deadline_reminder_24h", "#854d0e"),
+            ("overdue", "#991b1b"),
+            ("completed", "#166534"),
+        ]:
+            html_task = render_to_string(
+                "tasks_app/emails/task_notification.html",
+                {
+                    "event_type": ev_type,
+                    "event_title": "Тест поручения",
+                    "user": task_user,
+                    "task": task_obj,
+                    "comment": "Срочно",
+                    "task_url": "https://corp.barkol.ru/tasks/77/",
+                },
+            )
+            self._assert_unified_html(
+                html_task,
+                [expected_bg, "Проверить отчёт", "Срочно", "https://corp.barkol.ru/tasks/77/", "30.12.2026 18:00"],
+            )
+
+        for ev_type, expected_bg, expected_phrase in [
+            ("new", "#002b49", "Новое обращение"),
+            ("assigned", "#854d0e", "Назначен ответственный"),
+            ("resolved", "#166534", "Обращение решено"),
+            ("message", "#0369a1", "Новый комментарий"),
+        ]:
+            html_ticket = render_to_string(
+                "tickets_app/email_notification.html",
+                {
+                    "event_type": ev_type,
+                    "ticket_pk": 15,
+                    "ticket_title": "Замечание по безопасности",
+                    "author_name": "Петров П.П.",
+                    "sender_name": "Сидоров С.С.",
+                    "new_message_text": "Принято в работу",
+                    "ticket_description": "Подробное описание обращения",
+                    "ticket_url": "https://corp.barkol.ru/tickets/15/",
+                    "year": 2026,
+                },
+            )
+            self._assert_unified_html(
+                html_ticket,
+                [expected_bg, expected_phrase, "Замечание по безопасности", "Принято в работу", "https://corp.barkol.ru/tickets/15/"],
+            )
+
