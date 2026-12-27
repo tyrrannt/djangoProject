@@ -483,4 +483,19 @@ class UnifiedEmailTemplatesRenderTestCase(TestCase):
         self.assertIn("АВИАКОМПАНИЯ «БАРКОЛ»", d_ticket["html"])
         self.assertIn("#166534", d_ticket["html"])
 
+    def test_festive_email_bold_and_signature_block(self):
+        from administration_app.email_templates_service import render_corporate_email
+
+        html_out = render_corporate_email(
+            category="birthday",
+            headline="С Днём рождения, Иван!",
+            body_text="Желаем **крепкого здоровья** и <script>x</script>",
+            signature="С уважением, коллектив авиакомпании «БАРКОЛ»",
+        )
+        self.assertIn('<strong style="color:#002b49; font-weight:700;">крепкого здоровья</strong>', html_out)
+        self.assertIn("&lt;script&gt;x&lt;/script&gt;", html_out)
+        self.assertNotIn("<script>x</script>", html_out)
+        self.assertIn("text-align:center;", html_out)
+        self.assertIn("Georgia", html_out)
+
 

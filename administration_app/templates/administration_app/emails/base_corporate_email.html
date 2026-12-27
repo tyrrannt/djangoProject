@@ -12,34 +12,53 @@
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="max-width:600px; width:100%; background-color:#ffffff; border-radius:14px; overflow:hidden; border:1px solid #e2e8f0; box-shadow:0 4px 18px rgba(15,23,42,0.06);">
                     <!-- Шапка -->
                     <tr>
-                        <td style="background:{% block email_header_bg %}linear-gradient(135deg, {{ theme_bg_start|default:'#002b49' }} 0%, {{ theme_bg_end|default:'#0f4c81' }} 100%){% endblock %}; background-color:{% block email_header_fallback %}{{ theme_bg_start|default:'#002b49' }}{% endblock %}; padding:26px 32px; color:#ffffff;">
-                            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
-                                <tr>
-                                    <td style="vertical-align:middle;">
-                                        <div style="font-size:11px; letter-spacing:1.2px; text-transform:uppercase; opacity:0.86; font-weight:700; color:#ffffff;">
-                                            АВИАКОМПАНИЯ «БАРКОЛ»
-                                        </div>
-                                        {% block email_badge %}
-                                            {% if badge_label %}
-                                                <div style="display:inline-block; margin-top:8px; padding:4px 10px; border-radius:999px; background-color:rgba(255,255,255,0.2); font-size:12px; font-weight:600; color:#ffffff;">
-                                                    {{ badge_label }}
-                                                </div>
-                                            {% endif %}
-                                        {% endblock %}
-                                    </td>
-                                    <td align="right" style="vertical-align:middle; font-size:32px; line-height:1;">
-                                        {% block email_icon %}{{ theme_icon|default:'📋' }}{% endblock %}
-                                    </td>
-                                </tr>
-                            </table>
-                            {% block email_headline %}
+                        <td style="background:{% block email_header_bg %}linear-gradient(135deg, {{ theme_bg_start|default:'#002b49' }} 0%, {{ theme_bg_end|default:'#0f4c81' }} 100%){% endblock %}; background-color:{% block email_header_fallback %}{{ theme_bg_start|default:'#002b49' }}{% endblock %}; padding:{% if is_festive %}32px 32px 28px 32px{% else %}26px 32px{% endif %}; color:#ffffff; {% if is_festive %}text-align:center;{% endif %}">
+                            {% if is_festive %}
+                                <div style="font-size:40px; line-height:1; margin-bottom:10px;">
+                                    {{ theme_icon|default:'🎉' }}
+                                </div>
+                                <div style="font-size:11px; letter-spacing:1.4px; text-transform:uppercase; opacity:0.86; font-weight:700; color:#ffffff;">
+                                    АВИАКОМПАНИЯ «БАРКОЛ»
+                                </div>
+                                {% if badge_label %}
+                                    <div style="display:inline-block; margin-top:10px; padding:5px 14px; border-radius:999px; background-color:rgba(255,255,255,0.2); font-size:12px; font-weight:700; color:#ffffff; letter-spacing:0.3px;">
+                                        {{ badge_label }}
+                                    </div>
+                                {% endif %}
                                 {% if headline %}
-                                    <h1 style="margin:14px 0 0 0; font-size:22px; line-height:1.3; font-weight:700; color:#ffffff;">
+                                    <h1 style="margin:16px 0 0 0; font-size:25px; line-height:1.28; font-weight:800; letter-spacing:-0.2px; color:#ffffff;">
                                         {{ headline }}
                                     </h1>
                                 {% endif %}
-                            {% endblock %}
-                            {% block email_subtitle %}{% endblock %}
+                            {% else %}
+                                <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                                    <tr>
+                                        <td style="vertical-align:middle;">
+                                            <div style="font-size:11px; letter-spacing:1.2px; text-transform:uppercase; opacity:0.86; font-weight:700; color:#ffffff;">
+                                                АВИАКОМПАНИЯ «БАРКОЛ»
+                                            </div>
+                                            {% block email_badge %}
+                                                {% if badge_label %}
+                                                    <div style="display:inline-block; margin-top:8px; padding:4px 10px; border-radius:999px; background-color:rgba(255,255,255,0.2); font-size:12px; font-weight:600; color:#ffffff;">
+                                                        {{ badge_label }}
+                                                    </div>
+                                                {% endif %}
+                                            {% endblock %}
+                                        </td>
+                                        <td align="right" style="vertical-align:middle; font-size:32px; line-height:1;">
+                                            {% block email_icon %}{{ theme_icon|default:'📋' }}{% endblock %}
+                                        </td>
+                                    </tr>
+                                </table>
+                                {% block email_headline %}
+                                    {% if headline %}
+                                        <h1 style="margin:14px 0 0 0; font-size:22px; line-height:1.3; font-weight:700; color:#ffffff;">
+                                            {{ headline }}
+                                        </h1>
+                                    {% endif %}
+                                {% endblock %}
+                                {% block email_subtitle %}{% endblock %}
+                            {% endif %}
                         </td>
                     </tr>
 
@@ -50,22 +69,42 @@
 
                     <!-- Основной текст -->
                     <tr>
-                        <td style="padding:28px 32px 24px 32px; font-size:15px; line-height:1.65; color:#1e293b;">
+                        <td style="padding:{% if is_festive %}32px 34px 28px 34px{% else %}28px 32px 24px 32px{% endif %}; font-size:15px; line-height:1.65; color:#1e293b;">
                             {% block email_body %}
-                                {{ body_html|safe }}
+                                {% if is_festive %}
+                                    <div style="width:56px; height:3px; background-color:{{ theme_accent|default:'#f59e0b' }}; border-radius:999px; margin:0 auto 22px auto; font-size:0; line-height:0;">&nbsp;</div>
 
-                                {% if button_text and button_url %}
-                                    <div style="margin-top:24px;">
-                                        <a href="{{ button_url }}" style="display:inline-block; padding:11px 22px; background-color:{{ theme_button_bg|default:'#0f4c81' }}; color:#ffffff; text-decoration:none; border-radius:8px; font-size:14px; font-weight:600;">
-                                            {{ button_text }}
-                                        </a>
-                                    </div>
-                                {% endif %}
+                                    {{ body_html|safe }}
 
-                                {% if signature %}
-                                    <div style="margin-top:26px; padding-top:16px; border-top:1px solid #e2e8f0; font-size:14px; color:#475569;">
-                                        {{ signature }}
-                                    </div>
+                                    {% if button_text and button_url %}
+                                        <div style="margin-top:24px; text-align:center;">
+                                            <a href="{{ button_url }}" style="display:inline-block; padding:11px 24px; background-color:{{ theme_button_bg|default:'#0f4c81' }}; color:#ffffff; text-decoration:none; border-radius:8px; font-size:14px; font-weight:600;">
+                                                {{ button_text }}
+                                            </a>
+                                        </div>
+                                    {% endif %}
+
+                                    {% if signature %}
+                                        <div style="margin-top:26px; padding:18px 22px; background-color:{{ theme_soft_bg|default:'#f8fafc' }}; border:1px solid #e2e8f0; border-top:3px solid {{ theme_accent|default:'#f59e0b' }}; border-radius:10px; text-align:center; font-family:Georgia,'Times New Roman',serif; font-style:italic; font-size:16px; font-weight:700; color:#002b49; line-height:1.5;">
+                                            {{ signature }}
+                                        </div>
+                                    {% endif %}
+                                {% else %}
+                                    {{ body_html|safe }}
+
+                                    {% if button_text and button_url %}
+                                        <div style="margin-top:24px;">
+                                            <a href="{{ button_url }}" style="display:inline-block; padding:11px 22px; background-color:{{ theme_button_bg|default:'#0f4c81' }}; color:#ffffff; text-decoration:none; border-radius:8px; font-size:14px; font-weight:600;">
+                                                {{ button_text }}
+                                            </a>
+                                        </div>
+                                    {% endif %}
+
+                                    {% if signature %}
+                                        <div style="margin-top:26px; padding-top:16px; border-top:1px solid #e2e8f0; font-size:14px; color:#475569;">
+                                            {{ signature }}
+                                        </div>
+                                    {% endif %}
                                 {% endif %}
                             {% endblock %}
                         </td>

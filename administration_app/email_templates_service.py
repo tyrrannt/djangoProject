@@ -3,8 +3,11 @@
 
 import html
 import logging
+import re
 from random import randrange
 from typing import Any, Dict, List, Optional, Tuple
+
+_BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
 
 import requests
 from django.conf import settings
@@ -20,6 +23,7 @@ EMAIL_CATEGORY_THEMES: Dict[str, Dict[str, str]] = {
         "bg_end": "#0284c7",
         "accent": "#fbbf24",
         "button_bg": "#0284c7",
+        "soft_bg": "#f0f9ff",
         "icon": "🎉",
         "badge": "Праздничное поздравление",
     },
@@ -28,6 +32,7 @@ EMAIL_CATEGORY_THEMES: Dict[str, Dict[str, str]] = {
         "bg_end": "#0d9488",
         "accent": "#34d399",
         "button_bg": "#0f766e",
+        "soft_bg": "#ecfdf5",
         "icon": "🏅",
         "badge": "Профессиональный праздник",
     },
@@ -36,6 +41,7 @@ EMAIL_CATEGORY_THEMES: Dict[str, Dict[str, str]] = {
         "bg_end": "#0ea5e9",
         "accent": "#f59e0b",
         "button_bg": "#0284c7",
+        "soft_bg": "#fffbeb",
         "icon": "🎂",
         "badge": "С Днём рождения!",
     },
@@ -44,6 +50,7 @@ EMAIL_CATEGORY_THEMES: Dict[str, Dict[str, str]] = {
         "bg_end": "#0f4c81",
         "accent": "#0088cc",
         "button_bg": "#002b49",
+        "soft_bg": "#f8fafc",
         "icon": "📄",
         "badge": "Официальное уведомление",
     },
@@ -58,8 +65,8 @@ DEFAULT_EMAIL_TEMPLATES_SEED: List[Dict[str, Any]] = [
         "headline": "С праздником, уважаемые коллеги!",
         "body_text": (
             "От имени руководства и всего коллектива авиакомпании «БАРКОЛ» поздравляем вас "
-            "с праздником {holiday_name}!\n\n"
-            "Желаем крепкого здоровья, благополучия, уверенности в завтрашнем дне и чистого неба над головой."
+            "с праздником **{holiday_name}**!\n\n"
+            "Желаем **крепкого здоровья**, **благополучия**, уверенности в завтрашнем дне и **чистого неба** над головой."
         ),
         "button_text": "Открыть портал",
         "button_url": "https://corp.barkol.ru",
@@ -74,8 +81,8 @@ DEFAULT_EMAIL_TEMPLATES_SEED: List[Dict[str, Any]] = [
         "subject": "{first_name} {surname}, с профессиональным праздником!",
         "headline": "С праздником — {holiday_name}!",
         "body_text": (
-            "Уважаемый(-ая) {first_name} {surname}!\n\n"
-            "Поздравляем вас с праздником {holiday_name}! Благодарим за высокий профессионализм, "
+            "Уважаемый(-ая) **{first_name} {surname}**!\n\n"
+            "Поздравляем вас с праздником **{holiday_name}**! Благодарим за **высокий профессионализм**, "
             "ответственность и вклад в общую работу авиакомпании «БАРКОЛ»."
         ),
         "button_text": "Перейти на портал",
@@ -91,9 +98,9 @@ DEFAULT_EMAIL_TEMPLATES_SEED: List[Dict[str, Any]] = [
         "subject": "{first_name} {surname}, поздравляем Вас с Днём рождения!",
         "headline": "С Днём рождения, {first_name}!",
         "body_text": (
-            "От всей души поздравляем Вас с Днём рождения!\n\n"
-            "Желаем крепкого здоровья, неиссякаемой энергии, душевного тепла, "
-            "новых профессиональных успехов и отличного настроения каждый день."
+            "От всей души поздравляем Вас с **Днём рождения**!\n\n"
+            "Желаем **крепкого здоровья**, неиссякаемой энергии, душевного тепла, "
+            "**новых профессиональных успехов** и отличного настроения каждый день."
         ),
         "button_text": "",
         "button_url": "",
@@ -121,17 +128,29 @@ DEFAULT_EMAIL_TEMPLATES_SEED: List[Dict[str, Any]] = [
 ]
 
 
-def _text_to_safe_html(text: str) -> str:
+def _text_to_safe_html(text: str, is_festive: bool = False) -> str:
     clean = (text or "").strip()
     if not clean:
         return ""
     paragraphs = [p.strip() for p in clean.split("\n\n") if p.strip()]
     parts: List[str] = []
+    p_style = (
+        "margin:0 0 16px 0; font-size:16px; line-height:1.75; color:#1e293b; text-align:center;"
+        if is_festive
+        else "margin:0 0 14px 0;"
+    )
     for p in paragraphs:
-        escaped_lines = [html.escape(ln.strip()) for ln in p.splitlines() if ln.strip()]
+        escaped_lines: List[str] = []
+        for ln in p.splitlines():
+            stripped = ln.strip()
+            if not stripped:
+                continue
+            safe_ln = html.escape(stripped)
+            safe_ln = _BOLD_RE.sub(r'<strong style="color:#002b49; font-weight:700;">\1</strong>', safe_ln)
+            escaped_lines.append(safe_ln)
         if escaped_lines:
             joined = "<br>".join(escaped_lines)
-            parts.append(f'<p style="margin:0 0 14px 0;">{joined}</p>')
+            parts.append(f'<p style="{p_style}">{joined}</p>')
     return "".join(parts)
 
 
@@ -157,18 +176,21 @@ def render_corporate_email(
 ) -> str:
     """Рендерит письмо в едином корпоративном макете base_corporate_email.html."""
     theme = EMAIL_CATEGORY_THEMES.get(category, EMAIL_CATEGORY_THEMES["official_notice"])
+    is_festive = category in ("birthday", "personal_holiday", "general_holiday")
     context = {
         "subject": subject,
         "headline": headline,
-        "body_html": _text_to_safe_html(body_text),
+        "body_html": _text_to_safe_html(body_text, is_festive=is_festive),
         "button_text": button_text,
         "button_url": button_url,
         "signature": signature,
         "badge_label": badge_label or theme["badge"],
+        "is_festive": is_festive,
         "theme_bg_start": theme["bg_start"],
         "theme_bg_end": theme["bg_end"],
         "theme_accent": theme["accent"],
         "theme_button_bg": theme["button_bg"],
+        "theme_soft_bg": theme.get("soft_bg", "#f8fafc"),
         "theme_icon": icon or theme["icon"],
     }
     return render_to_string("administration_app/emails/base_corporate_email.html", context)
