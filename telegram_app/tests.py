@@ -559,9 +559,9 @@ class TelegramContactsAndBirthdaysTestCase(TestCase):
         )
 
     def test_can_view_personal_contacts_permissions(self):
-        """Проверяет матрицу прав доступа к личным контактам."""
+        """Проверяет матрицу прав доступа к личным контактам (строго is_staff / is_superuser)."""
         self.assertFalse(can_view_personal_contacts(self.regular_user))
-        self.assertTrue(can_view_personal_contacts(self.hr_user))
+        self.assertFalse(can_view_personal_contacts(self.hr_user))
         self.assertTrue(can_view_personal_contacts(self.staff_user))
         self.assertTrue(can_view_personal_contacts(self.super_user))
 
@@ -603,13 +603,21 @@ class TelegramContactsAndBirthdaysTestCase(TestCase):
         )
         self.assertEqual(kb.inline_keyboard[0][0].text, "👤 Сидоров И.П. - вн. 123")
 
+        # Даже при наличии change_databaseuser обычный сотрудник НЕ видит личный телефон
         card_hr = await fetch_contact_card_data(self.regular_user.id, self.hr_user)
         self.assertIsNotNone(card_hr)
-        self.assertTrue(card_hr["can_view_personal"])
-        self.assertEqual(card_hr["personal_phone"], "+79991112233")
-        self.assertIn(f"/users/staff/{self.regular_user.id}/", card_hr["portal_url"])
-        html_hr = format_contact_card_text(card_hr)
-        self.assertIn("+79991112233", html_hr)
+        self.assertFalse(card_hr["can_view_personal"])
+        self.assertEqual(card_hr["personal_phone"], "")
+        self.assertEqual(card_hr["portal_url"], "")
+
+        # Только is_staff / is_superuser видят личный телефон и ссылку на портал
+        card_staff = await fetch_contact_card_data(self.regular_user.id, self.staff_user)
+        self.assertIsNotNone(card_staff)
+        self.assertTrue(card_staff["can_view_personal"])
+        self.assertEqual(card_staff["personal_phone"], "+79991112233")
+        self.assertIn(f"/users/staff/{self.regular_user.id}/", card_staff["portal_url"])
+        html_staff = format_contact_card_text(card_staff)
+        self.assertIn("+79991112233", html_staff)
 
     async def test_birthdays_today_week_month_and_privacy(self):
         """Проверяет вкладки сегодня/7 дней (переход года)/месяц и отсутствие года рождения."""

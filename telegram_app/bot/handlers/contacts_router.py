@@ -4,7 +4,7 @@
 Реализует двухуровневую модель доступа (Вариант 1):
 - Все авторизованные сотрудники видят рабочие контакты: ФИО, должность, подразделение,
   корпоративный email и внутренний телефон.
-- Сотрудники с правом `customers_app.change_databaseuser` (или `is_staff` / `is_superuser`)
+- Только сотрудники с `is_staff=True` или `is_superuser=True`
   дополнительно видят личный мобильный телефон и ссылку на карточку сотрудника на портале.
 - Поля даты рождения, адреса и табельного номера в справочнике не отображаются.
 """
@@ -75,16 +75,9 @@ def can_view_personal_contacts(viewer: Optional[DataBaseUser]) -> bool:
         viewer: Авторизованный пользователь DataBaseUser.
 
     Returns:
-        bool: True для superuser, is_staff или пользователей с `customers_app.change_databaseuser`.
+        bool: True только для `is_superuser` или `is_staff`.
     """
-    return bool(
-        viewer
-        and (
-            viewer.is_superuser
-            or viewer.is_staff
-            or viewer.has_perm("customers_app.change_databaseuser")
-        )
-    )
+    return bool(viewer and (viewer.is_superuser or viewer.is_staff))
 
 
 def _base_employees_qs():
