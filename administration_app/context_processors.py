@@ -1,3 +1,6 @@
+from typing import Dict, Tuple
+
+from django.apps import apps
 from django.core.cache import cache
 from django.db.models import Q
 
@@ -15,77 +18,256 @@ from django.utils.translation import gettext as _
 from administration_app.utils import get_device_info
 
 
+BREADCRUMB_MAPPING: Dict[str, str] = {
+    # Корневые разделы
+    "users": "Пользователи",
+    "contracts": "Договоры",
+    "hr": "Кадры и документация",
+    "flight": "Лётное производство",
+    "finance": "Финансы",
+    "mail": "Корпоративная почта",
+    "tasks": "Задачи",
+    "tickets": "Добровольные сообщения (СДС)",
+    "surveys": "Опросы",
+    "testing": "Тестирование",
+    "logistics": "Логистика и СЭД",
+    "docflow": "СЭД",
+    "map": "Карты",
+    "chat": "Чат",
+    "pass": "Менеджер паролей",
+    "portal": "Администрирование",
+    "event": "Мероприятия",
+    "events": "Мероприятия",
+    "equipment": "Оборудование и ПТД",
+    "ias": "ИАС",
+    "help": "Справка",
+    # Подразделы и отчёты
+    "forms": "Формы",
+    "advanced": "Дополнительно",
+    "profile": "Профиль",
+    "settings": "Настройки",
+    "access": "Доступ к договорам",
+    "blank": "Бланки",
+    "guidance_documents": "Руководящие документы",
+    "medical": "Медицинские направления",
+    "operational": "Нормативные акты",
+    "jobdescription": "Должностные инструкции",
+    "briefings": "Инструктажи",
+    "labor_protection_instructions": "Инструкции по ТО ВС",
+    "provisions": "Положения",
+    "order": "Приказы",
+    "labor_protection": "Процедуры по охране труда",
+    "staff": "Список пользователей",
+    "team": "Старшие бригад",
+    "creatingteam": "Бригады",
+    "report": "Отчёты",
+    "reports": "Отчёты",
+    "jobs": "Должности",
+    "harmful": "Вредные условия труда",
+    "typedocuments": "Типы документов",
+    "typecontracts": "Типы договоров",
+    "typepropertys": "Типы имущества",
+    "estate": "Имущество",
+    "divisions": "Подразделения",
+    "counteragent": "Контрагенты",
+    "counteragents": "Контрагенты",
+    "documents": "Документы",
+    "purpose": "Цели служебных поездок",
+    "medicalorg": "Медицинские организации",
+    "place": "Места назначения",
+    "student_agreement": "Ученические договоры",
+    "bpmemo": "Бизнес-процесс",
+    "memo": "Служебные записки",
+    "lock-screen": "Блокировка экрана",
+    "password_change": "Смена пароля",
+    "timesheet": "Табель",
+    "matrix": "Матрица планирования",
+    "checks": "Периодические проверки",
+    "my-schedule": "Мой график",
+    "my-assignments": "Мои назначения",
+    "weather": "Метеоцентр",
+    "apartments": "Проживание",
+    "aircraft-hours": "Налёт ВС",
+    "aircraft-locations": "Локации ВС",
+    "aircraft-types": "Типы ВС",
+    "employee-checks": "Проверки сотрудников",
+    "employee-statuses": "Состояния персонала",
+    "mpd": "МПД",
+    "mpds": "МПД",
+    "overdrafts": "Овердрафты",
+    "credits": "Кредитные линии",
+    "key-rates": "Ключевая ставка ЦБ",
+    "calendar": "Платёжный календарь",
+    "compose": "Новое письмо",
+    "mailboxes": "Почтовые ящики",
+    "print-settings": "Настройки печати",
+    "contacts": "Контакты",
+    "templates": "Шаблоны",
+    "holidays": "Праздники и шаблоны писем",
+    "monitoring": "Мониторинг сервера",
+    "celery": "Мониторинг Celery",
+    "terminal": "Веб-терминал",
+    "property": "Настройки портала",
+    "ssl-converter": "Конвертер SSL",
+    "my-ip": "Мой IP",
+    "odata": "Запросы 1С OData",
+    "reports-access": "Доступ к отчётам",
+    "dashboard": "Дашборд руководителя",
+    "payroll-reports": "Аналитика ФОТ",
+    "tariffication": "Тарификация",
+    "payslip": "Расчётный листок",
+    "outfit-card": "Карты-наряды",
+    "outfit_cards": "Карты-наряды",
+    "crs-certificates": "Сертификаты CRS",
+    "poa": "Доверенности",
+    "poas": "Доверенности",
+    "expense": "Расходы",
+    "expenses": "Расходы",
+    "seasonality-report": "Сезонность отпусков",
+    "seasonality_report": "Сезонность отпусков",
+    "quarterly-bonus": "Квартальная премия",
+    "onboarding": "Приём сотрудников",
+    "org-structure": "Оргструктура",
+    "orgstructure": "Оргструктура",
+    "structure-editor": "Редактор структуры",
+    "verifications": "Сверки и поверки",
+    "verification-dates": "Даты проверок",
+    "locations": "Местонахождения",
+    "transfers": "Перемещения",
+    "trips": "Рейсы",
+    "packages": "Посылки",
+    "game": "БАРКОЛ Тетрис",
+    "kanban": "Канбан-доска",
+    "subtasks": "Подзадачи",
+    "lectures": "Лекции",
+    "videos": "Видеоматериалы",
+    "questions": "Вопросы",
+    "results": "Результаты",
+    "attempts": "Попытки",
+    "notifications": "Уведомления",
+    "waybill": "Накладная",
+    # Типовые действия
+    "create": "Создание",
+    "add": "Добавление",
+    "update": "Редактирование",
+    "edit": "Редактирование",
+    "delete": "Удаление",
+    "detail": "Просмотр",
+    "list": "Список",
+    "cancel": "Отмена",
+    "change": "Изменение",
+    "history": "История",
+    "analytics": "Аналитика",
+    "import": "Импорт",
+    "export": "Экспорт",
+    "print": "Печать",
+    "preview": "Предпросмотр",
+    "search": "Поиск",
+    "admin": "Управление",
+    "vote": "Голосование",
+    "review": "Проверка",
+    "sign": "Подписание",
+}
+
+BREADCRUMB_PATH_MAPPING: Dict[str, str] = {
+    "contracts/admin": "Управление договорами",
+    "portal/holidays": "Праздники и шаблоны писем",
+    "portal/property": "Настройки портала",
+    "portal/templates": "Шаблоны документов",
+    "hr/dashboard": "Дашборд руководителя",
+    "hr/bpmemo/expense": "Расходы на командировки",
+    "hr/bpmemo/report": "Отчёт по служебным запискам",
+    "flight/my-schedule": "Мой график",
+    "users/game": "БАРКОЛ Тетрис",
+    "users/documents": "Документы контрагентов",
+}
+
+# Карта резолверов ID -> (app_label, model_name, candidate_fields, prefix)
+BREADCRUMB_ID_RESOLVERS: Dict[str, Tuple[str, str, Tuple[str, ...], str]] = {
+    "contracts": ("contracts_app", "Contract", ("contract_number",), "№ "),
+    "contracts/estate": ("contracts_app", "Estate", ("registration_number",), ""),
+    "users/profile": ("customers_app", "DataBaseUser", ("title", "last_name"), ""),
+    "users/staff": ("customers_app", "DataBaseUser", ("title", "last_name"), ""),
+    "users/counteragent": ("customers_app", "Counteragent", ("short_name", "full_name"), ""),
+    "users/divisions": ("customers_app", "Division", ("name",), ""),
+    "users/jobs": ("customers_app", "Job", ("name",), ""),
+    "tasks": ("tasks_app", "Task", ("title",), ""),
+    "tickets": ("tickets_app", "Ticket", ("title",), ""),
+    "surveys": ("surveys_app", "Survey", ("title",), ""),
+    "hr/order": ("hrdepartment_app", "DocumentsOrder", ("document_number", "document_name"), "Приказ № "),
+    "hr/jobdescription": ("hrdepartment_app", "DocumentsJobDescription", ("document_name", "document_number"), ""),
+    "hr/provisions": ("hrdepartment_app", "Provisions", ("document_name", "document_number"), ""),
+    "hr/memo": ("hrdepartment_app", "OfficialMemo", ("title",), ""),
+    "hr/bpmemo": ("hrdepartment_app", "ApprovalOficialMemoProcess", ("document__person__title",), "СЗ · "),
+    "hr/outfit-card": ("hrdepartment_app", "OutfitCard", ("outfit_card_number",), "КН № "),
+    "hr/poa": ("hrdepartment_app", "PowerOfAttorney", ("number",), "Доверенность № "),
+    "hr/place": ("hrdepartment_app", "PlaceProductionActivity", ("name",), ""),
+    "logistics/docflow": ("logistics_app", "DocflowDocument", ("title", "reg_number"), ""),
+    "finance/credits": ("finance_app", "CreditAgreement", ("contract_number",), "Кредит № "),
+    "finance/contracts": ("finance_app", "FinancialContract", ("contract_number",), "№ "),
+    "ppequipment/equipment": ("ppequipment_app", "Equipment", ("name",), ""),
+    "event": ("library_app", "CompanyEvent", ("title",), ""),
+    "events": ("library_app", "CompanyEvent", ("title",), ""),
+}
+
+
+def _resolve_id_label(prev_path: str, pk_str: str, is_authenticated: bool) -> str:
+    fallback = f"№ {pk_str}"
+    if not is_authenticated:
+        return fallback
+    spec = BREADCRUMB_ID_RESOLVERS.get(prev_path)
+    if not spec:
+        return fallback
+    app_label, model_name, fields, prefix = spec
+    try:
+        model_cls = apps.get_model(app_label, model_name)
+        row = model_cls.objects.filter(pk=int(pk_str)).values_list(*fields).first()
+        if not row:
+            return fallback
+        val = ""
+        for item in row:
+            if item is not None and str(item).strip():
+                val = str(item).strip()
+                break
+        if not val:
+            return fallback
+        if len(val) > 42:
+            val = val[:41].rstrip() + "…"
+        if prefix and not val.startswith(prefix.strip()):
+            return f"{prefix}{val}"
+        return val
+    except Exception:
+        return fallback
+
+
 def breadcrumbs(request):
     path = request.path
     path_segments = [s for s in path.split('/') if s]
     crumbs = []
     url_acc = '/'
-
-    # Словарь для перевода статических сегментов (если не используете стандартный .po файл)
-    # Можно расширять по мере добавления разделов
-    MAPPING = {
-        'forms': _('Формы'),
-        'advanced': _('Дополнительно'),
-        'users': _('Пользователи'),
-        'profile': _('Профиль'),
-        'settings': _('Настройки'),
-        'contracts': _('Договора'),
-        'access': _('Доступ к договорам'),
-        'blank': _('Бланки'),
-        'guidance_documents': _('Руководящие документы'),
-        'medical': _('Медицинские направления'),
-        'hr': _('Документация'),
-        'operational': _('Нормативные акты'),
-        'jobdescription': _('Должностные инструкции'),
-        'briefings': _('Инструктажи'),
-        'labor_protection_instructions': _('Инструкции по ТО ВС'),
-        'provisions': _('Положения'),
-        'order': _('Приказы'),
-        'labor_protection': _('Процедуры по охране труда'),
-        'help': _('Справка'),
-        'staff': _('Список пользователей'),
-        'team': _('Старшие бригад'),
-        'report': _('Отчёты'),
-        'jobs': _('Должности'),
-        'harmful': _('Вредные условия труда'),
-        'typedocuments': _('Типы документов'),
-        'typecontracts': _('Типы договоров'),
-        'typepropertys': _('Типы имущества'),
-        'estate': _('Имущество'),
-        'divisions': _('Подразделения'),
-        'counteragent': _('Контрагенты'),
-        'documents': _('Документы контрагентов'),
-        'purpose': _('Цели служебных поездок'),
-        'medicalorg': _('Медицинские организации'),
-        'place': _('Места назначения'),
-        'student_agreement': _('Ученические договора'),
-        'bpmemo': _('Бизнес-процесс'),
-        'memo': _('Служебные записки'),
-        'lock-screen': _('Блокировка экрана'),
-        'cancel': _('Отмена'),
-        'update': _('Редактирование'),
-        'delete': _('Удаление'),
-        'timesheet': _('Табель'),
-        'pass': _('Менеджер паролей'),
-        'tasks': _('Задачи'),
-        # '': _(''),
-        # '': _(''),
-        # '': _(''),
-    }
+    acc_parts = []
+    user = getattr(request, "user", None)
+    is_auth = bool(user and getattr(user, "is_authenticated", False))
 
     for i, segment in enumerate(path_segments):
+        prev_path = "/".join(acc_parts)
+        acc_parts.append(segment.lower())
+        acc_key = "/".join(acc_parts)
         url_acc += f"{segment}/"
 
-        # 1. Проверяем в словаре MAPPING
-        # 2. Если нет — делаем человекочитаемым (заменяем тире и ставим заглавную)
-        name = MAPPING.get(segment.lower())
-        if not name:
-            name = segment.replace('-', ' ').replace('_', ' ').capitalize()
+        if segment.isdigit():
+            name = _resolve_id_label(prev_path, segment, is_auth)
+        else:
+            name = BREADCRUMB_PATH_MAPPING.get(acc_key)
+            if not name:
+                name = BREADCRUMB_MAPPING.get(segment.lower())
+            if not name:
+                name = segment.replace('-', ' ').replace('_', ' ').capitalize()
 
         try:
             resolve(url_acc)
             crumbs.append({
-                'name': name,
+                'name': _(name),
                 'url': url_acc if i < len(path_segments) - 1 else None
             })
         except Resolver404:
