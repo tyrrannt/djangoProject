@@ -239,6 +239,12 @@ def get_profile_keyboard(is_authenticated: bool = True) -> InlineKeyboardMarkup:
                 ],
                 [
                     InlineKeyboardButton(
+                        text="📢 Канал БАРКОЛ",
+                        callback_data="profile_channel_invite",
+                    )
+                ],
+                [
+                    InlineKeyboardButton(
                         text="🔓 Отвязать аккаунт",
                         callback_data="profile_unlink_ask",
                     )

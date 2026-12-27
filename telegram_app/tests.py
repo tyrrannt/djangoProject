@@ -232,7 +232,7 @@ class TelegramBotKeyboardsTestCase(SimpleTestCase):
     def test_get_profile_keyboard(self):
         """Проверяет генерацию кнопок личного кабинета."""
         kb_auth = get_profile_keyboard(is_authenticated=True)
-        self.assertEqual(len(kb_auth.inline_keyboard), 3)
+        self.assertEqual(len(kb_auth.inline_keyboard), 4)
         self.assertEqual(kb_auth.inline_keyboard[0][0].text, "🔔 Настройка уведомлений")
 
         kb_guest = get_profile_keyboard(is_authenticated=False)
@@ -1167,3 +1167,88 @@ class TelegramBotAITestCase(TestCase):
         self.assertIn("ООО &lt;Тест&gt;", text)
         self.assertIn("7701234567", text)
         self.assertNotIn("КПП:", text)
+
+
+class TelegramBindingTestCase(TestCase):
+    """Тесты одноразовой привязки Telegram в 1 клик (Deep Link + локальный SVG QR + отвязка)."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from django.core.cache import cache
+
+        cache.clear()
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            username="tg_bind_user",
+            password="pw",
+            first_name="Олег",
+            last_name="Смирнов",
+            email="tg_bind@barkol.ru",
+            telegram_id="",
+        )
+
+    def test_binding_token_one_time_and_security(self):
+        from telegram_app.services.binding_service import generate_binding_token, verify_binding_token
+
+        tok = generate_binding_token(self.user.pk, ttl_seconds=600)
+        self.assertTrue(tok.startswith("link_"))
+        self.assertLessEqual(len(tok), 64)
+
+        # Первая проверка успешна
+        self.assertEqual(verify_binding_token(tok), self.user.pk)
+        # Повторное использование заблокировано
+        self.assertIsNone(verify_binding_token(tok))
+
+        # Подделанная подпись отклоняется
+        self.assertIsNone(verify_binding_token(tok[:-1] + ("0" if tok[-1] != "0" else "1")))
+        self.assertIsNone(verify_binding_token("link_bad_token"))
+
+        # Истёкший токен отклоняется
+        import time
+        from telegram_app.services.binding_service import _sign_payload
+
+        old_exp = int(time.time()) - 10
+        payload = f"{self.user.pk}_{old_exp}"
+        expired_tok = f"link_{payload}_{_sign_payload(payload)}"
+        self.assertIsNone(verify_binding_token(expired_tok))
+
+    def test_qr_svg_is_local_and_valid(self):
+        from telegram_app.services.binding_service import build_qr_svg
+
+        svg = build_qr_svg("https://t.me/corp_user_bot?start=link_1_9999999999_abcdef1234567890")
+        self.assertIn("<svg", svg)
+        self.assertNotIn("http://", svg.replace("http://www.w3.org/2000/svg", ""))
+        self.assertNotIn("cdnjs", svg)
+
+    def test_binding_api_create_and_unlink(self):
+        from django.test import override_settings
+        from django.urls import reverse
+        from telegram_app.models import ChatID
+
+        create_url = reverse("telegram_app:telegram_binding_create_api")
+        unlink_url = reverse("telegram_app:telegram_binding_unlink_api")
+
+        # Без авторизации — редирект на логин
+        self.assertEqual(self.client.post(create_url).status_code, 302)
+
+        self.client.force_login(self.user)
+        with override_settings(TELEGRAM_BOT_USERNAME="corp_user_bot"):
+            r = self.client.post(create_url)
+        self.assertEqual(r.status_code, 200)
+        d = r.json()
+        self.assertTrue(d["ok"])
+        self.assertTrue(d["deep_link"].startswith("https://t.me/corp_user_bot?start=link_"))
+        self.assertIn("<svg", d["qr_svg"])
+
+        # Отвязка очищает telegram_id и деактивирует ChatID
+        self.user.telegram_id = "123456789"
+        self.user.save(update_fields=["telegram_id"])
+        chat = ChatID.objects.create(chat_id="123456789", is_active=True)
+
+        r_un = self.client.post(unlink_url)
+        self.assertEqual(r_un.status_code, 200)
+        self.assertTrue(r_un.json()["ok"])
+        self.user.refresh_from_db()
+        chat.refresh_from_db()
+        self.assertEqual(self.user.telegram_id, "")
+        self.assertFalse(chat.is_active)

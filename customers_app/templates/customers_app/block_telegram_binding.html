@@ -1,0 +1,218 @@
+{% if request.user.pk == object.pk %}
+<section class="card border-0 shadow-sm mb-3 mb-md-4" id="tgBindingCard">
+    <div class="card-body p-3">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+            <h6 class="fw-bold mb-0 d-flex align-items-center gap-1">
+                <i class="bx bxl-telegram text-info fs-5"></i>
+                <span>Telegram-бот</span>
+            </h6>
+            {% if object.telegram_id %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle">Подключён</span>
+            {% else %}
+                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Не подключён</span>
+            {% endif %}
+        </div>
+
+        {% if object.telegram_id %}
+            <div class="small text-muted mb-2">
+                ID чата: <code>{{ object.telegram_id }}</code>
+            </div>
+            <div class="d-grid gap-2">
+                <a href="https://t.me/corp_user_bot" target="_blank" rel="noopener" class="btn btn-outline-info btn-sm">
+                    <i class="bx bxl-telegram me-1"></i>Открыть @corp_user_bot
+                </a>
+                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#tgUnlinkConfirmModal">
+                    <i class="bx bx-unlink me-1"></i>Отвязать Telegram
+                </button>
+            </div>
+        {% else %}
+            <div class="small text-muted mb-2">
+                Получайте задачи, согласовывайте СЗ и читайте новости канала БАРКОЛ прямо в Telegram.
+            </div>
+            <div class="d-grid gap-2">
+                <button type="button" class="btn btn-primary btn-sm" id="btnTgBindOneClick">
+                    <i class="bx bxl-telegram me-1"></i>Подключить в 1 клик
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnTgBindQr">
+                    <i class="bx bx-qr me-1"></i>QR-код для телефона
+                </button>
+            </div>
+            <div id="tgBindError" class="alert alert-danger d-none py-1 px-2 small mt-2 mb-0"></div>
+        {% endif %}
+
+        {% with uin_code=object.person_ref_key|default:object.ref_key %}
+        {% if uin_code %}
+            <details class="mt-3 pt-2 border-top">
+                <summary class="small text-muted" style="cursor: pointer;">Резервный код привязки (УИН)</summary>
+                <div class="d-flex align-items-center gap-2 mt-2">
+                    <code class="small user-select-all text-break flex-grow-1" id="tgBindUinCode">{{ uin_code }}</code>
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 flex-shrink-0" id="btnCopyTgUin" title="Копировать УИН">
+                        <i class="bx bx-copy"></i>
+                    </button>
+                </div>
+                <div class="form-text small">Отправьте этот код боту <code>@corp_user_bot</code>, если ссылка не открывается.</div>
+            </details>
+        {% endif %}
+        {% endwith %}
+    </div>
+</section>
+
+<!-- Модальное окно QR-кода привязки Telegram -->
+<div class="modal fade" id="tgQrBindModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+        <div class="modal-content" style="background: var(--portal-surface, #fff); color: var(--portal-text, #0f172a); border-color: var(--portal-border, #e2e8f0);">
+            <div class="modal-header py-2" style="border-color: var(--portal-border, #e2e8f0);">
+                <h6 class="modal-title fw-bold mb-0"><i class="bx bxl-telegram text-info me-1"></i>Привязка Telegram</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body text-center">
+                <div id="tgQrContainer" class="d-inline-block p-2 bg-white rounded-3 border mb-2" style="line-height: 0;"></div>
+                <div class="small text-muted mb-2">
+                    Наведите камеру телефона → откроется <strong>@corp_user_bot</strong> → нажмите <strong>«Запустить»</strong>.<br>
+                    Ссылка одноразовая (10 минут).
+                </div>
+                <a id="tgQrDirectLink" href="#" target="_blank" rel="noopener" class="btn btn-primary btn-sm w-100">
+                    Открыть в Telegram
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно подтверждения отвязки Telegram -->
+<div class="modal fade" id="tgUnlinkConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content" style="background: var(--portal-surface, #fff); color: var(--portal-text, #0f172a); border-color: var(--portal-border, #e2e8f0);">
+            <div class="modal-header py-2" style="border-color: var(--portal-border, #e2e8f0);">
+                <h6 class="modal-title fw-bold mb-0">Отвязать Telegram?</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body small">
+                Уведомления о задачах и служебных записках перестанут приходить в Telegram до повторной привязки.
+            </div>
+            <div class="modal-footer py-2" style="border-color: var(--portal-border, #e2e8f0);">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-danger btn-sm" id="btnTgUnlinkConfirm">Отвязать</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    function getCsrfToken() {
+        var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : '';
+    }
+
+    function notify(msg, type) {
+        if (window.PortalToast && typeof window.PortalToast.show === 'function') {
+            window.PortalToast.show(msg, type || 'info');
+        }
+    }
+
+    async function requestBinding() {
+        var r = await fetch('{% url "telegram_app:telegram_binding_create_api" %}', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCsrfToken() }
+        });
+        var d = await r.json();
+        if (!r.ok || !d.ok) throw new Error(d.detail || 'Не удалось создать ссылку привязки');
+        return d;
+    }
+
+    var btnOne = document.getElementById('btnTgBindOneClick');
+    var btnQr = document.getElementById('btnTgBindQr');
+    var errBox = document.getElementById('tgBindError');
+
+    if (btnOne) {
+        btnOne.addEventListener('click', async function () {
+            btnOne.disabled = true;
+            if (errBox) errBox.classList.add('d-none');
+            try {
+                var d = await requestBinding();
+                window.open(d.deep_link, '_blank', 'noopener');
+                notify('Откройте @' + d.bot_username + ' и нажмите «Запустить»', 'info');
+            } catch (e) {
+                if (errBox) {
+                    errBox.textContent = e.message || 'Ошибка';
+                    errBox.classList.remove('d-none');
+                }
+            } finally {
+                btnOne.disabled = false;
+            }
+        });
+    }
+
+    if (btnQr) {
+        btnQr.addEventListener('click', async function () {
+            btnQr.disabled = true;
+            if (errBox) errBox.classList.add('d-none');
+            try {
+                var d = await requestBinding();
+                var qrBox = document.getElementById('tgQrContainer');
+                qrBox.innerHTML = d.qr_svg || '';
+                var svg = qrBox.querySelector('svg');
+                if (svg) {
+                    svg.style.width = '200px';
+                    svg.style.height = '200px';
+                    svg.style.display = 'block';
+                }
+                document.getElementById('tgQrDirectLink').setAttribute('href', d.deep_link);
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('tgQrBindModal')).show();
+            } catch (e) {
+                if (errBox) {
+                    errBox.textContent = e.message || 'Ошибка';
+                    errBox.classList.remove('d-none');
+                }
+            } finally {
+                btnQr.disabled = false;
+            }
+        });
+    }
+
+    var btnUnlink = document.getElementById('btnTgUnlinkConfirm');
+    if (btnUnlink) {
+        btnUnlink.addEventListener('click', async function () {
+            btnUnlink.disabled = true;
+            try {
+                var r = await fetch('{% url "telegram_app:telegram_binding_unlink_api" %}', {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': getCsrfToken() }
+                });
+                var d = await r.json();
+                if (!r.ok || !d.ok) throw new Error(d.detail || 'Не удалось отвязать Telegram');
+                window.location.reload();
+            } catch (e) {
+                notify(e.message || 'Ошибка отвязки', 'error');
+                btnUnlink.disabled = false;
+            }
+        });
+    }
+
+    var btnCopy = document.getElementById('btnCopyTgUin');
+    if (btnCopy) {
+        btnCopy.addEventListener('click', async function () {
+            var codeEl = document.getElementById('tgBindUinCode');
+            var val = codeEl ? codeEl.textContent.trim() : '';
+            if (!val) return;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(val);
+                } else {
+                    var ta = document.createElement('textarea');
+                    ta.value = val;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                }
+                notify('Код привязки скопирован', 'success');
+            } catch (_) {
+                notify('Не удалось скопировать код', 'error');
+            }
+        });
+    }
+})();
+</script>
+{% endif %}

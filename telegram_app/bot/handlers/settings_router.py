@@ -246,6 +246,32 @@ async def handle_notif_toggle_callback(call: types.CallbackQuery) -> None:
         )
 
 
+@router.callback_query(F.data == "profile_channel_invite")
+async def handle_profile_channel_invite(call: types.CallbackQuery) -> None:
+    """Выдаёт авторизованному сотруднику персональную одноразовую ссылку на канал БАРКОЛ."""
+    from .start import build_channel_invite_markup
+
+    chat_id = call.message.chat.id if call.message else call.from_user.id
+    user, _ = await get_user_profile_data(chat_id)
+    if not user:
+        await call.answer("Доступно только привязанным сотрудникам.", show_alert=True)
+        return
+
+    channel_kb = await build_channel_invite_markup(call.bot, user.title or user.username)
+    if not channel_kb:
+        await call.answer("Ссылка на канал временно недоступна. Обратитесь к администратору.", show_alert=True)
+        return
+
+    await call.answer()
+    if call.message:
+        await call.message.answer(
+            "📢 <b>Корпоративный Telegram-канал авиакомпании «БАРКОЛ»</b>\n"
+            "<i>Ссылка персональная (на 1 переход) и действует 24 часа.</i>",
+            reply_markup=channel_kb,
+            parse_mode="HTML",
+        )
+
+
 @router.callback_query(F.data == "profile_unlink_ask")
 async def handle_profile_unlink_ask(call: types.CallbackQuery) -> None:
     """Запрашивает подтверждение отвязки Telegram-аккаунта.

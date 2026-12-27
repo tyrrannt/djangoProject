@@ -1,9 +1,16 @@
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.core import serializers
+from django.views.decorators.http import require_POST
 
 from administration_app.utils import get_client_ip
 from customers_app.models import DataBaseUser
+from telegram_app.models import ChatID
+from telegram_app.services.binding_service import (
+    BINDING_TTL_SECONDS,
+    build_binding_deep_link,
+    build_qr_svg,
+)
 
 
 @login_required
@@ -99,3 +106,30 @@ def xml_view(request):
     pretty_xml_as_string = prettify(root)
 
     return HttpResponse(pretty_xml_as_string, content_type='application/xml')
+
+
+@login_required
+@require_POST
+def telegram_binding_create_api(request):
+    """Генерирует одноразовую ссылку и локальный SVG QR-код для привязки Telegram."""
+    deep_link, bot_username = build_binding_deep_link(request.user.pk)
+    qr_svg = build_qr_svg(deep_link)
+    return JsonResponse({
+        "ok": True,
+        "deep_link": deep_link,
+        "bot_username": bot_username,
+        "qr_svg": qr_svg,
+        "expires_in": BINDING_TTL_SECONDS,
+    })
+
+
+@login_required
+@require_POST
+def telegram_binding_unlink_api(request):
+    """Отвязывает Telegram-аккаунт текущего пользователя и деактивирует ChatID."""
+    old_tg_id = (getattr(request.user, "telegram_id", "") or "").strip()
+    request.user.telegram_id = ""
+    request.user.save(update_fields=["telegram_id"])
+    if old_tg_id:
+        ChatID.objects.filter(chat_id=old_tg_id).update(is_active=False)
+    return JsonResponse({"ok": True})
