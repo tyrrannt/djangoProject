@@ -2210,6 +2210,79 @@ def portal_ui_style_default_api(request):
     })
 
 
+@login_required
+def portal_birthdays_today_api(request):
+    """Возвращает список сегодняшних именинников и статус отправки письма за сегодня (superuser)."""
+    if not request.user.is_superuser:
+        return JsonResponse({"ok": False, "error": "Доступ запрещён."}, status=403)
+
+    from customers_app.models import Posts
+    from hrdepartment_app.tasks import _build_birthday_post_description
+
+    today_date = datetime.date.today()
+    qs = (
+        DataBaseUser.objects.filter(
+            Q(birthday__day=today_date.day) & Q(birthday__month=today_date.month)
+        )
+        .exclude(is_active=False)
+        .exclude(is_ppa=True)
+        .select_related("user_work_profile__job", "user_work_profile__divisions")
+        .order_by("title")
+    )
+    items = []
+    for u in qs:
+        age = today_date.year - u.birthday.year
+        desc = _build_birthday_post_description(u, age)
+        already_sent = Posts.objects.filter(
+            post_description=desc,
+            post_date_start=today_date,
+            email_send=True,
+        ).exists()
+        wp = getattr(u, "user_work_profile", None)
+        div_name = wp.divisions.name if (wp and getattr(wp, "divisions", None)) else ""
+        job_name = wp.job.name if (wp and getattr(wp, "job", None)) else ""
+        items.append({
+            "id": u.pk,
+            "title": (u.title or str(u)).strip(),
+            "email": (u.email or "").strip(),
+            "division": div_name,
+            "job": job_name,
+            "already_sent": already_sent,
+        })
+
+    return JsonResponse({
+        "ok": True,
+        "today_str": today_date.strftime("%d.%m.%Y"),
+        "items": items,
+    })
+
+
+@login_required
+@require_POST
+def portal_birthdays_send_api(request):
+    """Вручную отправляет поздравительные письма с ДР выбранным именинникам за сегодня (superuser)."""
+    if not request.user.is_superuser:
+        return JsonResponse({"ok": False, "error": "Доступ запрещён."}, status=403)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except Exception:
+        return JsonResponse({"ok": False, "error": "Некорректный JSON."}, status=400)
+
+    raw_ids = payload.get("user_ids") or []
+    if not isinstance(raw_ids, list):
+        return JsonResponse({"ok": False, "error": "Некорректный список сотрудников."}, status=400)
+    user_ids = [int(x) for x in raw_ids if str(x).isdigit()]
+    if not user_ids:
+        return JsonResponse({"ok": False, "error": "Выберите хотя бы одного сотрудника."}, status=400)
+
+    force = bool(payload.get("force", False))
+    from hrdepartment_app.tasks import send_birthday_emails_for_date
+
+    result = send_birthday_emails_for_date(user_ids=user_ids, force=force)
+    return JsonResponse({"ok": True, "result": result})
+
+
 
 
 

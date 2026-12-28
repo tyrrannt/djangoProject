@@ -193,37 +193,159 @@ def change_sign():
         item.save()
 
 
-def send_mail(person: DataBaseUser, age: int, record: Posts):
+def _build_birthday_post_description(item: DataBaseUser, age: int) -> str:
+    """Формирует текст поста-поздравления с ДР."""
+    if item.gender == "male":
+        return f"Сегодня {item} празднует свой {age}-й день рождения!"
+    return f"Сегодня {item} празднует свой 18-й день рождения!"
+
+
+def send_mail(
+    person: DataBaseUser,
+    age: int,
+    record: Posts,
+    connection=None,
+    force: bool = False,
+) -> bool:
     """
     Отправляет поздравительное email-сообщение пользователю с днем рождения
     в едином корпоративном стиле (с AI-генерацией и фоллбэком на HappyBirthdayGreetings).
+    Возвращает True при успешной отправке.
     """
-    if record.email_send:
-        return
+    if record.email_send and not force:
+        return False
     mail_to = (person.email or "").strip()
     if not mail_to:
         logger.warning(f"Skip birthday email for user pk={person.pk}: empty email")
-        return
+        return False
 
     from administration_app.email_templates_service import build_birthday_email
 
     subject_mail, html_content = build_birthday_email(person, age)
     plain_message = strip_tags(html_content)
+    recipients = [mail_to]
+    if EMAIL_HOST_USER and mail_to.lower() != str(EMAIL_HOST_USER).strip().lower():
+        recipients.append(EMAIL_HOST_USER)
     try:
-        mail.send_mail(
-            subject_mail,
-            plain_message,
-            EMAIL_HOST_USER,
-            [
-                mail_to,
-                EMAIL_HOST_USER,
-            ],
-            html_message=html_content,
+        email_msg = mail.EmailMultiAlternatives(
+            subject=subject_mail,
+            body=plain_message,
+            from_email=EMAIL_HOST_USER,
+            to=recipients,
+            connection=connection,
         )
+        email_msg.attach_alternative(html_content, "text/html")
+        email_msg.send(fail_silently=False)
         record.email_send = True
-        record.save()
+        record.save(update_fields=["email_send"])
+        return True
     except Exception as _ex:
-        logger.error(f"Failed to send email. {_ex}")
+        logger.error(f"Failed to send birthday email to user pk={person.pk} ({mail_to}): {_ex}")
+        return False
+
+
+def send_birthday_emails_for_date(target_date=None, user_ids=None, force: bool = False) -> dict:
+    """
+    Создаёт сегодняшние посты и рассылает поздравления с ДР за указанную дату.
+    Безопасно работает при нескольких именинниках в один день:
+    - ищет/создаёт пост строго за сегодняшнюю дату (не блокируется прошлогодними постами);
+    - изолирует ошибки каждого сотрудника через try/except;
+    - использует одно общее SMTP-соединение на всю рассылку.
+    """
+    import time as _time
+
+    today_date = target_date or datetime.date.today()
+    division = [item.pk for item in Division.objects.filter(active=True)]
+    qs = (
+        DataBaseUser.objects.filter(
+            Q(birthday__day=today_date.day) & Q(birthday__month=today_date.month)
+        )
+        .exclude(is_active=False)
+        .exclude(is_ppa=True)
+        .select_related("user_work_profile__job", "user_work_profile__divisions")
+        .order_by("title")
+    )
+    if user_ids is not None:
+        clean_ids = [int(uid) for uid in user_ids if str(uid).isdigit()]
+        qs = qs.filter(pk__in=clean_ids)
+
+    birthday_people = list(qs)
+    result = {
+        "date": today_date.strftime("%d.%m.%Y"),
+        "found": len(birthday_people),
+        "sent": [],
+        "skipped": [],
+        "errors": [],
+    }
+    if not birthday_people:
+        return result
+
+    responsible = DataBaseUser.objects.filter(pk=1).first() or DataBaseUser.objects.filter(username="proxmox").first()
+
+    connection = None
+    try:
+        connection = mail.get_connection(fail_silently=False)
+        try:
+            connection.open()
+        except Exception as conn_err:
+            logger.warning(f"[BirthdayEmail] Предварительное открытие SMTP не удалось (будет переоткрыто): {conn_err}")
+            connection = None
+
+        for idx, item in enumerate(birthday_people):
+            user_label = (item.title or str(item)).strip()
+            try:
+                age = today_date.year - item.birthday.year
+                description = _build_birthday_post_description(item, age)
+                post_title = f"День рождения: {format_name_initials(item.title)}"[:100]
+
+                post = Posts.objects.filter(
+                    post_description=description,
+                    post_date_start=today_date,
+                ).first()
+                if post is None:
+                    post = Posts.objects.create(
+                        post_title=post_title,
+                        post_description=description,
+                        allowed_placed=True,
+                        responsible=responsible,
+                        post_date_start=today_date,
+                        post_date_end=today_date,
+                    )
+                    if division:
+                        post.post_divisions.add(*division)
+
+                if post.email_send and not force:
+                    result["skipped"].append({"id": item.pk, "title": user_label, "reason": "уже отправлено сегодня"})
+                    continue
+
+                mail_to = (item.email or "").strip()
+                if not mail_to:
+                    result["skipped"].append({"id": item.pk, "title": user_label, "reason": "не указан email"})
+                    continue
+
+                ok = send_mail(item, age, post, connection=connection, force=force)
+                if ok:
+                    result["sent"].append({"id": item.pk, "title": user_label, "email": mail_to})
+                    if idx < len(birthday_people) - 1:
+                        _time.sleep(0.5)
+                else:
+                    result["errors"].append({"id": item.pk, "title": user_label, "error": "ошибка отправки SMTP"})
+            except Exception as exc:
+                logger.exception(f"[BirthdayEmail] Ошибка обработки именинника pk={item.pk}: {exc}")
+                result["errors"].append({"id": item.pk, "title": user_label, "error": str(exc)[:200]})
+    finally:
+        if connection is not None:
+            try:
+                connection.close()
+            except Exception:
+                pass
+
+    logger.info(
+        f"[BirthdayEmail] Итог за {result['date']}: найдено={result['found']}, "
+        f"отправлено={len(result['sent'])}, пропущено={len(result['skipped'])}, "
+        f"ошибок={len(result['errors'])}"
+    )
+    return result
 
 
 @app.task()
@@ -379,51 +501,7 @@ def send_telegram_notify():
 
 @app.task()
 def happy_birthday():
-    today = datetime.datetime.today()
-    posts_dict = dict()
-    division = [item.pk for item in Division.objects.filter(active=True)]
-    list_birthday_people = (
-        DataBaseUser.objects.filter(
-            Q(birthday__day=today.day) & Q(birthday__month=today.month)
-        )
-        .exclude(is_active=False)
-        .exclude(is_ppa=True)
-    )
-    description = ""
-    for item in list_birthday_people:
-        age = today.year - item.birthday.year
-        if item.gender == "male":
-            description = f"Сегодня {item} празднует свой {age}-й день рождения!"
-        else:
-            description = f"Сегодня {item} празднует свой 18-й день рождения!"
-        try:
-            responsible = DataBaseUser.objects.get(pk=1)
-        except Exception as _ex:
-            responsible = DataBaseUser.objects.get(username='proxmox')
-        posts_dict = {
-            "post_title": f"День рождения: {format_name_initials(item.title)}",
-            "post_description": description,
-            "allowed_placed": True,
-            "responsible": responsible,
-            "post_date_start": datetime.datetime.today(),
-            "post_date_end": datetime.datetime.today(),
-        }
-        post, created = Posts.objects.update_or_create(
-            post_description=description, defaults=posts_dict
-        )
-
-        if created:
-            post.post_divisions.add(*division)
-            post.save()
-            if not post.email_send:
-                send_mail(item, age, post)
-        else:
-            if not post.email_send:
-                send_mail(
-                    item,
-                    age,
-                    Posts.objects.filter(post_description=description).first(),
-                )
+    return send_birthday_emails_for_date()
 
 
 # @app.task()

@@ -267,6 +267,11 @@
                                         <i class="fas fa-birthday-cake me-2 text-warning"></i> <span>Дни рождения</span>
                                     </a>
                                 </div>
+                                <div class="col-12 col-sm-6 col-md-4 col-xl-3">
+                                    <button type="button" class="btn btn-outline-warning w-100 py-2 d-flex align-items-center justify-content-start text-start" id="openBirthdayEmailModalBtn">
+                                        <i class="fas fa-envelope-open-text me-2 text-warning"></i> <span>Письма с ДР (вручную)</span>
+                                    </button>
+                                </div>
 
                                 <!-- Документы и графики -->
                                 <div class="col-12 col-sm-6 col-md-4 col-xl-3">
@@ -343,6 +348,40 @@
         </div>
     </div>
     <!-- end: page -->
+
+    <!-- Модальное окно ручной отправки поздравлений с ДР за сегодня -->
+    <div class="modal fade" id="birthdayEmailManualModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content" style="background: var(--portal-surface, #fff); color: var(--portal-text, #0f172a); border-color: var(--portal-border, #e2e8f0);">
+                <div class="modal-header" style="border-color: var(--portal-border, #e2e8f0);">
+                    <h5 class="modal-title fw-bold mb-0">
+                        <i class="fas fa-birthday-cake text-warning me-2"></i>Письма с Днём рождения <span class="text-muted fw-normal fs-6" id="bdayModalDate"></span>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="bdaySelectAllBtn">Выбрать всех</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="bdayDeselectAllBtn">Снять все</button>
+                        </div>
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" id="bdayForceResend">
+                            <label class="form-check-label small" for="bdayForceResend">Отправить повторно, даже если сегодня уже уходило</label>
+                        </div>
+                    </div>
+                    <div id="bdayListContainer" class="small">Загрузка списка именинников…</div>
+                    <div id="bdayResultBox" class="mt-3 d-none"></div>
+                </div>
+                <div class="modal-footer" style="border-color: var(--portal-border, #e2e8f0);">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Закрыть</button>
+                    <button type="button" class="btn btn-warning btn-sm fw-semibold" id="btnSendBirthdayEmailsManual">
+                        <i class="fas fa-paper-plane me-1"></i>Отправить выбранным
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Модальное окно мониторинга выполнения фоновой задачи Celery -->
     <div class="modal fade" id="celeryTaskProgressModal" tabindex="-1" aria-labelledby="celeryTaskModalLabel" aria-hidden="true" data-bs-backdrop="static">
@@ -1513,6 +1552,120 @@
                     ],
                 });
             }
+
+            // === Ручная отправка писем с Днём рождения ===
+            (function () {
+                var openBtn = document.getElementById('openBirthdayEmailModalBtn');
+                var modalEl = document.getElementById('birthdayEmailManualModal');
+                var listBox = document.getElementById('bdayListContainer');
+                var resBox = document.getElementById('bdayResultBox');
+                var sendBtn = document.getElementById('btnSendBirthdayEmailsManual');
+                var forceChk = document.getElementById('bdayForceResend');
+                if (!openBtn || !modalEl) return;
+
+                function getCsrf() {
+                    var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+                    return m ? decodeURIComponent(m[1]) : '';
+                }
+                function esc(s) {
+                    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+                        return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+                    });
+                }
+
+                async function loadTodayBirthdays() {
+                    resBox.classList.add('d-none');
+                    resBox.innerHTML = '';
+                    listBox.innerHTML = '<div class="text-muted py-3 text-center">Загрузка списка именинников…</div>';
+                    try {
+                        var r = await fetch('{% url "administration_app:birthdays_today_api" %}');
+                        var d = await r.json();
+                        if (!r.ok || !d.ok) throw new Error(d.error || 'Ошибка загрузки');
+                        document.getElementById('bdayModalDate').textContent = d.today_str ? ('за ' + d.today_str) : '';
+                        if (!d.items || !d.items.length) {
+                            listBox.innerHTML = '<div class="alert alert-info mb-0 py-2">На сегодня активных именинников нет.</div>';
+                            return;
+                        }
+                        var html = '<div class="list-group">';
+                        d.items.forEach(function (it) {
+                            var badge = !it.email
+                                ? '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Нет email</span>'
+                                : (it.already_sent
+                                    ? '<span class="badge bg-success-subtle text-success border border-success-subtle">Отправлено сегодня</span>'
+                                    : '<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Не отправлено</span>');
+                            var checked = (it.email && !it.already_sent) ? 'checked' : '';
+                            var disabled = !it.email ? 'disabled' : '';
+                            html += '<label class="list-group-item d-flex align-items-center justify-content-between gap-2" style="background:transparent;color:var(--portal-text,inherit);border-color:var(--portal-border,#e2e8f0);">'
+                                + '<div class="d-flex align-items-center gap-2" style="min-width:0;">'
+                                + '<input class="form-check-input js-bday-chk mt-0" type="checkbox" value="' + it.id + '" ' + checked + ' ' + disabled + '>'
+                                + '<div style="min-width:0;">'
+                                + '<div class="fw-semibold">' + esc(it.title) + '</div>'
+                                + '<div class="text-muted small">' + esc(it.email || 'email не указан') + (it.division ? ' · ' + esc(it.division) : '') + '</div>'
+                                + '</div></div>'
+                                + '<div class="flex-shrink-0">' + badge + '</div>'
+                                + '</label>';
+                        });
+                        html += '</div>';
+                        listBox.innerHTML = html;
+                    } catch (err) {
+                        listBox.innerHTML = '<div class="alert alert-danger mb-0 py-2">' + esc(err.message) + '</div>';
+                    }
+                }
+
+                openBtn.addEventListener('click', function () {
+                    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                    loadTodayBirthdays();
+                });
+
+                document.getElementById('bdaySelectAllBtn').addEventListener('click', function () {
+                    listBox.querySelectorAll('.js-bday-chk:not(:disabled)').forEach(function (c) { c.checked = true; });
+                });
+                document.getElementById('bdayDeselectAllBtn').addEventListener('click', function () {
+                    listBox.querySelectorAll('.js-bday-chk').forEach(function (c) { c.checked = false; });
+                });
+
+                sendBtn.addEventListener('click', async function () {
+                    var ids = [];
+                    listBox.querySelectorAll('.js-bday-chk:checked').forEach(function (c) { ids.push(Number(c.value)); });
+                    if (!ids.length) {
+                        resBox.className = 'mt-3 alert alert-warning py-2 small';
+                        resBox.textContent = 'Выберите хотя бы одного сотрудника.';
+                        return;
+                    }
+                    var orig = sendBtn.innerHTML;
+                    sendBtn.disabled = true;
+                    sendBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Отправка…';
+                    try {
+                        var r = await fetch('{% url "administration_app:birthdays_send_api" %}', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+                            body: JSON.stringify({ user_ids: ids, force: Boolean(forceChk.checked) })
+                        });
+                        var d = await r.json();
+                        if (!r.ok || !d.ok) throw new Error(d.error || 'Ошибка отправки');
+                        var res = d.result || {};
+                        var sentCnt = (res.sent || []).length;
+                        var skipCnt = (res.skipped || []).length;
+                        var errCnt = (res.errors || []).length;
+                        var lines = ['<strong>Отправлено: ' + sentCnt + '</strong> · Пропущено: ' + skipCnt + ' · Ошибок: ' + errCnt];
+                        if (errCnt > 0) {
+                            res.errors.forEach(function (e) { lines.push('<div class="text-danger">' + esc(e.title) + ': ' + esc(e.error) + '</div>'); });
+                        }
+                        if (skipCnt > 0) {
+                            res.skipped.forEach(function (s) { lines.push('<div class="text-muted">' + esc(s.title) + ': ' + esc(s.reason) + '</div>'); });
+                        }
+                        await loadTodayBirthdays();
+                        resBox.className = 'mt-3 alert ' + (errCnt > 0 ? 'alert-warning' : 'alert-success') + ' py-2 small';
+                        resBox.innerHTML = lines.join('');
+                    } catch (err) {
+                        resBox.className = 'mt-3 alert alert-danger py-2 small';
+                        resBox.textContent = err.message || 'Ошибка отправки';
+                    } finally {
+                        sendBtn.disabled = false;
+                        sendBtn.innerHTML = orig;
+                    }
+                });
+            })();
         });
     </script>
 {% endblock %}

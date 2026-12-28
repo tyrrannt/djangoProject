@@ -498,4 +498,99 @@ class UnifiedEmailTemplatesRenderTestCase(TestCase):
         self.assertIn("text-align:center;", html_out)
         self.assertIn("Georgia", html_out)
 
+    def test_multiple_birthdays_same_day_and_manual_api(self):
+        """Проверяет отправку писем всем именинникам дня (включая женщин с прошлогодним постом) и API /portal/property/."""
+        import datetime
+        import json
+        from unittest.mock import patch
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+        from customers_app.models import Posts
+        from hrdepartment_app.tasks import _build_birthday_post_description, send_birthday_emails_for_date
+
+        today = datetime.date.today()
+        last_year = today.replace(year=today.year - 1) if not (today.month == 2 and today.day == 29) else datetime.date(today.year - 1, 2, 28)
+        User = get_user_model()
+
+        admin = User.objects.create_superuser(
+            username="bday_api_admin",
+            password="pw",
+            email="admin_bday@barkol.ru",
+            first_name="Админ",
+            last_name="Тестов",
+        )
+        male_u = User.objects.create_user(
+            username="bday_male",
+            password="pw",
+            email="male@barkol.ru",
+            first_name="Иван",
+            last_name="Иванов",
+            title="Иванов Иван",
+            gender="male",
+            birthday=today.replace(year=1990),
+            is_active=True,
+        )
+        female_u = User.objects.create_user(
+            username="bday_female",
+            password="pw",
+            email="female@barkol.ru",
+            first_name="Анна",
+            last_name="Петрова",
+            title="Петрова Анна",
+            gender="female",
+            birthday=today.replace(year=1992),
+            is_active=True,
+        )
+        # Прошлогодний пост у женщины с таким же текстом «18-й» и email_send=True НЕ должен блокировать отправку сегодня
+        Posts.objects.create(
+            post_title="День рождения: Петрова А.",
+            post_description=_build_birthday_post_description(female_u, today.year - 1992),
+            post_date_start=last_year,
+            post_date_end=last_year,
+            email_send=True,
+            allowed_placed=True,
+            responsible=admin,
+        )
+
+        # Обычный пользователь получает 403
+        self.client.force_login(male_u)
+        self.assertEqual(self.client.get(reverse("administration_app:birthdays_today_api")).status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                reverse("administration_app:birthdays_send_api"),
+                data=json.dumps({"user_ids": [male_u.pk]}),
+                content_type="application/json",
+            ).status_code,
+            403,
+        )
+
+        # Массовая отправка обоим именинникам
+        with patch("hrdepartment_app.tasks.mail.get_connection"), patch(
+            "hrdepartment_app.tasks.mail.EmailMultiAlternatives.send", return_value=1
+        ), patch("administration_app.email_templates_service.request_ai_greeting", return_value=None):
+            res1 = send_birthday_emails_for_date(target_date=today)
+            self.assertEqual(len(res1["sent"]), 2)
+            self.assertEqual(len(res1["errors"]), 0)
+
+            # Повторный запуск без force пропускает обоих
+            res2 = send_birthday_emails_for_date(target_date=today)
+            self.assertEqual(len(res2["sent"]), 0)
+            self.assertEqual(len(res2["skipped"]), 2)
+
+            # Проверка API списка и принудительной ручной отправки
+            self.client.force_login(admin)
+            r_list = self.client.get(reverse("administration_app:birthdays_today_api"))
+            self.assertEqual(r_list.status_code, 200)
+            self.assertEqual(len(r_list.json()["items"]), 2)
+            self.assertTrue(all(it["already_sent"] for it in r_list.json()["items"]))
+
+            r_send = self.client.post(
+                reverse("administration_app:birthdays_send_api"),
+                data=json.dumps({"user_ids": [female_u.pk], "force": True}),
+                content_type="application/json",
+            )
+            self.assertEqual(r_send.status_code, 200)
+            self.assertEqual(len(r_send.json()["result"]["sent"]), 1)
+
+
 
