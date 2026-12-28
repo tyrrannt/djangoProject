@@ -508,15 +508,6 @@
                 <!-- Блок персональной информации -->
                 {% include 'customers_app/block_personal_info.html' %}
             </section>
-
-            <!-- Блок привязки Telegram-бота -->
-            {% include 'customers_app/block_telegram_binding.html' %}
-
-            <!-- Блок привязки MAX-бота -->
-            {% include 'customers_app/block_max_binding.html' %}
-
-            <!-- Блок со статистикой портала -->
-            {% include 'customers_app/block_statistics.html' %}
         </div>
 
         <!-- ============================================
@@ -540,7 +531,7 @@
                     {% endif %}
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" id="tab-overview-btn" data-bs-target="#overview" data-bs-toggle="tab" type="button" role="tab">
-                            <i class="fas fa-stream me-1 me-sm-2 text-warning"></i>Лента событий
+                            <i class="bx bx-plug me-1 me-sm-2 text-primary"></i>Боты и статистика
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
@@ -645,84 +636,26 @@
                     {% endif %}
 
                     <!-- ============================================
-                         ВКЛАДКА 2: ЛЕНТА СОБЫТИЙ (ХРОНОЛОГИЯ)
+                         ВКЛАДКА 2: БОТЫ (TELEGRAM / MAX) И СТАТИСТИКА ПОРТАЛА
                          ============================================ -->
                     <div id="overview" class="tab-pane" role="tabpanel">
-                        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-4">
-                            <h4 class="fw-bold text-dark mb-0">
-                                <i class="fas fa-history me-2 text-primary"></i>Хронология событий
-                            </h4>
-                            <a href="{% url 'customers_app:post_add' %}" class="btn btn-outline-primary btn-touch font-weight-semibold">
-                                <i class='bx bx-list-plus me-1 fs-5'></i> Добавить событие
-                            </a>
+                        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-3">
+                            <h5 class="fw-bold text-body mb-0">
+                                <i class="bx bx-plug me-2 text-primary"></i>Мессенджеры и статистика портала
+                            </h5>
                         </div>
 
-                        <!-- Временная шкала событий -->
-                        <div class="timeline timeline-simple">
-                            <div class="tm-body">
-                                <!-- Будущие события (high priority) -->
-                                <ol class="tm-items">
-                                    {% for item in post_high %}
-                                        {% if item.allowed_placed %}
-                                            <li>
-                                                <div class="tm-box">
-                                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 text-muted small mb-1">
-                                                        <span><i class="fas fa-tag me-1 text-primary"></i>ID: {{ item.id }}</span>
-                                                        <span>
-                                                            <i class="fas fa-calendar-alt me-1 text-primary"></i>
-                                                            {{ item.post_date_start|default:item.creation_date }}
-                                                        </span>
-                                                    </div>
-                                                    <div class="post-content my-2 text-dark">{{ item.post_description | safe }}</div>
-                                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top">
-                                                        <span class="text-danger small font-weight-semibold">
-                                                            <i class="fas fa-user-check me-1"></i>Ответственный: {{ item.responsible }}
-                                                        </span>
-                                                        {% if user == item.responsible %}
-                                                            <a href="{% url 'customers_app:post_update' item.pk %}" class="btn btn-sm btn-outline-primary">
-                                                                <i class="fas fa-edit me-1"></i>Изменить
-                                                            </a>
-                                                        {% endif %}
-                                                    </div>
-                                                </div>
-                                            </li>
-                                        {% endif %}
-                                    {% endfor %}
-                                </ol>
-
-                                <!-- Разделитель "Сегодня" -->
-                                <div class="tm-title my-3">
-                                    <h5 class="m-0 py-2 px-3 bg-light rounded text-dark font-weight-semibold text-uppercase d-inline-block border">
-                                        <i class="fas fa-calendar-day me-2 text-primary"></i>{% now "d - m - Y г." %}
-                                    </h5>
+                        <div class="row g-3">
+                            {% if request.user.pk == object.pk %}
+                                <div class="col-12 col-md-6">
+                                    {% include 'customers_app/block_telegram_binding.html' %}
                                 </div>
-
-                                <!-- Прошедшие события (low priority) -->
-                                <ol class="tm-items">
-                                    {% for item in post_low %}
-                                        {% if item.allowed_placed %}
-                                            <li>
-                                                <div class="tm-box">
-                                                    <div class="text-muted small mb-1">
-                                                        <i class="fas fa-calendar-alt me-1 text-primary"></i>
-                                                        {{ item.post_date_start|default:item.creation_date }}
-                                                    </div>
-                                                    <div class="post-content my-2 text-dark">{{ item.post_description | safe }}</div>
-                                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top">
-                                                        <span class="text-danger small font-weight-semibold">
-                                                            <i class="fas fa-user-check me-1"></i>Ответственный: {{ item.responsible }}
-                                                        </span>
-                                                        {% if user == item.responsible %}
-                                                            <a href="{% url 'customers_app:post_update' item.pk %}" class="btn btn-sm btn-outline-primary">
-                                                                <i class="fas fa-edit me-1"></i>Изменить
-                                                            </a>
-                                                        {% endif %}
-                                                    </div>
-                                                </div>
-                                            </li>
-                                        {% endif %}
-                                    {% endfor %}
-                                </ol>
+                                <div class="col-12 col-md-6">
+                                    {% include 'customers_app/block_max_binding.html' %}
+                                </div>
+                            {% endif %}
+                            <div class="col-12">
+                                {% include 'customers_app/block_statistics.html' %}
                             </div>
                         </div>
                     </div>
