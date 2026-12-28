@@ -22,7 +22,7 @@ class UniversalMaxService:
 
     @classmethod
     def get_base_url(cls) -> str:
-        base = getattr(settings, "MAX_API_BASE_URL", "https://platform-api2.max.ru")
+        base = getattr(settings, "MAX_API_BASE_URL", "https://platform-api.max.ru")
         return str(base).strip().rstrip("/")
 
     @classmethod

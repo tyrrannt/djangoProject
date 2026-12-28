@@ -37,7 +37,7 @@ class MaxBotClient:
 
     def __init__(self, token: Optional[str] = None, base_url: Optional[str] = None) -> None:
         self.token = (token or getattr(settings, "MAX_BOT_TOKEN", "") or "").strip()
-        base = base_url or getattr(settings, "MAX_API_BASE_URL", "https://platform-api2.max.ru")
+        base = base_url or getattr(settings, "MAX_API_BASE_URL", "https://platform-api.max.ru")
         self.base_url = str(base).strip().rstrip("/")
         self._session: Optional[aiohttp.ClientSession] = None
 

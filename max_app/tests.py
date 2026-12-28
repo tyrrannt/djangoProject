@@ -48,7 +48,7 @@ class UniversalMaxServiceTests(SimpleTestCase):
         self.assertEqual(row[0], {"type": "callback", "text": "Открыть", "payload": "tasks:tab:assigned:1"})
         self.assertEqual(row[1], {"type": "link", "text": "Портал", "url": "https://corp.barkol.ru"})
 
-    @override_settings(MAX_BOT_TOKEN="secret-max-token", MAX_API_BASE_URL="https://platform-api2.max.ru")
+    @override_settings(MAX_BOT_TOKEN="secret-max-token", MAX_API_BASE_URL="https://platform-api.max.ru")
     @patch("max_app.services.max_service.UniversalMaxService._new_session")
     def test_send_message_sync_uses_authorization_header(self, mock_new_session):
         mock_resp = MagicMock(status_code=200, text="ok")
