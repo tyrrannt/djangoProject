@@ -79,6 +79,17 @@ class MaxBotClient:
         data = await self._request("GET", "/me", timeout=15)
         return data if isinstance(data, dict) else {}
 
+    async def set_my_commands(self, commands: List[Dict[str, str]]) -> Any:
+        """Регистрирует список команд бота (подсказки при вводе '/' в MAX)."""
+        body = {"commands": commands}
+        try:
+            return await self._request("PATCH", "/me/commands", json_body=body, timeout=15)
+        except Exception as exc:
+            err_s = str(exc)
+            if "HTTP 404" in err_s or "HTTP 405" in err_s:
+                return await self._request("PATCH", "/me", json_body=body, timeout=15)
+            raise
+
     async def clear_subscriptions(self) -> None:
         """Удаляет активные webhook-подписки перед запуском Long Polling."""
         try:
@@ -128,7 +139,19 @@ class MaxBotClient:
                 body["format"] = fmt
             if buttons and idx == len(chunks) - 1:
                 body["attachments"] = [UniversalMaxService.build_inline_keyboard(buttons)]
-            last_res = await self._request("POST", "/messages", params=params, json_body=body, timeout=20)
+            try:
+                last_res = await self._request("POST", "/messages", params=params, json_body=body, timeout=20)
+            except Exception as exc:
+                if (
+                    "chat_id" in params
+                    and user_id is not None
+                    and str(user_id).strip()
+                ):
+                    logger.warning("[MaxBot] Ошибка отправки по chat_id=%s (%s), пробую user_id=%s", params["chat_id"], exc, user_id)
+                    fallback_params = {"user_id": str(user_id).strip()}
+                    last_res = await self._request("POST", "/messages", params=fallback_params, json_body=body, timeout=20)
+                else:
+                    raise
         return last_res
 
     async def edit_message(

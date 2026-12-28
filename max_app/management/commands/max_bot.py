@@ -9,7 +9,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from max_app.bot.client import MaxBotClient
-from max_app.bot.dispatcher import MaxBotDispatcher
+from max_app.bot.dispatcher import BOT_COMMANDS, MaxBotDispatcher
 
 logger = logging.getLogger(__name__)
 
@@ -23,8 +23,23 @@ async def _run_polling(stop_event: asyncio.Event) -> None:
     try:
         me = await client.get_me()
         bot_name = me.get("name") or me.get("username") or "MAX Bot"
-        logger.info("[MaxBot] Успешная авторизация: %s (прямое подключение, без прокси)", bot_name)
+        bot_username = me.get("username") or ""
+        msg = f"[MaxBot] Авторизован: {bot_name} (@{bot_username}) — прямое подключение без прокси"
+        logger.info(msg)
+        print(msg, flush=True)
+
+        try:
+            await client.set_my_commands(BOT_COMMANDS)
+            cmd_msg = f"[MaxBot] Команды зарегистрированы ({len(BOT_COMMANDS)} шт.)."
+            logger.info(cmd_msg)
+            print(cmd_msg, flush=True)
+        except Exception as cmd_exc:
+            warn_msg = f"[MaxBot] Не удалось зарегистрировать команды: {cmd_exc}"
+            logger.warning(warn_msg)
+            print(warn_msg, flush=True)
+
         await client.clear_subscriptions()
+        print("[MaxBot] Long Polling запущен. Ожидаю события...", flush=True)
 
         while not stop_event.is_set():
             try:
@@ -39,7 +54,9 @@ async def _run_polling(stop_event: asyncio.Event) -> None:
             except asyncio.CancelledError:
                 break
             except Exception as exc:
-                logger.warning("[MaxBot] Ошибка Long Polling: %s. Пауза %.1f с...", exc, backoff)
+                err_msg = f"[MaxBot] Ошибка Long Polling: {exc}. Пауза {backoff:.1f} с..."
+                logger.warning(err_msg)
+                print(err_msg, flush=True)
                 try:
                     await asyncio.wait_for(stop_event.wait(), timeout=backoff)
                 except asyncio.TimeoutError:
@@ -48,6 +65,7 @@ async def _run_polling(stop_event: asyncio.Event) -> None:
     finally:
         await client.close()
         logger.info("[MaxBot] Остановлен.")
+        print("[MaxBot] Остановлен.", flush=True)
 
 
 class Command(BaseCommand):

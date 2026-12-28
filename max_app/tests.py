@@ -239,3 +239,45 @@ class MaxBotDispatcherTests(TransactionTestCase):
         self.assertTrue(unlink_max_user("121212"))
         self.user.refresh_from_db()
         self.assertEqual(self.user.max_id, "")
+
+    def test_plain_maxlink_and_uppercase_uin_binding(self):
+        token = generate_binding_token(self.user.pk)
+        asyncio.run(
+            self.dispatcher.handle_update({
+                "update_type": "message_created",
+                "message": {
+                    "sender": {"user_id": 777111, "is_bot": False},
+                    "recipient": {"chat_id": 777222},
+                    "body": {"text": token},
+                },
+            })
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.max_id, "777111")
+
+        # Сброс и проверка УИН в верхнем регистре
+        unlink_max_user("777111")
+        asyncio.run(
+            self.dispatcher.handle_update({
+                "update_type": "message_created",
+                "message": {
+                    "sender": {"user_id": 777333, "is_bot": False},
+                    "recipient": {"chat_id": 777444},
+                    "body": {"text": "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE"},
+                },
+            })
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.max_id, "777333")
+
+    def test_set_my_commands_calls_patch_endpoint(self):
+        from max_app.bot.client import MaxBotClient
+        from max_app.bot.dispatcher import BOT_COMMANDS
+
+        client = MaxBotClient(token="tok", base_url="https://platform-api.max.ru")
+        client._request = AsyncMock(return_value={"success": True})
+        res = asyncio.run(client.set_my_commands(BOT_COMMANDS))
+        self.assertEqual(res, {"success": True})
+        client._request.assert_awaited_once_with(
+            "PATCH", "/me/commands", json_body={"commands": BOT_COMMANDS}, timeout=15
+        )

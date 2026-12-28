@@ -36,6 +36,17 @@ logger = logging.getLogger(__name__)
 
 _UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
+BOT_COMMANDS: List[Dict[str, str]] = [
+    {"name": "menu", "description": "Главное меню"},
+    {"name": "tasks", "description": "Мои задачи и поручения"},
+    {"name": "memos", "description": "Служебные записки и архив"},
+    {"name": "contacts", "description": "Справочник коллег"},
+    {"name": "birthdays", "description": "Дни рождения сотрудников"},
+    {"name": "flight", "description": "Лётный план, МПД и метео"},
+    {"name": "profile", "description": "Профиль и настройки уведомлений"},
+    {"name": "help", "description": "Справка по командам и AI"},
+]
+
 
 # ---------------------------------------------------------------------------
 # Синхронные ORM-хелперы (выполняются через sync_to_async)
@@ -80,12 +91,12 @@ def bind_user_to_max(user: DataBaseUser, max_user_id: str, chat_id: str = "") ->
 
 
 def find_active_user_by_uin(uin_text: str) -> Optional[DataBaseUser]:
-    clean = str(uin_text or "").strip()
+    clean = str(uin_text or "").strip().strip("'\"`")
     if not clean:
         return None
     return (
         DataBaseUser.objects.filter(is_active=True)
-        .filter(Q(ref_key=clean) | Q(person_ref_key=clean))
+        .filter(Q(ref_key__iexact=clean) | Q(person_ref_key__iexact=clean))
         .first()
     )
 
@@ -246,6 +257,8 @@ class MaxBotDispatcher:
     # --- Главная точка входа ---
     async def handle_update(self, update: Dict[str, Any]) -> None:
         upd_type = str(update.get("update_type") or "").strip()
+        logger.info("[MaxBot] Входящее событие: update_type=%s", upd_type)
+        print(f"[MaxBot] Входящее событие: {upd_type}", flush=True)
         try:
             if upd_type == "bot_started":
                 await self._on_bot_started(update)
@@ -255,6 +268,7 @@ class MaxBotDispatcher:
                 await self._on_message_callback(update)
         except Exception as exc:
             logger.exception("[MaxBot] Ошибка обработки update_type=%s: %s", upd_type, exc)
+            print(f"[MaxBot] ОШИБКА обработки {upd_type}: {exc}", flush=True)
 
     # --- bot_started (включая deep-link ?start=maxlink_...) ---
     async def _on_bot_started(self, update: Dict[str, Any]) -> None:
@@ -339,11 +353,16 @@ class MaxBotDispatcher:
         if not max_user_id:
             return
 
-        # Обработка команды /start с аргументом (если пришла как сообщение)
+        # Обработка команды /start с аргументом или прямого токена maxlink_...
         if text.startswith("/start "):
             arg = text.split(None, 1)[1].strip()
             await self._on_bot_started(
                 {"user": {"user_id": max_user_id}, "chat_id": chat_id, "payload": arg}
+            )
+            return
+        if text.startswith("maxlink_"):
+            await self._on_bot_started(
+                {"user": {"user_id": max_user_id}, "chat_id": chat_id, "payload": text}
             )
             return
 
