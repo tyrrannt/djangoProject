@@ -311,6 +311,34 @@ class UniversalTelegramService:
             )
             return False
 
+    @classmethod
+    def ban_chat_member_sync(
+        cls,
+        chat_id: Union[str, int],
+        user_id: Union[str, int],
+        timeout: int = 10,
+    ) -> Tuple[bool, Optional[str]]:
+        """Удаляет и блокирует пользователя в канале/группе Telegram (banChatMember)."""
+        token = cls.get_token()
+        if not token:
+            return False, "Telegram Bot Token не задан."
+        target_chat = str(chat_id or "").strip()
+        uid_str = str(user_id or "").strip()
+        if not target_chat or not uid_str.lstrip("-").isdigit():
+            return False, "Некорректный chat_id или user_id."
+        url = f"https://api.telegram.org/bot{token}/banChatMember"
+        payload = {"chat_id": target_chat, "user_id": int(uid_str)}
+        try:
+            resp = requests.post(url, json=payload, proxies=cls.get_proxies(), timeout=timeout)
+            if 200 <= resp.status_code < 300:
+                return True, None
+            err = f"HTTP {resp.status_code}: {resp.text[:250]}"
+            logger.warning("[UniversalTelegram] banChatMember %s из %s не удался: %s", uid_str, target_chat, err)
+            return False, err
+        except Exception as exc:
+            logger.warning("[UniversalTelegram] Сетевая ошибка banChatMember %s из %s: %s", uid_str, target_chat, exc)
+            return False, str(exc)
+
     @staticmethod
     def build_inline_keyboard(rows: List[List[Dict[str, str]]]) -> Dict[str, Any]:
         """Универсальный строитель разметки InlineKeyboardMarkup для Telegram API.

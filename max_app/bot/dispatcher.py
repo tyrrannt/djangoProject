@@ -24,6 +24,7 @@ from max_app.bot import keyboards as kb
 from max_app.bot.client import MaxBotClient
 from max_app.models import MaxChat
 from max_app.services.binding_service import verify_binding_token
+from max_app.services.max_service import UniversalMaxService
 from telegram_app.bot.handlers import (
     ai_router,
     birthdays_router,
@@ -245,6 +246,9 @@ class MaxBotDispatcher:
     def _clear_state(self, uid: str) -> None:
         self._states.pop(uid, None)
 
+    async def _get_channel_url(self) -> str:
+        return await _call_maybe_async(UniversalMaxService.get_channel_invite_url_sync)
+
     async def _send_unauth(self, chat_id: str, user_id: str) -> None:
         text = (
             "<b>🔒 Аккаунт не привязан</b>\n\n"
@@ -329,6 +333,7 @@ class MaxBotDispatcher:
                 return
             await _call_maybe_async(bind_user_to_max, portal_user, max_user_id, chat_id)
             fio = getattr(portal_user, "title", "") or portal_user.get_full_name()
+            ch_url = await self._get_channel_url()
             await self.client.send_message(
                 chat_id=chat_id or None,
                 user_id=max_user_id,
@@ -337,7 +342,7 @@ class MaxBotDispatcher:
                     f"Добро пожаловать, <b>{html.escape(str(fio))}</b>.\n"
                     "Выберите нужный раздел:"
                 ),
-                buttons=kb.main_menu_kb(),
+                buttons=kb.main_menu_kb(ch_url),
             )
             return
 
@@ -360,7 +365,8 @@ class MaxBotDispatcher:
             f"Здравствуйте, <b>{html.escape(str(fio))}</b>!\n\n"
             "Выберите раздел или отправьте голосовое сообщение (для задачи) / фото документа:"
         )
-        await self._respond(callback_id, chat_id, user_id, text, buttons=kb.main_menu_kb())
+        ch_url = await self._get_channel_url()
+        await self._respond(callback_id, chat_id, user_id, text, buttons=kb.main_menu_kb(ch_url))
 
     # --- message_created ---
     async def _on_message_created(self, update: Dict[str, Any]) -> None:
@@ -399,11 +405,12 @@ class MaxBotDispatcher:
                 if matched:
                     await _call_maybe_async(bind_user_to_max, matched, max_user_id, chat_id)
                     fio = getattr(matched, "title", "") or matched.get_full_name()
+                    ch_url = await self._get_channel_url()
                     await self.client.send_message(
                         chat_id=chat_id or None,
                         user_id=max_user_id,
                         text=f"<b>✅ Аккаунт привязан по УИН!</b>\nДобро пожаловать, <b>{html.escape(str(fio))}</b>.",
-                        buttons=kb.main_menu_kb(),
+                        buttons=kb.main_menu_kb(ch_url),
                     )
                     return
                 await self.client.send_message(
@@ -457,9 +464,11 @@ class MaxBotDispatcher:
         if cmd == "/profile":
             self._clear_state(max_user_id)
             prof_text = await _call_maybe_async(format_max_profile_text, user, max_user_id)
-            await self._respond(None, chat_id, max_user_id, prof_text, buttons=kb.profile_kb())
+            ch_url = await self._get_channel_url()
+            await self._respond(None, chat_id, max_user_id, prof_text, buttons=kb.profile_kb(ch_url))
             return
         if cmd == "/help":
+            ch_url = await self._get_channel_url()
             await self._respond(
                 None, chat_id, max_user_id,
                 (
@@ -474,7 +483,7 @@ class MaxBotDispatcher:
                     "🎙 Отправьте голосовое — распознаю в текст и создам задачу (БАРКОЛ AI).\n"
                     "📷 Отправьте фото документа — распознаю таблицу или текст."
                 ),
-                buttons=kb.main_menu_kb(),
+                buttons=kb.main_menu_kb(ch_url),
             )
             return
 
@@ -852,7 +861,8 @@ class MaxBotDispatcher:
         # --- ПРОФИЛЬ ---
         if payload == "profile:main":
             prof_text = await _call_maybe_async(format_max_profile_text, user, max_user_id)
-            await self._respond(callback_id, chat_id, max_user_id, prof_text, buttons=kb.profile_kb())
+            ch_url = await self._get_channel_url()
+            await self._respond(callback_id, chat_id, max_user_id, prof_text, buttons=kb.profile_kb(ch_url))
             return
 
         if payload == "profile:notifs":

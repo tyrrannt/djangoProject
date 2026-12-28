@@ -360,3 +360,55 @@ class MaxBotDispatcherTests(TransactionTestCase):
         }))
         bday_text = self.mock_client.answer_callback.call_args.kwargs["text"]
         self.assertIn("Всего: <b>2</b>", bday_text)
+
+    @override_settings(
+        MAX_BOT_TOKEN="tok-max",
+        MAX_CHAT_ID="-700123",
+        MAX_API_BASE_URL="https://platform-api.max.ru",
+        MAX_CHANNEL_INVITE_URL="https://max.ru/join/test-channel",
+    )
+    def test_channel_buttons_and_invite_url(self):
+        from max_app.bot import keyboards as kb
+
+        self.assertEqual(
+            UniversalMaxService.get_channel_invite_url_sync(),
+            "https://max.ru/join/test-channel",
+        )
+        menu = kb.main_menu_kb("https://max.ru/join/test-channel")
+        self.assertEqual(menu[-1][0]["text"], "📢 Канал БАРКОЛ")
+        self.assertEqual(menu[-1][0]["url"], "https://max.ru/join/test-channel")
+
+        prof = kb.profile_kb("https://max.ru/join/test-channel")
+        self.assertEqual(prof[0][0]["text"], "📢 Канал БАРКОЛ")
+
+    @override_settings(
+        MAX_BOT_TOKEN="tok-max",
+        MAX_CHAT_ID="-700123",
+        MAX_API_BASE_URL="https://platform-api.max.ru",
+        TELEGRAM_CHAT_ID="-100999888",
+    )
+    @patch("max_app.services.max_service.UniversalMaxService._new_session")
+    @patch("telegram_app.services.telegram_service.UniversalTelegramService.ban_chat_member_sync", return_value=(True, None))
+    def test_deactivation_bans_in_max_and_telegram_channels(self, mock_tg_ban, mock_new_session):
+        mock_resp = MagicMock(status_code=200, text="ok")
+        mock_sess = MagicMock()
+        mock_sess.__enter__.return_value = mock_sess
+        mock_sess.delete.return_value = mock_resp
+        mock_new_session.return_value = mock_sess
+
+        self.user.max_id = "445566"
+        self.user.telegram_id = "998877"
+        self.user.save(update_fields=["max_id", "telegram_id"])
+
+        self.user.is_active = False
+        self.user.save(update_fields=["is_active"])
+
+        # Проверка вызова DELETE /chats/-700123/members?user_id=445566&block=true
+        self.assertTrue(mock_sess.delete.called)
+        args, kwargs = mock_sess.delete.call_args
+        self.assertIn("/chats/-700123/members", args[0])
+        self.assertEqual(kwargs["params"], {"user_id": "445566", "block": "true"})
+        self.assertEqual(kwargs["headers"]["Authorization"], "tok-max")
+
+        # Проверка вызова Telegram banChatMember
+        mock_tg_ban.assert_called_once_with("-100999888", "998877")

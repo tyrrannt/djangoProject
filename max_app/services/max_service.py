@@ -269,6 +269,84 @@ class UniversalMaxService:
         )
 
     @classmethod
+    def get_channel_invite_url_sync(cls) -> str:
+        """Возвращает ссылку на корпоративный канал MAX (из .env или GET /chats/{id})."""
+        direct_url = (getattr(settings, "MAX_CHANNEL_INVITE_URL", "") or "").strip()
+        if direct_url:
+            return direct_url
+
+        token = cls.get_token()
+        chat_id = (getattr(settings, "MAX_CHAT_ID", "") or "").strip()
+        if not token or not chat_id:
+            return ""
+
+        from django.core.cache import cache
+        cache_key = "max_channel_invite_url"
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return str(cached)
+
+        link = ""
+        try:
+            with cls._new_session() as session:
+                resp = session.get(
+                    f"{cls.get_base_url()}/chats/{chat_id}",
+                    headers={"Authorization": token},
+                    timeout=10,
+                )
+            if 200 <= resp.status_code < 300:
+                data = resp.json() if resp.content else {}
+                raw_link = str(data.get("link") or "").strip()
+                if raw_link.startswith("http"):
+                    link = raw_link
+        except Exception as exc:
+            logger.debug("[UniversalMax] Не удалось получить ссылку на канал %s: %s", chat_id, exc)
+
+        cache.set(cache_key, link, timeout=600)
+        return link
+
+    @classmethod
+    def remove_member_from_channel_sync(
+        cls,
+        max_user_id: Union[str, int],
+        block: bool = True,
+        chat_id: Optional[Union[str, int]] = None,
+        timeout: int = 10,
+    ) -> Tuple[bool, Optional[str]]:
+        """Удаляет (и опционально блокирует) участника из канала/чата MAX."""
+        token = cls.get_token()
+        if not token:
+            return False, "MAX_BOT_TOKEN не задан."
+        target_chat = str(chat_id or getattr(settings, "MAX_CHAT_ID", "") or "").strip()
+        if not target_chat:
+            return False, "MAX_CHAT_ID не задан."
+        uid = str(max_user_id or "").strip()
+        if not uid:
+            return False, "Не указан max_user_id."
+
+        params = {
+            "user_id": uid,
+            "block": "true" if block else "false",
+        }
+        url = f"{cls.get_base_url()}/chats/{target_chat}/members"
+        try:
+            with cls._new_session() as session:
+                resp = session.delete(
+                    url,
+                    params=params,
+                    headers={"Authorization": token},
+                    timeout=timeout,
+                )
+            if 200 <= resp.status_code < 300:
+                return True, None
+            err = f"HTTP {resp.status_code}: {resp.text[:300]}"
+            logger.warning("[UniversalMax] Не удалось удалить %s из канала %s: %s", uid, target_chat, err)
+            return False, err
+        except Exception as exc:
+            logger.warning("[UniversalMax] Сетевая ошибка удаления %s из канала %s: %s", uid, target_chat, exc)
+            return False, str(exc)
+
+    @classmethod
     def send_message_async(
         cls,
         user_id: Optional[Union[str, int]] = None,

@@ -15,12 +15,17 @@ def _url(text: str, url: str) -> Btn:
     return {"text": text, "url": url}
 
 
-def main_menu_kb() -> Rows:
+def main_menu_kb(channel_url: str = "") -> Rows:
+    bottom_row: List[Btn] = (
+        [_url("📢 Канал БАРКОЛ", channel_url), _url("🌐 Портал", "https://corp.barkol.ru")]
+        if channel_url
+        else [_url("🌐 Корпоративный портал", "https://corp.barkol.ru")]
+    )
     return [
         [_cb("📋 Задачи", "tasks:tab:assigned:1"), _cb("📄 Записки (СЗ)", "memos:open")],
         [_cb("👥 Коллеги", "contacts:menu"), _cb("✈ Лётный план", "flight:menu")],
         [_cb("🎂 Дни рождения", "bday:today:1"), _cb("⚙ Профиль", "profile:main")],
-        [_url("🌐 Корпоративный портал", "https://corp.barkol.ru")],
+        bottom_row,
     ]
 
 
@@ -314,12 +319,16 @@ def flight_mpds_overview_kb(mpds: List[Dict[str, Any]], page: int, total_pages: 
 
 
 # --- Профиль ---
-def profile_kb() -> Rows:
-    return [
+def profile_kb(channel_url: str = "") -> Rows:
+    rows: Rows = []
+    if channel_url:
+        rows.append([_url("📢 Канал БАРКОЛ", channel_url)])
+    rows.extend([
         [_cb("🔔 Настройки уведомлений", "profile:notifs")],
         [_cb("🔓 Отвязать аккаунт MAX", "profile:unlink_ask")],
         [_cb("🏠 Главное меню", "menu")],
-    ]
+    ])
+    return rows
 
 
 def profile_notifs_kb(chat_obj: Any) -> Rows:

@@ -42,6 +42,25 @@ def deactivate_max_on_user_deactivation(sender, instance: DataBaseUser, **kwargs
             )
 
     if max_id_val:
+        try:
+            from max_app.services.max_service import UniversalMaxService
+            removed, err = UniversalMaxService.remove_member_from_channel_sync(max_id_val, block=True)
+            if removed:
+                logger.info(
+                    "[MaxSignals] Уволенный сотрудник pk=%s (max_id=%s) удалён и заблокирован в канале MAX",
+                    instance.pk,
+                    max_id_val,
+                )
+            elif err and "не задан" not in err:
+                logger.warning(
+                    "[MaxSignals] Не удалось удалить сотрудника pk=%s (max_id=%s) из канала MAX: %s",
+                    instance.pk,
+                    max_id_val,
+                    err,
+                )
+        except Exception as exc:
+            logger.warning("[MaxSignals] Ошибка при удалении pk=%s из канала MAX: %s", instance.pk, exc)
+
         DataBaseUser.objects.filter(pk=instance.pk).update(max_id="")
         instance.max_id = ""
         logger.info(

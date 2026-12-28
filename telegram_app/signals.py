@@ -38,6 +38,29 @@ def deactivate_telegram_on_user_deactivation(sender, instance: DataBaseUser, **k
             )
 
     if chat_id_val:
+        try:
+            from django.conf import settings
+            from telegram_app.services.telegram_service import UniversalTelegramService
+
+            tg_channel_id = (getattr(settings, "TELEGRAM_CHAT_ID", "") or "").strip()
+            if tg_channel_id and chat_id_val.lstrip("-").isdigit():
+                banned, err = UniversalTelegramService.ban_chat_member_sync(tg_channel_id, chat_id_val)
+                if banned:
+                    logger.info(
+                        "[TelegramSignals] Уволенный сотрудник pk=%s (tg=%s) заблокирован в канале Telegram",
+                        instance.pk,
+                        chat_id_val,
+                    )
+                elif err:
+                    logger.warning(
+                        "[TelegramSignals] Не удалось заблокировать pk=%s (tg=%s) в канале Telegram: %s",
+                        instance.pk,
+                        chat_id_val,
+                        err,
+                    )
+        except Exception as exc:
+            logger.warning("[TelegramSignals] Ошибка при блокировке pk=%s в канале Telegram: %s", instance.pk, exc)
+
         # Используем update() вместо save(), чтобы исключить рекурсию сигнала
         DataBaseUser.objects.filter(pk=instance.pk).update(telegram_id="")
         instance.telegram_id = ""

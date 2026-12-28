@@ -349,6 +349,7 @@ TELEGRAM_CHANNEL_INVITE_URL = config("TELEGRAM_CHANNEL_INVITE_URL", default="")
 MAX_BOT_TOKEN = config("MAX_BOT_TOKEN", default="")
 MAX_BOT_USERNAME = config("MAX_BOT_USERNAME", default="")
 MAX_CHAT_ID = config("MAX_CHAT_ID", default="")
+MAX_CHANNEL_INVITE_URL = config("MAX_CHANNEL_INVITE_URL", default="")
 MAX_API_BASE_URL = config("MAX_API_BASE_URL", default="https://platform-api.max.ru")
 API_TOKEN = TELEGRAM_TOKEN
 WEBHOOK_PATH = API_TOKEN
