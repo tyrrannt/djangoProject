@@ -18,6 +18,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from customers_app.models import DataBaseUser
+from administration_app.utils import get_today_data_delta
 from hrdepartment_app.models import ApprovalOficialMemoProcess
 from max_app.bot import keyboards as kb
 from max_app.bot.client import MaxBotClient
@@ -147,31 +148,47 @@ def get_max_profile_data(max_user_id: str) -> Tuple[Optional[DataBaseUser], Opti
 
 
 def format_max_profile_text(user: DataBaseUser, max_user_id: str) -> str:
+    fio = html.escape(user.title or f"{user.last_name} {user.first_name} {user.surname}".strip())
+    job_name = "Не указана"
+    div_name = "Не указано"
+    int_phone = "-"
+    experience_line = ""
+
     wp = getattr(user, "user_work_profile", None)
-    job_name = getattr(getattr(wp, "job", None), "name", "") if wp else ""
-    div_name = getattr(getattr(wp, "divisions", None), "name", "") if wp else ""
-    fio = getattr(user, "title", "") or user.get_full_name() or user.username
-    lines = [
-        "<b>⚙ Профиль сотрудника</b>",
-        "",
-        f"<b>{html.escape(str(fio))}</b>",
-    ]
-    if job_name:
-        lines.append(html.escape(str(job_name)))
-    if div_name:
-        lines.append(html.escape(str(div_name)))
-    try:
-        if hasattr(user, "get_today_data_delta"):
-            tenure = user.get_today_data_delta()
-            if tenure:
-                lines.append(f"Стаж: {html.escape(str(tenure))}")
-    except Exception:
-        pass
-    if getattr(user, "email", ""):
-        lines.append(f"📧 {html.escape(str(user.email))}")
-    lines.append("")
-    lines.append(f"MAX ID: <code>{html.escape(str(max_user_id))}</code>")
-    return "\n".join(lines)
+    if wp:
+        if wp.job:
+            job_name = wp.job.name
+        if wp.divisions:
+            div_name = wp.divisions.name
+        if wp.internal_phone:
+            int_phone = wp.internal_phone
+        start_date = getattr(wp, "seniority_start_date", None) or getattr(wp, "date_of_employment", None)
+        if start_date and getattr(start_date, "year", 0) > 1901:
+            try:
+                exp_str = get_today_data_delta(start_date, 0)
+                if exp_str:
+                    experience_line = f"⏳ <b>Стаж:</b> {html.escape(str(exp_str))}\n"
+            except Exception as exp_err:
+                logger.warning("[MaxBot:Profile] Ошибка расчёта стажа для user_id=%s: %s", user.pk, exp_err)
+
+    job_safe = html.escape(str(job_name))
+    div_safe = html.escape(str(div_name))
+    email = html.escape(str(user.email or "Не указан"))
+    personal_phone = html.escape(str(user.personal_phone or "-"))
+    service_num = html.escape(str(user.service_number or "-"))
+    int_phone_safe = html.escape(str(int_phone))
+
+    return (
+        f"⚙️ <b>Профиль сотрудника: {fio}</b>\n\n"
+        f"🏢 {div_safe}\n"
+        f"💼 {job_safe}\n"
+        f"{experience_line}"
+        f"🔢 <b>Табельный номер:</b> <code>{service_num}</code>\n\n"
+        f"📧 <b>Корп. почта:</b> <code>{email}</code>\n"
+        f"📞 <b>Телефоны:</b> вн. <code>{int_phone_safe}</code> | моб. <code>{personal_phone}</code>\n\n"
+        f"🆔 <b>MAX ID:</b> <code>{html.escape(str(max_user_id))}</code>\n"
+        f"Статус: 🟢 <b>Подключен к порталу БАРКОЛ</b>"
+    )
 
 
 def execute_memo_approval(process_id: int, user: DataBaseUser, approve: bool) -> Tuple[bool, str]:
@@ -614,7 +631,7 @@ class MaxBotDispatcher:
             year = int(parts[2])
             month = int(parts[3])
             page = int(parts[4]) if len(parts) > 4 and parts[4].isdigit() else 1
-            items, total, cur_page, total_pages, _ = await _call_maybe_async(memos_router.fetch_archive_month_page, user, year, month, page, 5)
+            items, cur_page, total_pages, total, _ = await _call_maybe_async(memos_router.fetch_archive_month_page, user, year, month, page, 5)
             text = memos_router.format_archive_month_list_text(year, month, items, cur_page, total_pages, total)
             await self._respond(
                 callback_id, chat_id, max_user_id, text,
@@ -682,7 +699,7 @@ class MaxBotDispatcher:
 
         if payload.startswith("contacts:divs:"):
             page = int(payload.split(":")[2])
-            divs, total, cur_page, total_pages = await _call_maybe_async(contacts_router.fetch_divisions_page, page, 8)
+            divs, cur_page, total_pages, total = await _call_maybe_async(contacts_router.fetch_divisions_page, page, 8)
             await self._respond(
                 callback_id, chat_id, max_user_id,
                 f"<b>🏢 Подразделения</b> (всего: {total})",
@@ -694,7 +711,7 @@ class MaxBotDispatcher:
             parts = payload.split(":")
             div_id = int(parts[2])
             page = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 1
-            div_name, items, total, cur_page, total_pages = await _call_maybe_async(contacts_router.fetch_division_contacts_page, div_id, page, 8)
+            div_name, items, cur_page, total_pages, total = await _call_maybe_async(contacts_router.fetch_division_contacts_page, div_id, page, 8)
             await self._respond(
                 callback_id, chat_id, max_user_id,
                 f"<b>🏢 {html.escape(str(div_name))}</b> ({total} чел.)",
@@ -755,7 +772,7 @@ class MaxBotDispatcher:
 
         if payload.startswith("flight:tab:assign:"):
             page = int(payload.split(":")[3])
-            items, total, cur_page, total_pages = await _call_maybe_async(flight_router.fetch_my_assignments_data, user, page, 6)
+            items, cur_page, total_pages, total = await _call_maybe_async(flight_router.fetch_my_assignments_data, user, page, 6)
             text = flight_router.format_my_assignments_text(items, cur_page, total_pages, total)
             await self._respond(
                 callback_id, chat_id, max_user_id, text,
@@ -765,7 +782,7 @@ class MaxBotDispatcher:
 
         if payload.startswith("flight:tab:checks:"):
             page = int(payload.split(":")[3])
-            items, total, cur_page, total_pages = await _call_maybe_async(flight_router.fetch_my_checks_data, user, page, 8)
+            items, cur_page, total_pages, total = await _call_maybe_async(flight_router.fetch_my_checks_data, user, page, 8)
             text = flight_router.format_my_checks_text(items, cur_page, total_pages, total)
             await self._respond(
                 callback_id, chat_id, max_user_id, text,
@@ -775,7 +792,7 @@ class MaxBotDispatcher:
 
         if payload.startswith("flight:weather:"):
             page = int(payload.split(":")[2])
-            mpds, total, cur_page, total_pages = await _call_maybe_async(flight_router.fetch_weather_mpds_page, page, 8)
+            mpds, cur_page, total_pages, total = await _call_maybe_async(flight_router.fetch_weather_mpds_page, page, 8)
             await self._respond(
                 callback_id, chat_id, max_user_id,
                 "<b>🌤 Метео / Погода</b>\nВыберите МПД или введите код ICAO:",
@@ -811,7 +828,7 @@ class MaxBotDispatcher:
             if res is None:
                 await self.client.answer_callback(callback_id=callback_id, notification="Недостаточно прав для обзора МПД")
                 return
-            mpds, total, cur_page, total_pages = res
+            mpds, cur_page, total_pages, total = res
             await self._respond(
                 callback_id, chat_id, max_user_id,
                 f"<b>📍 Обзор МПД</b> (всего: {total})",
@@ -951,11 +968,11 @@ class MaxBotDispatcher:
         page: int,
         callback_id: Optional[str] = None,
     ) -> None:
-        items, total, total_pages = await _call_maybe_async(tasks_router.fetch_tasks_page_data, user, tab, page, 5)
-        text = tasks_router.format_task_list_text(tab, total)
+        items, cur_page, total_pages = await _call_maybe_async(tasks_router.fetch_tasks_page_data, user, tab, page, 5)
+        text = tasks_router.format_task_list_text(tab, len(items))
         await self._respond(
             callback_id, chat_id, user_id, text,
-            buttons=kb.tasks_list_kb(items, tab, page, total_pages),
+            buttons=kb.tasks_list_kb(items, tab, cur_page, total_pages),
         )
 
     async def _show_memos(
@@ -967,11 +984,11 @@ class MaxBotDispatcher:
         page: int,
         callback_id: Optional[str] = None,
     ) -> None:
-        items, total, cur_page, total_pages, can_app, _ = await _call_maybe_async(memos_router.fetch_memos_page_data, user, tab, page, 5)
-        text = memos_router.format_memos_list_text(items, tab, cur_page, total_pages, total)
+        items, cur_page, total_pages, total, can_app, resolved_tab = await _call_maybe_async(memos_router.fetch_memos_page_data, user, tab, page, 5)
+        text = memos_router.format_memos_list_text(items, resolved_tab, cur_page, total_pages, total)
         await self._respond(
             callback_id, chat_id, user_id, text,
-            buttons=kb.memos_list_kb(items, tab, cur_page, total_pages, can_app),
+            buttons=kb.memos_list_kb(items, resolved_tab, cur_page, total_pages, can_app),
         )
 
     async def _show_contacts_search(
@@ -986,7 +1003,7 @@ class MaxBotDispatcher:
         st = self._get_state(user_id)
         st["last_query"] = query
         self._set_state(user_id, st)
-        items, total, cur_page, total_pages = await _call_maybe_async(contacts_router.search_contacts_data, query, page, 8)
+        items, cur_page, total_pages, total = await _call_maybe_async(contacts_router.search_contacts_data, query, page, 8)
         text = f"<b>🔍 Поиск: «{html.escape(query)}»</b>\nНайдено: {total}"
         await self._respond(
             callback_id, chat_id, user_id, text,
@@ -1001,7 +1018,7 @@ class MaxBotDispatcher:
         page: int,
         callback_id: Optional[str] = None,
     ) -> None:
-        items, total, cur_page, total_pages = await _call_maybe_async(birthdays_router.fetch_birthdays_data, tab, page, 10)
+        items, cur_page, total_pages, total = await _call_maybe_async(birthdays_router.fetch_birthdays_data, tab, page, 10)
         text = birthdays_router.format_birthdays_text(items, tab, cur_page, total_pages, total)
         await self._respond(
             callback_id, chat_id, user_id, text,

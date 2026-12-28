@@ -17,8 +17,8 @@ def _url(text: str, url: str) -> Btn:
 
 def main_menu_kb() -> Rows:
     return [
-        [_cb("📋 Мои задачи", "tasks:tab:assigned:1"), _cb("📄 Служебные записки", "memos:open")],
-        [_cb("👥 Справочник коллег", "contacts:menu"), _cb("✈ Лётный план / МПД", "flight:menu")],
+        [_cb("📋 Задачи", "tasks:tab:assigned:1"), _cb("📄 Записки (СЗ)", "memos:open")],
+        [_cb("👥 Коллеги", "contacts:menu"), _cb("✈ Лётный план", "flight:menu")],
         [_cb("🎂 Дни рождения", "bday:today:1"), _cb("⚙ Профиль", "profile:main")],
         [_url("🌐 Корпоративный портал", "https://corp.barkol.ru")],
     ]
@@ -185,7 +185,7 @@ def contacts_divisions_kb(divs: List[Dict[str, Any]], page: int, total_pages: in
     rows: Rows = []
     for d in divs:
         name = str(d.get("name") or "")[:36]
-        cnt = d.get("count", 0)
+        cnt = d.get("emp_count", d.get("count", 0))
         rows.append([_cb(f"{name} ({cnt})", f"contacts:div:{d['id']}:1")])
     nav: List[Btn] = []
     if page > 1:
@@ -203,8 +203,8 @@ def contacts_divisions_kb(divs: List[Dict[str, Any]], page: int, total_pages: in
 def contacts_list_kb(items: List[Dict[str, Any]], back_token: str, nav_prefix: str, page: int, total_pages: int) -> Rows:
     rows: Rows = []
     for emp in items:
-        short_fio = emp.get("short_fio") or emp.get("title") or "Сотрудник"
-        ext = emp.get("ext_phone") or ""
+        short_fio = emp.get("short_name") or emp.get("short_fio") or emp.get("title") or "Сотрудник"
+        ext = emp.get("internal_phone") or emp.get("ext_phone") or ""
         label = f"👤 {short_fio} - вн. {ext}" if ext else f"👤 {short_fio}"
         rows.append([_cb(label[:44], f"contacts:view:{emp['id']}:{back_token}")])
     nav: List[Btn] = []

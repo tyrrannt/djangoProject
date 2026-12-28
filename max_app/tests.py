@@ -324,3 +324,39 @@ class MaxBotDispatcherTests(TransactionTestCase):
             for c in self.mock_client.send_message.await_args_list
         ]
         self.assertTrue(any("Поиск" in t for t in search_texts), search_texts)
+
+    def test_keyboards_and_birthdays_pagination_counts(self):
+        import datetime
+        from max_app.bot import keyboards as kb
+
+        div_rows = kb.contacts_divisions_kb(
+            [{"id": 10, "name": "Бухгалтерия", "emp_count": 5}], 1, 1
+        )
+        self.assertEqual(div_rows[0][0]["text"], "Бухгалтерия (5)")
+
+        emp_rows = kb.contacts_list_kb(
+            [{"id": 20, "short_name": "Иванов И.И.", "internal_phone": "123"}],
+            "div_10_1",
+            "contacts:div:10",
+            1,
+            1,
+        )
+        self.assertEqual(emp_rows[0][0]["text"], "👤 Иванов И.И. - вн. 123")
+
+        today = datetime.date.today()
+        DataBaseUser.objects.create_user(
+            username="bday_user_1", password="p", first_name="Олег", last_name="Один",
+            birthday=datetime.date(1990, today.month, today.day), is_active=True,
+        )
+        DataBaseUser.objects.create_user(
+            username="bday_user_2", password="p", first_name="Мария", last_name="Два",
+            birthday=datetime.date(1992, today.month, today.day), is_active=True,
+        )
+        bind_user_to_max(self.user, "666111", chat_id="666222")
+        asyncio.run(self.dispatcher.handle_update({
+            "update_type": "message_callback",
+            "callback": {"callback_id": "cb-bd", "payload": "bday:today:1", "user": {"user_id": 666111}},
+            "message": {"recipient": {"chat_id": 666222}, "body": {"mid": "m-bd"}},
+        }))
+        bday_text = self.mock_client.answer_callback.call_args.kwargs["text"]
+        self.assertIn("Всего: <b>2</b>", bday_text)
