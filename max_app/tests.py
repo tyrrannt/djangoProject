@@ -281,3 +281,46 @@ class MaxBotDispatcherTests(TransactionTestCase):
         client._request.assert_awaited_once_with(
             "PATCH", "/me/commands", json_body={"commands": BOT_COMMANDS}, timeout=15
         )
+
+    def test_all_sections_callbacks_and_contacts_search(self):
+        bind_user_to_max(self.user, "555111", chat_id="555222")
+
+        async def _run():
+            # Поиск контактов (FSM -> ввод фамилии)
+            await self.dispatcher.handle_update({
+                "update_type": "message_callback",
+                "callback": {"callback_id": "cb-s1", "payload": "contacts:search", "user": {"user_id": 555111}},
+                "message": {"recipient": {"chat_id": 555222}, "body": {"mid": "m-s1"}},
+            })
+            await self.dispatcher.handle_update({
+                "update_type": "message_created",
+                "message": {
+                    "sender": {"user_id": 555111, "is_bot": False},
+                    "recipient": {"chat_id": 555222},
+                    "body": {"text": "Петрова"},
+                },
+            })
+            # Все основные разделы
+            for idx, payload in enumerate([
+                "tasks:tab:assigned:1",
+                "memos:open",
+                "memo_arch:years",
+                "bday:today:1",
+                "flight:menu",
+                "flight:tab:assign:1",
+            ], start=1):
+                await self.dispatcher.handle_update({
+                    "update_type": "message_callback",
+                    "callback": {"callback_id": f"cb-sec-{idx}", "payload": payload, "user": {"user_id": 555111}},
+                    "message": {"recipient": {"chat_id": 555222}, "body": {"mid": f"m-sec-{idx}"}},
+                })
+
+        asyncio.run(_run())
+        self.assertTrue(self.mock_client.send_message.await_count >= 1)
+        self.assertTrue(self.mock_client.answer_callback.await_count >= 7)
+        # Убеждаемся, что ответ поиска контактов действительно отправлен
+        search_texts = [
+            str(c.kwargs.get("text") or "")
+            for c in self.mock_client.send_message.await_args_list
+        ]
+        self.assertTrue(any("Поиск" in t for t in search_texts), search_texts)

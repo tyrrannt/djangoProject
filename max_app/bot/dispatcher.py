@@ -8,11 +8,12 @@
 import asyncio
 import datetime
 import html
+import inspect
 import logging
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from asgiref.sync import sync_to_async
+from asgiref.sync import SyncToAsync, sync_to_async
 from django.db.models import Q
 from django.utils import timezone
 
@@ -33,6 +34,13 @@ from telegram_app.bot.handlers import (
 from telegram_app.services import ai_bot_service
 
 logger = logging.getLogger(__name__)
+
+
+async def _call_maybe_async(fn, *args, **kwargs):
+    """Вызывает синхронную функцию через sync_to_async или await уже обёрнутую/async."""
+    if inspect.iscoroutinefunction(fn) or isinstance(fn, SyncToAsync):
+        return await fn(*args, **kwargs)
+    return await sync_to_async(fn)(*args, **kwargs)
 
 _UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
@@ -281,7 +289,7 @@ class MaxBotDispatcher:
             return
 
         if payload.startswith("maxlink_"):
-            portal_uid = await sync_to_async(verify_binding_token)(payload)
+            portal_uid = await _call_maybe_async(verify_binding_token, payload)
             if portal_uid is None:
                 await self.client.send_message(
                     chat_id=chat_id or None,
@@ -302,7 +310,7 @@ class MaxBotDispatcher:
                     text="<b>🔒 Учётная запись сотрудника не активна.</b>",
                 )
                 return
-            await sync_to_async(bind_user_to_max)(portal_user, max_user_id, chat_id)
+            await _call_maybe_async(bind_user_to_max, portal_user, max_user_id, chat_id)
             fio = getattr(portal_user, "title", "") or portal_user.get_full_name()
             await self.client.send_message(
                 chat_id=chat_id or None,
@@ -316,7 +324,7 @@ class MaxBotDispatcher:
             )
             return
 
-        user = await sync_to_async(get_user_by_max_id)(max_user_id)
+        user = await _call_maybe_async(get_user_by_max_id, max_user_id)
         if user:
             await self._send_main_menu(chat_id, max_user_id, user)
         else:
@@ -366,13 +374,13 @@ class MaxBotDispatcher:
             )
             return
 
-        user = await sync_to_async(get_user_by_max_id)(max_user_id)
+        user = await _call_maybe_async(get_user_by_max_id, max_user_id)
         if not user:
             # Резервная привязка по УИН
             if _UUID_RE.match(text):
-                matched = await sync_to_async(find_active_user_by_uin)(text)
+                matched = await _call_maybe_async(find_active_user_by_uin, text)
                 if matched:
-                    await sync_to_async(bind_user_to_max)(matched, max_user_id, chat_id)
+                    await _call_maybe_async(bind_user_to_max, matched, max_user_id, chat_id)
                     fio = getattr(matched, "title", "") or matched.get_full_name()
                     await self.client.send_message(
                         chat_id=chat_id or None,
@@ -391,7 +399,7 @@ class MaxBotDispatcher:
             return
 
         # Обновляем chat_id при необходимости
-        await sync_to_async(get_or_create_max_chat)(user, max_user_id, chat_id)
+        await _call_maybe_async(get_or_create_max_chat, user, max_user_id, chat_id)
 
         # Команды
         cmd = text.split()[0].lower() if text.startswith("/") else ""
@@ -405,7 +413,7 @@ class MaxBotDispatcher:
             return
         if cmd == "/memos":
             self._clear_state(max_user_id)
-            default_tab = await sync_to_async(memos_router.fetch_default_memos_tab)(user)
+            default_tab = await _call_maybe_async(memos_router.fetch_default_memos_tab, user)
             await self._show_memos(user, chat_id, max_user_id, default_tab, 1)
             return
         if cmd == "/contacts":
@@ -422,7 +430,7 @@ class MaxBotDispatcher:
             return
         if cmd == "/flight":
             self._clear_state(max_user_id)
-            can_ov = await sync_to_async(flight_router.can_view_flight_mpd_overview)(user)
+            can_ov = await _call_maybe_async(flight_router.can_view_flight_mpd_overview, user)
             await self._respond(
                 None, chat_id, max_user_id,
                 "<b>✈ Лётный план / МПД / Метео</b>\nВыберите раздел:",
@@ -431,7 +439,7 @@ class MaxBotDispatcher:
             return
         if cmd == "/profile":
             self._clear_state(max_user_id)
-            prof_text = await sync_to_async(format_max_profile_text)(user, max_user_id)
+            prof_text = await _call_maybe_async(format_max_profile_text, user, max_user_id)
             await self._respond(None, chat_id, max_user_id, prof_text, buttons=kb.profile_kb())
             return
         if cmd == "/help":
@@ -513,7 +521,7 @@ class MaxBotDispatcher:
             await self.client.answer_callback(callback_id=callback_id, notification="Закрыто")
             return
 
-        user = await sync_to_async(get_user_by_max_id)(max_user_id)
+        user = await _call_maybe_async(get_user_by_max_id, max_user_id)
         if not user:
             await self.client.answer_callback(
                 callback_id=callback_id,
@@ -539,7 +547,7 @@ class MaxBotDispatcher:
             tid = int(parts[2])
             tab = parts[3] if len(parts) > 3 else "assigned"
             page = int(parts[4]) if len(parts) > 4 and parts[4].isdigit() else 1
-            details = await sync_to_async(tasks_router.fetch_task_details_data)(tid, user)
+            details = await _call_maybe_async(tasks_router.fetch_task_details_data, tid, user)
             if not details:
                 await self.client.answer_callback(callback_id=callback_id, notification="Задача недоступна")
                 return
@@ -556,8 +564,8 @@ class MaxBotDispatcher:
             action = parts[3]
             tab = parts[4] if len(parts) > 4 else "assigned"
             page = int(parts[5]) if len(parts) > 5 and parts[5].isdigit() else 1
-            ok, msg = await sync_to_async(tasks_router.execute_task_action)(tid, user, action)
-            details = await sync_to_async(tasks_router.fetch_task_details_data)(tid, user)
+            ok, msg = await _call_maybe_async(tasks_router.execute_task_action, tid, user, action)
+            details = await _call_maybe_async(tasks_router.fetch_task_details_data, tid, user)
             if details:
                 text = tasks_router.format_task_card_text(details)
                 await self._respond(
@@ -571,7 +579,7 @@ class MaxBotDispatcher:
 
         # --- СЛУЖЕБНЫЕ ЗАПИСКИ ---
         if payload == "memos:open":
-            tab = await sync_to_async(memos_router.fetch_default_memos_tab)(user)
+            tab = await _call_maybe_async(memos_router.fetch_default_memos_tab, user)
             await self._show_memos(user, chat_id, max_user_id, tab, 1, callback_id=callback_id)
             return
 
@@ -583,7 +591,7 @@ class MaxBotDispatcher:
             return
 
         if payload == "memo_arch:years":
-            years, can_app = await sync_to_async(memos_router.fetch_archive_years)(user)
+            years, can_app = await _call_maybe_async(memos_router.fetch_archive_years, user)
             text = memos_router.format_archive_years_text(years)
             await self._respond(
                 callback_id, chat_id, max_user_id, text,
@@ -593,7 +601,7 @@ class MaxBotDispatcher:
 
         if payload.startswith("memo_arch:y:"):
             year = int(payload.split(":")[2])
-            months, _ = await sync_to_async(memos_router.fetch_archive_months)(user, year)
+            months, _ = await _call_maybe_async(memos_router.fetch_archive_months, user, year)
             text = memos_router.format_archive_months_text(year, months)
             await self._respond(
                 callback_id, chat_id, max_user_id, text,
@@ -606,10 +614,8 @@ class MaxBotDispatcher:
             year = int(parts[2])
             month = int(parts[3])
             page = int(parts[4]) if len(parts) > 4 and parts[4].isdigit() else 1
-            items, total, cur_page, total_pages, _ = await sync_to_async(
-                memos_router.fetch_archive_month_page
-            )(user, year, month, page, 5)
-            text = memos_router.format_archive_month_list_text(year, month, total, cur_page, total_pages)
+            items, total, cur_page, total_pages, _ = await _call_maybe_async(memos_router.fetch_archive_month_page, user, year, month, page, 5)
+            text = memos_router.format_archive_month_list_text(year, month, items, cur_page, total_pages, total)
             await self._respond(
                 callback_id, chat_id, max_user_id, text,
                 buttons=kb.memo_archive_list_kb(items, year, month, cur_page, total_pages),
@@ -621,7 +627,7 @@ class MaxBotDispatcher:
             pid = int(parts[2])
             tab = parts[3] if len(parts) > 3 else "mine"
             page = int(parts[4]) if len(parts) > 4 and parts[4].isdigit() else 1
-            card = await sync_to_async(memos_router.fetch_memo_card_data)(pid, user)
+            card = await _call_maybe_async(memos_router.fetch_memo_card_data, pid, user)
             if not card:
                 await self.client.answer_callback(callback_id=callback_id, notification="СЗ не найдена или нет доступа")
                 return
@@ -642,8 +648,8 @@ class MaxBotDispatcher:
             act = parts[1]
             pid = int(parts[2])
             back_p = parts[3] if len(parts) > 3 else "memos:open"
-            ok, msg = await sync_to_async(execute_memo_approval)(pid, user, approve=(act == "ok"))
-            card = await sync_to_async(memos_router.fetch_memo_card_data)(pid, user)
+            ok, msg = await _call_maybe_async(execute_memo_approval, pid, user, approve=(act == "ok"))
+            card = await _call_maybe_async(memos_router.fetch_memo_card_data, pid, user)
             if card:
                 text = memos_router.format_memo_card_text(card)
                 await self._respond(
@@ -676,7 +682,7 @@ class MaxBotDispatcher:
 
         if payload.startswith("contacts:divs:"):
             page = int(payload.split(":")[2])
-            divs, total, cur_page, total_pages = await sync_to_async(contacts_router.fetch_divisions_page)(page, 8)
+            divs, total, cur_page, total_pages = await _call_maybe_async(contacts_router.fetch_divisions_page, page, 8)
             await self._respond(
                 callback_id, chat_id, max_user_id,
                 f"<b>🏢 Подразделения</b> (всего: {total})",
@@ -688,9 +694,7 @@ class MaxBotDispatcher:
             parts = payload.split(":")
             div_id = int(parts[2])
             page = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 1
-            div_name, items, total, cur_page, total_pages = await sync_to_async(
-                contacts_router.fetch_division_contacts_page
-            )(div_id, page, 8)
+            div_name, items, total, cur_page, total_pages = await _call_maybe_async(contacts_router.fetch_division_contacts_page, div_id, page, 8)
             await self._respond(
                 callback_id, chat_id, max_user_id,
                 f"<b>🏢 {html.escape(str(div_name))}</b> ({total} чел.)",
@@ -711,7 +715,7 @@ class MaxBotDispatcher:
             parts = payload.split(":", 3)
             target_id = int(parts[2])
             back_tok = parts[3] if len(parts) > 3 else "menu"
-            card = await sync_to_async(contacts_router.fetch_contact_card_data)(target_id, user)
+            card = await _call_maybe_async(contacts_router.fetch_contact_card_data, target_id, user)
             if not card:
                 await self.client.answer_callback(callback_id=callback_id, notification="Сотрудник не найден")
                 return
@@ -741,7 +745,7 @@ class MaxBotDispatcher:
         # --- ЛЁТНЫЙ ПЛАН / МПД / МЕТЕО ---
         if payload == "flight:menu":
             self._clear_state(max_user_id)
-            can_ov = await sync_to_async(flight_router.can_view_flight_mpd_overview)(user)
+            can_ov = await _call_maybe_async(flight_router.can_view_flight_mpd_overview, user)
             await self._respond(
                 callback_id, chat_id, max_user_id,
                 "<b>✈ Лётный план / МПД / Метео</b>\nВыберите раздел:",
@@ -751,9 +755,7 @@ class MaxBotDispatcher:
 
         if payload.startswith("flight:tab:assign:"):
             page = int(payload.split(":")[3])
-            items, total, cur_page, total_pages = await sync_to_async(
-                flight_router.fetch_my_assignments_data
-            )(user, page, 6)
+            items, total, cur_page, total_pages = await _call_maybe_async(flight_router.fetch_my_assignments_data, user, page, 6)
             text = flight_router.format_my_assignments_text(items, cur_page, total_pages, total)
             await self._respond(
                 callback_id, chat_id, max_user_id, text,
@@ -763,9 +765,7 @@ class MaxBotDispatcher:
 
         if payload.startswith("flight:tab:checks:"):
             page = int(payload.split(":")[3])
-            items, total, cur_page, total_pages = await sync_to_async(
-                flight_router.fetch_my_checks_data
-            )(user, page, 8)
+            items, total, cur_page, total_pages = await _call_maybe_async(flight_router.fetch_my_checks_data, user, page, 8)
             text = flight_router.format_my_checks_text(items, cur_page, total_pages, total)
             await self._respond(
                 callback_id, chat_id, max_user_id, text,
@@ -775,9 +775,7 @@ class MaxBotDispatcher:
 
         if payload.startswith("flight:weather:"):
             page = int(payload.split(":")[2])
-            mpds, total, cur_page, total_pages = await sync_to_async(
-                flight_router.fetch_weather_mpds_page
-            )(page, 8)
+            mpds, total, cur_page, total_pages = await _call_maybe_async(flight_router.fetch_weather_mpds_page, page, 8)
             await self._respond(
                 callback_id, chat_id, max_user_id,
                 "<b>🌤 Метео / Погода</b>\nВыберите МПД или введите код ICAO:",
@@ -796,7 +794,7 @@ class MaxBotDispatcher:
 
         if payload.startswith("flight:w_mpd:"):
             mpd_id = int(payload.split(":")[2])
-            data = await sync_to_async(flight_router.fetch_weather_by_mpd_data)(mpd_id)
+            data = await _call_maybe_async(flight_router.fetch_weather_by_mpd_data, mpd_id)
             if not data:
                 await self.client.answer_callback(callback_id=callback_id, notification="Данные погоды недоступны")
                 return
@@ -809,7 +807,7 @@ class MaxBotDispatcher:
 
         if payload.startswith("flight:mpds:"):
             page = int(payload.split(":")[2])
-            res = await sync_to_async(flight_router.fetch_mpds_overview_list)(user, page, 8)
+            res = await _call_maybe_async(flight_router.fetch_mpds_overview_list, user, page, 8)
             if res is None:
                 await self.client.answer_callback(callback_id=callback_id, notification="Недостаточно прав для обзора МПД")
                 return
@@ -823,7 +821,7 @@ class MaxBotDispatcher:
 
         if payload.startswith("flight:mpd_view:"):
             mpd_id = int(payload.split(":")[2])
-            data = await sync_to_async(flight_router.fetch_mpd_overview_data)(mpd_id, user)
+            data = await _call_maybe_async(flight_router.fetch_mpd_overview_data, mpd_id, user)
             if not data:
                 await self.client.answer_callback(callback_id=callback_id, notification="Нет данных или недостаточно прав")
                 return
@@ -836,12 +834,12 @@ class MaxBotDispatcher:
 
         # --- ПРОФИЛЬ ---
         if payload == "profile:main":
-            prof_text = await sync_to_async(format_max_profile_text)(user, max_user_id)
+            prof_text = await _call_maybe_async(format_max_profile_text, user, max_user_id)
             await self._respond(callback_id, chat_id, max_user_id, prof_text, buttons=kb.profile_kb())
             return
 
         if payload == "profile:notifs":
-            _, chat_obj = await sync_to_async(get_max_profile_data)(max_user_id)
+            _, chat_obj = await _call_maybe_async(get_max_profile_data, max_user_id)
             await self._respond(
                 callback_id, chat_id, max_user_id,
                 "<b>🔔 Уведомления MAX</b>\nВключите или отключите нужные категории:",
@@ -851,7 +849,7 @@ class MaxBotDispatcher:
 
         if payload.startswith("profile:toggle:"):
             cat = payload.split(":")[2]
-            chat_obj = await sync_to_async(toggle_max_notification)(max_user_id, cat)
+            chat_obj = await _call_maybe_async(toggle_max_notification, max_user_id, cat)
             await self._respond(
                 callback_id, chat_id, max_user_id,
                 "<b>🔔 Уведомления MAX</b>\nНастройка обновлена:",
@@ -869,7 +867,7 @@ class MaxBotDispatcher:
             return
 
         if payload == "profile:unlink_ok":
-            await sync_to_async(unlink_max_user)(max_user_id)
+            await _call_maybe_async(unlink_max_user, max_user_id)
             await self._respond(
                 callback_id, chat_id, max_user_id,
                 "<b>✅ Аккаунт MAX отвязан.</b>\nПри необходимости подключите его снова в профиле на портале.",
@@ -886,7 +884,7 @@ class MaxBotDispatcher:
             sender_name = getattr(user, "title", "") or user.username
             today_iso = datetime.date.today().isoformat()
             try:
-                draft = await sync_to_async(ai_bot_service.extract_task_from_transcript)(
+                draft = await _call_maybe_async(ai_bot_service.extract_task_from_transcript, 
                     transcript, sender_name, today_iso
                 )
             except Exception as exc:
@@ -908,7 +906,7 @@ class MaxBotDispatcher:
             if not draft:
                 await self.client.answer_callback(callback_id=callback_id, notification="Черновик задачи устарел")
                 return
-            task = await sync_to_async(ai_router.create_task_from_ai_draft)(user, draft)
+            task = await _call_maybe_async(ai_router.create_task_from_ai_draft, user, draft)
             self._clear_state(max_user_id)
             await self._respond(
                 callback_id, chat_id, max_user_id,
@@ -930,7 +928,7 @@ class MaxBotDispatcher:
             await self.client.answer_callback(callback_id=callback_id, notification="Распознаю изображение (AI)...")
             try:
                 img_bytes = await self.client.download_file(img_url)
-                res = await sync_to_async(ai_bot_service.recognize_image_bytes)(img_bytes, "photo.jpg", mode=vis_mode)
+                res = await _call_maybe_async(ai_bot_service.recognize_image_bytes, img_bytes, "photo.jpg", mode=vis_mode)
                 formatted = ai_router.format_vision_result_text(res.get("text", ""), vis_mode)
             except Exception as exc:
                 formatted = f"❌ Ошибка распознавания: {html.escape(str(exc))}"
@@ -953,7 +951,7 @@ class MaxBotDispatcher:
         page: int,
         callback_id: Optional[str] = None,
     ) -> None:
-        items, total, total_pages = await sync_to_async(tasks_router.fetch_tasks_page_data)(user, tab, page, 5)
+        items, total, total_pages = await _call_maybe_async(tasks_router.fetch_tasks_page_data, user, tab, page, 5)
         text = tasks_router.format_task_list_text(tab, total)
         await self._respond(
             callback_id, chat_id, user_id, text,
@@ -969,10 +967,8 @@ class MaxBotDispatcher:
         page: int,
         callback_id: Optional[str] = None,
     ) -> None:
-        items, total, cur_page, total_pages, can_app, _ = await sync_to_async(
-            memos_router.fetch_memos_page_data
-        )(user, tab, page, 5)
-        text = memos_router.format_memos_list_text(tab, total, cur_page, total_pages)
+        items, total, cur_page, total_pages, can_app, _ = await _call_maybe_async(memos_router.fetch_memos_page_data, user, tab, page, 5)
+        text = memos_router.format_memos_list_text(items, tab, cur_page, total_pages, total)
         await self._respond(
             callback_id, chat_id, user_id, text,
             buttons=kb.memos_list_kb(items, tab, cur_page, total_pages, can_app),
@@ -990,9 +986,7 @@ class MaxBotDispatcher:
         st = self._get_state(user_id)
         st["last_query"] = query
         self._set_state(user_id, st)
-        items, total, cur_page, total_pages = await sync_to_async(
-            contacts_router.search_contacts_data
-        )(query, page, 8)
+        items, total, cur_page, total_pages = await _call_maybe_async(contacts_router.search_contacts_data, query, page, 8)
         text = f"<b>🔍 Поиск: «{html.escape(query)}»</b>\nНайдено: {total}"
         await self._respond(
             callback_id, chat_id, user_id, text,
@@ -1007,9 +1001,7 @@ class MaxBotDispatcher:
         page: int,
         callback_id: Optional[str] = None,
     ) -> None:
-        items, total, cur_page, total_pages = await sync_to_async(
-            birthdays_router.fetch_birthdays_data
-        )(tab, page, 10)
+        items, total, cur_page, total_pages = await _call_maybe_async(birthdays_router.fetch_birthdays_data, tab, page, 10)
         text = birthdays_router.format_birthdays_text(items, tab, cur_page, total_pages, total)
         await self._respond(
             callback_id, chat_id, user_id, text,
@@ -1017,7 +1009,7 @@ class MaxBotDispatcher:
         )
 
     async def _show_weather_icao(self, chat_id: str, user_id: str, icao: str) -> None:
-        data = await sync_to_async(flight_router.fetch_weather_by_icao_data)(icao)
+        data = await _call_maybe_async(flight_router.fetch_weather_by_icao_data, icao)
         if not data:
             await self.client.send_message(
                 chat_id=chat_id or None, user_id=user_id,
@@ -1039,7 +1031,7 @@ class MaxBotDispatcher:
         user_id: str,
         audio_url: str,
     ) -> None:
-        online = await sync_to_async(ai_bot_service.check_ai_online)()
+        online = await _call_maybe_async(ai_bot_service.check_ai_online)
         if not online:
             await self.client.send_message(
                 chat_id=chat_id or None, user_id=user_id,
@@ -1048,7 +1040,7 @@ class MaxBotDispatcher:
             return
         try:
             audio_bytes = await self.client.download_file(audio_url)
-            res = await sync_to_async(ai_bot_service.transcribe_voice_bytes)(audio_bytes, "voice.ogg")
+            res = await _call_maybe_async(ai_bot_service.transcribe_voice_bytes, audio_bytes, "voice.ogg")
             transcript = str(res.get("text") or "").strip()
         except Exception as exc:
             await self.client.send_message(
