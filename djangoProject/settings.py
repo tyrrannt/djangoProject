@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     "hrdepartment_app.apps.HrdepartmentAppConfig",
     "logistics_app.apps.LogisticsAppConfig",
     "telegram_app.apps.TelegramAppConfig",
+    "max_app.apps.MaxAppConfig",
     "tasks_app.apps.TasksAppConfig",
     "ppequipment_app.apps.PpequipmentAppConfig",
     "tickets_app.apps.TicketsAppConfig",
@@ -345,6 +346,10 @@ TELEGRAM_TOKEN = config("TELEGRAM_TOKEN")
 TELEGRAM_CHAT_ID = config("TELEGRAM_CHAT_ID")
 TELEGRAM_BOT_USERNAME = config("TELEGRAM_BOT_USERNAME", default="corp_user_bot")
 TELEGRAM_CHANNEL_INVITE_URL = config("TELEGRAM_CHANNEL_INVITE_URL", default="")
+MAX_BOT_TOKEN = config("MAX_BOT_TOKEN", default="")
+MAX_BOT_USERNAME = config("MAX_BOT_USERNAME", default="")
+MAX_CHAT_ID = config("MAX_CHAT_ID", default="")
+MAX_API_BASE_URL = config("MAX_API_BASE_URL", default="https://platform-api2.max.ru")
 API_TOKEN = TELEGRAM_TOKEN
 WEBHOOK_PATH = API_TOKEN
 WEBHOOK_URL = f"https://corp.barkol.ru/{WEBHOOK_PATH}"

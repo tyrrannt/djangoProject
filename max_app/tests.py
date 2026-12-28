@@ -1,0 +1,241 @@
+# -*- coding: utf-8 -*-
+"""Автотесты для корпоративного MAX-бота (max_app)."""
+
+import asyncio
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from django.core.cache import cache
+from django.test import Client, SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.urls import reverse
+
+from customers_app.models import DataBaseUser
+from max_app.bot.dispatcher import (
+    MaxBotDispatcher,
+    bind_user_to_max,
+    format_max_profile_text,
+    get_user_by_max_id,
+    toggle_max_notification,
+    unlink_max_user,
+)
+from max_app.models import MaxChat
+from max_app.services.binding_service import (
+    build_binding_deep_link,
+    generate_binding_token,
+    verify_binding_token,
+)
+from max_app.services.max_service import UniversalMaxService
+
+
+class UniversalMaxServiceTests(SimpleTestCase):
+    """Проверка HTTP-клиента MAX без прокси и формата inline-клавиатуры."""
+
+    def test_session_ignores_env_proxies(self):
+        session = UniversalMaxService._new_session()
+        try:
+            self.assertFalse(session.trust_env)
+        finally:
+            session.close()
+
+    def test_build_inline_keyboard_converts_callback_and_link(self):
+        att = UniversalMaxService.build_inline_keyboard([
+            [
+                {"text": "Открыть", "callback_data": "tasks:tab:assigned:1"},
+                {"text": "Портал", "url": "https://corp.barkol.ru"},
+            ]
+        ])
+        self.assertEqual(att["type"], "inline_keyboard")
+        row = att["payload"]["buttons"][0]
+        self.assertEqual(row[0], {"type": "callback", "text": "Открыть", "payload": "tasks:tab:assigned:1"})
+        self.assertEqual(row[1], {"type": "link", "text": "Портал", "url": "https://corp.barkol.ru"})
+
+    @override_settings(MAX_BOT_TOKEN="secret-max-token", MAX_API_BASE_URL="https://platform-api2.max.ru")
+    @patch("max_app.services.max_service.UniversalMaxService._new_session")
+    def test_send_message_sync_uses_authorization_header(self, mock_new_session):
+        mock_resp = MagicMock(status_code=200, text="ok")
+        mock_sess = MagicMock()
+        mock_sess.__enter__.return_value = mock_sess
+        mock_sess.post.return_value = mock_resp
+        mock_new_session.return_value = mock_sess
+
+        ok, err = UniversalMaxService.send_message_sync(
+            user_id="12345",
+            text="<b>Тест</b>",
+            buttons=[[{"text": "OK", "payload": "ok"}]],
+        )
+        self.assertTrue(ok)
+        self.assertIsNone(err)
+        _, kwargs = mock_sess.post.call_args
+        self.assertEqual(kwargs["headers"]["Authorization"], "secret-max-token")
+        self.assertEqual(kwargs["params"], {"user_id": "12345"})
+        self.assertEqual(kwargs["json"]["format"], "html")
+        self.assertEqual(kwargs["json"]["attachments"][0]["type"], "inline_keyboard")
+
+
+class MaxBindingAndSignalTests(TestCase):
+    """Проверка токенов привязки, API, отвязки и сигнала деактивации сотрудника."""
+
+    def setUp(self):
+        cache.clear()
+        self.user = DataBaseUser.objects.create_user(
+            username="max_test_user",
+            password="test-password-123",
+            first_name="Иван",
+            last_name="Иванов",
+            ref_key="11111111-2222-3333-4444-555555555555",
+            is_active=True,
+        )
+
+    def test_binding_token_one_time_use(self):
+        token = generate_binding_token(self.user.pk)
+        self.assertTrue(token.startswith("maxlink_"))
+        self.assertEqual(verify_binding_token(token), self.user.pk)
+        # Повторное использование должно быть запрещено
+        self.assertIsNone(verify_binding_token(token))
+        # Подделка подписи отклоняется
+        self.assertIsNone(verify_binding_token(token[:-1] + ("0" if token[-1] != "0" else "1")))
+
+    @override_settings(MAX_BOT_USERNAME="barkol_test_bot")
+    def test_build_deep_link_and_api(self):
+        url, username = build_binding_deep_link(self.user.pk)
+        self.assertEqual(username, "barkol_test_bot")
+        self.assertTrue(url.startswith("https://max.ru/barkol_test_bot?start=maxlink_"))
+
+        client = Client()
+        client.force_login(self.user)
+        resp = client.post(reverse("max_app:max_binding_create_api"))
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertTrue(data["ok"])
+        self.assertIn("<svg", data["qr_svg"])
+
+        bind_user_to_max(self.user, "998877", chat_id="554433")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.max_id, "998877")
+        self.assertTrue(MaxChat.objects.filter(max_user_id="998877", is_active=True).exists())
+
+        resp_unlink = client.post(reverse("max_app:max_binding_unlink_api"))
+        self.assertEqual(resp_unlink.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.max_id, "")
+        self.assertFalse(MaxChat.objects.get(max_user_id="998877").is_active)
+
+    @override_settings(MAX_BOT_USERNAME="")
+    def test_binding_api_requires_username(self):
+        client = Client()
+        client.force_login(self.user)
+        resp = client.post(reverse("max_app:max_binding_create_api"))
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(resp.json()["ok"])
+
+    def test_deactivate_user_clears_max_id_and_chat(self):
+        bind_user_to_max(self.user, "777001", chat_id="777002")
+        self.user.is_active = False
+        self.user.save(update_fields=["is_active"])
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.max_id, "")
+        self.assertFalse(MaxChat.objects.get(max_user_id="777001").is_active)
+        self.assertIsNone(get_user_by_max_id("777001"))
+
+    @override_settings(MAX_BOT_TOKEN="test-token")
+    def test_notification_toggles(self):
+        bind_user_to_max(self.user, "333111", chat_id="333222")
+        chat = toggle_max_notification("333111", "tasks")
+        self.assertFalse(chat.notify_tasks)
+        self.assertTrue(chat.notify_memos)
+        ok, _, _ = UniversalMaxService.is_max_notifications_enabled(self.user, "tasks")
+        self.assertFalse(ok)
+        ok_memos, uid, cid = UniversalMaxService.is_max_notifications_enabled(self.user, "memos")
+        self.assertTrue(ok_memos)
+        self.assertEqual(uid, "333111")
+        self.assertEqual(cid, "333222")
+
+
+class MaxBotDispatcherTests(TransactionTestCase):
+    """Проверка основных сценариев диспетчера Long Polling."""
+
+    def setUp(self):
+        cache.clear()
+        self.user = DataBaseUser.objects.create_user(
+            username="max_disp_user",
+            password="test-password-123",
+            first_name="Анна",
+            last_name="Петрова",
+            ref_key="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            is_active=True,
+        )
+        self.mock_client = AsyncMock()
+        self.dispatcher = MaxBotDispatcher(self.mock_client)
+
+    def test_bot_started_binds_via_deep_link(self):
+        token = generate_binding_token(self.user.pk)
+        asyncio.run(
+            self.dispatcher.handle_update({
+                "update_type": "bot_started",
+                "chat_id": 100200,
+                "user": {"user_id": 500600},
+                "payload": token,
+            })
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.max_id, "500600")
+        self.mock_client.send_message.assert_awaited()
+        call_kwargs = self.mock_client.send_message.call_args.kwargs
+        self.assertIn("успешно привязан", call_kwargs["text"])
+
+    def test_uin_fallback_binding(self):
+        asyncio.run(
+            self.dispatcher.handle_update({
+                "update_type": "message_created",
+                "message": {
+                    "sender": {"user_id": 888999, "is_bot": False},
+                    "recipient": {"chat_id": 111222},
+                    "body": {"text": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"},
+                },
+            })
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.max_id, "888999")
+
+    def test_profile_callback_and_ai_close(self):
+        bind_user_to_max(self.user, "444555", chat_id="666777")
+        text = format_max_profile_text(self.user, "444555")
+        self.assertIn("444555", text)
+
+        asyncio.run(
+            self.dispatcher.handle_update({
+                "update_type": "message_callback",
+                "callback": {
+                    "callback_id": "cb-1",
+                    "payload": "profile:main",
+                    "user": {"user_id": 444555},
+                },
+                "message": {
+                    "recipient": {"chat_id": 666777},
+                    "body": {"mid": "mid-1"},
+                },
+            })
+        )
+        self.mock_client.answer_callback.assert_awaited()
+        self.assertIn("Профиль сотрудника", self.mock_client.answer_callback.call_args.kwargs["text"])
+
+        asyncio.run(
+            self.dispatcher.handle_update({
+                "update_type": "message_callback",
+                "callback": {
+                    "callback_id": "cb-2",
+                    "payload": "ai:close",
+                    "user": {"user_id": 444555},
+                },
+                "message": {
+                    "recipient": {"chat_id": 666777},
+                    "body": {"mid": "mid-2"},
+                },
+            })
+        )
+        self.mock_client.delete_message.assert_awaited_once_with("mid-2")
+
+    def test_unlink_max_user(self):
+        bind_user_to_max(self.user, "121212", chat_id="343434")
+        self.assertTrue(unlink_max_user("121212"))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.max_id, "")

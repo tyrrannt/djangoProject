@@ -1,0 +1,215 @@
+{% if request.user.pk == object.pk %}
+<section class="card border-0 shadow-sm mb-3 mb-md-4" id="maxBindingCard">
+    <div class="card-body p-3">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+            <h6 class="fw-bold mb-0 d-flex align-items-center gap-1">
+                <i class="bx bx-message-rounded-dots text-primary fs-5"></i>
+                <span>MAX-бот</span>
+            </h6>
+            {% if object.max_id %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle">Подключён</span>
+            {% else %}
+                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Не подключён</span>
+            {% endif %}
+        </div>
+
+        {% if object.max_id %}
+            <div class="small text-muted mb-2">
+                ID MAX: <code>{{ object.max_id }}</code>
+            </div>
+            <div class="d-grid gap-2">
+                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#maxUnlinkConfirmModal">
+                    <i class="bx bx-unlink me-1"></i>Отвязать MAX
+                </button>
+            </div>
+        {% else %}
+            <div class="small text-muted mb-2">
+                Получайте задачи, согласовывайте СЗ, смотрите расписание и погоду прямо в мессенджере MAX.
+            </div>
+            <div class="d-grid gap-2">
+                <button type="button" class="btn btn-primary btn-sm" id="btnMaxBindOneClick">
+                    <i class="bx bx-link me-1"></i>Подключить в 1 клик
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnMaxBindQr">
+                    <i class="bx bx-qr me-1"></i>QR-код для телефона
+                </button>
+            </div>
+            <div id="maxBindError" class="alert alert-danger d-none py-1 px-2 small mt-2 mb-0"></div>
+        {% endif %}
+
+        {% with uin_code=object.person_ref_key|default:object.ref_key %}
+        {% if uin_code %}
+            <details class="mt-3 pt-2 border-top">
+                <summary class="small text-muted" style="cursor: pointer;">Резервный код привязки (УИН)</summary>
+                <div class="d-flex align-items-center gap-2 mt-2">
+                    <code class="small user-select-all text-break flex-grow-1" id="maxBindUinCode">{{ uin_code }}</code>
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 flex-shrink-0" id="btnCopyMaxUin" title="Копировать УИН">
+                        <i class="bx bx-copy"></i>
+                    </button>
+                </div>
+                <div class="form-text small">Отправьте этот код боту MAX, если ссылка не открывается.</div>
+            </details>
+        {% endif %}
+        {% endwith %}
+    </div>
+</section>
+
+<!-- Модальное окно QR-кода привязки MAX -->
+<div class="modal fade" id="maxQrBindModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+        <div class="modal-content" style="background: var(--portal-surface, #fff); color: var(--portal-text, #0f172a); border-color: var(--portal-border, #e2e8f0);">
+            <div class="modal-header py-2" style="border-color: var(--portal-border, #e2e8f0);">
+                <h6 class="modal-title fw-bold mb-0"><i class="bx bx-message-rounded-dots text-primary me-1"></i>Привязка MAX</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body text-center">
+                <div id="maxQrContainer" class="d-inline-block p-2 bg-white rounded-3 border mb-2" style="line-height: 0;"></div>
+                <div class="small text-muted mb-2">
+                    Наведите камеру телефона → откроется бот в <strong>MAX</strong> → нажмите <strong>«Начать»</strong>.<br>
+                    Ссылка одноразовая (10 минут).
+                </div>
+                <a id="maxQrDirectLink" href="#" target="_blank" rel="noopener" class="btn btn-primary btn-sm w-100">
+                    Открыть в MAX
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно подтверждения отвязки MAX -->
+<div class="modal fade" id="maxUnlinkConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content" style="background: var(--portal-surface, #fff); color: var(--portal-text, #0f172a); border-color: var(--portal-border, #e2e8f0);">
+            <div class="modal-header py-2" style="border-color: var(--portal-border, #e2e8f0);">
+                <h6 class="modal-title fw-bold mb-0">Отвязать MAX?</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body small">
+                Уведомления о задачах и служебных записках перестанут приходить в MAX до повторной привязки.
+            </div>
+            <div class="modal-footer py-2" style="border-color: var(--portal-border, #e2e8f0);">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-danger btn-sm" id="btnMaxUnlinkConfirm">Отвязать</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    function getCsrfToken() {
+        var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : '';
+    }
+
+    function notify(msg, type) {
+        if (window.PortalToast && typeof window.PortalToast.show === 'function') {
+            window.PortalToast.show(msg, type || 'info');
+        }
+    }
+
+    async function requestBinding() {
+        var r = await fetch('{% url "max_app:max_binding_create_api" %}', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCsrfToken() }
+        });
+        var d = await r.json();
+        if (!r.ok || !d.ok) throw new Error(d.detail || 'Не удалось создать ссылку привязки MAX');
+        return d;
+    }
+
+    var btnOne = document.getElementById('btnMaxBindOneClick');
+    var btnQr = document.getElementById('btnMaxBindQr');
+    var errBox = document.getElementById('maxBindError');
+
+    if (btnOne) {
+        btnOne.addEventListener('click', async function () {
+            btnOne.disabled = true;
+            if (errBox) errBox.classList.add('d-none');
+            try {
+                var d = await requestBinding();
+                window.open(d.deep_link, '_blank', 'noopener');
+                notify('Откройте бота MAX и нажмите «Начать»', 'info');
+            } catch (e) {
+                if (errBox) {
+                    errBox.textContent = e.message || 'Ошибка';
+                    errBox.classList.remove('d-none');
+                }
+            } finally {
+                btnOne.disabled = false;
+            }
+        });
+    }
+
+    if (btnQr) {
+        btnQr.addEventListener('click', async function () {
+            btnQr.disabled = true;
+            if (errBox) errBox.classList.add('d-none');
+            try {
+                var d = await requestBinding();
+                var qrBox = document.getElementById('maxQrContainer');
+                qrBox.innerHTML = d.qr_svg || '';
+                var svg = qrBox.querySelector('svg');
+                if (svg) {
+                    svg.style.width = '200px';
+                    svg.style.height = '200px';
+                    svg.style.display = 'block';
+                }
+                document.getElementById('maxQrDirectLink').setAttribute('href', d.deep_link);
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('maxQrBindModal')).show();
+            } catch (e) {
+                if (errBox) {
+                    errBox.textContent = e.message || 'Ошибка';
+                    errBox.classList.remove('d-none');
+                }
+            } finally {
+                btnQr.disabled = false;
+            }
+        });
+    }
+
+    var btnUnlink = document.getElementById('btnMaxUnlinkConfirm');
+    if (btnUnlink) {
+        btnUnlink.addEventListener('click', async function () {
+            btnUnlink.disabled = true;
+            try {
+                var r = await fetch('{% url "max_app:max_binding_unlink_api" %}', {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': getCsrfToken() }
+                });
+                var d = await r.json();
+                if (!r.ok || !d.ok) throw new Error(d.detail || 'Не удалось отвязать MAX');
+                window.location.reload();
+            } catch (e) {
+                notify(e.message || 'Ошибка отвязки', 'error');
+                btnUnlink.disabled = false;
+            }
+        });
+    }
+
+    var btnCopy = document.getElementById('btnCopyMaxUin');
+    if (btnCopy) {
+        btnCopy.addEventListener('click', async function () {
+            var codeEl = document.getElementById('maxBindUinCode');
+            var val = codeEl ? codeEl.textContent.trim() : '';
+            if (!val) return;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(val);
+                } else {
+                    var ta = document.createElement('textarea');
+                    ta.value = val;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                }
+                notify('Код привязки MAX скопирован', 'success');
+            } catch (_) {
+                notify('Не удалось скопировать код', 'error');
+            }
+        });
+    }
+})();
+</script>
+{% endif %}

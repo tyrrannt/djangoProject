@@ -58,6 +58,7 @@ urlpatterns = [
     path('chat/', include('chat_app.urls')),
     path('portal/', include('administration_app.urls')),
     path('mirage/', include('telegram_app.urls')),
+    path('max/', include('max_app.urls')),
     path('tasks/', include('tasks_app.urls')),
     path('tickets/', include('tickets_app.urls')),
     path('equipment/', include('ppequipment_app.urls')),

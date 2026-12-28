@@ -120,6 +120,9 @@ class NotificationService:
         if not sender or not hasattr(sender, 'user_work_profile') or not sender.user_work_profile.work_email_password:
             division = 3
 
+        # Дублируем уведомление в мессенджер MAX (если сотрудник привязал MAX и включил notify_tasks)
+        cls._send_max_task_notification(recipient, task, event_title, task_url, comment)
+
         try:
             res = send_notification(
                 sender=sender,
@@ -134,6 +137,42 @@ class NotificationService:
         except Exception as err:
             logger.error("NotificationService: ошибка отправки email по задаче #%s: %s", task_id, err)
             return False
+
+    @classmethod
+    def _send_max_task_notification(
+        cls,
+        recipient: DataBaseUser,
+        task: Task,
+        event_title: str,
+        task_url: str,
+        comment: str = '',
+    ) -> None:
+        """Безопасная отправка уведомления о задаче в мессенджер MAX."""
+        try:
+            import html as _html
+            from max_app.services.max_service import UniversalMaxService
+
+            if not UniversalMaxService.get_token():
+                return
+            lines = [
+                f"<b>📋 {_html.escape(str(event_title))}</b>",
+                f"Задача: <b>{_html.escape(str(task.title))}</b>",
+            ]
+            if task.end_date:
+                lines.append(f"Срок: {task.end_date.strftime('%d.%m.%Y %H:%M')}")
+            if comment:
+                lines.append(f"Комментарий: <i>{_html.escape(str(comment)[:300])}</i>")
+            buttons = None
+            if task_url and task_url.startswith("http"):
+                buttons = [[{"text": "🌐 Открыть задачу", "url": task_url}]]
+            UniversalMaxService.send_to_user_sync(
+                user=recipient,
+                text="\n".join(lines),
+                category="tasks",
+                buttons=buttons,
+            )
+        except Exception as exc:
+            logger.warning("NotificationService: ошибка отправки уведомления MAX для задачи #%s: %s", getattr(task, "pk", None), exc)
 
     @classmethod
     def send_task_websocket_notification(

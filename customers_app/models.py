@@ -1250,6 +1250,9 @@ class DataBaseUser(AbstractUser):
     telegram_id = models.CharField(
         verbose_name="Telegram ID", max_length=20, blank=True
     )
+    max_id = models.CharField(
+        verbose_name="MAX ID", max_length=32, default="", blank=True
+    )
     is_ppa = models.BooleanField(default=False, verbose_name="МПД")
     updated_at = models.DateTimeField(auto_now=True)
     employment_contract = models.CharField(

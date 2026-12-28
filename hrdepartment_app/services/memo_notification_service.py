@@ -85,6 +85,27 @@ class MemoNotificationService:
         return True
 
     @classmethod
+    def send_max_memo_notification(
+        cls,
+        user: Optional[DataBaseUser],
+        text: str,
+        buttons: Optional[List[List[Dict[str, Any]]]] = None,
+    ) -> None:
+        """Безопасная отправка уведомления о СЗ в мессенджер MAX (если привязан и разрешён)."""
+        if not user:
+            return
+        try:
+            from max_app.services.max_service import UniversalMaxService
+            UniversalMaxService.send_to_user_sync(
+                user=user,
+                text=text,
+                category="memos",
+                buttons=buttons,
+            )
+        except Exception as exc:
+            logger.warning("[MemoNotify] Ошибка отправки уведомления MAX для pk=%s: %s", getattr(user, "pk", None), exc)
+
+    @classmethod
     def dispatch_event(
         cls,
         process_id: int,
@@ -301,6 +322,9 @@ class MemoNotificationService:
                     text=tg_text,
                     reply_markup=reply_markup,
                 )
+            cls.send_max_memo_notification(
+                user, tg_text, buttons=[[{"text": "Перейти к согласованию", "url": url}]]
+            )
             if user.email:
                 UniversalEmailService.send_async_email(
                     subject=email_subject,
@@ -353,10 +377,13 @@ class MemoNotificationService:
                     text=tg_text,
                     reply_markup=reply_markup,
                 )
+            cls.send_max_memo_notification(
+                dist, tg_text, buttons=[[{"text": "🏨 Выбрать жилье на портале", "url": url}]]
+            )
 
         # Информирование инициатора СЗ об утверждении руководителем
         executor = process.person_executor
-        if executor and executor.telegram_id and cls.is_telegram_memo_notifications_enabled(executor.telegram_id):
+        if executor:
             executor_tg_text = (
                 f"✈️ <b>Служебная записка согласована руководителем</b>\n\n"
                 f"Сотрудник: <b>{person}</b>\n"
@@ -365,12 +392,16 @@ class MemoNotificationService:
                 f"Согласующий: {process.person_agreement}\n\n"
                 f"Документ успешно передан распределителю для выбора и бронирования жилья."
             )
-            UniversalTelegramService.send_message_sync(
-                chat_id=executor.telegram_id,
-                text=executor_tg_text,
-                reply_markup=UniversalTelegramService.build_inline_keyboard([
-                    [{"text": "📄 Открыть карточку", "url": url}]
-                ]),
+            if executor.telegram_id and cls.is_telegram_memo_notifications_enabled(executor.telegram_id):
+                UniversalTelegramService.send_message_sync(
+                    chat_id=executor.telegram_id,
+                    text=executor_tg_text,
+                    reply_markup=UniversalTelegramService.build_inline_keyboard([
+                        [{"text": "📄 Открыть карточку", "url": url}]
+                    ]),
+                )
+            cls.send_max_memo_notification(
+                executor, executor_tg_text, buttons=[[{"text": "📄 Открыть карточку", "url": url}]]
             )
 
         return True
@@ -415,6 +446,9 @@ class MemoNotificationService:
                     text=tg_text,
                     reply_markup=reply_markup,
                 )
+            cls.send_max_memo_notification(
+                hr, tg_text, buttons=[[{"text": "📋 Оформить приказ на портале", "url": url}]]
+            )
 
         return True
 
@@ -599,6 +633,23 @@ class MemoNotificationService:
                     document_path=attachment_path,
                     caption=f"Служебное задание (Приказ № {order.document_number})",
                 )
+        if person:
+            try:
+                from max_app.services.max_service import UniversalMaxService
+                max_enabled, max_uid, max_cid = UniversalMaxService.is_max_notifications_enabled(person, "memos")
+                if max_enabled and UniversalMaxService.get_token():
+                    order_tg_text = (
+                        f"✈️ <b>Вам оформлена служебная {type_trip_title}!</b>\n\n"
+                        f"Приказ: <b>№ {order.document_number} от {order.document_date.strftime('%d.%m.%Y')}</b>\n"
+                        f"Место: {', '.join(places)}\n"
+                        f"Сроки: {doc.period_from.strftime('%d.%m.%Y')} — {doc.period_for.strftime('%d.%m.%Y')}\n"
+                        f"Проживание: {email_context['accommodation']}\n"
+                    )
+                    UniversalMaxService.send_message_sync(
+                        user_id=max_uid, chat_id=max_cid, text=order_tg_text
+                    )
+            except Exception as exc:
+                logger.warning("[MemoNotify] Ошибка MAX order_issued: %s", exc)
 
         # Фиксируем статус отправки без каскадного срабатывания сигналов
         ApprovalOficialMemoProcess.objects.filter(pk=process.pk).update(email_send=True)
@@ -671,6 +722,9 @@ class MemoNotificationService:
                     text=tg_text,
                     reply_markup=reply_markup,
                 )
+            cls.send_max_memo_notification(
+                acc, tg_text, buttons=[[{"text": "💼 Открыть в бухгалтерии", "url": url}]]
+            )
         return True
 
     @classmethod
@@ -689,6 +743,8 @@ class MemoNotificationService:
         for target in (person, executor):
             if target and target.telegram_id and cls.is_telegram_memo_notifications_enabled(target.telegram_id):
                 UniversalTelegramService.send_message_sync(chat_id=target.telegram_id, text=tg_text)
+            if target:
+                cls.send_max_memo_notification(target, tg_text)
 
         return True
 
@@ -741,6 +797,8 @@ class MemoNotificationService:
         for u in (person, executor):
             if u and u.telegram_id and cls.is_telegram_memo_notifications_enabled(u.telegram_id):
                 UniversalTelegramService.send_message_sync(chat_id=u.telegram_id, text=tg_text)
+            if u:
+                cls.send_max_memo_notification(u, tg_text)
 
         return True
 
@@ -761,6 +819,8 @@ class MemoNotificationService:
 
         if executor and executor.telegram_id and cls.is_telegram_memo_notifications_enabled(executor.telegram_id):
             UniversalTelegramService.send_message_sync(chat_id=executor.telegram_id, text=tg_text)
+        if executor:
+            cls.send_max_memo_notification(executor, tg_text)
 
         if executor and executor.email:
             UniversalEmailService.send_async_email(

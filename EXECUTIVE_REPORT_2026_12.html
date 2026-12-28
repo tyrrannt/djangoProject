@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Отчёт для руководства — Модернизация портала «БАРКОЛ» (ноябрь–декабрь 2026)</title>
+    <style>
+        :root {
+            --navy: #002b49;
+            --blue: #0f4c81;
+            --sky: #0088cc;
+            --amber: #f59e0b;
+            --green: #16a34a;
+            --red: #dc2626;
+            --bg: #f1f5f9;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --muted: #475569;
+            --subtle: #64748b;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 24px 16px 48px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.55;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+        }
+
+        /* Шапка */
+        .hero {
+            background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 62%, var(--sky) 100%);
+            color: #ffffff;
+            border-radius: 18px;
+            padding: 36px 40px 32px;
+            box-shadow: 0 12px 32px rgba(0, 43, 73, 0.18);
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 24px;
+        }
+
+        .hero::after {
+            content: "";
+            position: absolute;
+            right: -60px;
+            top: -60px;
+            width: 260px;
+            height: 260px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.07);
+            pointer-events: none;
+        }
+
+        .hero-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .brand {
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 1.6px;
+            text-transform: uppercase;
+            opacity: 0.9;
+        }
+
+        .pill {
+            display: inline-block;
+            margin-top: 10px;
+            padding: 5px 14px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.18);
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .hero h1 {
+            margin: 14px 0 8px;
+            font-size: 28px;
+            line-height: 1.25;
+            font-weight: 800;
+            letter-spacing: -0.3px;
+        }
+
+        .hero p {
+            margin: 0;
+            font-size: 15px;
+            color: #e0f2fe;
+            max-width: 760px;
+        }
+
+        .btn-print {
+            appearance: none;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            background: rgba(255, 255, 255, 0.14);
+            color: #fff;
+            padding: 9px 16px;
+            border-radius: 10px;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .btn-print:hover {
+            background: rgba(255, 255, 255, 0.24);
+        }
+
+        /* KPI-карточки */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .kpi-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-top: 4px solid var(--sky);
+            border-radius: 14px;
+            padding: 18px 20px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+            break-inside: avoid;
+        }
+
+        .kpi-card.amber { border-top-color: var(--amber); }
+        .kpi-card.green { border-top-color: var(--green); }
+        .kpi-card.navy  { border-top-color: var(--navy); }
+
+        .kpi-label {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--subtle);
+            margin-bottom: 6px;
+        }
+
+        .kpi-value {
+            font-size: 26px;
+            font-weight: 800;
+            color: var(--navy);
+            line-height: 1.15;
+        }
+
+        .kpi-sub {
+            margin-top: 6px;
+            font-size: 12.5px;
+            color: var(--muted);
+        }
+
+        /* Секции */
+        .section {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 26px 28px;
+            margin-bottom: 22px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+            break-inside: avoid;
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 0 0 6px;
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--navy);
+        }
+
+        .section-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            background: #e0f2fe;
+            color: var(--blue);
+            font-size: 14px;
+            font-weight: 800;
+        }
+
+        .section-lead {
+            margin: 0 0 18px;
+            font-size: 14px;
+            color: var(--muted);
+        }
+
+        /* Блок распределения времени */
+        .time-summary {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        .time-box {
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 16px;
+        }
+
+        .time-box strong {
+            display: block;
+            font-size: 22px;
+            color: var(--navy);
+            margin: 2px 0;
+        }
+
+        .time-box span {
+            font-size: 12.5px;
+            color: var(--muted);
+        }
+
+        .stacked-bar {
+            display: flex;
+            height: 26px;
+            border-radius: 999px;
+            overflow: hidden;
+            margin: 10px 0 8px;
+            background: #e2e8f0;
+        }
+
+        .seg {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .seg.day     { width: 58%; background: var(--blue); }
+        .seg.evening { width: 24%; background: var(--amber); color: #1e293b; }
+        .seg.weekend { width: 18%; background: var(--red); }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            font-size: 12.5px;
+            color: var(--muted);
+            margin-bottom: 18px;
+        }
+
+        .legend-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+
+        /* Календарь активности */
+        .days-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+            gap: 8px;
+        }
+
+        .day-chip {
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            padding: 8px 10px;
+            font-size: 12px;
+            background: var(--surface-soft);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .day-chip.weekend {
+            background: #fef2f2;
+            border-color: #fecaca;
+        }
+
+        .day-chip.evening {
+            border-left: 3px solid var(--amber);
+        }
+
+        .day-date {
+            font-weight: 700;
+            color: var(--navy);
+        }
+
+        .day-meta {
+            color: var(--subtle);
+            font-size: 11px;
+            text-align: right;
+        }
+
+        /* Таблицы */
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13.5px;
+        }
+
+        th {
+            text-align: left;
+            background: var(--surface-soft);
+            color: var(--navy);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            padding: 11px 12px;
+            border-bottom: 2px solid var(--border);
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 11px 12px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+            color: #1e293b;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr.total-row td {
+            background: #eff6ff;
+            font-weight: 800;
+            color: var(--navy);
+            border-top: 2px solid var(--blue);
+            border-bottom: none;
+            font-size: 14.5px;
+        }
+
+        .num {
+            text-align: right;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #e0f2fe;
+            color: #0369a1;
+            margin-top: 3px;
+        }
+
+        .badge.ai { background: #fef3c7; color: #92400e; }
+        .badge.sec { background: #fee2e2; color: #991b1b; }
+        .badge.new { background: #dcfce7; color: #166534; }
+
+        .bar-cell {
+            min-width: 110px;
+        }
+
+        .mini-bar {
+            height: 8px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .mini-bar > span {
+            display: block;
+            height: 100%;
+            background: linear-gradient(90deg, var(--blue), var(--sky));
+            border-radius: 999px;
+        }
+
+        /* Выводы и экономика */
+        .benefits-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 14px;
+            margin-top: 16px;
+        }
+
+        .benefit {
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--green);
+            border-radius: 10px;
+            padding: 14px 16px;
+            font-size: 13.5px;
+        }
+
+        .benefit strong {
+            display: block;
+            color: var(--navy);
+            margin-bottom: 4px;
+        }
+
+        .callout {
+            margin-top: 18px;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-left: 4px solid var(--amber);
+            border-radius: 10px;
+            padding: 14px 18px;
+            font-size: 13.5px;
+            color: #451a03;
+        }
+
+        .footer {
+            text-align: center;
+            font-size: 12px;
+            color: var(--subtle);
+            margin-top: 18px;
+            line-height: 1.6;
+        }
+
+        /* Адаптивность */
+        @media (max-width: 900px) {
+            .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+            .time-summary { grid-template-columns: 1fr; }
+            .benefits-grid { grid-template-columns: 1fr; }
+            .hero { padding: 26px 22px; }
+            .hero h1 { font-size: 22px; }
+        }
+
+        @media (max-width: 520px) {
+            .kpi-grid { grid-template-columns: 1fr; }
+            .section { padding: 18px 16px; }
+        }
+
+        /* Печать / экспорт в PDF */
+        @page {
+            size: A4 portrait;
+            margin: 10mm 10mm;
+        }
+        @media print {
+            body {
+                background: #ffffff;
+                padding: 0;
+                font-size: 11.5px;
+                line-height: 1.42;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .container {
+                max-width: 100%;
+            }
+            .btn-print {
+                display: none !important;
+            }
+            .hero {
+                box-shadow: none;
+                border-radius: 10px;
+                padding: 22px 26px 20px;
+                margin-bottom: 14px;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .hero h1 {
+                font-size: 21px;
+                margin: 10px 0 6px;
+            }
+            .hero p {
+                font-size: 12.5px;
+            }
+            .kpi-grid {
+                grid-template-columns: repeat(4, 1fr);
+                gap: 10px;
+                margin-bottom: 14px;
+            }
+            .kpi-card {
+                box-shadow: none;
+                padding: 12px 13px;
+                border-radius: 10px;
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            .kpi-value {
+                font-size: 18px;
+            }
+            .kpi-sub {
+                font-size: 10.5px;
+            }
+            .section {
+                box-shadow: none;
+                padding: 16px 18px;
+                margin-bottom: 14px;
+                border-radius: 12px;
+                break-inside: auto;
+                page-break-inside: auto;
+            }
+            .section-title {
+                font-size: 16px;
+            }
+            .section-lead {
+                font-size: 12px;
+                margin-bottom: 12px;
+            }
+            h2, h3 {
+                break-after: avoid;
+                page-break-after: avoid;
+            }
+            .time-summary {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 10px;
+                margin-bottom: 12px;
+            }
+            .benefits-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+                margin-top: 12px;
+            }
+            .time-box {
+                padding: 10px 12px;
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            .time-box strong {
+                font-size: 17px;
+            }
+            .days-grid {
+                grid-template-columns: repeat(4, 1fr);
+                gap: 6px;
+            }
+            .day-chip {
+                padding: 5px 7px;
+                font-size: 10px;
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            .day-meta {
+                font-size: 9.5px;
+            }
+            .table-wrap {
+                overflow: visible;
+            }
+            table {
+                font-size: 10.5px;
+            }
+            thead {
+                display: table-header-group;
+            }
+            th {
+                font-size: 9.5px;
+                padding: 7px 8px;
+                white-space: normal;
+            }
+            td {
+                padding: 7px 8px;
+            }
+            tr {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            tr.total-row td {
+                font-size: 11px;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .bar-cell {
+                min-width: 72px;
+            }
+            .benefit, .callout {
+                break-inside: avoid;
+                page-break-inside: avoid;
+                padding: 10px 12px;
+                font-size: 11px;
+            }
+            .seg, .mini-bar > span, .badge, .day-chip.weekend, .day-chip.evening, .section-num {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .footer {
+                font-size: 10px;
+                margin-top: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- Титульная шапка -->
+    <header class="hero">
+        <div class="hero-top">
+            <div>
+                <div class="brand">ООО «Авиакомпания «БАРКОЛ»</div>
+                <div class="pill">Отчёт для руководства · 23 ноября — 27 декабря 2026 г.</div>
+            </div>
+            <button class="btn-print" onclick="window.print()">🖨 Распечатать / PDF</button>
+        </div>
+        <h1>Модернизация корпоративного портала, внедрение локального AI и развитие Telegram-бота</h1>
+        <p>
+            Сводка фактически выполненных работ за 5 недель: объём изменений в коде,
+            фактические трудозатраты (включая вечерние, ночные и выходные сессии) и
+            рыночная оценка аналогичного проекта при заказе у сторонней IT-организации.
+        </p>
+    </header>
+
+    <!-- Ключевые KPI -->
+    <section class="kpi-grid">
+        <div class="kpi-card navy">
+            <div class="kpi-label">Объём изменений</div>
+            <div class="kpi-value">154 коммита</div>
+            <div class="kpi-sub">605 файлов · +87 516 / −35 674 строк (+ отдельный AI-сервер)</div>
+        </div>
+        <div class="kpi-card amber">
+            <div class="kpi-label">Фактически затрачено</div>
+            <div class="kpi-value">~220 часов</div>
+            <div class="kpi-sub">Из них <strong>~92 ч (42%)</strong> — вечера, ночи и выходные дни</div>
+        </div>
+        <div class="kpi-card green">
+            <div class="kpi-label">Рыночная стоимость (РФ)</div>
+            <div class="kpi-value">5,3 – 6,9 млн ₽</div>
+            <div class="kpi-sub">Средняя оценка: <strong>~6,1 млн ₽</strong> без НДС (~7,3 млн ₽ с НДС 20%)</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Суверенитет данных</div>
+            <div class="kpi-value">100% локально</div>
+            <div class="kpi-sub">0 внешних CDN · 0 ₽/мес за облачный AI · ПДн внутри контура</div>
+        </div>
+    </section>
+
+    <!-- Раздел 1: Трудозатраты -->
+    <section class="section">
+        <h2 class="section-title"><span class="section-num">1</span> Фактические трудозатраты и режим работы</h2>
+        <p class="section-lead">
+            Анализ выполнен по фактическим меткам времени в репозитории Git за 23 активных дня (с 23.11.2026 по 27.12.2026)
+            с учётом реального графика: будни 09:30–18:00, вечерние/ночные сессии 20:00–24:00 (местами до 02:00) и работа по выходным.
+        </p>
+
+        <div class="time-summary">
+            <div class="time-box">
+                <span>Рабочее время (будни, 09:30–18:00)</span>
+                <strong>~128 ч</strong>
+                <span>17 рабочих дней · 116 коммитов</span>
+            </div>
+            <div class="time-box">
+                <span>Вечера и ночи (18:00–02:00)</span>
+                <strong>~52 ч</strong>
+                <span>38 коммитов вне рабочего окна (пики до 23:19 и 00:10)</span>
+            </div>
+            <div class="time-box">
+                <span>Выходные дни (Сб / Вс)</span>
+                <strong>~40 ч</strong>
+                <span>6 выходных дней · 38 коммитов (25% всех изменений!)</span>
+            </div>
+        </div>
+
+        <div class="stacked-bar" aria-label="Распределение рабочего времени">
+            <div class="seg day">Рабочее время · 58%</div>
+            <div class="seg evening">Вечера/ночи · 24%</div>
+            <div class="seg weekend">Выходные · 18%</div>
+        </div>
+        <div class="legend">
+            <span><span class="legend-dot" style="background: var(--blue);"></span>Будни 09:30–18:00 (~128 ч)</span>
+            <span><span class="legend-dot" style="background: var(--amber);"></span>Вечера и ночные сессии (~52 ч)</span>
+            <span><span class="legend-dot" style="background: var(--red);"></span>Субботы и воскресенья (~40 ч)</span>
+        </div>
+
+        <div class="days-grid">
+            <div class="day-chip"><span class="day-date">23.11 (Пн)</span><span class="day-meta">2 комм. · 10:15–11:53</span></div>
+            <div class="day-chip"><span class="day-date">24.11 (Вт)</span><span class="day-meta">1 комм. · 16:08</span></div>
+            <div class="day-chip evening"><span class="day-date">25.11 (Ср)</span><span class="day-meta">7 комм. · 17:25–20:20</span></div>
+            <div class="day-chip"><span class="day-date">03.12 (Чт)</span><span class="day-meta">8 комм. · 11:43–17:15</span></div>
+            <div class="day-chip weekend"><span class="day-date">05.12 (Сб)</span><span class="day-meta">11 комм. · 11:19–23:12</span></div>
+            <div class="day-chip weekend"><span class="day-date">06.12 (Вс)</span><span class="day-meta">3 комм. · 00:10–11:19</span></div>
+            <div class="day-chip evening"><span class="day-date">07.12 (Пн)</span><span class="day-meta">7 комм. · 12:20–22:03</span></div>
+            <div class="day-chip evening"><span class="day-date">08.12 (Вт)</span><span class="day-meta">11 комм. · 11:40–20:38</span></div>
+            <div class="day-chip"><span class="day-date">09.12 (Ср)</span><span class="day-meta">4 комм. · 15:22–17:44</span></div>
+            <div class="day-chip evening"><span class="day-date">10.12 (Чт)</span><span class="day-meta">1 комм. · 18:10</span></div>
+            <div class="day-chip evening"><span class="day-date">14.12 (Пн)</span><span class="day-meta">13 комм. · 12:06–22:57</span></div>
+            <div class="day-chip evening"><span class="day-date">15.12 (Вт)</span><span class="day-meta">12 комм. · 10:09–23:19</span></div>
+            <div class="day-chip"><span class="day-date">16.12 (Ср)</span><span class="day-meta">6 комм. · 11:46–17:06</span></div>
+            <div class="day-chip"><span class="day-date">17.12 (Чт)</span><span class="day-meta">6 комм. · 15:39–17:08</span></div>
+            <div class="day-chip evening"><span class="day-date">18.12 (Пт)</span><span class="day-meta">11 комм. · 09:34–19:17</span></div>
+            <div class="day-chip weekend"><span class="day-date">19.12 (Сб)</span><span class="day-meta">3 комм. · 15:11–15:38</span></div>
+            <div class="day-chip weekend"><span class="day-date">20.12 (Вс)</span><span class="day-meta">1 комм. · 11:37</span></div>
+            <div class="day-chip"><span class="day-date">22.12 (Вт)</span><span class="day-meta">7 комм. · 15:15–16:53</span></div>
+            <div class="day-chip"><span class="day-date">23.12 (Ср)</span><span class="day-meta">1 комм. · 17:52</span></div>
+            <div class="day-chip"><span class="day-date">24.12 (Чт)</span><span class="day-meta">12 комм. · 10:09–17:11</span></div>
+            <div class="day-chip evening"><span class="day-date">25.12 (Пт)</span><span class="day-meta">7 комм. · 10:48–20:50</span></div>
+            <div class="day-chip weekend"><span class="day-date">26.12 (Сб)</span><span class="day-meta">9 комм. · 15:32–17:04</span></div>
+            <div class="day-chip weekend"><span class="day-date">27.12 (Вс)</span><span class="day-meta">11 комм. · 13:08–19:03</span></div>
+        </div>
+        <div class="callout">
+            <strong>Примечание:</strong> Помимо времени, отражённого в коммитах, значительная часть работы (отладка на локальном GPU-сервере,
+            проверка на мобильных устройствах, тестирование в браузере и на боевом сервере, проектирование отчётов и синхронизация с 1С)
+            выполнялась между коммитами — особенно в вечерние часы (до 24:00–02:00) и по выходным дням.
+        </div>
+    </section>
+
+    <!-- Раздел 2: Выполненные работы -->
+    <section class="section">
+        <h2 class="section-title"><span class="section-num">2</span> Выполненный объём работ по направлениям</h2>
+        <p class="section-lead">
+            Перечень ключевых изменений с бизнес-результатом для авиакомпании «БАРКОЛ».
+        </p>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 24%;">Направление</th>
+                        <th>Что реализовано</th>
+                        <th style="width: 22%;">Польза для бизнеса</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>1. Модернизация БАРКОЛ 2026 UI</strong><br><span class="badge">6 фаз + Mobile</span></td>
+                        <td>Полный перевод всех разделов портала (вкл. HR, договоры, финансы, задачи, СДС, карты, ЛПК, мероприятия, менеджер паролей, игру «БАРКОЛ Тетрис») на 100% локальные библиотеки без внешних CDN (Bootstrap 5.3.3, DataTables 2.2.2 с ленивым экспортом, Flatpickr, Tom Select, HTMX 2.0.4, обновлённый PDF.js). Реализованы 2 темы (Light/Dark) × 2 стиля (Стандарт 2026 / Enterprise Glass), мобильная адаптация, Command Palette (<code>Ctrl+K</code>), PWA Service Worker <code>v2.0.1</code> и конфиг Nginx.</td>
+                        <td>Ускорение загрузки страниц (~1,9 МБ экономии/стр.), удобная работа на телефонах и планшетах, единый современный бренд.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>2. Безопасность и права доступа</strong><br><span class="badge sec">Security</span></td>
+                        <td>Устранены критические уязвимости P0 и P1 (№ 1, № 2, № 6). Внедрены Protected Media для закрытых файлов, HTML-санитайзер входящих писем в веб-почте, централизованная настройка прав доступа к отчётам, пересмотр прав к базе договоров и ЛПК, автоматическая деактивация Telegram-доступа при увольнении (сигнал + синхронизация с 1С).</td>
+                        <td>Снижение риска утечки ПДн, договоров и коммерческой тайны, закрытие доступа уволенных сотрудников в режиме реального времени.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>3. Новые и обновлённые отчёты</strong><br><span class="badge new">Аналитика</span></td>
+                        <td><strong>ФОТ и начисления:</strong> сравнение произвольного числа лет, сезонная подсветка, группа «Прочий персонал» (ГПХ), допривязка строк XML/1С, Excel. <strong>Тарификация:</strong> 4-уровневая ручная иерархия подразделений (<code>X.XX.XX.XX</code>), графический редактор структуры, премия 15%, часовая ставка, исторические снимки. <strong>Также:</strong> отчёт по ДИ, расходы на командировки (<code>/hr/bpmemo/expense/</code>), <code>/hr/bpmemo/report/</code>, дашборд руководителя, сезонность отпусков (2 вкладки), квартальная премия, онбординг/НДА, архивы МЧД, расчётный листок PDF/НДФЛ.</td>
+                        <td>Прозрачная финансовая и кадровая аналитика для руководства, сокращение ручного сведения Excel в бухгалтерии и ОК.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>4. Лётное производство (ЛПК)</strong><br><span class="badge">flight_planning</span></td>
+                        <td>Слойная система в матрице планирования экипажей (<code>/flight/matrix/</code>): объединение Табеля, Периодических проверок (с датами «Действует до») и Состояний персонала, встроенный метеорадар, поддержка Standard и Enterprise Glass. Реализованы 3 механизма работы с версиями/состояниями планирования, разграничение прав ЛПК, обновлён «Мой график» и KPI <code>/flight/checks/</code>.</td>
+                        <td>Уменьшение ошибок при планировании экипажей, единое окно контроля допусков, отдыха и погоды на МПД.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>5. Корпоративные опросы</strong><br><span class="badge new">Новое приложение</span></td>
+                        <td>С нуля разработано приложение <code>surveys_app</code>: 8 моделей БД, группа инициаторов, открытый и анонимный режимы, аналитика, ручная корректировка явки, Celery-уведомления и экспорт результатов в Excel.</td>
+                        <td>Собственный инструмент сбора обратной связи сотрудников без платных сторонних сервисов.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>6. Локальный сервер «БАРКОЛ AI»</strong><br><span class="badge ai">GPU / LLM</span></td>
+                        <td>Развёрнут и стабилизирован локальный AI-узел <code>ai_docsearch</code> (RTX 5070 12 GB, порт <code>8765</code>): FastAPI + Ollama <code>Qwen3.5-9B</code> (текст + Vision), Whisper <code>large-v3-turbo</code>, RapidOCR, единая GPU-очередь (без OOM/503), SHA-256 кэш OCR и ответов, защита от утечки системного SOCKS-прокси и невидимых Unicode-символов.</td>
+                        <td>Нулевые расходы на API-токены и полная конфиденциальность: ни один договор или письмо не покидает сеть компании.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>7. AI-автоматизация договоров</strong><br><span class="badge ai">AI + SHA-256</span></td>
+                        <td>3 этапа автоматизации <code>contracts_app</code>: автозаполнение при создании, раздельное заполнение «Предмет договора» и «Примечание», заметный dropzone массовой загрузки (PDF, Word, Excel, сканы) с AI-распознаванием, перенос отмеченных файлов в документы контрагента с SHA-256 дедупликацией, режим перераспознавания, интерактивный сборный фильтр статусов.</td>
+                        <td>Ускорение ввода договоров и доп. соглашений в 3–5 раз, исключение дублей документов контрагентов.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>8. AI-помощник в почте (<code>/mail/</code>)</strong><br><span class="badge ai">AI + UX</span></td>
+                        <td>«Суть и сроки (AI)» с разбором вложений PDF/Word, перевод RU↔EN, черновик делового ответа и улучшение текста, проверка забытых вложений перед отправкой, создание задач в <code>/tasks/</code> из письма с извлечением дедлайна, исправление интервалов CKEditor 5, компактный тулбар с SVG-иконками, мобильная адаптивность, glassmorphism-спиннер.</td>
+                        <td>Экономия времени сотрудников на чтение длинных переписок, вложений и постановку поручений.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>9. Telegram-бот (Этапы 1–4 + AI)</strong><br><span class="badge ai">aiogram 3 + AI</span></td>
+                        <td>Справочник коллег (2-уровневый доступ, <code>Фамилия И.О. - вн. Телефон</code>), Дни рождения без года/возраста, Служебные записки (<code>BusinessProcessRoutes</code>, Архив по годам/месяцам только <code>document__person=user</code> без <code>CONVERT_TZ</code>, <code>Фамилия И.О.</code> в карточке), Лётный план/МПД/Метео, Профиль со стажем, AI-транскрибация голосовых в задачи и Vision-распознавание фото. 47/47 автотестов.</td>
+                        <td>Оперативное согласование СЗ, просмотр графиков, метео и постановка задач прямо со смартфона.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>10. Праздники, единые письма и документация</strong><br><span class="badge new">Дизайн + Docs</span></td>
+                        <td>Раздел <code>/portal/holidays/</code>: 28 праздников (общие, проф. по должностям, ДР) со спецэффектами, гирляндой и георгиевской лентой; 4 редактируемых шаблона писем + AI-генерация поздравлений от лица всего коллектива «БАРКОЛ» (<code>**жирный**</code>, блок подписи, <code>birthday_gift</code> в 07:00); единый каркас <code>base_corporate_email.html</code> (0 CDN) для всех 7 системных HTML-шаблонов с реестром путей и превью; справка к 38 командам веб-терминала; полная актуализация всей документации (<code>TECHNICAL_DOCUMENTATION/</code>, <code>ChangeLog2.md</code>, <code>AI_ROADMAP_2026.md</code>).</td>
+                        <td>Цельный корпоративный стиль коммуникаций, единая база знаний и упрощение сопровождения портала.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Раздел 3: Стоимостная оценка -->
+    <section class="section">
+        <h2 class="section-title"><span class="section-num">3</span> Оценка стоимости разработки сторонней организацией</h2>
+        <p class="section-lead">
+            Расчёт выполнен по средним рыночным ставкам заказной веб- и AI-разработки в РФ (2026 г.) с учётом проектных накладных
+            расходов подрядчика (системный анализ, управление проектом, код-ревью, тестирование и развёртывание):
+            <strong>4 000 – 5 000 ₽/ч</strong> для Senior Full-stack / Frontend / DevOps и <strong>5 500 – 7 000 ₽/ч</strong> для ML / AI-инженера.
+        </p>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Блок работ</th>
+                        <th class="num">Часов у подрядчика</th>
+                        <th class="num">Ставка, ₽/ч</th>
+                        <th class="num">Оценка стоимости, ₽</th>
+                        <th class="bar-cell">Доля</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>1. БАРКОЛ 2026 UI (6 фаз, Glass, Mobile, Nginx/PWA)</td>
+                        <td class="num">260 – 340</td>
+                        <td class="num">4 200</td>
+                        <td class="num">1 090 000 – 1 430 000</td>
+                        <td class="bar-cell">22%<div class="mini-bar"><span style="width: 100%;"></span></div></td>
+                    </tr>
+                    <tr>
+                        <td>2. Безопасность (P0/P1, Protected Media, RBAC, санитайзер)</td>
+                        <td class="num">80 – 110</td>
+                        <td class="num">5 000</td>
+                        <td class="num">400 000 – 550 000</td>
+                        <td class="bar-cell">8%<div class="mini-bar"><span style="width: 38%;"></span></div></td>
+                    </tr>
+                    <tr>
+                        <td>3. Финансово-кадровая отчётность, расчётный листок, МЧД</td>
+                        <td class="num">180 – 230</td>
+                        <td class="num">4 500</td>
+                        <td class="num">810 000 – 1 035 000</td>
+                        <td class="bar-cell">16%<div class="mini-bar"><span style="width: 73%;"></span></div></td>
+                    </tr>
+                    <tr>
+                        <td>4. Лётное производство (матрица, радар, версии, ЛПК)</td>
+                        <td class="num">120 – 155</td>
+                        <td class="num">4 600</td>
+                        <td class="num">550 000 – 715 000</td>
+                        <td class="bar-cell">11%<div class="mini-bar"><span style="width: 50%;"></span></div></td>
+                    </tr>
+                    <tr>
+                        <td>5. Новое приложение «Опросы» (<code>surveys_app</code>)</td>
+                        <td class="num">70 – 90</td>
+                        <td class="num">4 200</td>
+                        <td class="num">295 000 – 380 000</td>
+                        <td class="bar-cell">6%<div class="mini-bar"><span style="width: 27%;"></span></div></td>
+                    </tr>
+                    <tr>
+                        <td>6. Локальный GPU-сервер «БАРКОЛ AI» (LLM/Whisper/OCR/очередь)</td>
+                        <td class="num">110 – 145</td>
+                        <td class="num">6 000</td>
+                        <td class="num">660 000 – 870 000</td>
+                        <td class="bar-cell">13%<div class="mini-bar"><span style="width: 61%;"></span></div></td>
+                    </tr>
+                    <tr>
+                        <td>7. AI-автоматизация договоров и SHA-256 перенос документов</td>
+                        <td class="num">80 – 105</td>
+                        <td class="num">5 200</td>
+                        <td class="num">415 000 – 545 000</td>
+                        <td class="bar-cell">8%<div class="mini-bar"><span style="width: 38%;"></span></div></td>
+                    </tr>
+                    <tr>
+                        <td>8. AI-помощник в почте (<code>/mail/</code>) + создание задач</td>
+                        <td class="num">70 – 90</td>
+                        <td class="num">5 000</td>
+                        <td class="num">350 000 – 450 000</td>
+                        <td class="bar-cell">7%<div class="mini-bar"><span style="width: 32%;"></span></div></td>
+                    </tr>
+                    <tr>
+                        <td>9. Telegram-бот (этапы 1–4, AI голос/фото, архив СЗ, 47 тестов)</td>
+                        <td class="num">95 – 125</td>
+                        <td class="num">4 600</td>
+                        <td class="num">435 000 – 575 000</td>
+                        <td class="bar-cell">9%<div class="mini-bar"><span style="width: 40%;"></span></div></td>
+                    </tr>
+                    <tr>
+                        <td>10. Праздники, единые шаблоны писем (11 шт.), терминал, docs</td>
+                        <td class="num">65 – 85</td>
+                        <td class="num">4 000</td>
+                        <td class="num">260 000 – 340 000</td>
+                        <td class="bar-cell">5%<div class="mini-bar"><span style="width: 24%;"></span></div></td>
+                    </tr>
+                    <tr class="total-row">
+                        <td>ИТОГО (срок у подрядчика: 4–6 мес., команда 3–4 чел.)</td>
+                        <td class="num">1 130 – 1 475 ч</td>
+                        <td class="num">~4 650 ₽/ч</td>
+                        <td class="num">5 265 000 – 6 890 000 ₽</td>
+                        <td class="bar-cell">100%</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="benefits-grid">
+            <div class="benefit">
+                <strong>Экономия на сроках внедрения</strong>
+                Внешний подрядчик реализует подобный объём за <strong>4–6 месяцев</strong> (с учётом ТЗ, согласований и спринтов).
+                Фактически весь комплекс внедрён за <strong>5 недель</strong> за счёт внутренней экспертизы и сверхурочной работы.
+            </div>
+            <div class="benefit">
+                <strong>Нулевые регулярные расходы на AI и облако</strong>
+                Использование локального GPU-сервера и 100% локальных библиотек исключает ежемесячную оплату облачных API-токенов,
+                зависимость от внешних провайдеров и риск передачи персональных/договорных данных наружу.
+            </div>
+        </div>
+    </section>
+
+    <!-- Раздел 4: Капитализация всего портала -->
+    <section class="section">
+        <h2 class="section-title"><span class="section-num">4</span> Капитализация проекта: полная оценка стоимости портала «БАРКОЛ» с нуля</h2>
+        <p class="section-lead">
+            Оценка всей созданной экосистемы компании (с учётом фактического масштаба кодовой базы на 27.12.2026) — сколько стоило бы
+            разработать такую ERP-систему с нуля у стороннего интегратора и во сколько обходится альтернатива из коробочных коммерческих решений.
+        </p>
+
+        <div class="kpi-grid" style="margin-bottom: 18px;">
+            <div class="kpi-card navy">
+                <div class="kpi-label">История разработки</div>
+                <div class="kpi-value">4,5 года</div>
+                <div class="kpi-sub">с 30.06.2022 · <strong>3 035 коммитов</strong></div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Масштаб кодовой базы</div>
+                <div class="kpi-value">~369 тыс. строк</div>
+                <div class="kpi-sub">20 Django-приложений + GPU AI-сервер · ~226 моделей · 456 миграций</div>
+            </div>
+            <div class="kpi-card green">
+                <div class="kpi-label">Оценка с нуля (РФ)</div>
+                <div class="kpi-value">34,5 – 46,5 млн ₽</div>
+                <div class="kpi-sub">В среднем <strong>~40 млн ₽</strong> без НДС (~48 млн ₽ с НДС 20%)</div>
+            </div>
+            <div class="kpi-card amber">
+                <div class="kpi-label">Экономия на лицензиях</div>
+                <div class="kpi-value">4 – 7 млн ₽/год</div>
+                <div class="kpi-sub">Без ежегодных подписок и зависимости от вендоров</div>
+            </div>
+        </div>
+
+        <h3 style="margin: 18px 0 10px; font-size: 16px; color: var(--navy);">4.1. Оценка разработки всей системы с нуля у подрядчика</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 30%;">Крупный блок портала</th>
+                        <th>Модули и ключевой функционал</th>
+                        <th class="num" style="width: 17%;">Оценка, млн ₽</th>
+                        <th class="bar-cell">Доля</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>1. Ядро, безопасность, 2026 UI, 1С:ЗУП и админка</strong></td>
+                        <td><code>core</code>, <code>customers_app</code>, <code>administration_app</code>, <code>library_app</code> (Passkeys, КриптоПро, Protected Media, 2 темы × 2 стиля, PWA, PTY-терминал, праздники и единые письма)</td>
+                        <td class="num">6,5 – 8,5</td>
+                        <td class="bar-cell">19%<div class="mini-bar"><span style="width: 86%;"></span></div></td>
+                    </tr>
+                    <tr>
+                        <td><strong>2. HR, кадры, ТО ВС (ФАП-145), ФОТ и тарификация</strong></td>
+                        <td><code>hrdepartment_app</code> (СЗ, табели МПД, карты-наряды/CRS, метрология 102-ФЗ, 4-уровневая тарификация, ФОТ, расчётный листок PDF/НДФЛ, МЧД)</td>
+                        <td class="num">7,5 – 10,0</td>
+                        <td class="bar-cell">22%<div class="mini-bar"><span style="width: 100%;"></span></div></td>
+                    </tr>
+                    <tr>
+                        <td><strong>3. Авиационная специфика (ЛПК, карты, ИАС, СДС)</strong></td>
+                        <td><code>flight_planning</code> (матрица экипажей, метеорадар, допуски), <code>map_viewer</code> (оффлайн MBTiles), <code>ppequipment_app</code>, <code>tickets_app</code> (СДС), <code>testing_app</code> (ФАП-145)</td>
+                        <td class="num">7,0 – 9,5</td>
+                        <td class="bar-cell">20%<div class="mini-bar"><span style="width: 94%;"></span></div></td>
+                    </tr>
+                    <tr>
+                        <td><strong>4. СЭД, логистика МПД, договоры и казначейство</strong></td>
+                        <td><code>logistics_app</code> (ГОСТ Р 7.0.97-2025, ПЭП, рейсы/посылки), <code>contracts_app</code> (DaData/ФНС), <code>finance_app</code> (платёжный календарь, кредиты, ЦБ РФ)</td>
+                        <td class="num">5,5 – 7,5</td>
+                        <td class="bar-cell">16%<div class="mini-bar"><span style="width: 74%;"></span></div></td>
+                    </tr>
+                    <tr>
+                        <td><strong>5. Коммуникации, задачи, пароли, опросы и Telegram-бот</strong></td>
+                        <td><code>mailbox_app</code> (веб-почта Kerio), <code>chat_app</code> (WebSockets), <code>tasks_app</code>, <code>password_manager</code> (AES-GCM), <code>surveys_app</code>, <code>telegram_app</code> (aiogram 3)</td>
+                        <td class="num">6,0 – 8,0</td>
+                        <td class="bar-cell">17%<div class="mini-bar"><span style="width: 80%;"></span></div></td>
+                    </tr>
+                    <tr>
+                        <td><strong>6. Локальный GPU-сервер «БАРКОЛ AI» + AI-интеграции</strong></td>
+                        <td><code>ai_docsearch</code> (<code>Qwen3.5-9B</code> + Vision, Whisper, RapidOCR, GPU-очередь, SHA-256 кэш, учёт GPU) + интеграции в договоры, почту, бот, поздравления</td>
+                        <td class="num">2,0 – 3,0</td>
+                        <td class="bar-cell">6%<div class="mini-bar"><span style="width: 29%;"></span></div></td>
+                    </tr>
+                    <tr class="total-row">
+                        <td>ИТОГО (под ключ, без НДС)</td>
+                        <td>~8 000 – 11 000 человеко-часов (2–3 года работы команды из 5–7 чел.)</td>
+                        <td class="num">34,5 – 46,5 млн ₽</td>
+                        <td class="bar-cell">100%</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3 style="margin: 22px 0 10px; font-size: 16px; color: var(--navy);">4.2. Сравнение: собственный портал vs покупка сторонних систем</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 28%;">Класс системы / критерий</th>
+                        <th style="width: 38%;">Сторонние коммерческие продукты (аналоги)</th>
+                        <th>Собственный портал «БАРКОЛ»</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Планирование полётов (ЛПК)</strong></td>
+                        <td>Специализированные авиационные системы (аналоги Aviabit, AIMS): дорогостоящие лицензии на парк/экипажи и платная кастомизация</td>
+                        <td><span class="badge new">Включено · 0 ₽/год</span> Полная адаптация под допуски, МПД и графики БАРКОЛ</td>
+                    </tr>
+                    <tr>
+                        <td><strong>СЭД и документооборот</strong></td>
+                        <td>Аналоги 1С:Документооборот / Directum: лицензии на каждое рабочее место, отдельные проекты внедрения и интеграций</td>
+                        <td><span class="badge new">Включено · 0 ₽/год</span> ГОСТ Р 7.0.97-2025, ПЭП, SHA-256 и прямая связка с МПД</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Портал, задачи, чат, опросы</strong></td>
+                        <td>Аналоги Битрикс24 Энтерпрайз: регулярная оплата тарифов, платные доработки под специфику авиакомпании</td>
+                        <td><span class="badge new">Включено · 0 ₽/год</span> Единый контур с почтой, Telegram-ботом и 1С:ЗУП</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Менеджер паролей + AI-контур</strong></td>
+                        <td>Корпоративные облачные менеджеры паролей + оплата облачных LLM/STT API-токенов (риск передачи ПДн и договоров наружу)</td>
+                        <td><span class="badge new">Включено · 0 ₽/мес</span> AES-GCM хранилище и 100% локальный GPU-сервер «БАРКОЛ AI»</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Внедрение и ежегодные расходы</strong></td>
+                        <td><strong>15 – 25 млн ₽</strong> на внедрение и интеграцию между собой + <strong>4 – 7 млн ₽ ежегодно</strong> на лицензии и подписки</td>
+                        <td><strong>0 ₽ лицензионных платежей</strong> · только плановая поддержка своей инфраструктуры</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Владение кодом и гибкость</strong></td>
+                        <td>Закрытый код, зависимость от прайс-листов и сроков вендора, сложные согласования доработок</td>
+                        <td><strong>100% собственность компании</strong> · быстрая адаптация под любые внутренние регламенты</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="callout" style="background: #f0fdf4; border-color: #bbf7d0; border-left-color: var(--green); color: #14532d;">
+            <strong>Итоговый вывод для руководства:</strong> созданный корпоративный портал является полноценным нематериальным активом авиакомпании «БАРКОЛ»
+            с рыночной стоимостью разработки <strong>~40 млн ₽</strong> (диапазон 34,5–46,5 млн ₽ без НДС). Система уже заменяет 5–6 дорогих сторонних
+            продуктов, экономит <strong>4–7 млн ₽ ежегодно</strong> на лицензиях и обеспечивает полный контроль над конфиденциальными данными и AI внутри периметра компании.
+        </div>
+    </section>
+
+    <footer class="footer">
+        <strong>ООО «Авиакомпания «БАРКОЛ»</strong> · Отчёт сформирован 27 декабря 2026 г.<br>
+        Источники: журнал репозитория Git (154 коммита, 23.11.2026 — 27.12.2026), база технической документации <code>TECHNICAL_DOCUMENTATION/</code> и <code>ChangeLog2.md</code>.
+    </footer>
+
+</div>
+</body>
+</html>

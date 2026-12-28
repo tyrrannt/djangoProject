@@ -408,6 +408,28 @@ def birthday_telegram():
         except Exception as e:
             logger.error(f"Exception while sending Telegram birthday notification: {e}")
 
+        # Дублирование поздравления в мессенджер MAX (канал MAX_CHAT_ID + подписчики notify_birthdays)
+        try:
+            from django.conf import settings as dj_settings
+            from max_app.models import MaxChat
+            from max_app.services.max_service import UniversalMaxService
+
+            if UniversalMaxService.get_token():
+                max_chat_id = (getattr(dj_settings, "MAX_CHAT_ID", "") or "").strip()
+                if max_chat_id:
+                    UniversalMaxService.send_message_sync(chat_id=max_chat_id, text=messages)
+                subscribers = MaxChat.objects.filter(is_active=True, notify_birthdays=True)
+                for sub in subscribers:
+                    if max_chat_id and str(sub.chat_id).strip() == max_chat_id:
+                        continue
+                    UniversalMaxService.send_message_sync(
+                        user_id=sub.max_user_id,
+                        chat_id=(sub.chat_id or None),
+                        text=messages,
+                    )
+        except Exception as max_exc:
+            logger.warning("Exception while sending MAX birthday notification: %s", max_exc)
+
 
 @app.task()
 def holiday_telegram():
