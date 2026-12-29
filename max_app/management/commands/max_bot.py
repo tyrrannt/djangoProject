@@ -43,7 +43,10 @@ async def _run_polling(stop_event: asyncio.Event) -> None:
 
         while not stop_event.is_set():
             try:
-                data = await client.get_updates(marker=marker, timeout=30, limit=100)
+                data = await asyncio.wait_for(
+                    client.get_updates(marker=marker, timeout=30, limit=100),
+                    timeout=50,
+                )
                 backoff = 1.0
                 if "marker" in data and data["marker"] is not None:
                     marker = data["marker"]
@@ -54,9 +57,10 @@ async def _run_polling(stop_event: asyncio.Event) -> None:
             except asyncio.CancelledError:
                 break
             except Exception as exc:
-                err_msg = f"[MaxBot] Ошибка Long Polling: {exc}. Пауза {backoff:.1f} с..."
+                err_msg = f"[MaxBot] Ошибка Long Polling: {exc}. Пересоздаю сессию, пауза {backoff:.1f} с..."
                 logger.warning(err_msg)
                 print(err_msg, flush=True)
+                await client.close()
                 try:
                     await asyncio.wait_for(stop_event.wait(), timeout=backoff)
                 except asyncio.TimeoutError:

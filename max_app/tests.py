@@ -412,3 +412,22 @@ class MaxBotDispatcherTests(TransactionTestCase):
 
         # Проверка вызова Telegram banChatMember
         mock_tg_ban.assert_called_once_with("-100999888", "998877")
+
+    def test_call_maybe_async_recovers_from_mysql_lost_connection(self):
+        from django.db import OperationalError
+        from max_app.bot.dispatcher import _call_maybe_async
+
+        calls = {"n": 0}
+
+        def flaky():
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise OperationalError(2013, "Lost connection to MySQL server during query")
+            return "ok"
+
+        with patch("max_app.bot.dispatcher.connections.close_all") as mock_close_all:
+            res = asyncio.run(_call_maybe_async(flaky))
+
+        self.assertEqual(res, "ok")
+        self.assertEqual(calls["n"], 2)
+        mock_close_all.assert_called_once()

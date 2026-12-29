@@ -14,6 +14,7 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from asgiref.sync import SyncToAsync, sync_to_async
+from django.db import InterfaceError, OperationalError, close_old_connections, connections
 from django.db.models import Q
 from django.utils import timezone
 
@@ -39,10 +40,24 @@ logger = logging.getLogger(__name__)
 
 
 async def _call_maybe_async(fn, *args, **kwargs):
-    """Вызывает синхронную функцию через sync_to_async или await уже обёрнутую/async."""
-    if inspect.iscoroutinefunction(fn) or isinstance(fn, SyncToAsync):
-        return await fn(*args, **kwargs)
-    return await sync_to_async(fn)(*args, **kwargs)
+    """Вызывает синхронную/async функцию с защитой от протухших соединений MariaDB/MySQL."""
+    is_async = inspect.iscoroutinefunction(fn) or isinstance(fn, SyncToAsync)
+
+    def _run_sync():
+        close_old_connections()
+        return fn(*args, **kwargs)
+
+    for attempt in (1, 2):
+        try:
+            if is_async:
+                await sync_to_async(close_old_connections)()
+                return await fn(*args, **kwargs)
+            return await sync_to_async(_run_sync)()
+        except (OperationalError, InterfaceError):
+            if attempt == 2:
+                raise
+            logger.warning("[MaxBot] Потеряно соединение с БД, переподключаюсь и повторяю запрос...")
+            await sync_to_async(connections.close_all)()
 
 _UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
@@ -321,9 +336,9 @@ class MaxBotDispatcher:
                     ),
                 )
                 return
-            portal_user = await sync_to_async(
+            portal_user = await _call_maybe_async(
                 lambda: DataBaseUser.objects.filter(pk=portal_uid, is_active=True).first()
-            )()
+            )
             if not portal_user:
                 await self.client.send_message(
                     chat_id=chat_id or None,

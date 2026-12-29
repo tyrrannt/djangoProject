@@ -47,7 +47,7 @@ class MaxBotClient:
             self._session = aiohttp.ClientSession(
                 trust_env=False,
                 headers={"Authorization": self.token},
-                timeout=aiohttp.ClientTimeout(total=45),
+                timeout=aiohttp.ClientTimeout(total=45, sock_connect=10, sock_read=40),
             )
         return self._session
 
