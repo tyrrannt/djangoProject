@@ -205,6 +205,99 @@
         <!-- Тема письма -->
         <h3 class="mailbox-detail-subject">{{ email.subject|default:"(Без темы)" }}</h3>
 
+        <style>
+            .mailbox-sender-info {
+                min-width: 0;
+            }
+            .mailbox-sender-name-truncate {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                min-width: 0;
+            }
+            .mailbox-recip-wrap {
+                margin-top: 2px;
+                min-width: 0;
+            }
+            .mailbox-recip-line {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                min-width: 0;
+                max-width: 100%;
+            }
+            .mailbox-recip-label {
+                flex-shrink: 0;
+            }
+            .mailbox-recip-preview {
+                flex: 1 1 auto;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .mailbox-recip-toggle {
+                flex-shrink: 0;
+                appearance: none;
+                border-radius: 999px;
+                font-size: 12px;
+                font-weight: 600;
+                line-height: 1.25;
+                padding: 2px 9px;
+                border: 1px solid var(--portal-border, #cbd5e1);
+                background: var(--portal-surface-alt, rgba(148, 163, 184, 0.14));
+                color: var(--portal-text, inherit);
+                cursor: pointer;
+                transition: background 0.15s ease, border-color 0.15s ease;
+                white-space: nowrap;
+            }
+            .mailbox-recip-toggle:hover {
+                border-color: var(--portal-primary, #0088cc);
+                color: var(--portal-primary, #0088cc);
+            }
+            .mailbox-recip-panel {
+                margin-top: 6px;
+                padding: 8px 10px;
+                border-radius: 10px;
+                border: 1px solid var(--portal-border, #e2e8f0);
+                background: var(--portal-surface-alt, rgba(148, 163, 184, 0.08));
+                max-height: 220px;
+                overflow-y: auto;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+            }
+            .mailbox-recip-chip {
+                display: inline-flex;
+                align-items: baseline;
+                flex-wrap: wrap;
+                gap: 4px;
+                padding: 3px 9px;
+                border-radius: 8px;
+                font-size: 12.5px;
+                line-height: 1.35;
+                border: 1px solid var(--portal-border, #e2e8f0);
+                background: var(--portal-surface, rgba(255, 255, 255, 0.72));
+                color: var(--portal-text, inherit);
+                max-width: 100%;
+                word-break: break-word;
+            }
+            .mailbox-recip-chip-email {
+                opacity: 0.75;
+                font-size: 11.5px;
+            }
+            @media (max-width: 576px) {
+                .mailbox-recip-toggle {
+                    min-height: 28px;
+                    padding: 3px 10px;
+                }
+                .mailbox-recip-chip {
+                    font-size: 12px;
+                    padding: 3px 8px;
+                }
+            }
+        </style>
+
         <!-- Карточка отправителя / получателя -->
         <div class="mailbox-sender-box">
             <div class="mailbox-avatar">
@@ -216,7 +309,7 @@
             </div>
             <div class="mailbox-sender-info">
                 <div class="mailbox-sender-header">
-                    <span class="mailbox-sender-name">
+                    <span class="mailbox-sender-name{% if show_recipient and email.to_raw %} mailbox-sender-name-truncate{% endif %}"{% if show_recipient and email.to_raw %} title="{{ email.to_raw }}"{% endif %}>
                         {% if show_recipient and email.to_raw %}
                             Кому: {{ email.to_raw }}
                         {% else %}
@@ -233,7 +326,16 @@
                 </div>
                 <div class="mailbox-sender-meta">
                     {% if show_recipient %}
-                        {% if email.to_raw %}<div><b>Кому:</b> {{ email.to_raw }}</div>{% endif %}
+                        {% if email.to_raw %}
+                            <div class="mailbox-recip-wrap" data-recip-raw="{{ email.to_raw }}">
+                                <div class="mailbox-recip-line">
+                                    <b class="mailbox-recip-label">Кому:</b>
+                                    <span class="mailbox-recip-preview" title="{{ email.to_raw }}">{{ email.to_raw }}</span>
+                                    <button type="button" class="mailbox-recip-toggle d-none" aria-expanded="false"></button>
+                                </div>
+                                <div class="mailbox-recip-panel d-none"></div>
+                            </div>
+                        {% endif %}
                         <div class="d-flex align-items-center flex-wrap gap-1 mailbox-sender-actions">
                             <b>От:</b> &lt;{{ email.from_email }}&gt;
                             {% if email.from_email %}
@@ -280,9 +382,27 @@
                                 {% endif %}
                             {% endif %}
                         </div>
-                        {% if email.to_raw %}<div><b>Кому:</b> {{ email.to_raw }}</div>{% endif %}
+                        {% if email.to_raw %}
+                            <div class="mailbox-recip-wrap" data-recip-raw="{{ email.to_raw }}">
+                                <div class="mailbox-recip-line">
+                                    <b class="mailbox-recip-label">Кому:</b>
+                                    <span class="mailbox-recip-preview" title="{{ email.to_raw }}">{{ email.to_raw }}</span>
+                                    <button type="button" class="mailbox-recip-toggle d-none" aria-expanded="false"></button>
+                                </div>
+                                <div class="mailbox-recip-panel d-none"></div>
+                            </div>
+                        {% endif %}
                     {% endif %}
-                    {% if email.cc_raw %}<div><b>Копия:</b> {{ email.cc_raw }}</div>{% endif %}
+                    {% if email.cc_raw %}
+                        <div class="mailbox-recip-wrap" data-recip-raw="{{ email.cc_raw }}">
+                            <div class="mailbox-recip-line">
+                                <b class="mailbox-recip-label">Копия:</b>
+                                <span class="mailbox-recip-preview" title="{{ email.cc_raw }}">{{ email.cc_raw }}</span>
+                                <button type="button" class="mailbox-recip-toggle d-none" aria-expanded="false"></button>
+                            </div>
+                            <div class="mailbox-recip-panel d-none"></div>
+                        </div>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -1056,6 +1176,127 @@
             } finally {
                 btnTaskSubmit.innerHTML = orig;
             }
+        });
+    }
+})();
+
+(function initMailboxRecipients() {
+    function splitRecipients(raw) {
+        const items = [];
+        let cur = '';
+        let inQuotes = false;
+        let angleDepth = 0;
+        for (let i = 0; i < raw.length; i++) {
+            const ch = raw[i];
+            if (ch === '"') {
+                inQuotes = !inQuotes;
+                cur += ch;
+            } else if (!inQuotes && ch === '<') {
+                angleDepth++;
+                cur += ch;
+            } else if (!inQuotes && ch === '>') {
+                angleDepth = Math.max(0, angleDepth - 1);
+                cur += ch;
+            } else if (!inQuotes && angleDepth === 0 && (ch === ',' || ch === ';')) {
+                const s = cur.trim();
+                if (s) items.push(s);
+                cur = '';
+            } else {
+                cur += ch;
+            }
+        }
+        const tail = cur.trim();
+        if (tail) items.push(tail);
+        return items;
+    }
+
+    function parseRecipient(entry) {
+        const m = entry.match(/^(.*?)<([^>]+)>\s*$/);
+        if (m) {
+            const name = m[1].trim().replace(/^["']|["']$/g, '').trim();
+            const email = m[2].trim();
+            return { name, email };
+        }
+        return { name: '', email: entry.trim() };
+    }
+
+    const wraps = document.querySelectorAll('#mailboxMainContent .mailbox-recip-wrap');
+    if (!wraps.length) return;
+
+    function updateToggleVisibility(wrap, count, btn, preview, panel) {
+        const isOpen = !panel.classList.contains('d-none');
+        const overflows = preview.scrollWidth > preview.clientWidth + 2;
+        if (count > 1 || overflows || isOpen) {
+            btn.classList.remove('d-none');
+            btn.textContent = isOpen ? 'Свернуть ▴' : 'Все (' + count + ') ▾';
+        } else {
+            btn.classList.add('d-none');
+        }
+    }
+
+    wraps.forEach(function (wrap) {
+        if (wrap.dataset.recipInit === '1') return;
+        wrap.dataset.recipInit = '1';
+
+        const raw = (wrap.dataset.recipRaw || '').trim();
+        const preview = wrap.querySelector('.mailbox-recip-preview');
+        const btn = wrap.querySelector('.mailbox-recip-toggle');
+        const panel = wrap.querySelector('.mailbox-recip-panel');
+        if (!raw || !preview || !btn || !panel) return;
+
+        const entries = splitRecipients(raw);
+        if (!entries.length) return;
+
+        const parsed = entries.map(parseRecipient);
+        preview.textContent = entries.join(', ');
+        preview.title = entries.join(', ');
+
+        panel.innerHTML = '';
+        parsed.forEach(function (p) {
+            const chip = document.createElement('span');
+            chip.className = 'mailbox-recip-chip';
+            if (p.name) {
+                const nm = document.createElement('span');
+                nm.textContent = p.name;
+                chip.appendChild(nm);
+                if (p.email) {
+                    const em = document.createElement('span');
+                    em.className = 'mailbox-recip-chip-email';
+                    em.textContent = '<' + p.email + '>';
+                    chip.appendChild(em);
+                }
+            } else {
+                chip.textContent = p.email;
+            }
+            panel.appendChild(chip);
+        });
+
+        updateToggleVisibility(wrap, parsed.length, btn, preview, panel);
+
+        btn.addEventListener('click', function () {
+            const isOpen = !panel.classList.contains('d-none');
+            if (isOpen) {
+                panel.classList.add('d-none');
+                btn.setAttribute('aria-expanded', 'false');
+            } else {
+                panel.classList.remove('d-none');
+                btn.setAttribute('aria-expanded', 'true');
+            }
+            updateToggleVisibility(wrap, parsed.length, btn, preview, panel);
+        });
+    });
+
+    if (!window._mailboxRecipResizeBound) {
+        window._mailboxRecipResizeBound = true;
+        window.addEventListener('resize', function () {
+            document.querySelectorAll('#mailboxMainContent .mailbox-recip-wrap').forEach(function (wrap) {
+                const preview = wrap.querySelector('.mailbox-recip-preview');
+                const btn = wrap.querySelector('.mailbox-recip-toggle');
+                const panel = wrap.querySelector('.mailbox-recip-panel');
+                if (!preview || !btn || !panel) return;
+                const count = panel.querySelectorAll('.mailbox-recip-chip').length;
+                if (count > 0) updateToggleVisibility(wrap, count, btn, preview, panel);
+            });
         });
     }
 })();
