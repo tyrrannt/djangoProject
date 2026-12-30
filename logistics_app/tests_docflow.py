@@ -206,8 +206,10 @@ class DocFlowModernizationTests(TestCase):
 
     def test_docflow_tables_render_ok(self):
         self.client.force_login(self.author)
-        for name in ("docflow_list", "docflow_type_list", "docflow_template_list", "docflow_type_add"):
+        for name in ("docflow_list", "docflow_type_list", "docflow_template_list", "docflow_type_add", "docflow_create"):
             resp = self.client.get(reverse(f"logistics_app:{name}"))
             self.assertEqual(resp.status_code, 200, f"GET {name} failed")
         resp_upd = self.client.get(reverse("logistics_app:docflow_type_update", args=[self.doc_type.pk]))
         self.assertEqual(resp_upd.status_code, 200, "GET docflow_type_update failed")
+        resp_doc_upd = self.client.get(reverse("logistics_app:docflow_update", args=[self.doc.pk]))
+        self.assertEqual(resp_doc_upd.status_code, 200, "GET docflow_update failed")

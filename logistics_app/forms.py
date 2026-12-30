@@ -572,10 +572,31 @@ class DocFlowDocumentForm(forms.ModelForm):
         }
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        """Инициализация формы документа с автоматической стилизацией полей."""
+        """Инициализация формы документа с корректной Bootstrap 5 стилизацией полей."""
         super().__init__(*args, **kwargs)
+        select_fields = {
+            "flow_type",
+            "doc_type",
+            "urgency",
+            "responsible",
+            "counteragent",
+            "related_waybill",
+            "related_package",
+            "related_contract",
+            "route_template",
+            "first_approver",
+            "first_approver_division",
+        }
         for field_name, field in self.fields.items():
-            make_custom_field(field)
+            if field_name == "route_mode":
+                # Не применяем make_custom_field к RadioSelect (иначе превращается в form-control)
+                field.widget.attrs["class"] = "form-check-input"
+            elif field_name in select_fields:
+                field.widget.attrs["class"] = "form-select"
+            elif field_name == "initial_file":
+                field.widget.attrs["class"] = "form-control"
+            else:
+                make_custom_field(field)
 
 
 class DocFlowApprovalActionForm(forms.Form):

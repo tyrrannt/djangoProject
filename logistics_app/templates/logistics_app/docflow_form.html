@@ -47,6 +47,38 @@
         border-bottom: 1px solid var(--portal-border, var(--bs-border-color));
         padding-bottom: 8px;
         margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .form-card select,
+    .form-card .form-select {
+        width: 100% !important;
+        background-position: right 0.75rem center !important;
+    }
+    .sed-mode-option {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 10px 12px;
+        border: 1px solid var(--portal-border, var(--bs-border-color));
+        border-radius: 10px;
+        background: var(--portal-surface-subtle, var(--bs-tertiary-bg));
+        cursor: pointer;
+        transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .sed-mode-option:hover {
+        border-color: #0284c7;
+    }
+    .sed-mode-option.is-active {
+        border-color: #0284c7;
+        background: rgba(2, 132, 199, 0.08);
+    }
+    .sed-mode-option input[type="radio"] {
+        margin-top: 3px;
+        flex-shrink: 0;
+        width: 16px;
+        height: 16px;
     }
     .error-feedback {
         color: #ef4444;
@@ -126,7 +158,8 @@
                     <div class="card-body p-3 p-md-4">
                         <!-- Section 1: Document Type & Subject -->
                         <div class="section-title">
-                            <i class="bx bx-detail me-1 text-primary"></i>1. Основные реквизиты документа
+                            <i class="bx bx-detail text-primary"></i>
+                            <span>1. Основные реквизиты документа</span>
                         </div>
 
                         <div class="row g-3 mb-3">
@@ -185,16 +218,17 @@
 
                         <!-- Section 2: File Attachment -->
                         <div class="section-title mt-4">
-                            <i class="bx bx-paperclip me-1 text-primary"></i>2. Прикрепление проекта документа
+                            <i class="bx bx-paperclip text-primary"></i>
+                            <span>2. Прикрепление проекта документа</span>
                         </div>
 
                         {% if form.instance.main_file %}
-                            <div class="alert alert-info py-2 px-3 mb-3 d-flex align-items-center justify-content-between">
+                            <div class="alert alert-info py-2 px-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
                                 <div>
                                     <i class="bx bx-file me-1"></i>
-                                    <strong>Текущий файл:</strong> {{ form.instance.main_file.title }} (версия {{ form.instance.main_file.current_version_number }})
+                                    <strong>Текущий файл:</strong> {{ form.instance.main_file.title }} (v{{ form.instance.main_file.current_version_number }})
                                 </div>
-                                <span class="badge bg-primary">Загрузка нового файла создаст новую версию</span>
+                                <span class="badge bg-primary">Загрузка нового создаст новую версию</span>
                             </div>
                         {% endif %}
 
@@ -204,10 +238,14 @@
                                     {% if form.instance.pk %}Загрузить новую версию файла{% else %}{{ form.initial_file.label }}{% endif %}
                                 </label>
                                 <div class="sed-dropzone" id="mainFileDropzone">
-                                    <i class="bx bx-cloud-upload fs-2 text-primary d-block mb-1"></i>
-                                    <div class="small fw-semibold text-body">Перетащите файл сюда или нажмите для выбора</div>
-                                    <div class="small text-body-secondary" id="mainFileSelectedName">PDF, DOCX, XLSX, изображения</div>
-                                    <div class="mt-2">{{ form.initial_file }}</div>
+                                    <i class="bx bx-cloud-upload fs-1 text-primary d-block mb-1"></i>
+                                    <div class="small fw-semibold text-body">Перетащите файл сюда</div>
+                                    <div class="small text-body-secondary mb-2">PDF, DOCX, XLSX, изображения</div>
+                                    <span class="btn btn-sm btn-outline-primary px-3">
+                                        <i class="bx bx-folder-open me-1"></i>Выбрать файл
+                                    </span>
+                                    <div id="mainFileSelectedName" class="small fw-semibold text-success mt-2 d-none"></div>
+                                    <div class="d-none">{{ form.initial_file }}</div>
                                 </div>
                                 {% if form.initial_file.help_text %}
                                     <div class="form-text small text-body-secondary">{{ form.initial_file.help_text }}</div>
@@ -232,13 +270,15 @@
                                     </label>
                                     <input type="file" name="extra_files" id="extraFilesInput" class="form-control form-control-sm" multiple>
                                     <div class="form-text small text-body-secondary">Можно выбрать сразу несколько файлов-приложений.</div>
+                                    <div id="extraFilesList" class="d-flex flex-wrap gap-1 mt-2"></div>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Section 3: Description -->
                         <div class="section-title mt-4">
-                            <i class="bx bx-text me-1 text-primary"></i>3. Аннотация и примечания
+                            <i class="bx bx-text text-primary"></i>
+                            <span>3. Аннотация и примечания</span>
                         </div>
 
                         <div class="mb-3">
@@ -260,19 +300,23 @@
                     <div class="card-body p-3 p-md-4">
                         <!-- Section: Route Selection -->
                         <div class="section-title">
-                            <i class="bx bx-git-repo-forked me-1 text-primary"></i>Маршрут согласования
+                            <i class="bx bx-git-repo-forked text-primary"></i>
+                            <span>Маршрут согласования</span>
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-semibold mb-1">Режим маршрутизации</label>
-                            <div class="p-2 border rounded bg-body-tertiary mb-2">
+                            <label class="form-label fw-semibold mb-2">Режим маршрутизации</label>
+                            <div class="d-flex flex-column gap-2" id="routeModeCards">
                                 {% for choice in form.route_mode %}
-                                    <div class="form-check mb-1">
+                                    <label class="sed-mode-option mb-0" for="{{ choice.id_for_label }}">
                                         {{ choice.tag }}
-                                        <label class="form-check-label" for="{{ choice.id_for_label }}">
-                                            {{ choice.choice_label }}
-                                        </label>
-                                    </div>
+                                        <span>
+                                            <span class="d-block small fw-semibold text-body">{{ choice.choice_label }}</span>
+                                            <span class="d-block text-body-secondary" style="font-size: 0.74rem;">
+                                                {% if choice.data.value == 'TEMPLATE' %}Автоматическая цепочка этапов по виду документа{% else %}Указать первого согласующего вручную{% endif %}
+                                            </span>
+                                        </span>
+                                    </label>
                                 {% endfor %}
                             </div>
                         </div>
@@ -341,7 +385,8 @@
                         <!-- Section: Counteragent (скрывается для внутренних документов) -->
                         <div id="counteragentSection">
                             <div class="section-title mt-4">
-                                <i class="bx bx-buildings me-1 text-primary"></i>Контрагент
+                                <i class="bx bx-buildings text-primary"></i>
+                                <span>Контрагент</span>
                             </div>
 
                             <div class="mb-3">
@@ -443,8 +488,12 @@
         function updateRouteVisibility() {
             let selectedMode = "TEMPLATE";
             modeRadios.forEach(radio => {
+                const card = radio.closest(".sed-mode-option");
                 if (radio.checked) {
                     selectedMode = radio.value;
+                    if (card) card.classList.add("is-active");
+                } else {
+                    if (card) card.classList.remove("is-active");
                 }
             });
 
@@ -518,17 +567,28 @@
             renderRoutePreview();
         }
 
-        // Drag & Drop для основного файла
+        // Drag & Drop для основного файла + список приложений
         const dropzone = document.getElementById("mainFileDropzone");
         const mainFileInput = document.getElementById("{{ form.initial_file.id_for_label }}");
         const mainFileLabel = document.getElementById("mainFileSelectedName");
+        function formatBytes(bytes) {
+            if (!bytes) return "0 Б";
+            if (bytes < 1024) return bytes + " Б";
+            if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " КБ";
+            return (bytes / 1048576).toFixed(1) + " МБ";
+        }
+        function showSelectedMainFile(file) {
+            if (!mainFileLabel || !file) return;
+            mainFileLabel.textContent = "✓ " + file.name + " (" + formatBytes(file.size) + ")";
+            mainFileLabel.classList.remove("d-none");
+        }
         if (dropzone && mainFileInput) {
             dropzone.addEventListener("click", function (e) {
                 if (e.target !== mainFileInput) mainFileInput.click();
             });
             mainFileInput.addEventListener("change", function () {
-                if (mainFileLabel && mainFileInput.files && mainFileInput.files[0]) {
-                    mainFileLabel.textContent = "Выбран: " + mainFileInput.files[0].name;
+                if (mainFileInput.files && mainFileInput.files[0]) {
+                    showSelectedMainFile(mainFileInput.files[0]);
                 }
             });
             ["dragenter", "dragover"].forEach(ev => {
@@ -546,8 +606,21 @@
             dropzone.addEventListener("drop", function (e) {
                 if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
                     mainFileInput.files = e.dataTransfer.files;
-                    if (mainFileLabel) mainFileLabel.textContent = "Выбран: " + e.dataTransfer.files[0].name;
+                    showSelectedMainFile(e.dataTransfer.files[0]);
                 }
+            });
+        }
+        const extraFilesInput = document.getElementById("extraFilesInput");
+        const extraFilesList = document.getElementById("extraFilesList");
+        if (extraFilesInput && extraFilesList) {
+            extraFilesInput.addEventListener("change", function () {
+                extraFilesList.innerHTML = "";
+                Array.from(extraFilesInput.files || []).forEach(f => {
+                    const chip = document.createElement("span");
+                    chip.className = "badge bg-body-tertiary text-body border small fw-normal";
+                    chip.textContent = f.name + " (" + formatBytes(f.size) + ")";
+                    extraFilesList.appendChild(chip);
+                });
             });
         }
 
