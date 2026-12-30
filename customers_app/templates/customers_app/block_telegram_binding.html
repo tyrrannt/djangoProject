@@ -107,7 +107,7 @@
 
     function notify(msg, type) {
         if (window.PortalToast && typeof window.PortalToast.show === 'function') {
-            window.PortalToast.show(msg, type || 'info');
+            window.PortalToast.show({ text: msg, type: type || 'info' });
         }
     }
 

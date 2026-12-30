@@ -832,9 +832,9 @@
                 }
             }
 
-            function toast(msg, type) {
+            function toast(msg, type, title) {
                 if (window.PortalToast && typeof window.PortalToast.show === 'function') {
-                    window.PortalToast.show(msg, type || 'info');
+                    window.PortalToast.show({ text: msg, type: type || 'info', title: title || 'БАРКОЛ AI', delay: 6000 });
                 }
             }
 

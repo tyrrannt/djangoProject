@@ -307,9 +307,9 @@ document.addEventListener("DOMContentLoaded", function () {
         el.addEventListener("input", function (ev) { if (ev.isTrusted) touchedFields.add(fid); });
     });
 
-    function showToast(msg, type) {
+    function showToast(msg, type, title) {
         if (window.PortalToast && typeof window.PortalToast.show === "function") {
-            window.PortalToast.show(msg, type || "info");
+            window.PortalToast.show({ text: msg, type: type || "info", title: title || "БАРКОЛ AI", delay: 6000 });
         }
     }
 

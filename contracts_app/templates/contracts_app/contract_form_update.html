@@ -272,7 +272,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (e.target.value && navigator.clipboard) {
                 navigator.clipboard.writeText(e.target.value).then(function () {
                     if (window.PortalToast && typeof window.PortalToast.show === 'function') {
-                        window.PortalToast.show('Путь к файлу скопирован в буфер обмена', 'info');
+                        window.PortalToast.show({ text: 'Путь к файлу скопирован в буфер обмена', type: 'info', title: 'Буфер обмена' });
                     }
                 }).catch(function (err) {
                     console.warn('Clipboard error:', err);
@@ -288,9 +288,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const hasExistingPdf = {% if object.doc_file %}true{% else %}false{% endif %};
     let aiOnline = false;
 
-    function notify(msg, type) {
+    function notify(msg, type, title) {
         if (window.PortalToast && typeof window.PortalToast.show === 'function') {
-            window.PortalToast.show(msg, type || 'info');
+            window.PortalToast.show({ text: msg, type: type || 'info', title: title || 'БАРКОЛ AI', delay: 6000 });
         }
     }
 
