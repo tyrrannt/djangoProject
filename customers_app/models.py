@@ -2399,6 +2399,39 @@ class OrgStructureNode(models.Model):
         return self.get_display_name()
 
 
+class OrgStructureIndirectLink(models.Model):
+    """Косвенное (функциональное) подчинение между узлами оргструктуры с текстовым уточнением."""
+
+    class Meta:
+        verbose_name = "Косвенное подчинение"
+        verbose_name_plural = "Косвенные подчинения"
+        unique_together = ("parent_node", "child_node")
+        ordering = ["id"]
+
+    parent_node = models.ForeignKey(
+        OrgStructureNode,
+        on_delete=models.CASCADE,
+        related_name="indirect_child_links",
+        verbose_name="Вышестоящее звено (косвенное)",
+    )
+    child_node = models.ForeignKey(
+        OrgStructureNode,
+        on_delete=models.CASCADE,
+        related_name="indirect_parent_links",
+        verbose_name="Подчинённый узел",
+    )
+    label = models.CharField(
+        verbose_name="Уточнение подчинения",
+        max_length=120,
+        blank=True,
+        default="",
+    )
+
+    def __str__(self) -> str:
+        suffix = f" ({self.label})" if self.label else ""
+        return f"{self.parent_node} ⇢ {self.child_node}{suffix}"
+
+
 class OrgNodeLeadershipHistory(models.Model):
     """Исторический реестр назначения руководителей на узлы оргструктуры.
 

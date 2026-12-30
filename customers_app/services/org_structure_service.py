@@ -18,6 +18,7 @@ from customers_app.models import (
     Job,
     OrgNodeLeadershipHistory,
     OrgStructure,
+    OrgStructureIndirectLink,
     OrgStructureNode,
 )
 
@@ -217,8 +218,9 @@ class OrgStructureService:
             return {
                 "structure": None,
                 "nodes": [],
-                "divisions": list(Division.objects.values("id", "name", "code")),
-                "jobs": list(Job.objects.values("id", "name", "code")),
+                "indirect_links": [],
+                "divisions": list(Division.objects.values("id", "name", "code", "active").order_by("-active", "name")),
+                "jobs": list(Job.objects.values("id", "name", "code").order_by("name")),
                 "users": [],
             }
 
@@ -230,6 +232,28 @@ class OrgStructureService:
         ).prefetch_related(
             "leadership_history__employee", "leadership_history__job"
         )
+
+        # Косвенные (функциональные) связи с текстовыми уточнениями
+        indirect_links_qs = OrgStructureIndirectLink.objects.filter(
+            parent_node__structure=structure,
+            child_node__structure=structure,
+            parent_node__is_active=True,
+            child_node__is_active=True,
+        ).order_by("id")
+        indirect_links_data = []
+        indirect_by_child: Dict[int, List[Dict[str, Any]]] = {}
+        for lnk in indirect_links_qs:
+            item = {
+                "id": lnk.id,
+                "parent_id": lnk.parent_node_id,
+                "child_id": lnk.child_node_id,
+                "label": lnk.label or "",
+            }
+            indirect_links_data.append(item)
+            indirect_by_child.setdefault(lnk.child_node_id, []).append({
+                "parent_id": lnk.parent_node_id,
+                "label": lnk.label or "",
+            })
 
         nodes_data = []
         for node in nodes_qs:
@@ -265,9 +289,12 @@ class OrgStructureService:
                 "pos_y": node.pos_y,
                 "color_scheme": node.color_scheme,
                 "leader": leader_info,
+                "indirect_parents": indirect_by_child.get(node.id, []),
             })
 
-        all_divisions = list(Division.objects.values("id", "name", "code").order_by("name"))
+        all_divisions = list(
+            Division.objects.values("id", "name", "code", "active").order_by("-active", "name")
+        )
         all_jobs = list(Job.objects.values("id", "name", "code").order_by("name"))
         all_users = []
         for u in (
@@ -314,6 +341,7 @@ class OrgStructureService:
             },
             "all_structures": all_structures,
             "nodes": nodes_data,
+            "indirect_links": indirect_links_data,
             "divisions": all_divisions,
             "jobs": all_jobs,
             "users": all_users,
@@ -381,16 +409,18 @@ class OrgStructureService:
         return {"status": "success", "updated_count": updated_count}
 
     @staticmethod
+    @transaction.atomic
     def create_or_update_node(
         structure_id: int,
         node_data: Dict[str, Any],
     ) -> OrgStructureNode:
-        """Создает новый узел или обновляет существующий.
+        """Создает новый узел или обновляет существующий (включая косвенные подчинения).
 
         Args:
             structure_id (int): ID схемы оргструктуры.
             node_data (Dict[str, Any]): Данные узла (id, custom_name, division_id,
-                head_job_id, parent_id, node_type, pos_x, pos_y, color_scheme).
+                head_job_id, parent_id, node_type, pos_x, pos_y, color_scheme,
+                indirect_parents).
 
         Returns:
             OrgStructureNode: Сохраненный узел оргструктуры.
@@ -411,7 +441,7 @@ class OrgStructureService:
             node.head_job_id = node_data["head_job_id"] or None
         if "parent_id" in node_data:
             pid = node_data["parent_id"]
-            node.parent_id = pid if pid and pid != node.id else None
+            node.parent_id = int(pid) if pid and int(pid) != node.id else None
         if "node_type" in node_data:
             node.node_type = node_data["node_type"]
         if "level" in node_data:
@@ -424,6 +454,42 @@ class OrgStructureService:
             node.color_scheme = str(node_data["color_scheme"])
 
         node.save()
+
+        if "indirect_parents" in node_data and isinstance(node_data["indirect_parents"], list):
+            OrgStructureIndirectLink.objects.filter(child_node=node).delete()
+            seen_parents: Set[int] = set()
+            valid_parent_ids = set(
+                OrgStructureNode.objects.filter(structure=structure, is_active=True)
+                .exclude(id=node.id)
+                .values_list("id", flat=True)
+            )
+            to_create: List[OrgStructureIndirectLink] = []
+            for entry in node_data["indirect_parents"]:
+                if not isinstance(entry, dict):
+                    continue
+                raw_pid = entry.get("parent_id")
+                if raw_pid in (None, ""):
+                    continue
+                try:
+                    pid_int = int(raw_pid)
+                except (TypeError, ValueError):
+                    continue
+                if pid_int == node.id or pid_int == node.parent_id or pid_int in seen_parents:
+                    continue
+                if pid_int not in valid_parent_ids:
+                    continue
+                seen_parents.add(pid_int)
+                label = str(entry.get("label") or "").strip()[:120]
+                to_create.append(
+                    OrgStructureIndirectLink(
+                        parent_node_id=pid_int,
+                        child_node=node,
+                        label=label,
+                    )
+                )
+            if to_create:
+                OrgStructureIndirectLink.objects.bulk_create(to_create)
+
         return node
 
     @staticmethod

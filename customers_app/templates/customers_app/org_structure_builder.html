@@ -29,15 +29,17 @@
         <!-- Тулбар управления -->
         <div class="org-toolbar">
             <div class="org-toolbar-left">
-                <!-- Кнопка вызова палитры на планшетах и мобильных -->
-                <button type="button" class="btn btn-sm btn-outline-secondary d-lg-none" id="btnTogglePalette" title="Показать/скрыть справочник подразделений" aria-label="Справочник подразделений">
+                {% if can_edit %}
+                <!-- Кнопка вызова / сворачивания палитры (десктоп и мобильные) -->
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnTogglePalette" title="Показать/скрыть справочник подразделений" aria-label="Справочник подразделений">
                     <i class="fas fa-sitemap text-primary"></i>
                     <span class="d-none d-sm-inline ms-1">Подразделения</span>
                 </button>
+                {% endif %}
 
                 <!-- Селектор версий структуры -->
                 <div class="input-group input-group-sm org-toolbar-select-wrap" title="Редакция оргструктуры">
-                    <span class="input-group-text bg-light"><i class="fas fa-code-branch text-muted"></i></span>
+                    <span class="input-group-text bg-body-tertiary"><i class="fas fa-code-branch text-muted"></i></span>
                     <select class="form-select" id="orgStructureSelect">
                         {% for s in all_structures %}
                             <option value="{{ s.id }}" {% if s.id == structure.id %}selected{% endif %}>
@@ -49,20 +51,33 @@
 
                 <!-- Срез на дату -->
                 <div class="input-group input-group-sm org-toolbar-date-wrap" title="Просмотр действующих руководителей на выбранную дату">
-                    <span class="input-group-text bg-light"><i class="fas fa-calendar-alt text-muted"></i> <span class="d-none d-sm-inline ms-1">Срез</span></span>
+                    <span class="input-group-text bg-body-tertiary"><i class="fas fa-calendar-alt text-muted"></i> <span class="d-none d-sm-inline ms-1">Срез</span></span>
                     <input type="date" class="form-control" id="orgTargetDateInput" value="{{ target_date }}">
                 </div>
 
                 <span class="badge bg-primary d-none d-md-inline-flex align-items-center" id="orgStructureDateBadge">Введена: {{ structure.start_date|date:"d.m.Y"|default:"-" }}</span>
-                <span class="badge bg-light text-dark border d-none d-xl-inline-flex align-items-center" id="orgStructureApprovedBadge">{{ structure.approved_by|default:"Генеральный директор" }}</span>
+                <span class="badge bg-body-tertiary text-body border d-none d-xl-inline-flex align-items-center" id="orgStructureApprovedBadge">{{ structure.approved_by|default:"Генеральный директор" }}</span>
+
+                <!-- Легенда связей -->
+                <div class="org-link-legend d-none d-lg-inline-flex align-items-center gap-2 ms-1">
+                    <span class="org-legend-item"><span class="org-legend-line org-legend-solid"></span> Прямое</span>
+                    <span class="org-legend-item"><span class="org-legend-line org-legend-dashed"></span> Косвенное</span>
+                </div>
             </div>
 
             <div class="org-toolbar-right">
+                <!-- Показать/скрыть косвенные связи -->
+                <button type="button" class="btn btn-sm btn-outline-warning active" id="btnToggleIndirect" title="Показать/скрыть косвенные (функциональные) связи" aria-pressed="true">
+                    <i class="fas fa-project-diagram"></i>
+                    <span class="d-none d-xl-inline ms-1">Косвенные</span>
+                </button>
+
                 <!-- Управление масштабом (Десктоп) -->
                 <div class="btn-group btn-group-sm d-none d-md-inline-flex" role="group">
                     <button type="button" class="btn btn-outline-secondary" id="btnZoomOut" title="Уменьшить (Zoom Out)"><i class="fas fa-search-minus"></i></button>
                     <span class="btn btn-outline-secondary disabled px-2" id="zoomLevelValue" style="min-width: 48px;">85%</span>
                     <button type="button" class="btn btn-outline-secondary" id="btnZoomIn" title="Увеличить (Zoom In)"><i class="fas fa-search-plus"></i></button>
+                    <button type="button" class="btn btn-outline-secondary" id="btnFitScreen" title="Вписать схему в экран"><i class="fas fa-expand"></i></button>
                     <button type="button" class="btn btn-outline-secondary" id="btnZoomReset" title="Сбросить масштаб"><i class="fas fa-compress-arrows-alt"></i></button>
                 </div>
 
@@ -80,7 +95,7 @@
                         <i class="fas fa-save"></i>
                         <span class="d-none d-md-inline ms-1">Сохранить</span>
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#newVersionModal" title="Создать новую редакцию структуры">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#newVersionModal" title="Создать новую редакцию структуры">
                         <i class="fas fa-code-branch"></i>
                         <span class="d-none d-xl-inline ms-1">Новая редакция</span>
                     </button>
@@ -94,29 +109,39 @@
 
         <!-- Рабочая область -->
         <div class="org-workspace">
-            <!-- Палитра подразделений слева -->
+            {% if can_edit %}
+            <!-- Палитра подразделений слева (только для редакторов, сворачиваемая) -->
             <div class="org-palette-sidebar" id="orgPaletteSidebar">
-                <div class="org-palette-header d-flex align-items-center justify-content-between gap-2">
-                    <div class="input-group input-group-sm flex-grow-1">
-                        <span class="input-group-text bg-white border-end-0"><i class="fas fa-search text-muted"></i></span>
-                        <input type="text" class="form-control border-start-0" id="paletteSearchInput" placeholder="Поиск подразделения...">
+                <div class="org-palette-header">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                        <div class="input-group input-group-sm flex-grow-1">
+                            <span class="input-group-text bg-body-tertiary border-end-0"><i class="fas fa-search text-muted"></i></span>
+                            <input type="text" class="form-control border-start-0" id="paletteSearchInput" placeholder="Поиск подразделения...">
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnClosePalette" title="Скрыть панель" aria-label="Скрыть панель">
+                            <i class="fas fa-times"></i>
+                        </button>
                     </div>
-                    <button type="button" class="btn btn-sm btn-light border d-lg-none" id="btnClosePalette" title="Закрыть панель">
-                        <i class="fas fa-times text-muted"></i>
-                    </button>
+                    <div class="form-check form-switch mt-2 mb-0 small">
+                        <input class="form-check-input" type="checkbox" id="paletteShowInactive">
+                        <label class="form-check-label text-muted" for="paletteShowInactive">
+                            Показать расформированные ({{ inactive_divisions|length }})
+                        </label>
+                    </div>
                 </div>
                 <div class="org-palette-body" id="paletteItemsContainer">
                     <div class="text-muted small mb-2 fw-bold px-1 d-flex align-items-center justify-content-between">
                         <span>ПОДРАЗДЕЛЕНИЯ</span>
-                        <span class="badge bg-light text-dark border">{{ divisions|length }}</span>
+                        <span class="badge bg-body-tertiary text-body border" id="paletteVisibleCount">{{ active_divisions|length }}</span>
                     </div>
                     {% for div in divisions %}
-                        <div class="palette-item" data-id="{{ div.id }}" data-name="{{ div.name }}" title="Нажмите, чтобы добавить на схему">
-                            <div class="d-flex align-items-center text-truncate">
-                                <i class="fas fa-building text-primary me-2 flex-shrink-0"></i>
-                                <span class="text-truncate">{{ div.name }}</span>
+                        <div class="palette-item{% if not div.active %} is-inactive d-none{% endif %}" data-id="{{ div.id }}" data-name="{{ div.name }}" data-active="{% if div.active %}1{% else %}0{% endif %}" title="Нажмите, чтобы добавить на схему">
+                            <div class="d-flex align-items-center text-truncate flex-grow-1 min-w-0">
+                                <i class="fas fa-building {% if div.active %}text-primary{% else %}text-muted{% endif %} me-2 flex-shrink-0"></i>
+                                <span class="text-truncate">{{ div.name }}{% if not div.active %} <span class="text-muted small">(расф.)</span>{% endif %}</span>
                             </div>
-                            <button class="btn btn-xs btn-outline-primary btn-quick-add" data-id="{{ div.id }}" data-name="{{ div.name }}" title="Добавить на схему" aria-label="Добавить {{ div.name }}">
+                            <span class="badge bg-success-subtle text-success border border-success-subtle ms-1 me-1 d-none palette-on-chart-badge" style="font-size: 10px;">На схеме</span>
+                            <button class="btn btn-xs btn-outline-primary btn-quick-add flex-shrink-0" data-id="{{ div.id }}" data-name="{{ div.name }}" title="Добавить на схему" aria-label="Добавить {{ div.name }}">
                                 <i class="fas fa-plus"></i>
                             </button>
                         </div>
@@ -128,6 +153,7 @@
 
             <!-- Затемнение фона при открытой палитре на мобильных/планшетах -->
             <div class="org-palette-backdrop d-lg-none" id="orgPaletteBackdrop"></div>
+            {% endif %}
 
             <!-- Интерактивный холст -->
             <div class="org-canvas-container" id="orgCanvasContainer">
@@ -140,22 +166,22 @@
 
                 <!-- Плавающие мобильные кнопки масштабирования -->
                 <div class="org-floating-zoom d-md-none" id="orgFloatingZoom">
-                    <button type="button" class="btn btn-light shadow border" id="btnFabZoomIn" title="Приблизить" aria-label="Приблизить">
+                    <button type="button" class="btn btn-outline-secondary bg-body shadow border" id="btnFabZoomIn" title="Приблизить" aria-label="Приблизить">
                         <i class="fas fa-plus"></i>
                     </button>
-                    <button type="button" class="btn btn-light shadow border" id="btnFabZoomReset" title="Сбросить масштаб" aria-label="Сбросить масштаб">
+                    <button type="button" class="btn btn-outline-secondary bg-body shadow border" id="btnFabZoomReset" title="Сбросить масштаб" aria-label="Сбросить масштаб">
                         <i class="fas fa-compress-arrows-alt"></i>
                     </button>
-                    <button type="button" class="btn btn-light shadow border" id="btnFabZoomOut" title="Отдалить" aria-label="Отдалить">
+                    <button type="button" class="btn btn-outline-secondary bg-body shadow border" id="btnFabZoomOut" title="Отдалить" aria-label="Отдалить">
                         <i class="fas fa-minus"></i>
                     </button>
                 </div>
 
                 <!-- Лоадер -->
                 <div class="org-builder-loader" id="orgBuilderLoader">
-                    <div class="text-center p-3 bg-white rounded shadow-sm border">
+                    <div class="text-center p-3 bg-body rounded shadow-sm border">
                         <div class="spinner-border text-primary" role="status"></div>
-                        <div class="mt-2 text-dark fw-bold small">Загрузка структуры...</div>
+                        <div class="mt-2 text-body fw-bold small">Загрузка структуры...</div>
                     </div>
                 </div>
             </div>
@@ -178,9 +204,9 @@
                     <div class="modal-body">
                         <input type="hidden" id="assignLeaderNodeId">
                         
-                        <div class="alert alert-light border mb-3">
+                        <div class="alert bg-body-tertiary border mb-3">
                             <div class="small text-muted">Подразделение / Блок:</div>
-                            <div class="fw-bold text-dark" id="assignLeaderNodeTitle">-</div>
+                            <div class="fw-bold text-body" id="assignLeaderNodeTitle">-</div>
                         </div>
 
                         <div class="mb-3">
@@ -256,17 +282,40 @@
                             <label class="form-label fw-bold">Подразделение из справочника (Division)</label>
                             <select class="form-select" id="editNodeDivisionSelect">
                                 <option value="">-- Без привязки к Division --</option>
-                                {% for div in divisions %}
-                                    <option value="{{ div.id }}">{{ div.name }}</option>
-                                {% endfor %}
+                                {% if active_divisions %}
+                                <optgroup label="Действующие подразделения">
+                                    {% for div in active_divisions %}
+                                        <option value="{{ div.id }}">{{ div.name }}</option>
+                                    {% endfor %}
+                                </optgroup>
+                                {% endif %}
+                                {% if inactive_divisions %}
+                                <optgroup label="Расформированные подразделения">
+                                    {% for div in inactive_divisions %}
+                                        <option value="{{ div.id }}">{{ div.name }} (расформировано)</option>
+                                    {% endfor %}
+                                </optgroup>
+                                {% endif %}
                             </select>
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold">Вышестоящее звено (Родитель)</label>
+                            <label class="form-label fw-bold">Прямое подчинение (главное)</label>
                             <select class="form-select" id="editNodeParentSelect">
                                 <option value="">-- Без родителя (Корень) --</option>
                             </select>
+                            <div class="form-text">Рисуется сплошной линией.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                                <label class="form-label fw-bold mb-0">Косвенное подчинение (несколько)</label>
+                                <button type="button" class="btn btn-sm btn-outline-warning py-0 px-2" id="btnAddIndirectParent">
+                                    <i class="fas fa-plus me-1"></i>Добавить связь
+                                </button>
+                            </div>
+                            <div id="indirectParentsList" class="d-flex flex-column gap-2"></div>
+                            <div class="form-text">Рисуется пунктирной линией с текстовым уточнением (например: «по вопросам ИТ», «по охране труда»).</div>
                         </div>
 
                         <div class="mb-3">
@@ -332,9 +381,9 @@
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Закрыть"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="alert alert-light border mb-3">
+                    <div class="alert bg-body-tertiary border mb-3">
                         <div class="small text-muted">Подразделение:</div>
-                        <div class="fw-bold text-dark fs-6" id="historyModalNodeTitle">-</div>
+                        <div class="fw-bold text-body fs-6" id="historyModalNodeTitle">-</div>
                     </div>
                     <div id="historyTimelineContainer">
                         <!-- Заполняется динамически -->
@@ -400,6 +449,24 @@
             </div>
         </div>
     </div>
+    <!-- 5. Модальное окно: Подтверждение удаления блока -->
+    <div class="modal fade" id="deleteNodeConfirmModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title fw-bold mb-0"><i class="fas fa-trash-alt text-danger me-1"></i>Удалить блок?</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body small">
+                    Вы действительно хотите удалить <strong id="deleteNodeConfirmTitle">этот блок</strong>? Все подчинённые элементы будут переподчинены вышестоящему звену.
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Отмена</button>
+                    <button type="button" class="btn btn-danger btn-sm" id="btnConfirmDeleteNode">Удалить</button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
@@ -422,23 +489,26 @@
                 }
             });
 
-            // Управление мобильной палитрой (Toggle Palette Drawer)
+            // Управление палитрой: сворачивание на десктопе и drawer на мобильных/планшетах
             const paletteSidebar = document.getElementById('orgPaletteSidebar');
             const paletteBackdrop = document.getElementById('orgPaletteBackdrop');
             const btnTogglePalette = document.getElementById('btnTogglePalette');
             const btnClosePalette = document.getElementById('btnClosePalette');
 
             function togglePalette(show) {
-                if (paletteSidebar) {
+                if (!paletteSidebar) return;
+                const isMobile = window.innerWidth < 992;
+                if (isMobile) {
                     const isOpen = show !== undefined ? show : !paletteSidebar.classList.contains('is-open');
                     paletteSidebar.classList.toggle('is-open', isOpen);
-                    if (paletteBackdrop) {
-                        paletteBackdrop.classList.toggle('is-open', isOpen);
-                    }
+                    if (paletteBackdrop) paletteBackdrop.classList.toggle('is-open', isOpen);
+                } else {
+                    const collapsed = show !== undefined ? !show : !paletteSidebar.classList.contains('is-collapsed');
+                    paletteSidebar.classList.toggle('is-collapsed', collapsed);
                 }
             }
 
-            btnTogglePalette?.addEventListener('click', () => togglePalette(true));
+            btnTogglePalette?.addEventListener('click', () => togglePalette());
             btnClosePalette?.addEventListener('click', () => togglePalette(false));
             paletteBackdrop?.addEventListener('click', () => togglePalette(false));
 
@@ -523,6 +593,7 @@
                 const parentId = document.getElementById('editNodeParentSelect').value;
                 const nodeType = document.getElementById('editNodeTypeSelect').value;
                 const colorScheme = document.getElementById('editNodeColorSelect').value;
+                const indirectParents = builder.collectIndirectParents();
 
                 try {
                     builder.showLoader(true);
@@ -542,6 +613,7 @@
                                 parent_id: parentId || null,
                                 node_type: nodeType,
                                 color_scheme: colorScheme,
+                                indirect_parents: indirectParents,
                                 pos_x: 200,
                                 pos_y: 200
                             }

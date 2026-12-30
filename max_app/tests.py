@@ -517,7 +517,8 @@ class MaxBotDispatcherTests(TransactionTestCase):
 
         # 4. Дубликат номера у двух сотрудников
         DataBaseUser.objects.create_user(
-            username="dup_phone_user", password="p", personal_phone="89161234567", is_active=True
+            username="dup_phone_user", password="p", first_name="Дубль", last_name="Тестов",
+            personal_phone="89161234567", is_active=True
         )
         asyncio.run(self.dispatcher.handle_update({
             "update_type": "message_created",
@@ -538,10 +539,12 @@ class MaxBotDispatcherTests(TransactionTestCase):
         from max_app.bot.dispatcher import find_active_user_by_phone
 
         u_personal = DataBaseUser.objects.create_user(
-            username="u_personal_only", password="p", personal_phone="89112223344", is_active=True
+            username="u_personal_only", password="p", first_name="Личный", last_name="Тестов",
+            personal_phone="89112223344", is_active=True
         )
         u_work = DataBaseUser.objects.create_user(
-            username="u_work_priority", password="p", personal_phone="89990000000", is_active=True
+            username="u_work_priority", password="p", first_name="Рабочий", last_name="Тестов",
+            personal_phone="89990000000", is_active=True
         )
         u_personal.work_phone = ""
         u_work.work_phone = "+7 (911) 222-33-44"

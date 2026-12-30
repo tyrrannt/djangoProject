@@ -20,6 +20,7 @@ from customers_app.models import (
     Job,
     OrgNodeLeadershipHistory,
     OrgStructure,
+    OrgStructureIndirectLink,
     OrgStructureNode,
 )
 from customers_app.services.org_structure_service import OrgStructureService
@@ -94,7 +95,11 @@ class OrgStructureBuilderView(LoginRequiredMixin, TemplateView):
         context["all_structures"] = OrgStructure.objects.all().order_by("-start_date")
         context["can_edit"] = can_edit
         context["target_date"] = target_date.strftime("%Y-%m-%d") if target_date else timezone.now().strftime("%Y-%m-%d")
-        context["divisions"] = Division.objects.all().order_by("name")
+        active_divisions = Division.objects.filter(active=True).order_by("name")
+        inactive_divisions = Division.objects.filter(active=False).order_by("name")
+        context["divisions"] = Division.objects.all().order_by("-active", "name")
+        context["active_divisions"] = active_divisions
+        context["inactive_divisions"] = inactive_divisions
         context["jobs"] = Job.objects.all().order_by("name")
 
         return context
@@ -198,6 +203,11 @@ class OrgStructureNodeSaveApiView(LoginRequiredMixin, View):
                     "date_from": leader_rec.date_from.strftime("%d.%m.%Y") if leader_rec.date_from else "",
                 }
 
+            indirect_parents = [
+                {"parent_id": lnk.parent_node_id, "label": lnk.label or ""}
+                for lnk in OrgStructureIndirectLink.objects.filter(child_node=node).order_by("id")
+            ]
+
             return JsonResponse({
                 "status": "success",
                 "node": {
@@ -215,6 +225,7 @@ class OrgStructureNodeSaveApiView(LoginRequiredMixin, View):
                     "pos_y": node.pos_y,
                     "color_scheme": node.color_scheme,
                     "leader": leader_info,
+                    "indirect_parents": indirect_parents,
                 },
             })
         except Exception as exc:
@@ -420,6 +431,22 @@ class OrgStructureCreateVersionApiView(LoginRequiredMixin, View):
                         new_n = old_to_new_map[old_n.id]
                         new_n.parent = old_to_new_map[old_n.parent_id]
                         new_n.save(update_fields=["parent"])
+
+                # Третий проход: копируем косвенные (функциональные) связи с подписями
+                old_links = OrgStructureIndirectLink.objects.filter(
+                    parent_node_id__in=old_to_new_map.keys(),
+                    child_node_id__in=old_to_new_map.keys(),
+                )
+                new_links = [
+                    OrgStructureIndirectLink(
+                        parent_node=old_to_new_map[lnk.parent_node_id],
+                        child_node=old_to_new_map[lnk.child_node_id],
+                        label=lnk.label,
+                    )
+                    for lnk in old_links
+                ]
+                if new_links:
+                    OrgStructureIndirectLink.objects.bulk_create(new_links)
 
             return JsonResponse({
                 "status": "success",
