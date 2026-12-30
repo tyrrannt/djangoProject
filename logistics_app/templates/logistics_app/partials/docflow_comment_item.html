@@ -1,6 +1,6 @@
 {% load static %}
 
-<div class="comment-item d-flex gap-3 mb-3 p-3 rounded bg-light border" id="comment-{{ comment.id }}">
+<div class="comment-item d-flex gap-3 mb-3 p-3 rounded bg-body-tertiary border" id="comment-{{ comment.id }}">
     <!-- Avatar Icon / Initial -->
     <div class="flex-shrink-0">
         <div class="avatar-circle bg-primary text-white font-weight-bold d-flex align-items-center justify-content-center"
@@ -13,7 +13,7 @@
     <div class="flex-grow-1">
         <div class="d-flex justify-content-between align-items-center mb-1">
             <div>
-                <strong class="text-dark">{{ comment.author.title|default:comment.author.get_full_name|default:comment.author.username }}</strong>
+                <strong class="text-body">{{ comment.author.title|default:comment.author.get_full_name|default:comment.author.username }}</strong>
                 {% if comment.author.user_work_profile.divisions %}
                     <span class="text-muted small ms-2">({{ comment.author.user_work_profile.divisions.name }})</span>
                 {% endif %}
@@ -39,14 +39,14 @@
         {% if comment.replies.all %}
             <div class="mt-3 ps-3 border-start border-2 border-primary-subtle">
                 {% for reply in comment.replies.all %}
-                    <div class="reply-item d-flex gap-2 mb-2 p-2 rounded bg-white border" id="comment-{{ reply.id }}">
+                    <div class="reply-item d-flex gap-2 mb-2 p-2 rounded bg-body border" id="comment-{{ reply.id }}">
                         <div class="avatar-circle bg-secondary text-white small font-weight-bold d-flex align-items-center justify-content-center"
                              style="width: 32px; height: 32px; border-radius: 50%; font-size: 0.8rem;">
                             {{ reply.author.first_name|first|default:reply.author.username|first|upper }}
                         </div>
                         <div class="flex-grow-1">
                             <div class="d-flex justify-content-between align-items-center">
-                                <strong class="small text-dark">{{ reply.author.title|default:reply.author.get_full_name|default:reply.author.username }}</strong>
+                                <strong class="small text-body">{{ reply.author.title|default:reply.author.get_full_name|default:reply.author.username }}</strong>
                                 <span class="text-muted small">{{ reply.created_at|date:"d.m.Y H:i" }}</span>
                             </div>
                             <div class="reply-text text-secondary small" style="white-space: pre-wrap;">

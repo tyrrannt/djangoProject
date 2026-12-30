@@ -30,7 +30,9 @@ from logistics_app.views_shipment import (
 from logistics_app.views_docflow import (
     DocFlowAddCommentView,
     DocFlowAddRouteStepView,
+    DocFlowAISummaryView,
     DocFlowApproveStepView,
+    DocFlowDelegateStepView,
     DocFlowDeleteRouteStepView,
     DocFlowDocumentCreateView,
     DocFlowDocumentDetailView,
@@ -40,6 +42,8 @@ from logistics_app.views_docflow import (
     DocFlowDocumentTypeListView,
     DocFlowDocumentTypeUpdateView,
     DocFlowDocumentUpdateView,
+    DocFlowMarkExecutedView,
+    DocFlowRecallToDraftView,
     DocFlowRejectView,
     DocFlowRestartRouteView,
     DocFlowReturnReworkView,
@@ -100,6 +104,10 @@ urlpatterns = [
     path("docflow/<uuid:pk>/reject/", DocFlowRejectView.as_view(), name="docflow_reject"),
     path("docflow/<uuid:pk>/upload-version/", DocFlowUploadVersionView.as_view(), name="docflow_upload_version"),
     path("docflow/<uuid:pk>/add-comment/", DocFlowAddCommentView.as_view(), name="docflow_add_comment"),
+    path("docflow/<uuid:pk>/delegate/", DocFlowDelegateStepView.as_view(), name="docflow_delegate_step"),
+    path("docflow/<uuid:pk>/recall/", DocFlowRecallToDraftView.as_view(), name="docflow_recall"),
+    path("docflow/<uuid:pk>/execute/", DocFlowMarkExecutedView.as_view(), name="docflow_mark_executed"),
+    path("docflow/<uuid:pk>/ai-summary/", DocFlowAISummaryView.as_view(), name="docflow_ai_summary"),
     path("docflow/version/<int:version_id>/download/", DocFlowVersionDownloadView.as_view(), name="docflow_version_download"),
 
     # Шаблоны маршрутов согласования

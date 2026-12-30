@@ -10,7 +10,7 @@
 <style>
     :root {
         --touch-target-size: 44px;
-        --sed-brand-navy: #002b49;
+        --sed-brand-navy: var(--portal-accent, #0f4c81);
         --sed-accent-sky: #0284c7;
     }
     .btn-touch {
@@ -28,45 +28,74 @@
     }
     .sed-nav-pills {
         gap: 8px;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
     }
     .sed-nav-pills .nav-link {
-        border-radius: 8px;
-        padding: 10px 18px;
+        border-radius: 10px;
+        padding: 10px 16px;
         font-weight: 600;
-        color: #475569;
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
+        color: var(--portal-text, var(--bs-body-color));
+        background: var(--portal-surface, var(--bs-body-bg));
+        border: 1px solid var(--portal-border, var(--bs-border-color));
         display: inline-flex;
         align-items: center;
+        white-space: nowrap;
+        flex-shrink: 0;
         text-decoration: none;
         transition: all 0.2s ease;
     }
     .sed-nav-pills .nav-link:hover {
-        background: #f1f5f9;
-        color: var(--sed-brand-navy);
+        background: var(--portal-surface-subtle, var(--bs-tertiary-bg));
+        color: var(--sed-accent-sky);
     }
     .sed-nav-pills .nav-link.active {
-        background-color: var(--sed-brand-navy);
+        background: linear-gradient(135deg, #002b49 0%, #0f4c81 100%);
         color: #ffffff;
-        border-color: var(--sed-brand-navy);
-        box-shadow: 0 4px 12px rgba(0, 43, 73, 0.15);
+        border-color: transparent;
+        box-shadow: 0 4px 12px rgba(15, 76, 129, 0.25);
     }
     .sed-nav-pills .nav-link.active .badge {
-        background-color: #ffffff !important;
-        color: var(--sed-brand-navy) !important;
+        background-color: rgba(255, 255, 255, 0.2) !important;
+        color: #ffffff !important;
+        border-color: transparent !important;
     }
     .card-filter {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
+        background: var(--portal-surface, var(--bs-body-bg));
+        border: 1px solid var(--portal-border, var(--bs-border-color));
+        border-radius: var(--portal-radius-lg, 14px);
     }
     .filter-label {
-        font-size: 0.78rem;
+        font-size: 0.74rem;
         font-weight: 600;
         text-transform: uppercase;
-        letter-spacing: 0.5px;
-        color: #64748b;
+        letter-spacing: 0.4px;
+        color: var(--portal-text-muted, var(--bs-secondary-color));
         margin-bottom: 4px;
+    }
+    .sed-mobile-card {
+        background: var(--portal-surface, var(--bs-body-bg));
+        border: 1px solid var(--portal-border, var(--bs-border-color));
+        border-radius: 12px;
+        transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .sed-mobile-card:hover {
+        border-color: var(--sed-accent-sky);
+    }
+    [data-ui-style="glass"] .card-filter,
+    [data-ui-style="glass"] .sed-nav-pills .nav-link:not(.active),
+    [data-ui-style="glass"] .sed-mobile-card {
+        background: rgba(var(--bs-body-bg-rgb, 255, 255, 255), 0.72);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-color: rgba(148, 163, 184, 0.28);
+    }
+    @media (max-width: 767.98px) {
+        .sed-nav-pills {
+            flex-wrap: nowrap !important;
+            overflow-x: auto;
+            padding-bottom: 4px;
+        }
     }
 </style>
 {% endblock %}
@@ -111,18 +140,18 @@
             {% if pending_count > 0 %}
                 <span class="badge bg-danger ms-2">{{ pending_count }}</span>
             {% else %}
-                <span class="badge bg-light text-muted border ms-2">0</span>
+                <span class="badge bg-body-tertiary text-body-secondary border ms-2">0</span>
             {% endif %}
         </a>
         <a href="?tab=my" class="nav-link {% if current_tab == 'my' %}active{% endif %}">
             <i class="bx bx-user-check me-2"></i>
             <span>Мои документы</span>
-            <span class="badge bg-light text-dark border ms-2">{{ my_count }}</span>
+            <span class="badge bg-body-tertiary text-body border ms-2">{{ my_count }}</span>
         </a>
         <a href="?tab=all" class="nav-link {% if current_tab == 'all' %}active{% endif %}">
             <i class="bx bx-folder me-2"></i>
             <span>Все документы</span>
-            <span class="badge bg-light text-dark border ms-2">{{ all_count }}</span>
+            <span class="badge bg-body-tertiary text-body border ms-2">{{ all_count }}</span>
         </a>
     </nav>
 

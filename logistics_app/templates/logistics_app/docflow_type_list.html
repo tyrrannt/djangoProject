@@ -34,15 +34,15 @@
         padding: 8px 16px;
         font-weight: 600;
         color: #475569;
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
+        background: var(--portal-surface, var(--bs-body-bg));
+        border: 1px solid var(--portal-border, var(--bs-border-color));
         display: inline-flex;
         align-items: center;
         text-decoration: none;
         transition: all 0.2s ease;
     }
     .sed-nav-pills .nav-link:hover {
-        background: #f1f5f9;
+        background: var(--portal-surface-subtle, var(--bs-tertiary-bg));
         color: var(--sed-brand-navy);
     }
     .sed-nav-pills .nav-link.active {
@@ -100,7 +100,7 @@
     <div class="portal-panel p-3 p-md-4 mb-4">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light text-uppercase font-weight-bold" style="font-size: 0.78rem; letter-spacing: 0.5px;">
+                    <thead class="text-uppercase fw-semibold text-body-secondary border-bottom" style="font-size: 0.78rem; letter-spacing: 0.5px;">
                         <tr>
                             <th style="width: 50px;" class="text-center">#</th>
                             <th>Наименование вида документа</th>
@@ -118,7 +118,7 @@
                             <tr>
                                 <td class="text-center text-muted small">{{ forloop.counter }}</td>
                                 <td>
-                                    <a href="{% url 'logistics_app:docflow_type_update' item.pk %}" class="font-weight-bold text-dark text-decoration-none d-block">
+                                    <a href="{% url 'logistics_app:docflow_type_update' item.pk %}" class="fw-bold text-body text-decoration-none d-block">
                                         {{ item.name }}
                                     </a>
                                     {% if item.description %}
@@ -135,16 +135,16 @@
                                     {% endif %}
                                 </td>
                                 <td>
-                                    <code class="text-dark bg-light px-2 py-1 rounded border">{{ item.code }}</code>
+                                    <code class="text-body bg-body-tertiary px-2 py-1 rounded border">{{ item.code }}</code>
                                 </td>
                                 <td class="text-center">
-                                    <span class="badge bg-light text-dark border">{{ item.default_sla_hours }} ч.</span>
+                                    <span class="badge bg-body-tertiary text-body border">{{ item.default_sla_hours }} ч.</span>
                                 </td>
                                 <td class="text-center">
-                                    <span class="badge bg-light text-primary border">{{ item.templates_count }}</span>
+                                    <span class="badge bg-body-tertiary text-primary border">{{ item.templates_count }}</span>
                                 </td>
                                 <td class="text-center">
-                                    <span class="badge bg-light text-dark border">{{ item.documents_count }}</span>
+                                    <span class="badge bg-body-tertiary text-body border">{{ item.documents_count }}</span>
                                 </td>
                                 <td class="text-center">
                                     {% if item.is_active %}

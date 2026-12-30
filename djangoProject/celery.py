@@ -105,6 +105,10 @@ app.conf.beat_schedule = {
         'task': 'surveys_app.tasks.dispatch_scheduled_survey_invitations_task',
         'schedule': crontab(minute='*/5'),
     },
+    'docflow_check_sla_deadlines': {
+        'task': 'logistics_app.tasks.check_docflow_sla_deadlines_task',
+        'schedule': crontab(minute=15, hour='9-18', day_of_week='1-5'),
+    },
 
 
     # 'sync_finance_directories': {

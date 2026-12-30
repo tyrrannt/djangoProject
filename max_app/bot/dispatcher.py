@@ -30,6 +30,7 @@ from telegram_app.bot.handlers import (
     ai_router,
     birthdays_router,
     contacts_router,
+    docflow_router,
     flight_router,
     memos_router,
     tasks_router,
@@ -67,6 +68,7 @@ BOT_COMMANDS: List[Dict[str, str]] = [
     {"name": "menu", "description": "Главное меню"},
     {"name": "tasks", "description": "Мои задачи и поручения"},
     {"name": "memos", "description": "Служебные записки и архив"},
+    {"name": "docflow", "description": "СЭД: согласование и ознакомление"},
     {"name": "contacts", "description": "Справочник коллег"},
     {"name": "birthdays", "description": "Дни рождения сотрудников"},
     {"name": "flight", "description": "Лётный план, МПД и метео"},
@@ -598,6 +600,10 @@ class MaxBotDispatcher:
             default_tab = await _call_maybe_async(memos_router.fetch_default_memos_tab, user)
             await self._show_memos(user, chat_id, max_user_id, default_tab, 1)
             return
+        if cmd == "/docflow":
+            self._clear_state(max_user_id)
+            await self._show_docflow_list(user, chat_id, max_user_id)
+            return
         if cmd == "/contacts":
             self._clear_state(max_user_id)
             await self._respond(
@@ -676,6 +682,15 @@ class MaxBotDispatcher:
         if mode == "weather_icao" and text:
             self._clear_state(max_user_id)
             await self._show_weather_icao(chat_id, max_user_id, text)
+            return
+        if mode == "docflow_rework" and text:
+            doc_uuid = st.get("doc_uuid")
+            self._clear_state(max_user_id)
+            if doc_uuid:
+                ok, msg = await _call_maybe_async(docflow_router.execute_bot_docflow_rework, user, doc_uuid, text, "MAX Bot")
+                prefix = "✅" if ok else "⚠️"
+                await self._respond(None, chat_id, max_user_id, f"{prefix} {msg}", buttons=kb.back_to_menu_kb())
+                await self._show_docflow_list(user, chat_id, max_user_id)
             return
 
         # По умолчанию — главное меню
@@ -759,6 +774,43 @@ class MaxBotDispatcher:
                 )
             else:
                 await self.client.answer_callback(callback_id=callback_id, notification=msg)
+            return
+
+        # --- СЭД (ЭЛЕКТРОННЫЙ ДОКУМЕНТООБОРОТ) ---
+        if payload == "docflow_list":
+            self._clear_state(max_user_id)
+            await self._show_docflow_list(user, chat_id, max_user_id, callback_id=callback_id)
+            return
+
+        if payload.startswith("docflow_view:"):
+            doc_uuid = payload.split(":", 1)[1]
+            card = await _call_maybe_async(docflow_router.get_docflow_card_data, user, doc_uuid)
+            if not card:
+                await self.client.answer_callback(callback_id=callback_id, notification="Документ недоступен или уже обработан")
+                return
+            await self._respond(
+                callback_id, chat_id, max_user_id,
+                docflow_router.format_docflow_card_text(card, fmt="html"),
+                buttons=kb.docflow_card_kb(card),
+            )
+            return
+
+        if payload.startswith("docflow_ok:") or payload.startswith("docflow_ack:"):
+            doc_uuid = payload.split(":", 1)[1]
+            ok, msg = await _call_maybe_async(docflow_router.execute_bot_docflow_approve, user, doc_uuid, "MAX Bot")
+            await self.client.answer_callback(callback_id=callback_id, notification=msg[:190])
+            if ok:
+                await self._show_docflow_list(user, chat_id, max_user_id)
+            return
+
+        if payload.startswith("docflow_rw:"):
+            doc_uuid = payload.split(":", 1)[1]
+            self._set_state(max_user_id, {"mode": "docflow_rework", "doc_uuid": doc_uuid})
+            await self._respond(
+                callback_id, chat_id, max_user_id,
+                "↩ <b>Возврат на доработку</b>\n\nНапишите текстом замечания для автора документа:",
+                buttons=[[{"text": "❌ Отмена", "payload": f"docflow_view:{doc_uuid}"}]],
+            )
             return
 
         # --- СЛУЖЕБНЫЕ ЗАПИСКИ ---
@@ -1142,6 +1194,22 @@ class MaxBotDispatcher:
             callback_id, chat_id, user_id, text,
             buttons=kb.tasks_list_kb(items, tab, cur_page, total_pages),
         )
+
+    async def _show_docflow_list(
+        self,
+        user: DataBaseUser,
+        chat_id: str,
+        max_user_id: str,
+        callback_id: Optional[str] = None,
+    ) -> None:
+        from django.conf import settings
+        items = await _call_maybe_async(docflow_router.get_pending_docflow_for_user, user)
+        if not items:
+            text = "📂 <b>СЭД — На согласовании</b>\n\nДокументов, требующих вашего согласования или ознакомления, сейчас нет."
+        else:
+            text = f"📂 <b>СЭД — Требуют вашего решения ({len(items)})</b>\n\nВыберите документ:"
+        portal_url = getattr(settings, "PORTAL_URL", "https://corp.barkol.ru")
+        await self._respond(callback_id, chat_id, max_user_id, text, buttons=kb.docflow_list_kb(items, portal_url))
 
     async def _show_memos(
         self,

@@ -1,0 +1,27 @@
+{% extends 'administration_app/emails/base_corporate_email.html' %}
+
+{% block email_body %}
+<p style="font-size:15px; line-height:1.6; margin-top:0; margin-bottom:20px; color:#334155;">
+    {{ greeting_html|safe }}
+</p>
+
+{% if rows_html %}
+<table role="presentation" style="width:100%; border-collapse:collapse; margin-bottom:24px; font-size:14px;">
+    {{ rows_html|safe }}
+</table>
+{% endif %}
+
+{% if button_url and button_text %}
+<div style="text-align:center; margin:28px 0 18px;">
+    <a href="{{ button_url }}" style="display:inline-block; padding:12px 26px; background-color:{{ theme_button_bg|default:'#0f4c81' }}; color:#ffffff; text-decoration:none; border-radius:8px; font-size:14px; font-weight:600;">
+        {{ button_text }} →
+    </a>
+</div>
+{% endif %}
+
+{% if footer_note %}
+<p style="font-size:13px; color:#64748b; text-align:center; margin:14px 0 0;">
+    {{ footer_note }}
+</p>
+{% endif %}
+{% endblock %}

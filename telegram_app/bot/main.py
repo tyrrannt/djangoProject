@@ -20,6 +20,7 @@ from .handlers import (
     bpmemo,
     callbacks,
     contacts_router,
+    docflow_router,
     flight_router,
     help_router,
     inline,
@@ -99,6 +100,7 @@ def create_dispatcher() -> Dispatcher:
     dp.include_router(tasks_router.router)
     dp.include_router(settings_router.router)
     dp.include_router(memos_router.router)
+    dp.include_router(docflow_router.router)
     dp.include_router(birthdays_router.router)
     dp.include_router(flight_router.router)
     dp.include_router(contacts_router.router)

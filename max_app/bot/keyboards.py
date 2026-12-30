@@ -34,14 +34,42 @@ def main_menu_kb(channel_url: str = "") -> Rows:
     )
     return [
         [_cb("📋 Задачи", "tasks:tab:assigned:1"), _cb("📄 Записки (СЗ)", "memos:open")],
-        [_cb("👥 Коллеги", "contacts:menu"), _cb("✈ Лётный план", "flight:menu")],
-        [_cb("🎂 Дни рождения", "bday:today:1"), _cb("⚙ Профиль", "profile:main")],
+        [_cb("📂 СЭД", "docflow_list"), _cb("👥 Коллеги", "contacts:menu")],
+        [_cb("✈ Лётный план", "flight:menu"), _cb("🎂 Дни рождения", "bday:today:1")],
+        [_cb("⚙ Профиль", "profile:main")],
         bottom_row,
     ]
 
 
 def back_to_menu_kb() -> Rows:
     return [[_cb("🏠 Главное меню", "menu")]]
+
+
+# --- СЭД (электронный документооборот) ---
+def docflow_list_kb(items: List[Dict[str, Any]], portal_url: str = "https://corp.barkol.ru") -> Rows:
+    rows: Rows = []
+    for item in items:
+        prefix = "👁️ " if item.get("is_acquaintance") else "📂 "
+        label = f"{prefix}{item['reg_number']} — {str(item.get('title') or '')[:28]}"
+        rows.append([_cb(label, f"docflow_view:{item['id']}")])
+    rows.append([_url("🌐 Открыть реестр СЭД", f"{portal_url.rstrip('/')}/logistics/docflow/")])
+    rows.append([_cb("🏠 Главное меню", "menu")])
+    return rows
+
+
+def docflow_card_kb(card: Dict[str, Any]) -> Rows:
+    rows: Rows = []
+    if card.get("can_act"):
+        if card.get("is_acquaintance"):
+            rows.append([_cb("👁️ Ознакомлен (ПЭП)", f"docflow_ack:{card['id']}")])
+        else:
+            rows.append([
+                _cb("✅ Согласовать (ПЭП)", f"docflow_ok:{card['id']}"),
+                _cb("↩ На доработку", f"docflow_rw:{card['id']}"),
+            ])
+    rows.append([_url("🌐 Открыть на портале", card["url"])])
+    rows.append([_cb("⬅ К списку СЭД", "docflow_list")])
+    return rows
 
 
 # --- Задачи ---

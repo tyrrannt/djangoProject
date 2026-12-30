@@ -40,13 +40,13 @@
         transform: translateY(-1px);
     }
     .form-card {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
+        background: var(--portal-surface, var(--bs-body-bg));
+        border: 1px solid var(--portal-border, var(--bs-border-color));
         border-radius: 12px;
     }
     .step-card {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
+        background: var(--portal-surface, var(--bs-body-bg));
+        border: 1px solid var(--portal-border, var(--bs-border-color));
         border-radius: 10px;
         transition: box-shadow 0.2s ease;
     }
@@ -117,8 +117,8 @@
 
         <!-- 1. Основные параметры шаблона маршрута -->
         <div class="card form-card shadow-sm mb-4">
-            <div class="card-header bg-light py-3 border-bottom">
-                <h5 class="mb-0 fw-bold text-dark h6">
+            <div class="card-header bg-body-tertiary py-3 border-bottom">
+                <h5 class="mb-0 fw-bold text-body h6">
                     <i class="bx bx-cog me-2 text-primary"></i>1. Основные параметры регламента маршрута
                 </h5>
             </div>
@@ -157,9 +157,9 @@
                     {% endif %}
                 </div>
 
-                <div class="form-check p-3 bg-light rounded border mb-0">
+                <div class="form-check p-3 bg-body-tertiary rounded border mb-0">
                     {{ form.is_default }}
-                    <label class="form-check-label fw-semibold small text-dark" for="{{ form.is_default.id_for_label }}">
+                    <label class="form-check-label fw-semibold small text-body" for="{{ form.is_default.id_for_label }}">
                         Использовать как основной маршрут по умолчанию для выбранного вида документа
                     </label>
                 </div>
@@ -168,9 +168,9 @@
 
         <!-- 2. Конструктор этапов визирования и согласования -->
         <div class="card form-card shadow-sm mb-4">
-            <div class="card-header bg-light py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="card-header bg-body-tertiary py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div>
-                    <h5 class="mb-0 fw-bold text-dark h6">
+                    <h5 class="mb-0 fw-bold text-body h6">
                         <i class="bx bx-list-check me-2 text-primary"></i>2. Цепочка этапов согласования (Маршрут)
                     </h5>
                     <p class="text-muted small mb-0 d-none d-sm-block">
@@ -197,7 +197,7 @@
                             <div class="d-flex align-items-center justify-content-between border-bottom pb-2 mb-3">
                                 <div class="d-flex align-items-center gap-2">
                                     <div class="step-badge step-number-badge">{{ forloop.counter }}</div>
-                                    <h6 class="fw-bold text-dark mb-0">Этап №<span class="step-number-text">{{ forloop.counter }}</span></h6>
+                                    <h6 class="fw-bold text-body mb-0">Этап №<span class="step-number-text">{{ forloop.counter }}</span></h6>
                                 </div>
                                 <button type="button" class="btn btn-outline-danger btn-sm remove-step-btn" title="Удалить данный этап">
                                     <i class="bx bx-trash me-1"></i><span class="d-none d-sm-inline">Удалить этап</span>
@@ -232,7 +232,7 @@
                             </div>
 
                             <!-- Approvers row -->
-                            <div class="row bg-light p-3 rounded mb-3 border">
+                            <div class="row bg-body-tertiary p-3 rounded mb-3 border">
                                 <div class="col-12 col-md-4 mb-2 mb-md-0 user-single-col">
                                     <label class="form-label fw-semibold small">
                                         <i class="bx bx-user me-1 text-primary"></i>Назначенный сотрудник
@@ -284,7 +284,7 @@
                                 <div class="col-12 col-md-5 mb-2 mb-md-0">
                                     <div class="form-check mt-md-3">
                                         {{ step_form.can_rollback_to }}
-                                        <label class="form-check-label small text-dark" for="{{ step_form.can_rollback_to.id_for_label }}">
+                                        <label class="form-check-label small text-body" for="{{ step_form.can_rollback_to.id_for_label }}">
                                             Разрешить возврат/откат на данный этап
                                         </label>
                                     </div>
@@ -293,7 +293,7 @@
                                 <div class="col-12 col-md-4">
                                     <div class="form-check mt-md-3">
                                         {{ step_form.allow_reviewer_file_edit }}
-                                        <label class="form-check-label small text-dark" for="{{ step_form.allow_reviewer_file_edit.id_for_label }}">
+                                        <label class="form-check-label small text-body" for="{{ step_form.allow_reviewer_file_edit.id_for_label }}">
                                             Разрешить загрузку файла с правками
                                         </label>
                                     </div>
@@ -304,7 +304,7 @@
                 </div>
 
                 <!-- Empty state if no steps -->
-                <div id="noStepsAlert" class="text-center py-4 text-muted border rounded bg-light mt-2 {% if steps_formset.total_form_count > 0 %}d-none{% endif %}">
+                <div id="noStepsAlert" class="text-center py-4 text-muted border rounded bg-body-tertiary mt-2 {% if steps_formset.total_form_count > 0 %}d-none{% endif %}">
                     <i class="bx bx-git-repo-forked display-4 opacity-50 d-block mb-2"></i>
                     <h6 class="fw-bold">Маршрут пока не содержит этапов</h6>
                     <p class="small mb-3">Нажмите «Добавить этап» для формирования цепочки визирования документа.</p>
@@ -344,7 +344,7 @@
         <div class="d-flex align-items-center justify-content-between border-bottom pb-2 mb-3">
             <div class="d-flex align-items-center gap-2">
                 <div class="step-badge step-number-badge">__order__</div>
-                <h6 class="fw-bold text-dark mb-0">Этап №<span class="step-number-text">__order__</span></h6>
+                <h6 class="fw-bold text-body mb-0">Этап №<span class="step-number-text">__order__</span></h6>
             </div>
             <button type="button" class="btn btn-outline-danger btn-sm remove-step-btn" title="Удалить данный этап">
                 <i class="bx bx-trash me-1"></i><span class="d-none d-sm-inline">Удалить этап</span>
@@ -368,7 +368,7 @@
             </div>
         </div>
 
-        <div class="row bg-light p-3 rounded mb-3 border">
+        <div class="row bg-body-tertiary p-3 rounded mb-3 border">
             <div class="col-12 col-md-4 mb-2 mb-md-0 user-single-col">
                 <label class="form-label fw-semibold small">
                     <i class="bx bx-user me-1 text-primary"></i>Назначенный сотрудник
@@ -407,7 +407,7 @@
             <div class="col-12 col-md-5 mb-2 mb-md-0">
                 <div class="form-check mt-md-3">
                     {{ steps_formset.empty_form.can_rollback_to }}
-                    <label class="form-check-label small text-dark" for="{{ steps_formset.empty_form.can_rollback_to.id_for_label }}">
+                    <label class="form-check-label small text-body" for="{{ steps_formset.empty_form.can_rollback_to.id_for_label }}">
                         Разрешить возврат/откат на данный этап
                     </label>
                 </div>
@@ -416,7 +416,7 @@
             <div class="col-12 col-md-4">
                 <div class="form-check mt-md-3">
                     {{ steps_formset.empty_form.allow_reviewer_file_edit }}
-                    <label class="form-check-label small text-dark" for="{{ steps_formset.empty_form.allow_reviewer_file_edit.id_for_label }}">
+                    <label class="form-check-label small text-body" for="{{ steps_formset.empty_form.allow_reviewer_file_edit.id_for_label }}">
                         Разрешить загрузку файла с правками
                     </label>
                 </div>

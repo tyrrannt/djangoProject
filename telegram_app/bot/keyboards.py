@@ -37,6 +37,9 @@ def get_main_menu(is_authenticated: bool = True) -> ReplyKeyboardMarkup:
             ],
             [
                 KeyboardButton(text="🎂 Дни рождения"),
+                KeyboardButton(text="📂 СЭД"),
+            ],
+            [
                 KeyboardButton(text="⚙️ Профиль"),
             ],
         ]

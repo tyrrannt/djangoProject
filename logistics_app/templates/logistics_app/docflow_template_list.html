@@ -75,7 +75,7 @@
     <div class="portal-panel p-3 p-md-4 mb-4">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
+                    <thead class="text-body-secondary border-bottom">
                         <tr>
                             <th style="width: 25%;">Наименование шаблона</th>
                             <th style="width: 20%;">Вид документа</th>
@@ -88,7 +88,7 @@
                         {% for tpl in templates %}
                             <tr>
                                 <td>
-                                    <div class="fw-bold text-dark">{{ tpl.name }}</div>
+                                    <div class="fw-bold text-body">{{ tpl.name }}</div>
                                     {% if tpl.description %}
                                         <div class="small text-muted text-truncate" style="max-width: 280px;" title="{{ tpl.description }}">
                                             {{ tpl.description }}
@@ -100,7 +100,7 @@
                                         <span class="badge {% if tpl.doc_type.category == 'INBOUND' %}bg-info text-dark{% elif tpl.doc_type.category == 'OUTBOUND' %}bg-primary{% else %}bg-secondary{% endif %} me-1">
                                             {{ tpl.doc_type.get_category_display }}
                                         </span>
-                                        <span class="text-dark">{{ tpl.doc_type.name }}</span>
+                                        <span class="text-body">{{ tpl.doc_type.name }}</span>
                                     {% else %}
                                         <span class="text-muted small">— Общий шаблон —</span>
                                     {% endif %}
@@ -108,7 +108,7 @@
                                 <td>
                                     <div class="d-flex flex-wrap gap-1">
                                         {% for step in tpl.steps.all %}
-                                            <span class="badge bg-light text-dark border small" title="{{ step.step_name }}">
+                                            <span class="badge bg-body-tertiary text-body border small" title="{{ step.step_name }}">
                                                 {{ step.step_order }}. {{ step.step_name|truncatechars:18 }}
                                             </span>
                                         {% empty %}
@@ -120,7 +120,7 @@
                                     {% if tpl.is_default %}
                                         <span class="badge bg-success"><i class="bx bx-check me-1"></i>Да</span>
                                     {% else %}
-                                        <span class="badge bg-light text-muted border">Нет</span>
+                                        <span class="badge bg-body-tertiary text-body-secondary border">Нет</span>
                                     {% endif %}
                                 </td>
                                 <td class="text-end">

@@ -1889,6 +1889,7 @@ class DocFlowRouteStepTemplate(models.Model):
         PARALLEL_AND = "PARALLEL_AND", "Параллельный «И» (Все должны согласовать)"
         PARALLEL_OR = "PARALLEL_OR", "Параллельный «ИЛИ» (Любой из группы)"
         HEAD_OF_DEPARTMENT = "HEAD_OF_DEPARTMENT", "Руководитель подразделения автора"
+        ACQUAINTANCE = "ACQUAINTANCE", "Ознакомление (Под роспись)"
 
     route_template = models.ForeignKey(
         DocFlowRouteTemplate,
@@ -2081,6 +2082,30 @@ class DocFlowRouteStep(models.Model):
         """Возвращает True, если данный шаг сейчас активен."""
         return self.status == self.Status.IN_PROGRESS
 
+    @property
+    def is_acquaintance(self) -> bool:
+        """Возвращает True, если данный шаг является этапом ознакомления под роспись."""
+        return self.step_type == DocFlowRouteStepTemplate.StepType.ACQUAINTANCE
+
+    @property
+    def required_approvers_count(self) -> int:
+        """Возвращает общее число участников, обязанных подтвердить данный шаг."""
+        if self.step_type not in (
+            DocFlowRouteStepTemplate.StepType.PARALLEL_AND,
+            DocFlowRouteStepTemplate.StepType.ACQUAINTANCE,
+        ):
+            return 1
+        user_ids = set(self.assigned_users.values_list("id", flat=True))
+        if self.assigned_user_id:
+            user_ids.add(self.assigned_user_id)
+        if self.assigned_division_id:
+            div_ids = DataBaseUser.objects.filter(
+                user_work_profile__divisions_id=self.assigned_division_id,
+                is_active=True,
+            ).values_list("id", flat=True)
+            user_ids.update(div_ids)
+        return len(user_ids)
+
 
 class DocFlowApprovalLog(models.Model):
     """Журнал аудита, визирования и юридически значимых действий в СЭД.
@@ -2115,6 +2140,9 @@ class DocFlowApprovalLog(models.Model):
         RESTARTED = "RESTARTED", "Маршрут возобновлен / перезапущен"
         NEW_VERSION_UPLOADED = "NEW_VERSION_UPLOADED", "Загружена новая версия файла"
         COMMENTED = "COMMENTED", "Добавлен комментарий"
+        ACQUAINTED = "ACQUAINTED", "Ознакомлен (ПЭП)"
+        RECALLED = "RECALLED", "Отозван в черновик"
+        EXECUTED = "EXECUTED", "Отмечен исполненным"
 
     document = models.ForeignKey(
         DocFlowDocument,

@@ -466,15 +466,18 @@ class DocFlowRoutingService:
             if step_locked.status != DocFlowRouteStep.Status.IN_PROGRESS:
                 raise ValueError("Данный шаг не находится в процессе согласования.")
 
-            # Добавляем сотрудника в список фактически согласовавших
+            # Добавляем сотрудника в список фактически согласовавших / ознакомившихся
             step_locked.approved_users.add(user)
 
+            is_acq = step_locked.step_type == DocFlowRouteStepTemplate.StepType.ACQUAINTANCE
+
             # Формируем штамп Простой Электронной Подписи
-            action_type = (
-                DocFlowApprovalLog.Action.APPROVED_WITH_COMMENTS
-                if (comment and is_minor_edit)
-                else DocFlowApprovalLog.Action.APPROVED
-            )
+            if is_acq:
+                action_type = DocFlowApprovalLog.Action.ACQUAINTED
+            elif comment and is_minor_edit:
+                action_type = DocFlowApprovalLog.Action.APPROVED_WITH_COMMENTS
+            else:
+                action_type = DocFlowApprovalLog.Action.APPROVED
             sig_hash, cert_id = cls.generate_pep_signature(user, doc_locked, action_type)
 
             # Проверяем условия завершения текущего шага
@@ -483,6 +486,10 @@ class DocFlowRoutingService:
                 assigned_count = step_locked.assigned_users.count()
                 approved_count = step_locked.approved_users.count()
                 is_step_finished = approved_count >= assigned_count
+            elif is_acq:
+                required_count = step_locked.required_approvers_count
+                approved_count = step_locked.approved_users.count()
+                is_step_finished = required_count == 0 or approved_count >= required_count
 
             # Формируем полный комментарий аудита с учетом поручения исполнителям
             full_comment = comment.strip()
@@ -659,6 +666,9 @@ class DocFlowRoutingService:
             doc_locked = DocFlowDocument.objects.select_for_update().get(id=document.id)
             step_locked = DocFlowRouteStep.objects.select_for_update().get(id=step.id)
 
+            if step_locked.is_acquaintance:
+                raise ValueError("Этап ознакомления не предполагает откат маршрута. Подтвердите ознакомление.")
+
             if target_step_order >= step_locked.step_order:
                 raise ValueError("Откат возможен только на предшествующие этапы маршрута.")
 
@@ -764,6 +774,8 @@ class DocFlowRoutingService:
 
             if step:
                 step_locked = DocFlowRouteStep.objects.select_for_update().get(id=step.id)
+                if step_locked.is_acquaintance:
+                    raise ValueError("Этап ознакомления не предполагает возврат на доработку. Подтвердите ознакомление.")
                 step_locked.status = DocFlowRouteStep.Status.RETURNED
                 step_locked.completed_at = timezone.now()
                 step_locked.save()
@@ -897,6 +909,8 @@ class DocFlowRoutingService:
 
             if step:
                 step_locked = DocFlowRouteStep.objects.select_for_update().get(id=step.id)
+                if step_locked.is_acquaintance:
+                    raise ValueError("Этап ознакомления не предполагает отклонение документа. Подтвердите ознакомление.")
                 step_locked.status = DocFlowRouteStep.Status.REJECTED
                 step_locked.completed_at = timezone.now()
                 step_locked.save()
@@ -968,3 +982,75 @@ class DocFlowRoutingService:
                 target_user,
             )
             return step_locked
+
+    @classmethod
+    def recall_to_draft(
+        cls,
+        document: DocFlowDocument,
+        user: DataBaseUser,
+        comment: str = "",
+        ip_address: Optional[str] = None,
+        user_agent: str = "",
+    ) -> DocFlowDocument:
+        """Отзывает документ с согласования обратно в черновик, если виз ещё нет."""
+        with transaction.atomic():
+            doc_locked = DocFlowDocument.objects.select_for_update().get(id=document.id)
+            if not (user == doc_locked.initiator or user == doc_locked.responsible or user.is_superuser):
+                raise PermissionError("Отозвать документ в черновик может только инициатор, ответственный или администратор.")
+            if doc_locked.status != DocFlowDocument.Status.ON_APPROVAL:
+                raise ValueError("Отозвать в черновик можно только документ в статусе «На согласовании».")
+            if doc_locked.route_steps.filter(status=DocFlowRouteStep.Status.APPROVED).exists():
+                raise ValueError("Невозможно отозвать документ: один или несколько этапов уже согласованы.")
+            if doc_locked.route_steps.filter(approved_users__isnull=False).exists():
+                raise ValueError("Невозможно отозвать документ: по текущему этапу уже наложены визы/отметки.")
+
+            doc_locked.route_steps.filter(status=DocFlowRouteStep.Status.IN_PROGRESS).update(
+                status=DocFlowRouteStep.Status.PENDING,
+                started_at=None,
+                due_date=None,
+            )
+            doc_locked.status = DocFlowDocument.Status.DRAFT
+            doc_locked.current_step_order = 0
+            doc_locked.save(update_fields=["status", "current_step_order", "updated_at"])
+
+            DocFlowApprovalLog.objects.create(
+                document=doc_locked,
+                user=user,
+                action=DocFlowApprovalLog.Action.RECALLED,
+                comment=(comment or "Документ отозван инициатором в черновик.").strip(),
+                ip_address=ip_address,
+                user_agent=user_agent[:500] if user_agent else "",
+            )
+            logger.info("Документ %s: отозван в черновик пользователем %s", doc_locked.reg_number, user)
+            return doc_locked
+
+    @classmethod
+    def mark_as_executed(
+        cls,
+        document: DocFlowDocument,
+        user: DataBaseUser,
+        comment: str = "",
+        ip_address: Optional[str] = None,
+        user_agent: str = "",
+    ) -> DocFlowDocument:
+        """Переводит согласованный или подписанный документ в статус «Исполнен»."""
+        with transaction.atomic():
+            doc_locked = DocFlowDocument.objects.select_for_update().get(id=document.id)
+            if not (user == doc_locked.initiator or user == doc_locked.responsible or user.is_superuser):
+                raise PermissionError("Отметить документ исполненным может только инициатор, ответственный или администратор.")
+            if doc_locked.status not in (DocFlowDocument.Status.APPROVED, DocFlowDocument.Status.SIGNED):
+                raise ValueError("Отметить исполненным можно только согласованный или подписанный документ.")
+
+            doc_locked.status = DocFlowDocument.Status.EXECUTED
+            doc_locked.save(update_fields=["status", "updated_at"])
+
+            DocFlowApprovalLog.objects.create(
+                document=doc_locked,
+                user=user,
+                action=DocFlowApprovalLog.Action.EXECUTED,
+                comment=(comment or "Документ отмечен как исполненный.").strip(),
+                ip_address=ip_address,
+                user_agent=user_agent[:500] if user_agent else "",
+            )
+            logger.info("Документ %s: отмечен исполненным пользователем %s", doc_locked.reg_number, user)
+            return doc_locked

@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
 <style>
     :root {
-        --sed-brand: var(--portal-text, #0f172a);
+        --sed-brand: var(--portal-text, var(--bs-body-color));
         --sed-accent: var(--portal-accent, #0284c7);
         --touch-target: 44px;
     }
@@ -22,23 +22,29 @@
         justify-content: center;
         padding: 8px 18px;
         font-weight: 600;
-        border-radius: 6px;
+        border-radius: 8px;
         transition: all 0.2s ease-in-out;
     }
     .btn-touch:hover {
         transform: translateY(-1px);
     }
     .form-card {
-        background: var(--portal-surface, #ffffff);
-        border: 1px solid var(--portal-border, #e2e8f0);
+        background: var(--portal-surface, var(--bs-body-bg));
+        border: 1px solid var(--portal-border, var(--bs-border-color));
         border-radius: var(--portal-radius-lg, 16px);
         box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06));
+    }
+    [data-ui-style="glass"] .form-card {
+        background: rgba(var(--bs-body-bg-rgb, 255, 255, 255), 0.72);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-color: rgba(148, 163, 184, 0.28);
     }
     .section-title {
         font-size: 0.95rem;
         font-weight: 700;
         color: var(--sed-brand);
-        border-bottom: 1px solid #e2e8f0;
+        border-bottom: 1px solid var(--portal-border, var(--bs-border-color));
         padding-bottom: 8px;
         margin-bottom: 16px;
     }
@@ -46,6 +52,27 @@
         color: #ef4444;
         font-size: 0.8rem;
         margin-top: 4px;
+    }
+    .sed-dropzone {
+        border: 2px dashed var(--portal-border, #94a3b8);
+        border-radius: 12px;
+        padding: 20px 16px;
+        text-align: center;
+        background: var(--portal-surface-subtle, var(--bs-tertiary-bg));
+        cursor: pointer;
+        transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .sed-dropzone:hover,
+    .sed-dropzone.dragover {
+        border-color: #0284c7;
+        background: rgba(2, 132, 199, 0.06);
+    }
+    .sed-route-preview {
+        background: var(--portal-surface-subtle, var(--bs-tertiary-bg));
+        border: 1px solid var(--portal-border, var(--bs-border-color));
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 0.82rem;
     }
 </style>
 {% endblock %}
@@ -176,9 +203,14 @@
                                 <label class="form-label fw-semibold" for="{{ form.initial_file.id_for_label }}">
                                     {% if form.instance.pk %}Загрузить новую версию файла{% else %}{{ form.initial_file.label }}{% endif %}
                                 </label>
-                                {{ form.initial_file }}
+                                <div class="sed-dropzone" id="mainFileDropzone">
+                                    <i class="bx bx-cloud-upload fs-2 text-primary d-block mb-1"></i>
+                                    <div class="small fw-semibold text-body">Перетащите файл сюда или нажмите для выбора</div>
+                                    <div class="small text-body-secondary" id="mainFileSelectedName">PDF, DOCX, XLSX, изображения</div>
+                                    <div class="mt-2">{{ form.initial_file }}</div>
+                                </div>
                                 {% if form.initial_file.help_text %}
-                                    <div class="form-text small text-muted">{{ form.initial_file.help_text }}</div>
+                                    <div class="form-text small text-body-secondary">{{ form.initial_file.help_text }}</div>
                                 {% endif %}
                                 {% if form.initial_file.errors %}
                                     <div class="error-feedback">{{ form.initial_file.errors.0 }}</div>
@@ -193,6 +225,14 @@
                                 {% if form.initial_file_title.errors %}
                                     <div class="error-feedback">{{ form.initial_file_title.errors.0 }}</div>
                                 {% endif %}
+
+                                <div class="mt-3">
+                                    <label class="form-label fw-semibold small" for="extraFilesInput">
+                                        <i class="bx bx-paperclip me-1"></i>Дополнительные приложения (необязательно)
+                                    </label>
+                                    <input type="file" name="extra_files" id="extraFilesInput" class="form-control form-control-sm" multiple>
+                                    <div class="form-text small text-body-secondary">Можно выбрать сразу несколько файлов-приложений.</div>
+                                </div>
                             </div>
                         </div>
 
@@ -225,7 +265,7 @@
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold mb-1">Режим маршрутизации</label>
-                            <div class="p-2 border rounded bg-light mb-2">
+                            <div class="p-2 border rounded bg-body-tertiary mb-2">
                                 {% for choice in form.route_mode %}
                                     <div class="form-check mb-1">
                                         {{ choice.tag }}
@@ -244,15 +284,16 @@
                             </label>
                             {{ form.route_template }}
                             {% if form.route_template.help_text %}
-                                <div class="form-text small text-muted">{{ form.route_template.help_text }}</div>
+                                <div class="form-text small text-body-secondary">{{ form.route_template.help_text }}</div>
                             {% endif %}
                             {% if form.route_template.errors %}
                                 <div class="error-feedback">{{ form.route_template.errors.0 }}</div>
                             {% endif %}
+                            <div id="routeTemplatePreview" class="sed-route-preview mt-2 d-none"></div>
                         </div>
 
                         <!-- 2. Блок динамического маршрута -->
-                        <div id="dynamicRouteBlock" class="mb-3 p-3 border rounded border-primary bg-white" style="display: none;">
+                        <div id="dynamicRouteBlock" class="mb-3 p-3 border rounded border-primary bg-body-tertiary" style="display: none;">
                             <h6 class="fw-bold text-primary mb-2" style="font-size: 0.88rem;">
                                 <i class="bx bx-user-pin me-1"></i>Первый согласующий (Руководитель)
                             </h6>
@@ -297,65 +338,70 @@
                             {% endif %}
                         </div>
 
-                        <!-- Section: Counteragent -->
-                        <div class="section-title mt-4">
-                            <i class="bx bx-buildings me-1 text-primary"></i>Контрагент
+                        <!-- Section: Counteragent (скрывается для внутренних документов) -->
+                        <div id="counteragentSection">
+                            <div class="section-title mt-4">
+                                <i class="bx bx-buildings me-1 text-primary"></i>Контрагент
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold" for="{{ form.counteragent.id_for_label }}">
+                                    Организация / Контрагент
+                                </label>
+                                {{ form.counteragent }}
+                                {% if form.counteragent.errors %}
+                                    <div class="error-feedback">{{ form.counteragent.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold" for="{{ form.counteragent_contact_email.id_for_label }}">
+                                    Контактный Email контрагента
+                                </label>
+                                {{ form.counteragent_contact_email }}
+                                {% if form.counteragent_contact_email.errors %}
+                                    <div class="error-feedback">{{ form.counteragent_contact_email.errors.0 }}</div>
+                                {% endif %}
+                            </div>
                         </div>
 
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold" for="{{ form.counteragent.id_for_label }}">
-                                Организация / Контрагент
-                            </label>
-                            {{ form.counteragent }}
-                            {% if form.counteragent.errors %}
-                                <div class="error-feedback">{{ form.counteragent.errors.0 }}</div>
-                            {% endif %}
-                        </div>
+                        <!-- Section: Relations (свёрнуто для внутренних документов) -->
+                        <details class="mt-3 border rounded p-2 bg-body-tertiary" id="relationsDetails">
+                            <summary class="fw-semibold small text-body" style="cursor: pointer;">
+                                <i class="bx bx-link-alt me-1 text-primary"></i>Дополнительно: связи с логистикой и договорами
+                            </summary>
+                            <div class="pt-3">
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold small" for="{{ form.related_waybill.id_for_label }}">
+                                        Транспортная накладная
+                                    </label>
+                                    {{ form.related_waybill }}
+                                    {% if form.related_waybill.errors %}
+                                        <div class="error-feedback">{{ form.related_waybill.errors.0 }}</div>
+                                    {% endif %}
+                                </div>
 
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold" for="{{ form.counteragent_contact_email.id_for_label }}">
-                                Контактный Email контрагента
-                            </label>
-                            {{ form.counteragent_contact_email }}
-                            {% if form.counteragent_contact_email.errors %}
-                                <div class="error-feedback">{{ form.counteragent_contact_email.errors.0 }}</div>
-                            {% endif %}
-                        </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold small" for="{{ form.related_package.id_for_label }}">
+                                        Посылка / Отправка
+                                    </label>
+                                    {{ form.related_package }}
+                                    {% if form.related_package.errors %}
+                                        <div class="error-feedback">{{ form.related_package.errors.0 }}</div>
+                                    {% endif %}
+                                </div>
 
-                        <!-- Section: Relations -->
-                        <div class="section-title mt-4">
-                            <i class="bx bx-link-alt me-1 text-primary"></i>Связи в системе
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold" for="{{ form.related_waybill.id_for_label }}">
-                                Транспортная накладная
-                            </label>
-                            {{ form.related_waybill }}
-                            {% if form.related_waybill.errors %}
-                                <div class="error-feedback">{{ form.related_waybill.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold" for="{{ form.related_package.id_for_label }}">
-                                Посылка / Отправка
-                            </label>
-                            {{ form.related_package }}
-                            {% if form.related_package.errors %}
-                                <div class="error-feedback">{{ form.related_package.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold" for="{{ form.related_contract.id_for_label }}">
-                                Договор
-                            </label>
-                            {{ form.related_contract }}
-                            {% if form.related_contract.errors %}
-                                <div class="error-feedback">{{ form.related_contract.errors.0 }}</div>
-                            {% endif %}
-                        </div>
+                                <div class="mb-1">
+                                    <label class="form-label fw-semibold small" for="{{ form.related_contract.id_for_label }}">
+                                        Договор
+                                    </label>
+                                    {{ form.related_contract }}
+                                    {% if form.related_contract.errors %}
+                                        <div class="error-feedback">{{ form.related_contract.errors.0 }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </details>
                     </div>
                 </div>
             </div>
@@ -416,6 +462,94 @@
         });
 
         updateRouteVisibility();
+
+        // Умное скрытие блока «Контрагент» для внутренних документов
+        const flowTypeSelect = document.getElementById("{{ form.flow_type.id_for_label }}");
+        const counteragentSection = document.getElementById("counteragentSection");
+        function updateFlowVisibility() {
+            if (!flowTypeSelect || !counteragentSection) return;
+            counteragentSection.style.display = (flowTypeSelect.value === "INTERNAL") ? "none" : "block";
+        }
+        if (flowTypeSelect) {
+            flowTypeSelect.addEventListener("change", updateFlowVisibility);
+            updateFlowVisibility();
+        }
+
+        // Автоподбор шаблона маршрута и превью шагов по виду документа
+        const routeTemplates = {{ route_templates_json|default:"[]"|safe }};
+        const docTypeSelect = document.getElementById("{{ form.doc_type.id_for_label }}");
+        const routeTemplateSelect = document.getElementById("{{ form.route_template.id_for_label }}");
+        const routePreview = document.getElementById("routeTemplatePreview");
+
+        function renderRoutePreview() {
+            if (!routeTemplateSelect || !routePreview) return;
+            const tplId = parseInt(routeTemplateSelect.value || "0", 10);
+            const tpl = routeTemplates.find(t => t.id === tplId);
+            if (!tpl || !tpl.steps || tpl.steps.length === 0) {
+                routePreview.classList.add("d-none");
+                routePreview.innerHTML = "";
+                return;
+            }
+            const items = tpl.steps.map(s => {
+                const badge = s.type === "ACQUAINTANCE"
+                    ? '<span class="badge bg-info-subtle text-info-emphasis ms-1">Ознакомление</span>'
+                    : '';
+                return `<div class="d-flex justify-content-between gap-2 py-1 border-bottom border-opacity-25">
+                    <span><strong>${s.order}.</strong> ${s.name}${badge}</span>
+                    <span class="text-body-secondary text-nowrap">${s.sla} ч.</span>
+                </div>`;
+            }).join("");
+            routePreview.innerHTML = `<div class="fw-semibold text-primary mb-1"><i class="bx bx-git-commit me-1"></i>Цепочка этапов (${tpl.steps.length})</div>${items}`;
+            routePreview.classList.remove("d-none");
+        }
+
+        if (docTypeSelect && routeTemplateSelect) {
+            docTypeSelect.addEventListener("change", function () {
+                const dtId = parseInt(docTypeSelect.value || "0", 10);
+                if (dtId) {
+                    const matched = routeTemplates.find(t => t.doc_type_id === dtId);
+                    if (matched) {
+                        routeTemplateSelect.value = String(matched.id);
+                    }
+                }
+                renderRoutePreview();
+            });
+            routeTemplateSelect.addEventListener("change", renderRoutePreview);
+            renderRoutePreview();
+        }
+
+        // Drag & Drop для основного файла
+        const dropzone = document.getElementById("mainFileDropzone");
+        const mainFileInput = document.getElementById("{{ form.initial_file.id_for_label }}");
+        const mainFileLabel = document.getElementById("mainFileSelectedName");
+        if (dropzone && mainFileInput) {
+            dropzone.addEventListener("click", function (e) {
+                if (e.target !== mainFileInput) mainFileInput.click();
+            });
+            mainFileInput.addEventListener("change", function () {
+                if (mainFileLabel && mainFileInput.files && mainFileInput.files[0]) {
+                    mainFileLabel.textContent = "Выбран: " + mainFileInput.files[0].name;
+                }
+            });
+            ["dragenter", "dragover"].forEach(ev => {
+                dropzone.addEventListener(ev, function (e) {
+                    e.preventDefault();
+                    dropzone.classList.add("dragover");
+                });
+            });
+            ["dragleave", "drop"].forEach(ev => {
+                dropzone.addEventListener(ev, function (e) {
+                    e.preventDefault();
+                    dropzone.classList.remove("dragover");
+                });
+            });
+            dropzone.addEventListener("drop", function (e) {
+                if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+                    mainFileInput.files = e.dataTransfer.files;
+                    if (mainFileLabel) mainFileLabel.textContent = "Выбран: " + e.dataTransfer.files[0].name;
+                }
+            });
+        }
 
         if (window.jQuery) {
             $(document).on('changeDate', '[data-plugin-datepicker]', function (e) {

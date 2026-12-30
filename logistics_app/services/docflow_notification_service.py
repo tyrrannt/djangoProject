@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 
 from django.conf import settings
 from django.core.mail import send_mail
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.html import strip_tags
 
@@ -92,64 +93,114 @@ class DocFlowNotificationService:
         action_button_url: str,
         action_button_text: str = "Открыть документ в СЭД",
         footer_note: str = "",
+        event_kind: str = "info",
     ) -> str:
-        """Формирует адаптивный HTML-каркас корпоративного письма БАРКОЛ СЭД.
-
-        Args:
-            header_title (str): Заголовок баннера письма.
-            greeting_text (str): Приветствие и основной текст события.
-            document_info_rows (str): Табличные строки с реквизитами документа.
-            action_button_url (str): Ссылка для перехода к карточке документа.
-            action_button_text (str): Текст кнопки действия. Defaults to "Открыть документ в СЭД".
-            footer_note (str): Дополнительный текст в подвале. Defaults to "".
-
-        Returns:
-            str: Скомпилированный HTML-код письма.
-        """
+        """Формирует HTML-письмо СЭД на базе единого корпоративного шаблона БАРКОЛ."""
         portal_url = getattr(settings, "PORTAL_URL", "https://corp.barkol.ru").rstrip("/")
         full_button_url = f"{portal_url}{action_button_url}" if action_button_url.startswith("/") else action_button_url
 
-        return f"""<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f1f5f9; margin: 0; padding: 24px; color: #1e293b;">
-    <div style="max-width: 640px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06); border: 1px solid #e2e8f0;">
-        <!-- Header -->
-        <div style="background: linear-gradient(135deg, #002b49 0%, #004b7a 100%); padding: 24px; text-align: center; color: #ffffff;">
-            <div style="font-size: 13px; letter-spacing: 1px; text-transform: uppercase; opacity: 0.85; margin-bottom: 4px;">ООО «Авиакомпания «БАРКОЛ»</div>
-            <div style="font-size: 20px; font-weight: 700; margin: 0;">{header_title}</div>
-        </div>
+        themes = {
+            "info": ("#002b49", "#0f4c81", "#0284c7", "#0f4c81", "СЭД БАРКОЛ", "📄"),
+            "warning": ("#78350f", "#b45309", "#f59e0b", "#b45309", "ТРЕБУЕТ ВНИМАНИЯ", "⚠️"),
+            "success": ("#065f46", "#059669", "#10b981", "#059669", "СОГЛАСОВАНО", "✅"),
+            "danger": ("#7f1d1d", "#b91c1c", "#ef4444", "#b91c1c", "СРОЧНО", "⛔"),
+        }
+        bg_start, bg_end, accent, btn_bg, badge, icon = themes.get(event_kind, themes["info"])
 
-        <!-- Body -->
-        <div style="padding: 28px 24px;">
-            <p style="font-size: 15px; line-height: 1.6; margin-top: 0; margin-bottom: 20px; color: #334155;">
-                {greeting_text}
-            </p>
+        return render_to_string(
+            "logistics_app/emails/docflow_notification.html",
+            {
+                "subject": header_title,
+                "headline": header_title,
+                "badge_label": badge,
+                "theme_bg_start": bg_start,
+                "theme_bg_end": bg_end,
+                "theme_accent": accent,
+                "theme_button_bg": btn_bg,
+                "theme_icon": icon,
+                "greeting_html": greeting_text,
+                "rows_html": document_info_rows,
+                "button_url": full_button_url,
+                "button_text": action_button_text,
+                "footer_note": footer_note,
+            },
+        )
 
-            <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 14px;">
-                {document_info_rows}
-            </table>
+    @classmethod
+    def _send_messenger_notifications(
+        cls,
+        recipients: List[DataBaseUser],
+        text_tg_html: str,
+        text_max_md: str,
+        document: DocFlowDocument,
+        buttons_mode: str = "link_only",
+    ) -> int:
+        """Отправляет уведомления СЭД в Telegram и MAX (безопасно, без прерывания транзакции)."""
+        portal_url = getattr(settings, "PORTAL_URL", "https://corp.barkol.ru").rstrip("/")
+        doc_url = f"{portal_url}/logistics/docflow/{document.id}/"
+        doc_id = str(document.id)
+        sent = 0
 
-            <!-- Button -->
-            <div style="text-align: center; margin: 32px 0 20px;">
-                <a href="{full_button_url}" style="background-color: #0284c7; color: #ffffff; text-decoration: none; padding: 13px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35);">
-                    {action_button_text} →
-                </a>
-            </div>
+        tg_rows: List[List[Dict[str, str]]] = []
+        max_rows: List[List[Dict[str, Any]]] = []
 
-            {f'<p style="font-size: 13px; color: #64748b; text-align: center; margin-top: 16px;">{footer_note}</p>' if footer_note else ''}
-        </div>
+        if buttons_mode == "approve":
+            tg_rows.append([
+                {"text": "✅ Согласовать (ПЭП)", "callback_data": f"docflow_ok:{doc_id}"},
+                {"text": "↩️ На доработку", "callback_data": f"docflow_rw:{doc_id}"},
+            ])
+            max_rows.append([
+                {"type": "callback", "text": "✅ Согласовать (ПЭП)", "payload": f"docflow_ok:{doc_id}", "intent": "positive"},
+                {"type": "callback", "text": "↩️ На доработку", "payload": f"docflow_rw:{doc_id}", "intent": "negative"},
+            ])
+        elif buttons_mode == "acquaintance":
+            tg_rows.append([
+                {"text": "👁️ Ознакомлен (ПЭП)", "callback_data": f"docflow_ack:{doc_id}"},
+            ])
+            max_rows.append([
+                {"type": "callback", "text": "👁️ Ознакомлен (ПЭП)", "payload": f"docflow_ack:{doc_id}", "intent": "positive"},
+            ])
 
-        <!-- Footer -->
-        <div style="background-color: #f8fafc; padding: 16px 24px; text-align: center; font-size: 12px; color: #94a3b8; border-top: 1px solid #e2e8f0;">
-            Корпоративный портал СЭД ООО «Авиакомпания «БАРКОЛ» &bull; Автоматическое уведомление
-        </div>
-    </div>
-</body>
-</html>"""
+        tg_rows.append([{"text": "🌐 Открыть в СЭД", "url": doc_url}])
+        max_rows.append([{"type": "link", "text": "🌐 Открыть в СЭД", "url": doc_url}])
+
+        seen_ids = set()
+        for user in recipients:
+            if not user or user.id in seen_ids:
+                continue
+            seen_ids.add(user.id)
+
+            tg_id = getattr(user, "telegram_id", None)
+            if tg_id:
+                try:
+                    from telegram_app.services.telegram_service import UniversalTelegramService
+                    reply_markup = {"inline_keyboard": tg_rows}
+                    if UniversalTelegramService.send_message_sync(
+                        chat_id=tg_id,
+                        text=text_tg_html,
+                        parse_mode="HTML",
+                        reply_markup=reply_markup,
+                    ):
+                        sent += 1
+                except Exception as exc:
+                    logger.warning("DocFlowNotification: ошибка отправки Telegram пользователю %s: %s", user.id, exc)
+
+            max_id = getattr(user, "max_id", None)
+            if max_id:
+                try:
+                    from max_app.services.max_service import UniversalMaxService
+                    attachments = [{"type": "inline_keyboard", "payload": {"buttons": max_rows}}]
+                    if UniversalMaxService.send_to_user_sync(
+                        user_id=max_id,
+                        text=text_max_md,
+                        attachments=attachments,
+                        format_type="markdown",
+                    ):
+                        sent += 1
+                except Exception as exc:
+                    logger.warning("DocFlowNotification: ошибка отправки MAX пользователю %s: %s", user.id, exc)
+
+        return sent
 
     @classmethod
     def get_step_recipients(cls, step: DocFlowRouteStep) -> List[DataBaseUser]:
@@ -200,23 +251,58 @@ class DocFlowNotificationService:
         recipients = cls.get_step_recipients(step)
         emails = [u.email for u in recipients if u.email]
 
-        if not emails:
-            return 0
-
         doc_title = document.title
         reg_num = document.reg_number or f"UUID:{str(document.id)[:8]}"
+        is_acq = getattr(step, "is_acquaintance", False)
+        deadline_str = step.due_date.strftime("%d.%m.%Y %H:%M") if step.due_date else "Не установлен"
+        author_str = document.initiator.title or document.initiator.get_full_name() or document.initiator.username
 
-        if is_rollback:
+        if is_acq:
+            subject = f"СЭД БАРКОЛ: Документ {reg_num} на ознакомление"
+            header = "Документ на ознакомление"
+            greeting = f"Вам направлен на ознакомление документ <strong>«{doc_title}»</strong> (Этап: {step.step_name})."
+            btn_text = "Открыть и ознакомиться"
+            event_kind = "info"
+            bot_mode = "acquaintance"
+        elif is_rollback:
             subject = f"СЭД БАРКОЛ: Повторное рассмотрение документа {reg_num} (Откат шага)"
             header = "Повторное согласование документа"
             greeting = f"Вам повторно поступил на рассмотрение документ <strong>«{doc_title}»</strong> в связи с возвратом на этап №{step.step_order}."
+            btn_text = "Рассмотреть и согласовать"
+            event_kind = "warning"
+            bot_mode = "approve"
         else:
             subject = f"СЭД БАРКОЛ: Вам на согласование поступил документ {reg_num}"
             header = "Новый документ на согласовании"
             greeting = f"Вам на согласование поступил документ <strong>«{doc_title}»</strong> (Этап: {step.step_name})."
+            btn_text = "Рассмотреть и согласовать"
+            event_kind = "info"
+            bot_mode = "approve"
 
-        deadline_str = step.due_date.strftime("%d.%m.%Y %H:%M") if step.due_date else "Не установлен"
-        author_str = document.initiator.title or document.initiator.get_full_name() or document.initiator.username
+        tg_text = (
+            f"📑 <b>СЭД БАРКОЛ — {header}</b>\n"
+            f"<b>№:</b> {reg_num}\n"
+            f"<b>Тема:</b> {doc_title}\n"
+            f"<b>Автор:</b> {author_str}\n"
+            f"<b>Этап:</b> {step.step_order}. {step.step_name}\n"
+            f"<b>Срок:</b> до {deadline_str}"
+        )
+        max_text = (
+            f"📑 **СЭД БАРКОЛ — {header}**\n"
+            f"**№:** {reg_num}\n"
+            f"**Тема:** {doc_title}\n"
+            f"**Автор:** {author_str}\n"
+            f"**Этап:** {step.step_order}. {step.step_name}\n"
+            f"**Срок:** до {deadline_str}"
+        )
+        if is_rollback and rollback_comment:
+            tg_text += f"\n<b>Причина возврата:</b> {rollback_comment}"
+            max_text += f"\n**Причина возврата:** {rollback_comment}"
+
+        cls._send_messenger_notifications(recipients, tg_text, max_text, document, buttons_mode=bot_mode)
+
+        if not emails:
+            return 0
 
         rows = f"""
             <tr style="border-bottom: 1px solid #e2e8f0;">
@@ -253,8 +339,9 @@ class DocFlowNotificationService:
             greeting_text=greeting,
             document_info_rows=rows,
             action_button_url=f"/logistics/docflow/{document.id}/",
-            action_button_text="Рассмотреть и согласовать",
+            action_button_text=btn_text,
             footer_note="Пожалуйста, соблюдайте нормативный регламент времени рассмотрения документа.",
+            event_kind=event_kind,
         )
 
         return cls.send_html_notification_email(subject, html, emails)
@@ -280,13 +367,21 @@ class DocFlowNotificationService:
         if document.responsible:
             recipients.add(document.responsible)
 
-        emails = [u.email for u in recipients if u.email]
-        if not emails:
-            return 0
-
         reg_num = document.reg_number or f"UUID:{str(document.id)[:8]}"
         subject = f"СЭД БАРКОЛ: Документ {reg_num} возвращен на доработку"
         reviewer_name = reviewer.title or reviewer.get_full_name() or reviewer.username
+
+        cls._send_messenger_notifications(
+            list(recipients),
+            f"↩️ <b>СЭД: Документ возвращён на доработку</b>\n<b>№:</b> {reg_num}\n<b>Тема:</b> {document.title}\n<b>От:</b> {reviewer_name}\n<b>Замечания:</b> {comment or '—'}",
+            f"↩️ **СЭД: Документ возвращён на доработку**\n**№:** {reg_num}\n**Тема:** {document.title}\n**От:** {reviewer_name}\n**Замечания:** {comment or '—'}",
+            document,
+            buttons_mode="link_only",
+        )
+
+        emails = [u.email for u in recipients if u.email]
+        if not emails:
+            return 0
 
         greeting = f"Документ <strong>«{document.title}»</strong> возвращен на доработку согласующим лицом <strong>{reviewer_name}</strong>."
 
@@ -312,6 +407,7 @@ class DocFlowNotificationService:
             action_button_url=f"/logistics/docflow/{document.id}/",
             action_button_text="Внести правки и загрузить версию",
             footer_note="После внесения правок загрузите новую версию файла и возобновите согласование.",
+            event_kind="warning",
         )
 
         return cls.send_html_notification_email(subject, html, emails)
@@ -342,12 +438,20 @@ class DocFlowNotificationService:
         for u in log_users:
             recipients.add(u)
 
+        reg_num = document.reg_number or f"UUID:{str(document.id)[:8]}"
+        subject = f"СЭД БАРКОЛ: Документ {reg_num} успешно согласован"
+
+        cls._send_messenger_notifications(
+            list(recipients),
+            f"✅ <b>СЭД: Документ полностью согласован</b>\n<b>№:</b> {reg_num}\n<b>Тема:</b> {document.title}",
+            f"✅ **СЭД: Документ полностью согласован**\n**№:** {reg_num}\n**Тема:** {document.title}",
+            document,
+            buttons_mode="link_only",
+        )
+
         emails = [u.email for u in recipients if u.email]
         if not emails:
             return 0
-
-        reg_num = document.reg_number or f"UUID:{str(document.id)[:8]}"
-        subject = f"СЭД БАРКОЛ: Документ {reg_num} успешно согласован"
 
         greeting = f"Документ <strong>«{document.title}»</strong> успешно прошел все этапы согласования и получил итоговую визу одобрения."
 
@@ -373,6 +477,7 @@ class DocFlowNotificationService:
             action_button_url=f"/logistics/docflow/{document.id}/",
             action_button_text="Просмотреть Лист согласования",
             footer_note="Сформирован электронный Лист согласования со штампами Простой Электронной Подписи (ПЭП).",
+            event_kind="success",
         )
 
         return cls.send_html_notification_email(subject, html, emails)
@@ -398,13 +503,21 @@ class DocFlowNotificationService:
         if document.responsible:
             recipients.add(document.responsible)
 
-        emails = [u.email for u in recipients if u.email]
-        if not emails:
-            return 0
-
         reg_num = document.reg_number or f"UUID:{str(document.id)[:8]}"
         subject = f"СЭД БАРКОЛ: Документ {reg_num} отклонен"
         reviewer_name = reviewer.title or reviewer.get_full_name() or reviewer.username
+
+        cls._send_messenger_notifications(
+            list(recipients),
+            f"⛔ <b>СЭД: Документ отклонён</b>\n<b>№:</b> {reg_num}\n<b>Тема:</b> {document.title}\n<b>От:</b> {reviewer_name}\n<b>Причина:</b> {comment or '—'}",
+            f"⛔ **СЭД: Документ отклонён**\n**№:** {reg_num}\n**Тема:** {document.title}\n**От:** {reviewer_name}\n**Причина:** {comment or '—'}",
+            document,
+            buttons_mode="link_only",
+        )
+
+        emails = [u.email for u in recipients if u.email]
+        if not emails:
+            return 0
 
         greeting = f"Документ <strong>«{document.title}»</strong> был отклонен сотрудником <strong>{reviewer_name}</strong>."
 
@@ -429,6 +542,7 @@ class DocFlowNotificationService:
             document_info_rows=rows,
             action_button_url=f"/logistics/docflow/{document.id}/",
             action_button_text="Открыть карточку документа",
+            event_kind="danger",
         )
 
         return cls.send_html_notification_email(subject, html, emails)
@@ -567,8 +681,16 @@ class DocFlowNotificationService:
                     document_info_rows=rows,
                     action_button_url=f"/logistics/docflow/{step.document.id}/",
                     action_button_text="Немедленно согласовать",
+                    event_kind="danger",
                 )
                 overdue_sent += cls.send_html_notification_email(subject, html, emails)
+            cls._send_messenger_notifications(
+                recipients,
+                f"⏰ <b>СЭД: Просрочено согласование</b>\n<b>№:</b> {step.document.reg_number or step.document.title}\n<b>Этап:</b> {step.step_name}\n<b>Просрочено с:</b> {step.due_date.strftime('%d.%m.%Y %H:%M')}",
+                f"⏰ **СЭД: Просрочено согласование**\n**№:** {step.document.reg_number or step.document.title}\n**Этап:** {step.step_name}\n**Просрочено с:** {step.due_date.strftime('%d.%m.%Y %H:%M')}",
+                step.document,
+                buttons_mode="acquaintance" if getattr(step, "is_acquaintance", False) else "approve",
+            )
 
         return {
             "approaching_count": approaching_steps.count(),

@@ -1,8 +1,13 @@
 """Контроллеры представлений подсистемы электронного документооборота (СЭД) logistics_app."""
 
+import json
 import logging
+import mimetypes
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import requests
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
@@ -53,6 +58,111 @@ def get_client_ip(request: HttpRequest) -> Optional[str]:
     if x_forwarded_for:
         return x_forwarded_for.split(",")[0].strip()
     return request.META.get("REMOTE_ADDR")
+
+
+def can_user_access_document(user: Any, obj: DocFlowDocument) -> bool:
+    """Единая проверка прав доступа пользователя к документу СЭД (защита от IDOR)."""
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_superuser or user.is_staff:
+        return True
+
+    # 1. Личный доступ участника процесса
+    if (
+        user == obj.initiator
+        or user == obj.responsible
+        or obj.route_steps.filter(Q(assigned_user=user) | Q(assigned_users=user) | Q(approved_users=user)).exists()
+        or obj.approval_logs.filter(user=user).exists()
+    ):
+        return True
+
+    # 2. Иерархический доступ по подразделению
+    from customers_app.services.org_structure_service import OrgStructureService
+    accessible_div_ids = OrgStructureService.get_user_accessible_division_ids(user)
+    if not accessible_div_ids:
+        return False
+
+    initiator_div_id = None
+    if hasattr(obj.initiator, "user_work_profile") and obj.initiator.user_work_profile:
+        initiator_div_id = obj.initiator.user_work_profile.divisions_id
+
+    responsible_div_id = None
+    if obj.responsible and hasattr(obj.responsible, "user_work_profile") and obj.responsible.user_work_profile:
+        responsible_div_id = obj.responsible.user_work_profile.divisions_id
+
+    waybill_div_id = None
+    if obj.related_waybill and obj.related_waybill.place_division_id:
+        waybill_div_id = obj.related_waybill.place_division_id
+
+    route_step_div_ids = set(
+        obj.route_steps.exclude(assigned_division__isnull=True).values_list("assigned_division_id", flat=True)
+    )
+
+    return bool(
+        (initiator_div_id and initiator_div_id in accessible_div_ids)
+        or (responsible_div_id and responsible_div_id in accessible_div_ids)
+        or (waybill_div_id and waybill_div_id in accessible_div_ids)
+        or route_step_div_ids.intersection(accessible_div_ids)
+    )
+
+
+def _build_route_templates_json() -> str:
+    """Формирует JSON-карту шаблонов маршрутов и их этапов для умного автоподбора в форме."""
+    templates = (
+        DocFlowRouteTemplate.objects.all()
+        .select_related("doc_type")
+        .prefetch_related("steps", "steps__assigned_user", "steps__assigned_division")
+        .order_by("doc_type_id", "name")
+    )
+    payload: List[Dict[str, Any]] = []
+    for tpl in templates:
+        steps_data = []
+        for s in tpl.steps.all().order_by("step_order"):
+            target = (
+                (s.assigned_user.title or s.assigned_user.get_full_name() or s.assigned_user.username)
+                if s.assigned_user
+                else (s.assigned_division.name if s.assigned_division else s.get_step_type_display())
+            )
+            steps_data.append({
+                "order": s.step_order,
+                "name": s.step_name,
+                "type": s.step_type,
+                "target": target,
+                "sla": s.sla_hours,
+            })
+        payload.append({
+            "id": tpl.id,
+            "name": tpl.name,
+            "doc_type_id": tpl.doc_type_id,
+            "steps": steps_data,
+        })
+    return json.dumps(payload, ensure_ascii=False)
+
+
+def _save_extra_files(document: DocFlowDocument, request: HttpRequest) -> int:
+    """Сохраняет дополнительные файлы-приложения к документу СЭД."""
+    extra_files = request.FILES.getlist("extra_files")
+    saved = 0
+    for fobj in extra_files:
+        if not fobj:
+            continue
+        doc_file = DocFlowFile.objects.create(
+            document=document,
+            title=Path(fobj.name).name[:255],
+            is_main=False,
+            current_version_number="1.0",
+        )
+        DocFlowVersionService.upload_new_file_version(
+            doc_file=doc_file,
+            file_obj=fobj,
+            user=request.user,
+            comment="Приложение к документу",
+            version_number="1.0",
+            ip_address=get_client_ip(request),
+            user_agent=request.META.get("HTTP_USER_AGENT", ""),
+        )
+        saved += 1
+    return saved
 
 
 class DocFlowDocumentListView(LoginRequiredMixin, ListView):
@@ -151,7 +261,8 @@ class DocFlowDocumentListView(LoginRequiredMixin, ListView):
                 Q(reg_number__icontains=search_query)
                 | Q(title__icontains=search_query)
                 | Q(description__icontains=search_query)
-                | Q(counteragent__name__icontains=search_query)
+                | Q(counteragent__short_name__icontains=search_query)
+                | Q(counteragent__full_name__icontains=search_query)
                 | Q(initiator__last_name__icontains=search_query)
             )
 
@@ -202,6 +313,13 @@ class DocFlowDocumentListView(LoginRequiredMixin, ListView):
         context["flow_choices"] = DocFlowDocumentType.Category.choices
         context["urgency_choices"] = DocFlowDocument.Urgency.choices
 
+        # Сохранение всех активных фильтров для ссылок пагинации
+        query_params = self.request.GET.copy()
+        query_params.pop("page", None)
+        if "tab" not in query_params:
+            query_params["tab"] = context["current_tab"]
+        context["filter_querystring"] = query_params.urlencode()
+
         return context
 
     def render_to_response(self, context: Dict[str, Any], **response_kwargs: Any) -> HttpResponse:
@@ -219,11 +337,17 @@ class DocFlowDocumentCreateView(LoginRequiredMixin, CreateView):
     template_name = "logistics_app/docflow_form.html"
 
     def get_initial(self) -> Dict[str, Any]:
-        """Предзаполняет начальные значения формы."""
+        """Предзаполняет начальные значения формы (по умолчанию — внутренний документ)."""
         initial = super().get_initial()
-        initial["flow_type"] = self.request.GET.get("flow_type", DocFlowDocumentType.Category.INBOUND)
+        initial["flow_type"] = self.request.GET.get("flow_type", DocFlowDocumentType.Category.INTERNAL)
         initial["responsible"] = self.request.user
         return initial
+
+    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+        """Передает JSON-карту шаблонов маршрутов для умного автоподбора в форме."""
+        context = super().get_context_data(**kwargs)
+        context["route_templates_json"] = _build_route_templates_json()
+        return context
 
     def form_valid(self, form: DocFlowDocumentForm) -> HttpResponse:
         """Сохраняет документ, прикрепляет исходный файл и строит маршрут согласования."""
@@ -253,6 +377,9 @@ class DocFlowDocumentCreateView(LoginRequiredMixin, CreateView):
                 ip_address=get_client_ip(self.request),
                 user_agent=self.request.META.get("HTTP_USER_AGENT", ""),
             )
+
+        # Обработка дополнительных файлов-приложений
+        _save_extra_files(document, self.request)
 
         # Формирование цепочки маршрута (динамический выбор или типовой шаблон)
         route_mode = form.cleaned_data.get("route_mode", "TEMPLATE")
@@ -333,6 +460,12 @@ class DocFlowDocumentUpdateView(LoginRequiredMixin, UpdateView):
             initial["first_approver_sla"] = first_step.sla_hours
         return initial
 
+    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+        """Передает JSON-карту шаблонов маршрутов для умного автоподбора в форме."""
+        context = super().get_context_data(**kwargs)
+        context["route_templates_json"] = _build_route_templates_json()
+        return context
+
     def form_valid(self, form: DocFlowDocumentForm) -> HttpResponse:
         """Сохраняет изменения, прикрепляет новую версию файла и обновляет маршрут при необходимости."""
         document = form.save()
@@ -367,6 +500,9 @@ class DocFlowDocumentUpdateView(LoginRequiredMixin, UpdateView):
                     ip_address=get_client_ip(self.request),
                     user_agent=self.request.META.get("HTTP_USER_AGENT", ""),
                 )
+
+        # Обработка дополнительных файлов-приложений
+        _save_extra_files(document, self.request)
 
         # Обновление маршрута если статус черновика и согласование не запущено
         route_mode = form.cleaned_data.get("route_mode", "TEMPLATE")
@@ -421,49 +557,9 @@ class DocFlowDocumentDetailView(LoginRequiredMixin, DetailView):
     def get_object(self, queryset: Optional[QuerySet[DocFlowDocument]] = None) -> DocFlowDocument:
         """Получает документ и выполняет иерархическую проверку прав доступа."""
         obj: DocFlowDocument = super().get_object(queryset)
-        user = self.request.user
-
-        if user.is_superuser or user.is_staff:
-            return obj
-
-        # 1. Личный доступ участника процесса
-        if (
-            user == obj.initiator
-            or user == obj.responsible
-            or obj.route_steps.filter(Q(assigned_user=user) | Q(assigned_users=user) | Q(approved_users=user)).exists()
-            or obj.approval_logs.filter(user=user).exists()
-        ):
-            return obj
-
-        # 2. Иерархический доступ по подразделению
-        from customers_app.services.org_structure_service import OrgStructureService
-        accessible_div_ids = OrgStructureService.get_user_accessible_division_ids(user)
-
-        initiator_div_id = None
-        if hasattr(obj.initiator, "user_work_profile") and obj.initiator.user_work_profile:
-            initiator_div_id = obj.initiator.user_work_profile.divisions_id
-
-        responsible_div_id = None
-        if obj.responsible and hasattr(obj.responsible, "user_work_profile") and obj.responsible.user_work_profile:
-            responsible_div_id = obj.responsible.user_work_profile.divisions_id
-
-        waybill_div_id = None
-        if obj.related_waybill and obj.related_waybill.place_division_id:
-            waybill_div_id = obj.related_waybill.place_division_id
-
-        route_step_div_ids = set(
-            obj.route_steps.exclude(assigned_division__isnull=True).values_list("assigned_division_id", flat=True)
-        )
-
-        if (
-            (initiator_div_id and initiator_div_id in accessible_div_ids)
-            or (responsible_div_id and responsible_div_id in accessible_div_ids)
-            or (waybill_div_id and waybill_div_id in accessible_div_ids)
-            or bool(route_step_div_ids.intersection(accessible_div_ids))
-        ):
-            return obj
-
-        raise PermissionDenied("У вас нет прав для просмотра документов данного подразделения.")
+        if not can_user_access_document(self.request.user, obj):
+            raise PermissionDenied("У вас нет прав для просмотра документов данного подразделения.")
+        return obj
 
     def get_queryset(self) -> QuerySet[DocFlowDocument]:
         """Оптимизированная выборка документа со всеми связями."""
@@ -555,6 +651,52 @@ class DocFlowDocumentDetailView(LoginRequiredMixin, DetailView):
         context["file_upload_form"] = DocFlowFileUploadForm() if can_upload_file else None
         context["comment_form"] = DocFlowCommentForm()
         context["add_step_form"] = DocFlowRouteStepForm()
+
+        # Расширенный контекст жизненного цикла документа
+        steps_qs = doc.route_steps.all()
+        context["total_steps_count"] = steps_qs.count()
+        context["completed_steps_count"] = steps_qs.filter(status=DocFlowRouteStep.Status.APPROVED).count()
+        context["active_step_is_acquaintance"] = bool(active_step and active_step.is_acquaintance)
+        context["can_delegate"] = bool(can_approve and active_step and doc.status == DocFlowDocument.Status.ON_APPROVAL)
+        context["delegate_users"] = (
+            DataBaseUser.objects.filter(is_active=True).order_by("last_name", "first_name")
+            if context["can_delegate"]
+            else []
+        )
+
+        is_owner_or_admin = user == doc.initiator or user == doc.responsible or user.is_superuser
+        has_any_approvals = (
+            steps_qs.filter(status=DocFlowRouteStep.Status.APPROVED).exists()
+            or steps_qs.filter(approved_users__isnull=False).exists()
+        )
+        context["can_recall"] = bool(
+            is_owner_or_admin
+            and doc.status == DocFlowDocument.Status.ON_APPROVAL
+            and not has_any_approvals
+        )
+        context["can_execute"] = bool(
+            is_owner_or_admin
+            and doc.status in (DocFlowDocument.Status.APPROVED, DocFlowDocument.Status.SIGNED)
+        )
+
+        # Проверка возможности AI-резюме по основному файлу
+        main_file = doc.main_file
+        has_ai_file = False
+        if main_file:
+            latest_ver = main_file.versions.order_by("-uploaded_at").first()
+            if latest_ver and latest_ver.file:
+                ext = Path(latest_ver.file.name).suffix.lower()
+                has_ai_file = ext in (".pdf", ".docx", ".doc", ".txt")
+        context["has_ai_summarizable_file"] = has_ai_file
+
+        # Ссылка создания поручения в /tasks/ с предзаполнением
+        try:
+            doc_abs_url = self.request.build_absolute_uri(reverse("logistics_app:docflow_detail", args=[doc.pk]))
+            context["tasks_create_url"] = reverse("tasks_app:task-create")
+            context["tasks_prefill_title"] = f"Исполнение документа {doc.reg_number or ''}: {doc.title}".strip()
+            context["tasks_prefill_desc"] = f"Основание — документ СЭД: {doc_abs_url}"
+        except Exception:
+            context["tasks_create_url"] = ""
 
         return context
 
@@ -912,6 +1054,8 @@ class DocFlowAddCommentView(LoginRequiredMixin, View):
     def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
         """Отправка сообщения."""
         doc = get_object_or_404(DocFlowDocument, pk=pk)
+        if not can_user_access_document(request.user, doc):
+            raise PermissionDenied("У вас нет прав для комментирования данного документа.")
         form = DocFlowCommentForm(request.POST)
 
         if form.is_valid():
@@ -941,23 +1085,193 @@ class DocFlowAddCommentView(LoginRequiredMixin, View):
 
 
 class DocFlowVersionDownloadView(LoginRequiredMixin, View):
-    """Безопасная отдача файла определенной версии документа."""
+    """Безопасная отдача файла определенной версии документа (скачивание или встроенный просмотр)."""
 
     def get(self, request: HttpRequest, version_id: int) -> HttpResponse:
-        """Скачивание файла версии."""
-        version = get_object_or_404(DocFlowFileVersion.objects.select_related("doc_file", "doc_file__document"), id=version_id)
+        """Скачивание или inline-просмотр файла версии с проверкой прав доступа."""
+        version = get_object_or_404(
+            DocFlowFileVersion.objects.select_related(
+                "doc_file",
+                "doc_file__document",
+                "doc_file__document__initiator",
+                "doc_file__document__responsible",
+                "doc_file__document__related_waybill",
+            ),
+            id=version_id,
+        )
+        if not can_user_access_document(request.user, version.doc_file.document):
+            raise PermissionDenied("У вас нет прав для доступа к файлам данного документа.")
         if not version.file:
             raise Http404("Файл не найден.")
+
+        is_inline = request.GET.get("inline") == "1"
+        ext = Path(version.file.name).suffix.lower()
+        content_type, _ = mimetypes.guess_type(version.file.name)
+        safe_name = f"{version.doc_file.title}_v{version.version_number}{ext}"
 
         try:
             return FileResponse(
                 version.file.open("rb"),
-                as_attachment=True,
-                filename=f"{version.doc_file.title}_v{version.version_number}.{version.file.name.split('.')[-1]}",
+                as_attachment=not is_inline,
+                filename=safe_name,
+                content_type=content_type or "application/octet-stream",
             )
         except Exception as exc:
             logger.error("Ошибка открытия файла версии ID %d: %s", version_id, exc)
             raise Http404("Не удалось прочитать файл с диска.")
+
+
+class DocFlowDelegateStepView(LoginRequiredMixin, View):
+    """Делегирование активного этапа согласования/ознакомления другому сотруднику."""
+
+    def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        doc = get_object_or_404(DocFlowDocument, pk=pk)
+        active_step = doc.route_steps.filter(status=DocFlowRouteStep.Status.IN_PROGRESS).first()
+        if not active_step:
+            messages.error(request, "В документе нет активного этапа для делегирования.")
+            return redirect("logistics_app:docflow_detail", pk=pk)
+
+        user = request.user
+        user_work_profile = getattr(user, "user_work_profile", None)
+        division = getattr(user_work_profile, "divisions", None) if user_work_profile else None
+        is_allowed = (
+            user.is_superuser
+            or active_step.assigned_user == user
+            or active_step.assigned_users.filter(id=user.id).exists()
+            or (division is not None and active_step.assigned_division == division)
+        )
+        if not is_allowed:
+            raise PermissionDenied("Делегировать этап может только назначенный участник или администратор.")
+
+        target_user_id = request.POST.get("target_user")
+        comment = (request.POST.get("comment") or "").strip()
+        target_user = DataBaseUser.objects.filter(id=target_user_id, is_active=True).first()
+        if not target_user:
+            messages.error(request, "Выберите корректного сотрудника для делегирования.")
+            return redirect("logistics_app:docflow_detail", pk=pk)
+
+        try:
+            DocFlowRoutingService.delegate_step(
+                step=active_step,
+                user=user,
+                target_user=target_user,
+                comment=comment,
+                ip_address=get_client_ip(request),
+                user_agent=request.META.get("HTTP_USER_AGENT", ""),
+            )
+            messages.success(
+                request,
+                f"Этап «{active_step.step_name}» успешно делегирован сотруднику {target_user.title or target_user.get_full_name() or target_user.username}.",
+            )
+        except Exception as exc:
+            messages.error(request, f"Ошибка делегирования этапа: {exc}")
+
+        return redirect("logistics_app:docflow_detail", pk=pk)
+
+
+class DocFlowRecallToDraftView(LoginRequiredMixin, View):
+    """Отзыв документа инициатором/ответственным обратно в черновик."""
+
+    def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        doc = get_object_or_404(DocFlowDocument, pk=pk)
+        comment = (request.POST.get("comment") or "").strip()
+        try:
+            DocFlowRoutingService.recall_to_draft(
+                document=doc,
+                user=request.user,
+                comment=comment,
+                ip_address=get_client_ip(request),
+                user_agent=request.META.get("HTTP_USER_AGENT", ""),
+            )
+            messages.success(request, "Документ успешно отозван в черновик.")
+        except PermissionError as exc:
+            raise PermissionDenied(str(exc))
+        except Exception as exc:
+            messages.error(request, f"Не удалось отозвать документ: {exc}")
+
+        return redirect("logistics_app:docflow_detail", pk=pk)
+
+
+class DocFlowMarkExecutedView(LoginRequiredMixin, View):
+    """Отметка согласованного/подписанного документа как исполненного."""
+
+    def post(self, request: HttpRequest, pk: Any) -> HttpResponse:
+        doc = get_object_or_404(DocFlowDocument, pk=pk)
+        comment = (request.POST.get("comment") or "").strip()
+        try:
+            DocFlowRoutingService.mark_as_executed(
+                document=doc,
+                user=request.user,
+                comment=comment,
+                ip_address=get_client_ip(request),
+                user_agent=request.META.get("HTTP_USER_AGENT", ""),
+            )
+            messages.success(request, "Документ успешно отмечен как исполненный.")
+        except PermissionError as exc:
+            raise PermissionDenied(str(exc))
+        except Exception as exc:
+            messages.error(request, f"Не удалось отметить документ исполненным: {exc}")
+
+        return redirect("logistics_app:docflow_detail", pk=pk)
+
+
+class DocFlowAISummaryView(LoginRequiredMixin, View):
+    """Опциональная генерация краткой сути документа через локальный БАРКОЛ AI."""
+
+    def post(self, request: HttpRequest, pk: Any) -> JsonResponse:
+        doc = get_object_or_404(DocFlowDocument, pk=pk)
+        if not can_user_access_document(request.user, doc):
+            return JsonResponse({"ok": False, "error": "Нет прав доступа к документу."}, status=403)
+
+        main_file = doc.main_file
+        if not main_file:
+            return JsonResponse({"ok": False, "error": "У документа отсутствует основной файл."}, status=400)
+        latest_ver = main_file.versions.order_by("-uploaded_at").first()
+        if not latest_ver or not latest_ver.file:
+            return JsonResponse({"ok": False, "error": "Файл версии не найден."}, status=400)
+
+        ai_url = getattr(settings, "AI_DOCSEARCH_URL", "http://127.0.0.1:8765").rstrip("/")
+        ai_timeout = min(int(getattr(settings, "AI_DOCSEARCH_TIMEOUT", 180)), 120)
+        ext = Path(latest_ver.file.name).suffix.lower()
+        body_text = doc.description or ""
+        files_payload = []
+
+        try:
+            with latest_ver.file.open("rb") as fh:
+                raw = fh.read()
+            if ext == ".txt":
+                body_text = (body_text + "\n\n" + raw.decode("utf-8", errors="replace")[:12000]).strip()
+            elif ext in (".pdf", ".docx", ".doc"):
+                files_payload.append(("files", (Path(latest_ver.file.name).name, raw, mimetypes.guess_type(latest_ver.file.name)[0] or "application/octet-stream")))
+            else:
+                return JsonResponse({"ok": False, "error": "Формат файла не поддерживается для AI-резюме."}, status=400)
+
+            resp = requests.post(
+                f"{ai_url}/api/mail/summarize-with-attachments",
+                data={
+                    "subject": f"{doc.doc_type.name}: {doc.title}",
+                    "body_text": body_text,
+                    "sender": doc.initiator.title or doc.initiator.get_full_name() or doc.initiator.username,
+                },
+                files=files_payload if files_payload else None,
+                timeout=ai_timeout,
+            )
+            if resp.status_code != 200:
+                return JsonResponse(
+                    {"ok": False, "error": "Сервер БАРКОЛ AI временно недоступен или вернул ошибку."},
+                    status=503,
+                )
+            data = resp.json()
+            summary = data.get("summary") or data.get("result") or ""
+            return JsonResponse({"ok": True, "summary": summary, "data": data})
+        except requests.RequestException:
+            return JsonResponse(
+                {"ok": False, "error": "Локальный сервер БАРКОЛ AI сейчас недоступен."},
+                status=503,
+            )
+        except Exception as exc:
+            logger.warning("Ошибка генерации AI-резюме документа %s: %s", doc.pk, exc)
+            return JsonResponse({"ok": False, "error": "Не удалось выполнить AI-анализ файла."}, status=500)
 
 
 # ==============================================================================
