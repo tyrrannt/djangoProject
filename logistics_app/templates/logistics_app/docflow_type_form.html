@@ -18,10 +18,68 @@
         padding: 8px 18px;
         font-weight: 600;
         border-radius: 8px;
+        transition: all 0.15s ease-in-out;
+    }
+    .btn-touch:hover {
+        transform: translateY(-1px);
+    }
+    .sed-type-card {
+        background: var(--portal-surface, var(--bs-body-bg));
+        border: 1px solid var(--portal-border, var(--bs-border-color));
+        border-radius: var(--portal-radius-lg, 16px);
+        box-shadow: var(--portal-shadow-sm, 0 1px 3px rgba(15, 23, 42, .06));
+    }
+    [data-ui-style="glass"] .sed-type-card,
+    [data-ui-style="glass"] .sed-preview-box,
+    [data-ui-style="glass"] .sed-switch-card {
+        background: rgba(var(--bs-body-bg-rgb, 255, 255, 255), 0.72);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-color: rgba(148, 163, 184, 0.28);
+    }
+    .sed-section-title {
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: var(--portal-text, var(--bs-body-color));
+        border-bottom: 1px solid var(--portal-border, var(--bs-border-color));
+        padding-bottom: 8px;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .sed-type-card select,
+    .sed-type-card .form-select {
+        width: 100% !important;
+        background-position: right 0.75rem center !important;
+    }
+    .sed-switch-card {
+        background: var(--portal-surface-subtle, var(--bs-tertiary-bg));
+        border: 1px solid var(--portal-border, var(--bs-border-color));
+        border-radius: 12px;
+        padding: 14px 16px;
+    }
+    .sed-switch-card .form-check-input {
+        width: 2.6rem;
+        height: 1.35rem;
+        margin: 0;
+        cursor: pointer;
+        flex-shrink: 0;
+    }
+    .sed-sla-preset {
+        font-size: 0.76rem;
+        padding: 3px 10px;
+        border-radius: 999px;
+    }
+    .sed-preview-box {
+        background: var(--portal-surface-subtle, var(--bs-tertiary-bg));
+        border: 1px solid var(--portal-border, var(--bs-border-color));
+        border-radius: 12px;
+        padding: 14px;
     }
     .error-feedback {
         color: #dc3545;
-        font-size: 0.85rem;
+        font-size: 0.82rem;
         margin-top: 4px;
     }
 </style>
@@ -29,6 +87,7 @@
 
 {% block content %}
 <div class="container-fluid px-0 hrdoc-page">
+    <!-- Hero Banner -->
     <div class="portal-hero-banner mb-4">
         <div class="portal-hero-inner p-3 p-md-4">
             <div class="row align-items-center g-3">
@@ -37,9 +96,11 @@
                         <i class="bx bx-category me-2"></i>
                         {% if form.instance.pk %}Редактирование вида документа{% else %}Создание вида документа{% endif %}
                     </h3>
-                    <div class="text-white-50 small d-none d-md-block">Заполните параметры классификации, уникальный символьный код и нормативный SLA</div>
+                    <div class="text-white-50 small d-none d-md-block">
+                        Настройте классификацию, символьный код, нормативный срок SLA и статус активности
+                    </div>
                 </div>
-                <div class="col-auto">
+                <div class="col-auto d-flex flex-wrap gap-2">
                     <a href="{% url 'logistics_app:docflow_type_list' %}" class="btn portal-btn-glass btn-sm px-3 py-2" title="Назад к справочнику">
                         <i class="bx bx-arrow-back me-1"></i>К справочнику
                     </a>
@@ -48,103 +109,199 @@
         </div>
     </div>
 
-    <div class="row justify-content-center">
-        <div class="col-12 col-lg-8">
-            <div class="portal-panel hrdoc-panel p-3 p-md-4">
-                <div>
-                    <form method="POST">
-                        {% csrf_token %}
+    <form method="POST" novalidate id="docflowTypeForm">
+        {% csrf_token %}
 
-                        {% if form.non_field_errors %}
-                            <div class="alert alert-danger mb-3">
-                                {% for err in form.non_field_errors %}
-                                    <div>{{ err }}</div>
-                                {% endfor %}
-                            </div>
-                        {% endif %}
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger mb-3">
+                <i class="bx bx-error-circle me-1"></i>
+                {% for err in form.non_field_errors %}
+                    <div>{{ err }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
 
-                        <div class="row">
-                            <div class="col-12 col-md-8 mb-3">
-                                <label class="form-label fw-semibold" for="{{ form.name.id_for_label }}">
-                                    Наименование вида документа <span class="text-danger">*</span>
-                                </label>
-                                {{ form.name }}
-                                {% if form.name.errors %}
-                                    <div class="error-feedback">{{ form.name.errors.0 }}</div>
-                                {% endif %}
-                                <div class="form-text small text-muted">Например: Договор поставки МТР, Служебная записка на командировку</div>
-                            </div>
+        <div class="row g-3">
+            <!-- Левая колонка: форма настроек -->
+            <div class="col-12 col-lg-8">
+                <div class="sed-type-card p-3 p-md-4 mb-3">
+                    <!-- 1. Классификация -->
+                    <div class="sed-section-title">
+                        <i class="bx bx-detail text-primary"></i>
+                        <span>1. Классификация</span>
+                    </div>
 
-                            <div class="col-12 col-md-4 mb-3">
-                                <label class="form-label fw-semibold" for="{{ form.category.id_for_label }}">
-                                    Категория потока <span class="text-danger">*</span>
-                                </label>
-                                {{ form.category }}
-                                {% if form.category.errors %}
-                                    <div class="error-feedback">{{ form.category.errors.0 }}</div>
-                                {% endif %}
-                            </div>
-                        </div>
-
-                        <div class="row">
-                            <div class="col-12 col-md-6 mb-3">
-                                <label class="form-label fw-semibold" for="{{ form.code.id_for_label }}">
-                                    Символьный код (латиницей) <span class="text-muted small fw-normal">(автогенерация)</span>
-                                </label>
-                                <div class="input-group">
-                                    {{ form.code }}
-                                    <button type="button" class="btn btn-outline-secondary" id="btnGenerateCode" title="Сгенерировать код заново из наименования">
-                                        <i class="bx bx-refresh"></i>
-                                    </button>
-                                </div>
-                                {% if form.code.errors %}
-                                    <div class="error-feedback">{{ form.code.errors.0 }}</div>
-                                {% endif %}
-                                <div class="form-text small text-muted">Формируется автоматически из названия (например: DOGOVOR_POSTAVKI_MTR). При необходимости можно отредактировать.</div>
-                            </div>
-
-                            <div class="col-12 col-md-6 mb-3">
-                                <label class="form-label fw-semibold" for="{{ form.default_sla_hours.id_for_label }}">
-                                    Нормативный срок рассмотрения (SLA, часов) <span class="text-danger">*</span>
-                                </label>
-                                {{ form.default_sla_hours }}
-                                {% if form.default_sla_hours.errors %}
-                                    <div class="error-feedback">{{ form.default_sla_hours.errors.0 }}</div>
-                                {% endif %}
-                                <div class="form-text small text-muted">Срок на согласование каждого этапа по умолчанию (например, 24 или 48)</div>
-                            </div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold" for="{{ form.description.id_for_label }}">
-                                Описание и регламент применения
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-md-8">
+                            <label class="form-label fw-semibold" for="{{ form.name.id_for_label }}">
+                                Наименование вида документа <span class="text-danger">*</span>
                             </label>
-                            {{ form.description }}
-                            {% if form.description.errors %}
-                                <div class="error-feedback">{{ form.description.errors.0 }}</div>
+                            {{ form.name }}
+                            {% if form.name.errors %}
+                                <div class="error-feedback">{{ form.name.errors.0 }}</div>
+                            {% endif %}
+                            <div class="form-text small text-body-secondary">Например: Приказ, Служебная записка, Договор поставки МТР</div>
+                        </div>
+
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold" for="{{ form.category.id_for_label }}">
+                                Категория потока <span class="text-danger">*</span>
+                            </label>
+                            {{ form.category }}
+                            {% if form.category.errors %}
+                                <div class="error-feedback">{{ form.category.errors.0 }}</div>
                             {% endif %}
                         </div>
+                    </div>
 
-                        <div class="form-check p-3 bg-body-tertiary rounded border mb-4">
-                            {{ form.is_active }}
-                            <label class="form-check-label fw-semibold small text-body" for="{{ form.is_active.id_for_label }}">
-                                Вид документа активен (доступен для выбора при создании новых документов)
+                    <div class="row g-3 mb-4">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-semibold" for="{{ form.code.id_for_label }}">
+                                Символьный код <span class="text-body-secondary small fw-normal">(автогенерация)</span>
                             </label>
+                            <div class="input-group">
+                                {{ form.code }}
+                                <button type="button" class="btn btn-outline-secondary" id="btnGenerateCode" title="Сгенерировать код заново из наименования">
+                                    <i class="bx bx-refresh"></i>
+                                </button>
+                            </div>
+                            {% if form.code.errors %}
+                                <div class="error-feedback">{{ form.code.errors.0 }}</div>
+                            {% endif %}
+                            <div class="form-text small text-body-secondary">Используется для нумерации и идентификации (например: PRIKAZ, SZ, DOGOVOR).</div>
                         </div>
 
-                        <div class="d-flex justify-content-between align-items-center">
-                            <a href="{% url 'logistics_app:docflow_type_list' %}" class="btn btn-outline-secondary btn-touch">
-                                <i class="bx bx-x me-1"></i>Отмена
-                            </a>
-                            <button type="submit" class="btn btn-primary btn-touch">
-                                <i class="bx bx-save me-1"></i>Сохранить вид документа
-                            </button>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-semibold" for="{{ form.default_sla_hours.id_for_label }}">
+                                Нормативный срок (SLA, часов) <span class="text-danger">*</span>
+                            </label>
+                            {{ form.default_sla_hours }}
+                            {% if form.default_sla_hours.errors %}
+                                <div class="error-feedback">{{ form.default_sla_hours.errors.0 }}</div>
+                            {% endif %}
+                            <div class="d-flex flex-wrap align-items-center gap-1 mt-2">
+                                <span class="small text-body-secondary me-1">Быстро:</span>
+                                <button type="button" class="btn btn-outline-secondary sed-sla-preset js-sla-preset" data-hours="8">8 ч</button>
+                                <button type="button" class="btn btn-outline-secondary sed-sla-preset js-sla-preset" data-hours="24">24 ч</button>
+                                <button type="button" class="btn btn-outline-secondary sed-sla-preset js-sla-preset" data-hours="48">48 ч</button>
+                                <button type="button" class="btn btn-outline-secondary sed-sla-preset js-sla-preset" data-hours="72">72 ч</button>
+                            </div>
                         </div>
-                    </form>
+                    </div>
+
+                    <!-- 2. Регламент -->
+                    <div class="sed-section-title">
+                        <i class="bx bx-text text-primary"></i>
+                        <span>2. Регламент и описание</span>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold" for="{{ form.description.id_for_label }}">
+                            Описание и регламент применения
+                        </label>
+                        {{ form.description }}
+                        {% if form.description.errors %}
+                            <div class="error-feedback">{{ form.description.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- 3. Статус (аккуратный переключатель) -->
+                    <div class="sed-section-title">
+                        <i class="bx bx-toggle-right text-primary"></i>
+                        <span>3. Статус</span>
+                    </div>
+
+                    <div class="sed-switch-card d-flex align-items-center justify-content-between gap-3">
+                        <div>
+                            <label class="fw-semibold text-body mb-0 d-block" for="{{ form.is_active.id_for_label }}" style="cursor: pointer;">
+                                Вид документа активен
+                            </label>
+                            <div class="small text-body-secondary">Доступен для выбора сотрудниками при создании новых документов в СЭД</div>
+                        </div>
+                        <div class="form-check form-switch m-0 p-0 d-flex align-items-center">
+                            {{ form.is_active }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Нижняя панель кнопок -->
+                <div class="sed-type-card p-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <a href="{% url 'logistics_app:docflow_type_list' %}" class="btn btn-outline-secondary btn-touch">
+                            <i class="bx bx-x me-1"></i>Отмена
+                        </a>
+                        <button type="submit" class="btn btn-primary btn-touch">
+                            <i class="bx bx-save me-1"></i>Сохранить вид документа
+                        </button>
+                    </div>
                 </div>
             </div>
+
+            <!-- Правая колонка: живой предпросмотр и связанные маршруты -->
+            <div class="col-12 col-lg-4">
+                <div class="sed-type-card p-3 p-md-4 mb-3">
+                    <div class="sed-section-title">
+                        <i class="bx bx-show text-primary"></i>
+                        <span>Предпросмотр в реестре</span>
+                    </div>
+
+                    <div class="sed-preview-box">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <div class="fw-semibold text-body text-truncate" id="previewTypeName">
+                                {{ form.instance.name|default:"Название вида документа" }}
+                            </div>
+                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle text-nowrap" id="previewStatusBadge">
+                                {% if form.instance.pk and not form.instance.is_active %}Отключен{% else %}Активен{% endif %}
+                            </span>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle" id="previewCategoryBadge">
+                                Внутренний
+                            </span>
+                            <code class="text-body bg-body px-2 py-1 rounded border small" id="previewCodeBadge">
+                                {{ form.instance.code|default:"CODE" }}
+                            </code>
+                            <span class="badge bg-body text-body border" id="previewSlaBadge">
+                                {{ form.instance.default_sla_hours|default:24 }} ч.
+                            </span>
+                        </div>
+                        <div class="small text-body-secondary text-truncate" id="previewDescText">
+                            {{ form.instance.description|default:"Описание регламента будет отображаться здесь" }}
+                        </div>
+                    </div>
+                </div>
+
+                {% if form.instance.pk %}
+                    <div class="sed-type-card p-3 p-md-4">
+                        <div class="sed-section-title justify-content-between">
+                            <span class="d-inline-flex align-items-center gap-1">
+                                <i class="bx bx-git-repo-forked text-primary"></i>
+                                <span>Связанные маршруты</span>
+                            </span>
+                            <span class="badge bg-primary-subtle text-primary-emphasis">{{ form.instance.route_templates.count }}</span>
+                        </div>
+
+                        {% for tpl in form.instance.route_templates.all %}
+                            <a href="{% url 'logistics_app:docflow_template_update' tpl.pk %}"
+                               class="d-flex justify-content-between align-items-center gap-2 p-2 mb-2 rounded border bg-body-tertiary text-decoration-none text-body">
+                                <div class="text-truncate">
+                                    <div class="small fw-semibold text-truncate">{{ tpl.name }}</div>
+                                    <div class="text-body-secondary" style="font-size: 0.72rem;">Этапов: {{ tpl.steps.count }}</div>
+                                </div>
+                                <i class="bx bx-chevron-right text-body-secondary"></i>
+                            </a>
+                        {% empty %}
+                            <p class="small text-body-secondary mb-3">Для этого вида документа ещё не настроены типовые маршруты согласования.</p>
+                        {% endfor %}
+
+                        <a href="{% url 'logistics_app:docflow_template_add' %}" class="btn btn-sm btn-outline-primary w-100 mt-1">
+                            <i class="bx bx-plus me-1"></i>Добавить шаблон маршрута
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
         </div>
-    </div>
+    </form>
 </div>
 {% endblock %}
 
@@ -153,9 +310,18 @@
 document.addEventListener('DOMContentLoaded', function() {
     const nameInput = document.getElementById('id_name');
     const codeInput = document.getElementById('id_code');
+    const categorySelect = document.getElementById('id_category');
+    const slaInput = document.getElementById('id_default_sla_hours');
+    const descInput = document.getElementById('id_description');
+    const activeInput = document.getElementById('id_is_active');
     const btnGenerate = document.getElementById('btnGenerateCode');
-    
-    // Флаг ручного ввода: если при загрузке страницы код уже заполнен, считаем его пользовательским
+
+    // Обеспечиваем корректную визуализацию Bootstrap switch
+    if (activeInput) {
+        activeInput.classList.add('form-check-input');
+        activeInput.setAttribute('role', 'switch');
+    }
+
     let isCodeManuallyEdited = Boolean(codeInput && codeInput.value.trim() !== '');
 
     const translitMap = {
@@ -183,28 +349,79 @@ document.addEventListener('DOMContentLoaded', function() {
         return result.replace(/_+/g, '_').replace(/^_+|_+$/g, '').toUpperCase();
     }
 
+    function updatePreview() {
+        const pName = document.getElementById('previewTypeName');
+        const pCode = document.getElementById('previewCodeBadge');
+        const pSla = document.getElementById('previewSlaBadge');
+        const pCat = document.getElementById('previewCategoryBadge');
+        const pStatus = document.getElementById('previewStatusBadge');
+        const pDesc = document.getElementById('previewDescText');
+
+        if (pName && nameInput) pName.textContent = nameInput.value.trim() || 'Название вида документа';
+        if (pCode && codeInput) pCode.textContent = codeInput.value.trim() || 'CODE';
+        if (pSla && slaInput) pSla.textContent = (slaInput.value.trim() || '24') + ' ч.';
+        if (pDesc && descInput) pDesc.textContent = descInput.value.trim() || 'Описание регламента будет отображаться здесь';
+
+        if (pCat && categorySelect) {
+            const val = categorySelect.value;
+            const txt = categorySelect.options[categorySelect.selectedIndex]?.text || 'Внутренний';
+            pCat.textContent = txt;
+            pCat.className = 'badge border ' + (
+                val === 'INBOUND' ? 'bg-info-subtle text-info-emphasis border-info-subtle' :
+                val === 'OUTBOUND' ? 'bg-primary-subtle text-primary-emphasis border-primary-subtle' :
+                'bg-secondary-subtle text-secondary-emphasis border-secondary-subtle'
+            );
+        }
+
+        if (pStatus && activeInput) {
+            if (activeInput.checked) {
+                pStatus.textContent = 'Активен';
+                pStatus.className = 'badge bg-success-subtle text-success-emphasis border border-success-subtle text-nowrap';
+            } else {
+                pStatus.textContent = 'Отключен';
+                pStatus.className = 'badge bg-danger-subtle text-danger-emphasis border border-danger-subtle text-nowrap';
+            }
+        }
+    }
+
     if (nameInput && codeInput) {
-        // Живая автогенерация при вводе наименования
         nameInput.addEventListener('input', function() {
             if (!isCodeManuallyEdited) {
                 codeInput.value = transliterateToCode(nameInput.value);
             }
+            updatePreview();
         });
-
-        // Отслеживание ручной правки пользователем
         codeInput.addEventListener('input', function() {
             isCodeManuallyEdited = (codeInput.value.trim() !== '');
+            updatePreview();
         });
-
-        // Кнопка принудительной регенерации кода
         if (btnGenerate) {
             btnGenerate.addEventListener('click', function() {
                 codeInput.value = transliterateToCode(nameInput.value);
                 isCodeManuallyEdited = false;
+                updatePreview();
                 codeInput.focus();
             });
         }
     }
+
+    [categorySelect, slaInput, descInput, activeInput].forEach(el => {
+        if (el) {
+            el.addEventListener('input', updatePreview);
+            el.addEventListener('change', updatePreview);
+        }
+    });
+
+    document.querySelectorAll('.js-sla-preset').forEach(btn => {
+        btn.addEventListener('click', function() {
+            if (slaInput) {
+                slaInput.value = btn.dataset.hours;
+                updatePreview();
+            }
+        });
+    });
+
+    updatePreview();
 });
 </script>
 {% endblock %}
