@@ -15,6 +15,17 @@ def _url(text: str, url: str) -> Btn:
     return {"text": text, "url": url}
 
 
+def _request_contact(text: str) -> Btn:
+    return {"type": "request_contact", "text": text}
+
+
+def unauth_bind_kb() -> Rows:
+    return [
+        [_request_contact("📱 Подтвердить по номеру телефона")],
+        [_url("🌐 Открыть портал БАРКОЛ", "https://corp.barkol.ru")],
+    ]
+
+
 def main_menu_kb(channel_url: str = "") -> Rows:
     bottom_row: List[Btn] = (
         [_url("📢 Канал БАРКОЛ", channel_url), _url("🌐 Портал", "https://corp.barkol.ru")]

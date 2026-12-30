@@ -51,7 +51,12 @@ class UniversalMaxService:
                 text = str(btn.get("text") or "").strip()
                 if not text:
                     continue
-                if btn.get("url"):
+                if btn.get("type") == "request_contact":
+                    norm_row.append({
+                        "type": "request_contact",
+                        "text": text,
+                    })
+                elif btn.get("url"):
                     norm_row.append({
                         "type": "link",
                         "text": text,

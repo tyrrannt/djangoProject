@@ -431,3 +431,126 @@ class MaxBotDispatcherTests(TransactionTestCase):
         self.assertEqual(res, "ok")
         self.assertEqual(calls["n"], 2)
         mock_close_all.assert_called_once()
+
+    def test_request_contact_keyboard_and_phone_helpers(self):
+        from max_app.bot import keyboards as kb
+        from max_app.bot.dispatcher import (
+            extract_phone_from_contact_attachment,
+            normalize_phone_10,
+        )
+
+        att = UniversalMaxService.build_inline_keyboard(kb.unauth_bind_kb())
+        first_btn = att["payload"]["buttons"][0][0]
+        self.assertEqual(first_btn["type"], "request_contact")
+        self.assertIn("номеру телефона", first_btn["text"])
+
+        self.assertEqual(normalize_phone_10("+7 (916) 123-45-67"), "9161234567")
+        self.assertEqual(normalize_phone_10("89161234567"), "9161234567")
+        self.assertEqual(normalize_phone_10("12345"), "")
+
+        vcf = "BEGIN:VCARD\r\nVERSION:3.0\r\nTEL;TYPE=cell:79161234567\r\nFN:Иван\r\nEND:VCARD\r\n"
+        self.assertEqual(extract_phone_from_contact_attachment({"vcf_info": vcf}), "79161234567")
+        self.assertEqual(extract_phone_from_contact_attachment({"phone": "+79990001122"}), "+79990001122")
+
+    def test_contact_binding_personal_foreign_ambiguous_not_found(self):
+        self.user.personal_phone = "+7 (916) 123-45-67"
+        self.user.save(update_fields=["personal_phone"])
+
+        # 1. Чужой контакт отклоняется
+        asyncio.run(self.dispatcher.handle_update({
+            "update_type": "message_created",
+            "message": {
+                "sender": {"user_id": 900001, "is_bot": False},
+                "recipient": {"chat_id": 900011},
+                "body": {
+                    "attachments": [{
+                        "type": "contact",
+                        "payload": {
+                            "vcf_info": "BEGIN:VCARD\r\nTEL;TYPE=cell:89161234567\r\nEND:VCARD\r\n",
+                            "max_info": {"user_id": 123456},
+                        },
+                    }]
+                },
+            },
+        }))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.max_id, "")
+        self.assertIn("чужой контакт", self.mock_client.send_message.call_args.kwargs["text"])
+
+        # 2. Свой контакт привязывает по personal_phone (разные форматы)
+        asyncio.run(self.dispatcher.handle_update({
+            "update_type": "message_created",
+            "message": {
+                "sender": {"user_id": 900001, "is_bot": False},
+                "recipient": {"chat_id": 900011},
+                "body": {
+                    "attachments": [{
+                        "type": "contact",
+                        "payload": {
+                            "vcf_info": "BEGIN:VCARD\r\nTEL;TYPE=cell:89161234567\r\nEND:VCARD\r\n",
+                            "max_info": {"user_id": 900001},
+                        },
+                    }]
+                },
+            },
+        }))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.max_id, "900001")
+        self.assertIn("личному номеру телефона", self.mock_client.send_message.call_args.kwargs["text"])
+
+        # 3. Не найденный номер
+        unlink_max_user("900001")
+        asyncio.run(self.dispatcher.handle_update({
+            "update_type": "message_created",
+            "message": {
+                "sender": {"user_id": 900002, "is_bot": False},
+                "recipient": {"chat_id": 900022},
+                "body": {
+                    "attachments": [{
+                        "type": "contact",
+                        "payload": {"vcf_info": "BEGIN:VCARD\r\nTEL;TYPE=cell:+79000000000\r\nEND:VCARD\r\n"},
+                    }]
+                },
+            },
+        }))
+        self.assertIn("не найден", self.mock_client.send_message.call_args.kwargs["text"])
+
+        # 4. Дубликат номера у двух сотрудников
+        DataBaseUser.objects.create_user(
+            username="dup_phone_user", password="p", personal_phone="89161234567", is_active=True
+        )
+        asyncio.run(self.dispatcher.handle_update({
+            "update_type": "message_created",
+            "message": {
+                "sender": {"user_id": 900003, "is_bot": False},
+                "recipient": {"chat_id": 900033},
+                "body": {
+                    "attachments": [{
+                        "type": "contact",
+                        "payload": {"vcf_info": "BEGIN:VCARD\r\nTEL;TYPE=cell:+79161234567\r\nEND:VCARD\r\n"},
+                    }]
+                },
+            },
+        }))
+        self.assertIn("нескольких сотрудников", self.mock_client.send_message.call_args.kwargs["text"])
+
+    def test_find_active_user_by_phone_prefers_work_phone(self):
+        from max_app.bot.dispatcher import find_active_user_by_phone
+
+        u_personal = DataBaseUser.objects.create_user(
+            username="u_personal_only", password="p", personal_phone="89112223344", is_active=True
+        )
+        u_work = DataBaseUser.objects.create_user(
+            username="u_work_priority", password="p", personal_phone="89990000000", is_active=True
+        )
+        u_personal.work_phone = ""
+        u_work.work_phone = "+7 (911) 222-33-44"
+
+        with patch("max_app.bot.dispatcher.DataBaseUser.objects.filter") as mock_filter:
+            mock_qs = MagicMock()
+            mock_qs.select_related.return_value = [u_personal, u_work]
+            mock_filter.return_value = mock_qs
+            matched, status = find_active_user_by_phone("+79112223344")
+
+        self.assertEqual(status, "ok_work")
+        self.assertEqual(matched.pk, u_work.pk)

@@ -60,6 +60,8 @@ async def _call_maybe_async(fn, *args, **kwargs):
             await sync_to_async(connections.close_all)()
 
 _UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+_VCARD_TEL_RE = re.compile(r"TEL[^:\r\n]*:([^\r\n]+)", re.IGNORECASE)
+_WORK_PHONE_FIELDS = ("work_phone", "work_mobile_phone", "corporate_phone", "mobile_work_phone")
 
 BOT_COMMANDS: List[Dict[str, str]] = [
     {"name": "menu", "description": "Главное меню"},
@@ -124,6 +126,77 @@ def find_active_user_by_uin(uin_text: str) -> Optional[DataBaseUser]:
         .filter(Q(ref_key__iexact=clean) | Q(person_ref_key__iexact=clean))
         .first()
     )
+
+
+def normalize_phone_10(raw_phone: str) -> str:
+    """Оставляет только цифры и возвращает последние 10 цифр (или '' если цифр < 10)."""
+    digits = re.sub(r"\D", "", str(raw_phone or ""))
+    if len(digits) < 10:
+        return ""
+    return digits[-10:]
+
+
+def extract_phone_from_contact_attachment(att_payload: Dict[str, Any]) -> str:
+    """Извлекает номер телефона из payload вложения contact (vcf_info или phone)."""
+    if not isinstance(att_payload, dict):
+        return ""
+    vcf_info = str(att_payload.get("vcf_info") or "")
+    if vcf_info:
+        match = _VCARD_TEL_RE.search(vcf_info)
+        if match:
+            return match.group(1).strip()
+    return str(att_payload.get("phone") or "").strip()
+
+
+def find_active_user_by_phone(raw_phone: str) -> Tuple[Optional[DataBaseUser], str]:
+    """Ищет активного сотрудника по последним 10 цифрам номера телефона.
+
+    Приоритет:
+    1) рабочий мобильный номер (если такое поле есть на DataBaseUser / DataBaseUserWorkProfile);
+    2) личный номер `personal_phone`.
+
+    Возвращает `(user, status)`, где status in ("ok_work", "ok_personal", "ambiguous", "not_found").
+    """
+    target = normalize_phone_10(raw_phone)
+    if not target:
+        return None, "not_found"
+
+    users = list(
+        DataBaseUser.objects.filter(is_active=True).select_related("user_work_profile")
+    )
+
+    work_matches: List[DataBaseUser] = []
+    personal_matches: List[DataBaseUser] = []
+    for u in users:
+        wp = getattr(u, "user_work_profile", None)
+        work_matched = False
+        for field_name in _WORK_PHONE_FIELDS:
+            val_user = getattr(u, field_name, "")
+            if val_user and normalize_phone_10(str(val_user)) == target:
+                work_matched = True
+                break
+            if wp is not None:
+                val_wp = getattr(wp, field_name, "")
+                if val_wp and normalize_phone_10(str(val_wp)) == target:
+                    work_matched = True
+                    break
+        if work_matched:
+            work_matches.append(u)
+            continue
+
+        personal_val = getattr(u, "personal_phone", "")
+        if personal_val and normalize_phone_10(str(personal_val)) == target:
+            personal_matches.append(u)
+
+    if len(work_matches) == 1:
+        return work_matches[0], "ok_work"
+    if len(work_matches) > 1:
+        return None, "ambiguous"
+    if len(personal_matches) == 1:
+        return personal_matches[0], "ok_personal"
+    if len(personal_matches) > 1:
+        return None, "ambiguous"
+    return None, "not_found"
 
 
 def unlink_max_user(max_user_id: str) -> bool:
@@ -267,12 +340,18 @@ class MaxBotDispatcher:
     async def _send_unauth(self, chat_id: str, user_id: str) -> None:
         text = (
             "<b>🔒 Аккаунт не привязан</b>\n\n"
-            "Для доступа к корпоративному боту «БАРКОЛ» перейдите в свой профиль "
-            "на портале <a href=\"https://corp.barkol.ru\">corp.barkol.ru</a> и нажмите "
-            "<b>«Подключить в 1 клик»</b> в блоке «MAX-бот».\n\n"
-            "<i>Либо отправьте сюда свой резервный код привязки (УИН) из профиля.</i>"
+            "Нажмите кнопку <b>«📱 Подтвердить по номеру телефона»</b> ниже — "
+            "бот автоматически найдёт ваш профиль сотрудника.\n\n"
+            "Или привяжите аккаунт на портале "
+            "<a href=\"https://corp.barkol.ru\">corp.barkol.ru</a> "
+            "(<i>Профиль → Боты и статистика</i>: в 1 клик, по QR-коду или отправив сюда резервный УИН)."
         )
-        await self.client.send_message(chat_id=chat_id or None, user_id=user_id, text=text)
+        await self.client.send_message(
+            chat_id=chat_id or None,
+            user_id=user_id,
+            text=text,
+            buttons=kb.unauth_bind_kb(),
+        )
 
     async def _respond(
         self,
@@ -414,6 +493,70 @@ class MaxBotDispatcher:
 
         user = await _call_maybe_async(get_user_by_max_id, max_user_id)
         if not user:
+            # Привязка по подтверждённому контакту (кнопка request_contact)
+            if attachments:
+                for att in attachments:
+                    if not isinstance(att, dict):
+                        continue
+                    if str(att.get("type") or "").lower() != "contact":
+                        continue
+                    att_payload = att.get("payload") or {}
+                    max_info = att_payload.get("max_info") if isinstance(att_payload, dict) else None
+                    if isinstance(max_info, dict) and max_info.get("user_id") is not None:
+                        if str(max_info.get("user_id")).strip() != max_user_id:
+                            await self.client.send_message(
+                                chat_id=chat_id or None,
+                                user_id=max_user_id,
+                                text=(
+                                    "<b>⚠ Передан чужой контакт.</b>\n"
+                                    "Нажмите кнопку <b>«📱 Подтвердить по номеру телефона»</b> ниже."
+                                ),
+                                buttons=kb.unauth_bind_kb(),
+                            )
+                            return
+                    phone_raw = extract_phone_from_contact_attachment(att_payload)
+                    matched, status = await _call_maybe_async(find_active_user_by_phone, phone_raw)
+                    if matched and status in ("ok_work", "ok_personal"):
+                        await _call_maybe_async(bind_user_to_max, matched, max_user_id, chat_id)
+                        fio = getattr(matched, "title", "") or matched.get_full_name()
+                        ch_url = await self._get_channel_url()
+                        src_label = "рабочему" if status == "ok_work" else "личному"
+                        await self.client.send_message(
+                            chat_id=chat_id or None,
+                            user_id=max_user_id,
+                            text=(
+                                f"<b>✅ Аккаунт привязан по {src_label} номеру телефона!</b>\n\n"
+                                f"Добро пожаловать, <b>{html.escape(str(fio))}</b>.\n"
+                                "Выберите нужный раздел:"
+                            ),
+                            buttons=kb.main_menu_kb(ch_url),
+                        )
+                        return
+                    if status == "ambiguous":
+                        await self.client.send_message(
+                            chat_id=chat_id or None,
+                            user_id=max_user_id,
+                            text=(
+                                "<b>⚠ Этот номер указан у нескольких сотрудников.</b>\n"
+                                "Для безопасности подключитесь через портал "
+                                "<a href=\"https://corp.barkol.ru\">corp.barkol.ru</a> "
+                                "(в 1 клик / QR / УИН) или обратитесь в ИА отдел."
+                            ),
+                            buttons=kb.unauth_bind_kb(),
+                        )
+                        return
+                    await self.client.send_message(
+                        chat_id=chat_id or None,
+                        user_id=max_user_id,
+                        text=(
+                            "<b>❌ Номер телефона не найден среди активных сотрудников.</b>\n"
+                            "Проверьте номер в профиле на <a href=\"https://corp.barkol.ru\">corp.barkol.ru</a> "
+                            "и подключитесь в 1 клик, по QR-коду или по УИН."
+                        ),
+                        buttons=kb.unauth_bind_kb(),
+                    )
+                    return
+
             # Резервная привязка по УИН
             if _UUID_RE.match(text):
                 matched = await _call_maybe_async(find_active_user_by_uin, text)
