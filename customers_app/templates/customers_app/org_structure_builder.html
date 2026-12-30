@@ -7,6 +7,73 @@
 {% block custom_css %}
     <link rel="stylesheet" href="{% static_version 'customers_app/css/hr_documents.css' %}"/>
     <link rel="stylesheet" href="{% static_version 'customers_app/css/org_structure_builder.css' %}">
+    <style>
+        .org-toolbar {
+            display: flex !important;
+            flex-direction: column;
+            align-items: stretch !important;
+            gap: 8px;
+            padding: 10px 14px;
+        }
+        .org-toolbar-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            width: 100%;
+        }
+        .org-toolbar-row-actions {
+            padding-top: 8px;
+            border-top: 1px solid var(--portal-border, #e2e8f0);
+        }
+        .org-toolbar-select-wrap {
+            width: auto !important;
+            flex: 0 1 250px;
+            min-width: 195px;
+            max-width: 260px;
+        }
+        .org-toolbar-date-wrap {
+            width: auto !important;
+            flex: 0 1 205px;
+            min-width: 175px;
+            max-width: 215px;
+        }
+        .org-toolbar .btn-sm,
+        .org-toolbar .input-group-sm > .form-control,
+        .org-toolbar .input-group-sm > .form-select,
+        .org-toolbar .input-group-sm > .input-group-text {
+            height: 31px;
+            display: inline-flex;
+            align-items: center;
+        }
+        .org-toolbar-group-right {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-left: auto;
+        }
+        @media (max-width: 991.98px) {
+            .org-toolbar-group-right {
+                margin-left: 0;
+            }
+        }
+        @media (max-width: 767.98px) {
+            .org-toolbar {
+                padding: 8px 10px;
+                gap: 6px;
+            }
+            .org-toolbar-select-wrap,
+            .org-toolbar-date-wrap {
+                flex: 1 1 calc(50% - 4px);
+                min-width: 140px;
+                max-width: 100%;
+            }
+            .org-toolbar-row-actions {
+                padding-top: 6px;
+            }
+        }
+    </style>
 {% endblock %}
 
 {% block content %}
@@ -18,7 +85,10 @@
                     <i class="fas fa-sitemap me-2"></i>Организационная структура компании
                 </h2>
             </div>
-            <span class="badge bg-light text-primary">{{ structure.version_code|default:structure.title }}</span>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="badge bg-white bg-opacity-25 text-white border border-white border-opacity-25 d-none d-md-inline-flex align-items-center" id="orgStructureApprovedBadge">{{ structure.approved_by|default:"Генеральный директор" }}</span>
+                <span class="badge bg-light text-primary">{{ structure.version_code|default:structure.title }}</span>
+            </div>
         </div>
     </div>
 
@@ -26,11 +96,11 @@
 
     <!-- Основной контейнер конструктора -->
     <div class="org-builder-wrapper" id="orgBuilderApp">
-        <!-- Тулбар управления -->
+        <!-- Тулбар управления (2 компактные строки) -->
         <div class="org-toolbar">
-            <div class="org-toolbar-left">
+            <!-- Строка 1: фильтры, редакция, дата среза и легенда -->
+            <div class="org-toolbar-row">
                 {% if can_edit %}
-                <!-- Кнопка вызова / сворачивания палитры (десктоп и мобильные) -->
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="btnTogglePalette" title="Показать/скрыть справочник подразделений" aria-label="Справочник подразделений">
                     <i class="fas fa-sitemap text-primary"></i>
                     <span class="d-none d-sm-inline ms-1">Подразделения</span>
@@ -55,55 +125,57 @@
                     <input type="date" class="form-control" id="orgTargetDateInput" value="{{ target_date }}">
                 </div>
 
-                <span class="badge bg-primary d-none d-md-inline-flex align-items-center" id="orgStructureDateBadge">Введена: {{ structure.start_date|date:"d.m.Y"|default:"-" }}</span>
-                <span class="badge bg-body-tertiary text-body border d-none d-xl-inline-flex align-items-center" id="orgStructureApprovedBadge">{{ structure.approved_by|default:"Генеральный директор" }}</span>
+                <span class="badge bg-primary d-none d-md-inline-flex align-items-center" id="orgStructureDateBadge" style="height: 24px;">Введена: {{ structure.start_date|date:"d.m.Y"|default:"-" }}</span>
 
                 <!-- Легенда связей -->
-                <div class="org-link-legend d-none d-lg-inline-flex align-items-center gap-2 ms-1">
+                <div class="org-link-legend d-none d-lg-inline-flex align-items-center gap-2 ms-auto">
                     <span class="org-legend-item"><span class="org-legend-line org-legend-solid"></span> Прямое</span>
                     <span class="org-legend-item"><span class="org-legend-line org-legend-dashed"></span> Косвенное</span>
                 </div>
             </div>
 
-            <div class="org-toolbar-right">
+            <!-- Строка 2: масштаб, косвенные связи и действия -->
+            <div class="org-toolbar-row org-toolbar-row-actions">
                 <!-- Показать/скрыть косвенные связи -->
                 <button type="button" class="btn btn-sm btn-outline-warning active" id="btnToggleIndirect" title="Показать/скрыть косвенные (функциональные) связи" aria-pressed="true">
                     <i class="fas fa-project-diagram"></i>
-                    <span class="d-none d-xl-inline ms-1">Косвенные</span>
+                    <span class="d-none d-sm-inline ms-1">Косвенные</span>
                 </button>
 
                 <!-- Управление масштабом (Десктоп) -->
                 <div class="btn-group btn-group-sm d-none d-md-inline-flex" role="group">
                     <button type="button" class="btn btn-outline-secondary" id="btnZoomOut" title="Уменьшить (Zoom Out)"><i class="fas fa-search-minus"></i></button>
-                    <span class="btn btn-outline-secondary disabled px-2" id="zoomLevelValue" style="min-width: 48px;">85%</span>
+                    <span class="btn btn-outline-secondary disabled px-2" id="zoomLevelValue" style="min-width: 48px; justify-content: center;">85%</span>
                     <button type="button" class="btn btn-outline-secondary" id="btnZoomIn" title="Увеличить (Zoom In)"><i class="fas fa-search-plus"></i></button>
                     <button type="button" class="btn btn-outline-secondary" id="btnFitScreen" title="Вписать схему в экран"><i class="fas fa-expand"></i></button>
                     <button type="button" class="btn btn-outline-secondary" id="btnZoomReset" title="Сбросить масштаб"><i class="fas fa-compress-arrows-alt"></i></button>
                 </div>
 
-                <!-- Автовыравнивание и действия -->
-                {% if can_edit %}
-                    <button type="button" class="btn btn-sm btn-outline-primary" id="btnAutoLayout" title="Автоматическая раскладка по уровням подчиненности">
-                        <i class="fas fa-magic"></i>
-                        <span class="d-none d-xl-inline ms-1">Автовыравнивание</span>
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-success" id="btnAddNewNode" title="Создать новый узел">
-                        <i class="fas fa-plus"></i>
-                        <span class="d-none d-xl-inline ms-1">Добавить блок</span>
-                    </button>
-                    <button type="button" class="btn btn-sm btn-primary" id="btnSaveLayout" title="Сохранить текущую расстановку">
-                        <i class="fas fa-save"></i>
-                        <span class="d-none d-md-inline ms-1">Сохранить</span>
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#newVersionModal" title="Создать новую редакцию структуры">
-                        <i class="fas fa-code-branch"></i>
-                        <span class="d-none d-xl-inline ms-1">Новая редакция</span>
-                    </button>
-                {% endif %}
+                <!-- Действия справа -->
+                <div class="org-toolbar-group-right">
+                    {% if can_edit %}
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="btnAutoLayout" title="Автоматическая раскладка по уровням подчиненности">
+                            <i class="fas fa-magic"></i>
+                            <span class="d-none d-xl-inline ms-1">Автовыравнивание</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-success" id="btnAddNewNode" title="Создать новый узел">
+                            <i class="fas fa-plus"></i>
+                            <span class="d-none d-xl-inline ms-1">Добавить блок</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-primary" id="btnSaveLayout" title="Сохранить текущую расстановку">
+                            <i class="fas fa-save"></i>
+                            <span class="d-none d-md-inline ms-1">Сохранить</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#newVersionModal" title="Создать новую редакцию структуры">
+                            <i class="fas fa-code-branch"></i>
+                            <span class="d-none d-xl-inline ms-1">Новая редакция</span>
+                        </button>
+                    {% endif %}
 
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnPrintChart" title="Печать схемы">
-                    <i class="fas fa-print"></i>
-                </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnPrintChart" title="Печать схемы">
+                        <i class="fas fa-print"></i>
+                    </button>
+                </div>
             </div>
         </div>
 
