@@ -203,3 +203,9 @@ class DocFlowModernizationTests(TestCase):
         self.assertEqual(types_count_1, types_count_2)
         self.assertEqual(tpl_count_1, tpl_count_2)
         self.assertGreaterEqual(types_count_1, 6)
+
+    def test_docflow_tables_render_ok(self):
+        self.client.force_login(self.author)
+        for name in ("docflow_list", "docflow_type_list", "docflow_template_list"):
+            resp = self.client.get(reverse(f"logistics_app:{name}"))
+            self.assertEqual(resp.status_code, 200, f"GET {name} failed")

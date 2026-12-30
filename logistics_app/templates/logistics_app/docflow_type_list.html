@@ -30,26 +30,57 @@
         gap: 8px;
     }
     .sed-nav-pills .nav-link {
-        border-radius: 8px;
+        border-radius: 10px;
         padding: 8px 16px;
         font-weight: 600;
-        color: #475569;
+        color: var(--portal-text, var(--bs-body-color));
         background: var(--portal-surface, var(--bs-body-bg));
         border: 1px solid var(--portal-border, var(--bs-border-color));
         display: inline-flex;
         align-items: center;
+        white-space: nowrap;
         text-decoration: none;
         transition: all 0.2s ease;
     }
     .sed-nav-pills .nav-link:hover {
         background: var(--portal-surface-subtle, var(--bs-tertiary-bg));
-        color: var(--sed-brand-navy);
+        color: var(--sed-accent-sky);
     }
     .sed-nav-pills .nav-link.active {
-        background-color: var(--sed-brand-navy);
+        background: linear-gradient(135deg, #002b49 0%, #0f4c81 100%);
         color: #ffffff;
-        border-color: var(--sed-brand-navy);
-        box-shadow: 0 4px 12px rgba(0, 43, 73, 0.15);
+        border-color: transparent;
+        box-shadow: 0 4px 12px rgba(15, 76, 129, 0.22);
+    }
+    [data-ui-style="glass"] .sed-nav-pills .nav-link:not(.active) {
+        background: rgba(var(--bs-body-bg-rgb, 255, 255, 255), 0.72);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-color: rgba(148, 163, 184, 0.28);
+    }
+    .sed-compact-table th {
+        font-size: 0.72rem;
+        letter-spacing: 0.4px;
+        white-space: nowrap;
+        padding-top: 10px;
+        padding-bottom: 10px;
+    }
+    .sed-compact-table td {
+        padding-top: 10px;
+        padding-bottom: 10px;
+    }
+    .sed-actions-cell {
+        width: 1%;
+        white-space: nowrap;
+    }
+    .sed-action-btn {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 7px;
     }
 </style>
 {% endblock %}
@@ -99,67 +130,71 @@
     <!-- Table Card -->
     <div class="portal-panel p-3 p-md-4 mb-4">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="text-uppercase fw-semibold text-body-secondary border-bottom" style="font-size: 0.78rem; letter-spacing: 0.5px;">
+                <table class="table table-hover align-middle mb-0 sed-compact-table">
+                    <thead class="text-uppercase fw-semibold text-body-secondary border-bottom">
                         <tr>
-                            <th style="width: 50px;" class="text-center">#</th>
-                            <th>Наименование вида документа</th>
-                            <th style="width: 130px;">Категория</th>
-                            <th style="width: 140px;">Символьный код</th>
-                            <th style="width: 120px;" class="text-center">SLA по умолч.</th>
-                            <th style="width: 100px;" class="text-center">Шаблоны</th>
-                            <th style="width: 100px;" class="text-center">Документы</th>
-                            <th style="width: 100px;" class="text-center">Статус</th>
-                            <th style="width: 100px;" class="text-end">Действия</th>
+                            <th style="width: 44px;" class="text-center">#</th>
+                            <th style="max-width: 260px;">Вид документа</th>
+                            <th>Категория</th>
+                            <th>Код</th>
+                            <th class="text-center d-none d-lg-table-cell">SLA</th>
+                            <th class="text-center d-none d-md-table-cell">Шаблоны</th>
+                            <th class="text-center d-none d-md-table-cell">Док-ты</th>
+                            <th class="text-center">Статус</th>
+                            <th class="text-end sed-actions-cell">Действия</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for item in doc_types %}
                             <tr>
-                                <td class="text-center text-muted small">{{ forloop.counter }}</td>
-                                <td>
-                                    <a href="{% url 'logistics_app:docflow_type_update' item.pk %}" class="fw-bold text-body text-decoration-none d-block">
+                                <td class="text-center text-body-secondary small">{{ forloop.counter }}</td>
+                                <td style="max-width: 260px;">
+                                    <a href="{% url 'logistics_app:docflow_type_update' item.pk %}"
+                                       class="fw-semibold text-body text-decoration-none d-block text-truncate"
+                                       title="{{ item.name }}">
                                         {{ item.name }}
                                     </a>
                                     {% if item.description %}
-                                        <div class="small text-muted text-truncate" style="max-width: 380px;">{{ item.description }}</div>
+                                        <div class="small text-body-secondary text-truncate" title="{{ item.description }}">{{ item.description }}</div>
                                     {% endif %}
                                 </td>
-                                <td>
+                                <td class="text-nowrap">
                                     {% if item.category == 'INBOUND' %}
-                                        <span class="badge bg-info text-dark"><i class="bx bx-log-in-circle me-1"></i>Входящий</span>
+                                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle"><i class="bx bx-log-in-circle me-1"></i>Входящий</span>
                                     {% elif item.category == 'OUTBOUND' %}
-                                        <span class="badge bg-primary"><i class="bx bx-log-out-circle me-1"></i>Исходящий</span>
+                                        <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle"><i class="bx bx-log-out-circle me-1"></i>Исходящий</span>
                                     {% else %}
-                                        <span class="badge bg-secondary"><i class="bx bx-shuffle me-1"></i>Внутренний</span>
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle"><i class="bx bx-shuffle me-1"></i>Внутренний</span>
                                     {% endif %}
                                 </td>
-                                <td>
-                                    <code class="text-body bg-body-tertiary px-2 py-1 rounded border">{{ item.code }}</code>
+                                <td class="text-nowrap">
+                                    <code class="text-body bg-body-tertiary px-2 py-1 rounded border small">{{ item.code }}</code>
                                 </td>
-                                <td class="text-center">
+                                <td class="text-center text-nowrap d-none d-lg-table-cell">
                                     <span class="badge bg-body-tertiary text-body border">{{ item.default_sla_hours }} ч.</span>
                                 </td>
-                                <td class="text-center">
-                                    <span class="badge bg-body-tertiary text-primary border">{{ item.templates_count }}</span>
+                                <td class="text-center text-nowrap d-none d-md-table-cell">
+                                    <span class="badge bg-primary-subtle text-primary-emphasis">{{ item.templates_count }}</span>
                                 </td>
-                                <td class="text-center">
+                                <td class="text-center text-nowrap d-none d-md-table-cell">
                                     <span class="badge bg-body-tertiary text-body border">{{ item.documents_count }}</span>
                                 </td>
-                                <td class="text-center">
+                                <td class="text-center text-nowrap">
                                     {% if item.is_active %}
-                                        <span class="badge bg-success">Активен</span>
+                                        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Активен</span>
                                     {% else %}
-                                        <span class="badge bg-danger">Отключен</span>
+                                        <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">Отключен</span>
                                     {% endif %}
                                 </td>
-                                <td class="text-end">
-                                    <a href="{% url 'logistics_app:docflow_type_update' item.pk %}" class="btn btn-sm btn-outline-primary me-1" title="Редактировать">
-                                        <i class="bx bx-edit-alt"></i>
-                                    </a>
-                                    <a href="{% url 'logistics_app:docflow_type_delete' item.pk %}" class="btn btn-sm btn-outline-danger" title="Удалить">
-                                        <i class="bx bx-trash"></i>
-                                    </a>
+                                <td class="text-end sed-actions-cell">
+                                    <div class="d-inline-flex align-items-center gap-1 flex-nowrap">
+                                        <a href="{% url 'logistics_app:docflow_type_update' item.pk %}" class="btn btn-sm btn-outline-primary sed-action-btn" title="Редактировать">
+                                            <i class="bx bx-edit-alt"></i>
+                                        </a>
+                                        <a href="{% url 'logistics_app:docflow_type_delete' item.pk %}" class="btn btn-sm btn-outline-danger sed-action-btn" title="Удалить">
+                                            <i class="bx bx-trash"></i>
+                                        </a>
+                                    </div>
                                 </td>
                             </tr>
                         {% empty %}

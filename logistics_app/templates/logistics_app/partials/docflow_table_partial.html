@@ -69,16 +69,16 @@
 <!-- Десктопная таблица (>= 768px) -->
 <div class="d-none d-md-block table-responsive">
     <table class="table table-hover align-middle mb-0" id="docflowTable">
-        <thead class="text-uppercase fw-semibold text-body-secondary border-bottom" style="font-size: 0.75rem; letter-spacing: 0.4px;">
+        <thead class="text-uppercase fw-semibold text-body-secondary border-bottom" style="font-size: 0.72rem; letter-spacing: 0.4px;">
             <tr>
-                <th style="width: 140px;">№ Регистрации</th>
-                <th style="width: 100px;">Дата</th>
-                <th>Тип и Тема документа</th>
+                <th class="text-nowrap" style="width: 120px;">№ Рег.</th>
+                <th class="text-nowrap" style="width: 92px;">Дата</th>
+                <th style="max-width: 280px;">Документ и тема</th>
                 <th>Контрагент / Связи</th>
                 <th>Текущий этап</th>
-                <th style="width: 130px;">Дедлайн (SLA)</th>
-                <th style="width: 145px;">Статус</th>
-                <th style="width: 80px;" class="text-center">Открыть</th>
+                <th class="text-nowrap" style="width: 120px;">Срок SLA</th>
+                <th class="text-nowrap" style="width: 135px;">Статус</th>
+                <th class="text-end text-nowrap" style="width: 1%;">Открыть</th>
             </tr>
         </thead>
         <tbody>
@@ -101,17 +101,17 @@
                         {{ doc.reg_date|date:"d.m.Y"|default:doc.created_at|date:"d.m.Y" }}
                     </td>
 
-                    <td>
-                        <div class="d-flex align-items-center mb-1">
-                            <span class="badge {% if doc.flow_type == 'INBOUND' %}bg-info-subtle text-info-emphasis{% elif doc.flow_type == 'OUTBOUND' %}bg-primary-subtle text-primary-emphasis{% else %}bg-secondary-subtle text-secondary-emphasis{% endif %} me-2" style="font-size: 0.7rem;">
+                    <td style="max-width: 280px;">
+                        <div class="d-flex align-items-center mb-1 text-nowrap">
+                            <span class="badge {% if doc.flow_type == 'INBOUND' %}bg-info-subtle text-info-emphasis{% elif doc.flow_type == 'OUTBOUND' %}bg-primary-subtle text-primary-emphasis{% else %}bg-secondary-subtle text-secondary-emphasis{% endif %} me-2" style="font-size: 0.68rem;">
                                 {{ doc.get_flow_type_display }}
                             </span>
-                            <span class="text-body-secondary small">{{ doc.doc_type.name }}</span>
+                            <span class="text-body-secondary small text-truncate">{{ doc.doc_type.name }}</span>
                         </div>
-                        <a href="{% url 'logistics_app:docflow_detail' doc.pk %}" class="text-body fw-semibold text-decoration-none d-block">
+                        <a href="{% url 'logistics_app:docflow_detail' doc.pk %}" class="text-body fw-semibold text-decoration-none d-block text-truncate" title="{{ doc.title }}">
                             {{ doc.title }}
                         </a>
-                        <div class="small text-body-secondary mt-1">
+                        <div class="small text-body-secondary mt-1 text-truncate">
                             <i class="bx bx-user me-1"></i>{{ doc.initiator.title|default:doc.initiator.get_full_name|default:doc.initiator.username }}
                         </div>
                     </td>
@@ -200,8 +200,8 @@
                         {% endif %}
                     </td>
 
-                    <td class="text-center">
-                        <a href="{% url 'logistics_app:docflow_detail' doc.pk %}" class="btn btn-sm btn-outline-primary" title="Открыть карточку">
+                    <td class="text-end text-nowrap" style="width: 1%;">
+                        <a href="{% url 'logistics_app:docflow_detail' doc.pk %}" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px; padding: 0; border-radius: 7px;" title="Открыть карточку">
                             <i class="bx bx-show-alt"></i>
                         </a>
                     </td>
