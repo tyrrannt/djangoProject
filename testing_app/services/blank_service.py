@@ -11,7 +11,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls
 from docx.shared import Inches, Pt, RGBColor
-from docxtpl import DocxTemplate
+from docform import DocxTemplate
 from django.conf import settings
 from django.core.mail import EmailMessage
 from django.utils import timezone
