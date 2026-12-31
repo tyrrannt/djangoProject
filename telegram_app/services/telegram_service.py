@@ -8,6 +8,7 @@
 
 import json
 import logging
+import mimetypes
 import os
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -209,6 +210,78 @@ class UniversalTelegramService:
                 return False, error_msg
         except requests.exceptions.RequestException as exc:
             error_msg = f"Сетевая ошибка при отправке документа в чат {chat_id}: {exc}"
+            logger.error("[UniversalTelegram] %s", error_msg)
+            return False, str(exc)
+
+    @classmethod
+    def send_photo_sync(
+        cls,
+        chat_id: Union[str, int],
+        photo_bytes: bytes,
+        filename: str = "card.png",
+        caption: str = "",
+        parse_mode: str = "HTML",
+        reply_markup: Optional[Dict[str, Any]] = None,
+        timeout: int = 30,
+    ) -> Tuple[bool, Optional[str]]:
+        """Синхронно отправляет изображение (открытку) в Telegram-чат.
+
+        Если подпись длиннее лимита Telegram (1024 символа), отправляет сначала
+        картинку без длинного текста, а следом — полное форматированное сообщение.
+        """
+        token = cls.get_token()
+        if not token:
+            error_msg = "Telegram Bot Token не задан в настройках Django."
+            logger.error("[UniversalTelegram] %s", error_msg)
+            return False, error_msg
+
+        if not photo_bytes:
+            return False, "Пустой файл изображения."
+
+        url = f"https://api.telegram.org/bot{token}/sendPhoto"
+        safe_name = os.path.basename(filename or "card.png")
+        ctype = mimetypes.guess_type(safe_name)[0] or "image/png"
+        clean_caption = caption or ""
+        split_caption = len(clean_caption) > 1024
+
+        data: Dict[str, Any] = {
+            "chat_id": str(chat_id).strip(),
+        }
+        if not split_caption and clean_caption:
+            data["caption"] = clean_caption
+            data["parse_mode"] = parse_mode
+        if reply_markup and not split_caption:
+            data["reply_markup"] = json.dumps(reply_markup)
+
+        proxies = cls.get_proxies()
+        try:
+            response = requests.post(
+                url,
+                data=data,
+                files={"photo": (safe_name, photo_bytes, ctype)},
+                proxies=proxies,
+                timeout=timeout,
+            )
+            if response.status_code != 200:
+                error_msg = f"HTTP {response.status_code}: {response.text}"
+                logger.error("[UniversalTelegram] Ошибка отправки фото в чат %s: %s", chat_id, error_msg)
+                return False, error_msg
+
+            if split_caption:
+                ok_txt, err_txt = cls.send_message_sync(
+                    chat_id=chat_id,
+                    text=clean_caption,
+                    parse_mode=parse_mode,
+                    reply_markup=reply_markup,
+                    timeout=timeout,
+                )
+                if not ok_txt:
+                    return False, f"Фото отправлено, но текст не доставлен: {err_txt}"
+
+            logger.info("[UniversalTelegram] Фото %s успешно отправлено в чат %s", safe_name, chat_id)
+            return True, None
+        except requests.exceptions.RequestException as exc:
+            error_msg = f"Сетевая ошибка при отправке фото в чат {chat_id}: {exc}"
             logger.error("[UniversalTelegram] %s", error_msg)
             return False, str(exc)
 

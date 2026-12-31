@@ -272,6 +272,11 @@
                                         <i class="fas fa-envelope-open-text me-2 text-warning"></i> <span>Письма с ДР (вручную)</span>
                                     </button>
                                 </div>
+                                <div class="col-12 col-sm-6 col-md-4 col-xl-3">
+                                    <button type="button" class="btn btn-outline-success w-100 py-2 d-flex align-items-center justify-content-start text-start" id="openDirectorGreetingModalBtn" data-bs-toggle="modal" data-bs-target="#directorGreetingModal">
+                                        <i class="fas fa-bullhorn me-2 text-success"></i> <span>Поздравление от Гендиректора</span>
+                                    </button>
+                                </div>
 
                                 <!-- Документы и графики -->
                                 <div class="col-12 col-sm-6 col-md-4 col-xl-3">
@@ -1666,6 +1671,278 @@
                     }
                 });
             })();
+
+            // Поздравление от имени Генерального директора (Telegram + MAX)
+            (function () {
+                var modalEl = document.getElementById('directorGreetingModal');
+                if (!modalEl) return;
+                var titleInp = document.getElementById('dgHolidayTitle');
+                var bodyInp = document.getElementById('dgBodyText');
+                var sigInp = document.getElementById('dgSignature');
+                var fileInp = document.getElementById('dgCardImage');
+                var clearImgBtn = document.getElementById('dgClearImageBtn');
+                var previewImgWrap = document.getElementById('dgPreviewImgWrap');
+                var previewImg = document.getElementById('dgPreviewImg');
+                var previewTitle = document.getElementById('dgPreviewTitle');
+                var previewBody = document.getElementById('dgPreviewBody');
+                var previewSig = document.getElementById('dgPreviewSig');
+                var chkTg = document.getElementById('dgSendTelegram');
+                var chkMax = document.getElementById('dgSendMax');
+                var aiBtn = document.getElementById('dgAiDraftBtn');
+                var testBtn = document.getElementById('dgSendTestBtn');
+                var pubBtn = document.getElementById('dgPublishBtn');
+                var confirmBar = document.getElementById('dgConfirmPublishBar');
+                var confirmYesBtn = document.getElementById('dgConfirmYesBtn');
+                var confirmCancelBtn = document.getElementById('dgConfirmCancelBtn');
+                var resBox = document.getElementById('dgResultBox');
+
+                function getCsrf() {
+                    var el = document.querySelector('[name=csrfmiddlewaretoken]');
+                    return el ? el.value : '';
+                }
+
+                function updatePreview() {
+                    if (previewTitle) previewTitle.textContent = (titleInp.value || '').trim() || 'Заголовок поздравления';
+                    if (previewBody) previewBody.textContent = (bodyInp.value || '').trim() || 'Текст поздравления появится здесь…';
+                    if (previewSig) previewSig.textContent = (sigInp.value || '').trim();
+                }
+
+                [titleInp, bodyInp, sigInp].forEach(function (el) {
+                    if (el) el.addEventListener('input', updatePreview);
+                });
+
+                modalEl.querySelectorAll('.js-dg-preset').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        titleInp.value = btn.dataset.title || '';
+                        updatePreview();
+                    });
+                });
+
+                if (fileInp) {
+                    fileInp.addEventListener('change', function () {
+                        if (fileInp.files && fileInp.files[0]) {
+                            var reader = new FileReader();
+                            reader.onload = function (e) {
+                                previewImg.src = e.target.result;
+                                previewImgWrap.classList.remove('d-none');
+                                clearImgBtn.classList.remove('d-none');
+                            };
+                            reader.readAsDataURL(fileInp.files[0]);
+                        }
+                    });
+                }
+
+                if (clearImgBtn) {
+                    clearImgBtn.addEventListener('click', function () {
+                        fileInp.value = '';
+                        previewImg.src = '';
+                        previewImgWrap.classList.add('d-none');
+                        clearImgBtn.classList.add('d-none');
+                    });
+                }
+
+                if (aiBtn) {
+                    aiBtn.addEventListener('click', async function () {
+                        var orig = aiBtn.innerHTML;
+                        aiBtn.disabled = true;
+                        aiBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Генерация…';
+                        resBox.classList.add('d-none');
+                        try {
+                            var r = await fetch('{% url "administration_app:director_greeting_ai_draft_api" %}', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+                                body: JSON.stringify({ holiday_title: (titleInp.value || '').trim() })
+                            });
+                            var d = await r.json();
+                            if (!r.ok || !d.ok) throw new Error(d.error || 'Не удалось сгенерировать текст.');
+                            bodyInp.value = d.text || '';
+                            updatePreview();
+                            resBox.className = 'mt-3 alert alert-info py-2 small';
+                            resBox.textContent = d.source === 'ai'
+                                ? 'Текст сгенерирован локальным БАРКОЛ AI. При необходимости отредактируйте.'
+                                : 'БАРКОЛ AI недоступен — подставлен корпоративный шаблон.';
+                            resBox.classList.remove('d-none');
+                        } catch (err) {
+                            resBox.className = 'mt-3 alert alert-danger py-2 small';
+                            resBox.textContent = err.message || 'Ошибка генерации текста.';
+                            resBox.classList.remove('d-none');
+                        } finally {
+                            aiBtn.disabled = false;
+                            aiBtn.innerHTML = orig;
+                        }
+                    });
+                }
+
+                async function doSend(testOnly) {
+                    confirmBar.classList.add('d-none');
+                    var fd = new FormData();
+                    fd.append('holiday_title', titleInp.value || '');
+                    fd.append('body_text', bodyInp.value || '');
+                    fd.append('signature', sigInp.value || '');
+                    fd.append('send_telegram', chkTg.checked ? '1' : '0');
+                    fd.append('send_max', chkMax.checked ? '1' : '0');
+                    fd.append('test_only', testOnly ? '1' : '0');
+                    if (fileInp.files && fileInp.files[0]) {
+                        fd.append('card_image', fileInp.files[0]);
+                    }
+
+                    var targetBtn = testOnly ? testBtn : pubBtn;
+                    var orig = targetBtn.innerHTML;
+                    testBtn.disabled = true;
+                    pubBtn.disabled = true;
+                    targetBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Отправка…';
+                    try {
+                        var r = await fetch('{% url "administration_app:director_greeting_send_api" %}', {
+                            method: 'POST',
+                            headers: { 'X-CSRFToken': getCsrf() },
+                            body: fd
+                        });
+                        var d = await r.json();
+                        var parts = [];
+                        if (d.telegram && d.telegram.enabled) {
+                            parts.push(d.telegram.sent ? 'Telegram: ✅ отправлено' : 'Telegram: ❌ ' + (d.telegram.error || 'ошибка'));
+                        }
+                        if (d.max && d.max.enabled) {
+                            parts.push(d.max.sent ? 'MAX: ✅ отправлено' : 'MAX: ❌ ' + (d.max.error || 'ошибка'));
+                        }
+                        if (!r.ok && d.error) {
+                            parts = [d.error];
+                        }
+                        var label = testOnly ? 'Тестовая отправка (ЛС): ' : 'Публикация в каналы: ';
+                        resBox.className = 'mt-3 alert ' + (d.ok ? 'alert-success' : 'alert-warning') + ' py-2 small';
+                        resBox.innerHTML = '<strong>' + label + '</strong><br>' + parts.join('<br>');
+                        resBox.classList.remove('d-none');
+                    } catch (err) {
+                        resBox.className = 'mt-3 alert alert-danger py-2 small';
+                        resBox.textContent = err.message || 'Сетевая ошибка отправки.';
+                        resBox.classList.remove('d-none');
+                    } finally {
+                        testBtn.disabled = false;
+                        pubBtn.disabled = false;
+                        targetBtn.innerHTML = orig;
+                    }
+                }
+
+                if (testBtn) testBtn.addEventListener('click', function () { doSend(true); });
+                if (pubBtn) pubBtn.addEventListener('click', function () {
+                    confirmBar.classList.remove('d-none');
+                });
+                if (confirmCancelBtn) confirmCancelBtn.addEventListener('click', function () {
+                    confirmBar.classList.add('d-none');
+                });
+                if (confirmYesBtn) confirmYesBtn.addEventListener('click', function () {
+                    doSend(false);
+                });
+
+                updatePreview();
+            })();
         });
     </script>
+
+    {% if user.is_superuser %}
+    <!-- Модальное окно: Поздравление от имени Генерального директора (Telegram + MAX) -->
+    <div class="modal fade" id="directorGreetingModal" tabindex="-1" aria-labelledby="directorGreetingModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-body-tertiary border-bottom">
+                    <h5 class="modal-title fw-bold text-body" id="directorGreetingModalLabel">
+                        <i class="fas fa-bullhorn text-success me-2"></i>Поздравление от имени Генерального директора
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+                </div>
+                <div class="modal-body p-3 p-md-4">
+                    <div class="mb-3">
+                        <div class="small text-body-secondary mb-1">Быстрый выбор праздника:</div>
+                        <div class="d-flex flex-wrap gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-secondary js-dg-preset" data-title="С наступающим Новым годом!">🎄 Новый год</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary js-dg-preset" data-title="С Днём защитника Отечества!">🎖 23 Февраля</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary js-dg-preset" data-title="С Международным женским днём 8 Марта!">🌷 8 Марта</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary js-dg-preset" data-title="С Днём гражданской авиации!">🚁 День ГА</button>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-12 col-lg-7">
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold small" for="dgHolidayTitle">Заголовок поздравления</label>
+                                <input type="text" id="dgHolidayTitle" class="form-control" value="С наступающим Новым годом!" placeholder="Например: С наступающим Новым годом!">
+                            </div>
+
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label fw-semibold small mb-0" for="dgBodyText">Текст поздравления</label>
+                                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" id="dgAiDraftBtn">
+                                        ✨ Сгенерировать (AI)
+                                    </button>
+                                </div>
+                                <textarea id="dgBodyText" class="form-control" rows="5" placeholder="Уважаемые коллеги! Поздравляю Вас..."></textarea>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold small" for="dgSignature">Подпись</label>
+                                <textarea id="dgSignature" class="form-control" rows="3">С уважением,
+Генеральный директор ООО «Авиакомпания «БАРКОЛ»
+В.С. Бархотов</textarea>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold small" for="dgCardImage">Открытка (PNG, JPG, WEBP, до 10 МБ — необязательно)</label>
+                                <div class="d-flex gap-2">
+                                    <input type="file" id="dgCardImage" class="form-control form-control-sm" accept="image/png,image/jpeg,image/webp">
+                                    <button type="button" class="btn btn-sm btn-outline-danger d-none text-nowrap" id="dgClearImageBtn">Убрать</button>
+                                </div>
+                            </div>
+
+                            <div class="p-2 px-3 rounded border bg-body-tertiary d-flex flex-wrap gap-3">
+                                <div class="form-check mb-0">
+                                    <input class="form-check-input" type="checkbox" id="dgSendTelegram" checked>
+                                    <label class="form-check-label small fw-semibold" for="dgSendTelegram">Telegram-канал БАРКОЛ</label>
+                                </div>
+                                <div class="form-check mb-0">
+                                    <input class="form-check-input" type="checkbox" id="dgSendMax" checked>
+                                    <label class="form-check-label small fw-semibold" for="dgSendMax">MAX-канал БАРКОЛ</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 col-lg-5">
+                            <div class="small fw-semibold text-body-secondary mb-2">Предпросмотр публикации</div>
+                            <div class="p-3 rounded border bg-body-tertiary" style="min-height: 220px;">
+                                <div id="dgPreviewImgWrap" class="mb-2 d-none text-center">
+                                    <img id="dgPreviewImg" src="" alt="Открытка" class="img-fluid rounded border" style="max-height: 180px;">
+                                </div>
+                                <div id="dgPreviewTitle" class="fw-bold text-body mb-2"></div>
+                                <div id="dgPreviewBody" class="small text-body mb-2" style="white-space: pre-wrap;"></div>
+                                <div id="dgPreviewSig" class="small fst-italic text-body-secondary" style="white-space: pre-wrap;"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="dgConfirmPublishBar" class="mt-3 p-3 rounded border border-warning bg-warning-subtle text-warning-emphasis d-none">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <span class="small fw-semibold">Подтвердить публикацию в выбранные корпоративные каналы для всех сотрудников?</span>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="dgConfirmCancelBtn">Отмена</button>
+                                <button type="button" class="btn btn-sm btn-success fw-semibold" id="dgConfirmYesBtn">Да, опубликовать</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="dgResultBox" class="d-none"></div>
+                </div>
+                <div class="modal-footer bg-body-tertiary border-top justify-content-between flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Закрыть</button>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-outline-primary" id="dgSendTestBtn">
+                            <i class="fas fa-vial me-1"></i>Тест себе (ЛС)
+                        </button>
+                        <button type="button" class="btn btn-success fw-semibold" id="dgPublishBtn">
+                            <i class="fas fa-paper-plane me-1"></i>Опубликовать в каналы
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 {% endblock %}

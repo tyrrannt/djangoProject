@@ -2283,6 +2283,186 @@ def portal_birthdays_send_api(request):
     return JsonResponse({"ok": True, "result": result})
 
 
+@login_required
+@require_POST
+def portal_director_greeting_send_api(request):
+    """Публикует поздравление (открытку и/или текст) от имени Гендиректора в Telegram и MAX."""
+    if not request.user.is_superuser:
+        return JsonResponse({"ok": False, "error": "Доступ запрещён."}, status=403)
+
+    import html as _html
+    import os
+    from django.conf import settings as dj_settings
+    from max_app.services.max_service import UniversalMaxService
+    from telegram_app.services.telegram_service import UniversalTelegramService
+
+    holiday_title = (request.POST.get("holiday_title") or "").strip()
+    body_text = (request.POST.get("body_text") or "").strip()
+    signature = (request.POST.get("signature") or "").strip()
+    send_tg = request.POST.get("send_telegram") in ("1", "true", "on", "yes")
+    send_max = request.POST.get("send_max") in ("1", "true", "on", "yes")
+    test_only = request.POST.get("test_only") in ("1", "true", "on", "yes")
+
+    card_file = request.FILES.get("card_image")
+    photo_bytes = b""
+    photo_name = "card.png"
+    if card_file:
+        ext = os.path.splitext(card_file.name or "")[1].lower()
+        if ext not in (".png", ".jpg", ".jpeg", ".webp"):
+            return JsonResponse(
+                {"ok": False, "error": "Поддерживаются только изображения PNG, JPG, JPEG, WEBP."},
+                status=400,
+            )
+        if card_file.size > 10 * 1024 * 1024:
+            return JsonResponse(
+                {"ok": False, "error": "Размер открытки не должен превышать 10 МБ."},
+                status=400,
+            )
+        photo_bytes = card_file.read()
+        photo_name = os.path.basename(card_file.name or f"card{ext}")
+
+    if not (holiday_title or body_text or photo_bytes):
+        return JsonResponse(
+            {"ok": False, "error": "Укажите заголовок/текст поздравления или прикрепите открытку."},
+            status=400,
+        )
+    if not (send_tg or send_max):
+        return JsonResponse(
+            {"ok": False, "error": "Выберите хотя бы один канал для отправки (Telegram или MAX)."},
+            status=400,
+        )
+
+    parts = []
+    if holiday_title:
+        parts.append(f"<b>{_html.escape(holiday_title)}</b>")
+    if body_text:
+        parts.append(_html.escape(body_text))
+    if signature:
+        parts.append(f"<i>{_html.escape(signature)}</i>")
+    message_html = "\n\n".join(parts)
+
+    tg_res = {"enabled": send_tg, "sent": False, "error": None}
+    max_res = {"enabled": send_max, "sent": False, "error": None}
+
+    if send_tg:
+        target_tg = (
+            getattr(request.user, "telegram_id", None)
+            if test_only
+            else (getattr(dj_settings, "TELEGRAM_CHAT_ID", "") or "").strip()
+        )
+        if not target_tg:
+            tg_res["error"] = (
+                "У вашей учётной записи не привязан Telegram."
+                if test_only
+                else "Не задан TELEGRAM_CHAT_ID в настройках."
+            )
+        else:
+            if photo_bytes:
+                ok_tg, err_tg = UniversalTelegramService.send_photo_sync(
+                    chat_id=target_tg,
+                    photo_bytes=photo_bytes,
+                    filename=photo_name,
+                    caption=message_html,
+                    parse_mode="HTML",
+                )
+            else:
+                ok_tg, err_tg = UniversalTelegramService.send_message_sync(
+                    chat_id=target_tg,
+                    text=message_html,
+                    parse_mode="HTML",
+                )
+            tg_res["sent"] = bool(ok_tg)
+            tg_res["error"] = err_tg
+
+    if send_max:
+        target_max_user = (getattr(request.user, "max_id", "") or "").strip() if test_only else None
+        target_max_chat = None if test_only else (getattr(dj_settings, "MAX_CHAT_ID", "") or "").strip()
+        if test_only and not target_max_user:
+            max_res["error"] = "У вашей учётной записи не привязан MAX."
+        elif not test_only and not target_max_chat:
+            max_res["error"] = "Не задан MAX_CHAT_ID в настройках."
+        else:
+            if photo_bytes:
+                ok_mx, err_mx = UniversalMaxService.send_photo_sync(
+                    user_id=target_max_user,
+                    chat_id=target_max_chat,
+                    photo_bytes=photo_bytes,
+                    filename=photo_name,
+                    caption=message_html,
+                    fmt="html",
+                )
+            else:
+                ok_mx, err_mx = UniversalMaxService.send_message_sync(
+                    user_id=target_max_user,
+                    chat_id=target_max_chat,
+                    text=message_html,
+                    fmt="html",
+                )
+            max_res["sent"] = bool(ok_mx)
+            max_res["error"] = err_mx
+
+    overall_ok = (not send_tg or tg_res["sent"]) and (not send_max or max_res["sent"])
+    return JsonResponse({
+        "ok": overall_ok,
+        "test_only": test_only,
+        "telegram": tg_res,
+        "max": max_res,
+    })
+
+
+@login_required
+@require_POST
+def portal_director_greeting_ai_draft_api(request):
+    """Генерирует текст поздравления от имени Гендиректора через локальный БАРКОЛ AI (с fallback)."""
+    if not request.user.is_superuser:
+        return JsonResponse({"ok": False, "error": "Доступ запрещён."}, status=403)
+
+    import requests as _requests
+    from django.conf import settings as dj_settings
+
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except Exception:
+        payload = {}
+
+    holiday_title = (payload.get("holiday_title") or "С наступающим Новым годом!").strip()
+    extra_notes = (payload.get("extra_notes") or "").strip()
+
+    ai_url = (getattr(dj_settings, "AI_DOCSEARCH_URL", "http://127.0.0.1:8765") or "").rstrip("/")
+    fallback_text = (
+        f"Уважаемые коллеги!\n\n"
+        f"Сердечно поздравляю Вас с праздником — {holiday_title}!\n"
+        f"Благодарю каждого из Вас за профессионализм, ответственность и надёжную работу "
+        f"в авиакомпании «БАРКОЛ». Желаю Вам и Вашим близким крепкого здоровья, "
+        f"благополучия, уверенности в завтрашнем дне и безопасных полётов!"
+    )
+
+    try:
+        resp = _requests.post(
+            f"{ai_url}/api/holidays/generate-greeting",
+            json={
+                "kind": "holiday",
+                "holiday_name": holiday_title + (f". {extra_notes}" if extra_notes else ""),
+                "recipient_name": "весь коллектив авиакомпании «БАРКОЛ»",
+                "job_title": "сотрудники авиакомпании",
+                "division": "Авиакомпания «БАРКОЛ»",
+                "gender": "",
+                "tone": "тепло, торжественно и уважительно от имени генерального директора, на Вы",
+                "channel": "telegram",
+            },
+            timeout=60,
+        )
+        if resp.status_code == 200:
+            data = resp.json() or {}
+            text = (data.get("body") or data.get("text") or data.get("greeting") or "").strip()
+            if text:
+                return JsonResponse({"ok": True, "source": "ai", "text": text})
+    except Exception as exc:
+        logger.warning("[DirectorGreeting] AI недоступен, используется шаблон: %s", exc)
+
+    return JsonResponse({"ok": True, "source": "fallback", "text": fallback_text})
+
+
 
 
 

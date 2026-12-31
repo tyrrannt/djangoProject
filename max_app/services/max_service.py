@@ -4,6 +4,7 @@
 import logging
 import mimetypes
 import os
+import time
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 import requests
@@ -208,6 +209,90 @@ class UniversalMaxService:
                 return False, f"HTTP {msg_resp.status_code}: {msg_resp.text[:250]}"
         except Exception as exc:
             logger.warning("[UniversalMax] Ошибка отправки документа: %s", exc)
+            return False, str(exc)
+
+    @classmethod
+    def send_photo_sync(
+        cls,
+        user_id: Optional[Union[str, int]] = None,
+        chat_id: Optional[Union[str, int]] = None,
+        photo_bytes: bytes = b"",
+        filename: str = "card.png",
+        caption: str = "",
+        buttons: Optional[List[List[Dict[str, Any]]]] = None,
+        fmt: str = "html",
+        timeout: int = 30,
+    ) -> Tuple[bool, Optional[str]]:
+        """Загружает изображение (открытку) в MAX и отправляет сообщение с вложением."""
+        token = cls.get_token()
+        if not token:
+            return False, "MAX Bot Token не задан в настройках Django (MAX_BOT_TOKEN)."
+        if not photo_bytes:
+            return False, "Пустой файл изображения."
+
+        params: Dict[str, str] = {}
+        if chat_id is not None and str(chat_id).strip():
+            params["chat_id"] = str(chat_id).strip()
+        elif user_id is not None and str(user_id).strip():
+            params["user_id"] = str(user_id).strip()
+        else:
+            return False, "Не указан chat_id или user_id получателя."
+
+        safe_name = os.path.basename(filename or "card.png")
+        ctype = mimetypes.guess_type(safe_name)[0] or "image/png"
+        base = cls.get_base_url()
+        try:
+            with cls._new_session() as session:
+                up_resp = session.post(
+                    f"{base}/uploads",
+                    params={"type": "image"},
+                    headers={"Authorization": token},
+                    timeout=timeout,
+                )
+                if not (200 <= up_resp.status_code < 300):
+                    return False, f"uploads HTTP {up_resp.status_code}: {up_resp.text[:250]}"
+                upload_url = (up_resp.json() or {}).get("url")
+                if not upload_url:
+                    return False, "MAX API не вернул URL для загрузки изображения."
+
+                img_resp = session.post(
+                    upload_url,
+                    files={"data": (safe_name, photo_bytes, ctype)},
+                    timeout=timeout,
+                )
+                if not (200 <= img_resp.status_code < 300):
+                    return False, f"image upload HTTP {img_resp.status_code}: {img_resp.text[:250]}"
+                image_payload = img_resp.json() if img_resp.content else {}
+
+                attachments: List[Dict[str, Any]] = [
+                    {"type": "image", "payload": image_payload}
+                ]
+                if buttons:
+                    attachments.append(cls.build_inline_keyboard(buttons))
+
+                body: Dict[str, Any] = {
+                    "text": caption or "",
+                    "attachments": attachments,
+                }
+                if fmt:
+                    body["format"] = fmt
+
+                for attempt in (1, 2):
+                    msg_resp = session.post(
+                        f"{base}/messages",
+                        params=params,
+                        json=body,
+                        headers=cls._auth_headers(token),
+                        timeout=timeout,
+                    )
+                    if 200 <= msg_resp.status_code < 300:
+                        return True, None
+                    if msg_resp.status_code == 400 and "attachment.not.ready" in (msg_resp.text or "") and attempt == 1:
+                        time.sleep(1.5)
+                        continue
+                    return False, f"HTTP {msg_resp.status_code}: {msg_resp.text[:250]}"
+        except Exception as exc:
+            logger.warning("[UniversalMax] Ошибка отправки изображения: %s", exc)
             return False, str(exc)
 
     @classmethod
