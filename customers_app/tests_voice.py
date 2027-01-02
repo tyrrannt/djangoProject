@@ -92,6 +92,10 @@ class VoiceTranscribeApiTests(TestCase):
         from customers_app.models import AccessLevel, Job
         from library_app.models import HelpTopic
 
+        self.user.is_superuser = True
+        self.user.is_staff = True
+        self.user.save()
+
         acc, _ = AccessLevel.objects.get_or_create(id=5, defaults={"level": 5})
         job = Job.objects.create(name="Начальник отдела кадров")
         DocumentsJobDescription.objects.create(
@@ -123,6 +127,44 @@ class VoiceTranscribeApiTests(TestCase):
             parse_smart_query("найди должностную инструкцию начальника отдела кадров")["intents"],
             ["jobdescription"],
         )
+
+    def test_smart_command_search_finds_provisions_and_respects_task_and_access_level(self):
+        from django.contrib.auth.models import Permission
+        from customers_app.models import AccessLevel
+        from hrdepartment_app.models import Provisions
+        from tasks_app.models import Task
+
+        other = DataBaseUser.objects.create_user(
+            username="other_task_user",
+            password="pw",
+            email="other@barkol.ru",
+            first_name="Петр",
+            last_name="Другой",
+        )
+        acc_secret, _ = AccessLevel.objects.get_or_create(id=1, defaults={"level": 1})
+        acc_public, _ = AccessLevel.objects.get_or_create(id=5, defaults={"level": 5})
+
+        self.user.user_access = acc_public
+        self.user.user_permissions.add(Permission.objects.get(codename="view_provisions"))
+        self.user.save()
+
+        Provisions.objects.create(document_name="Положение о премировании", document_number="П-10", access=acc_public, actuality=True)
+        Provisions.objects.create(document_name="Положение секретное о премировании", document_number="П-99", access=acc_secret, actuality=True)
+
+        # Чужая задача не должна отображаться даже при совпадении
+        Task.objects.create(user=other, responsible=other, title="Проверить премирование")
+        Task.objects.create(user=self.user, responsible=self.user, title="Мое поручение премирование")
+
+        self.client.force_login(self.user)
+        resp = self.client.get(reverse("customers_app:command_search_api"), {"q": "найди положение о премировании"})
+        self.assertEqual(resp.status_code, 200)
+        results = resp.json()["results"]
+        self.assertEqual(results[0]["type"], "provisions")
+        titles = [r["title"] for r in results]
+        self.assertIn("Положение о премировании", titles)
+        self.assertNotIn("Положение секретное о премировании", titles)
+        self.assertNotIn("Проверить премирование", titles)
+        self.assertIn("Мое поручение премирование", titles)
 
     def test_smart_command_search_finds_contracts_and_counteragent(self):
         from contracts_app.models import Contract
