@@ -14,6 +14,7 @@ from . import views_staff_categories
 from . import views_tariffication
 from . import views_command_search
 from . import views_voice
+from . import views_handoff
 from . import views_report_access
 from .views import lock_screen, DataBaseUserViewSet, ApartmentsUsageReportView, BiometricConsentListView, \
     BiometricConsentDetailView, BiometricConsentCreateView, BiometricConsentUpdateView, BiometricConsentDeleteView, \
@@ -60,6 +61,11 @@ urlpatterns = [
     path('api/command-search/', views_command_search.command_search_api, name='command_search_api'),
     # Локальный голосовой ввод (faster-whisper через БАРКОЛ AI)
     path('api/voice/transcribe/', views_voice.voice_transcribe_api, name='voice_transcribe_api'),
+    # Мгновенный переход с мобильного на ПК (Portal Handoff)
+    path('api/handoff/push/', views_handoff.handoff_push_api, name='handoff_push_api'),
+    path('api/handoff/poll/', views_handoff.handoff_poll_api, name='handoff_poll_api'),
+    path('api/handoff/ack/', views_handoff.handoff_ack_api, name='handoff_ack_api'),
+    path('api/handoff/send-messenger/', views_handoff.handoff_send_messenger_api, name='handoff_send_messenger_api'),
     path("", views.index, name="index"),
     path("login/", views.login, name="login"),
     path("logout/", views.logout, name="logout"),

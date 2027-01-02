@@ -64,6 +64,29 @@
 </button>
 
 <!-- ============================================
+     МОБИЛЬНАЯ ШТОРКА «ОТКРЫТЬ НА ПК» (HANDOFF)
+============================================ -->
+<div class="modal fade mobile-bottom-sheet" id="portalHandoffMobileModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content p-3">
+            <div class="bottom-sheet-handle"></div>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bx bx-laptop text-primary fs-4"></i>
+                    <h5 class="fw-bold text-body m-0">Открыть на ПК</h5>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div id="handoffMobileStatus" class="alert alert-success py-2 small mb-3"></div>
+            <button type="button" class="btn btn-outline-primary w-100 mb-1" id="handoffSendMessengerBtn">
+                <i class="bx bx-send me-1"></i>Отправить ссылку себе в Telegram / MAX
+            </button>
+            <div id="handoffMessengerResult" class="d-none"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================
      МОБИЛЬНАЯ ШТОРКА УВЕДОМЛЕНИЙ (BOTTOM SHEET)
 ============================================ -->
 <div class="modal fade mobile-bottom-sheet" id="mobileNotificationsModal" tabindex="-1" aria-hidden="true">

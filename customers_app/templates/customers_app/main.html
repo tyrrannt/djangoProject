@@ -158,6 +158,12 @@
                         <i class="bx bx-search" aria-hidden="true"></i>
                     </button>
                     <button type="button" class="mobile-header-icon-btn"
+                            data-portal-handoff-push
+                            title="Открыть эту страницу на ПК"
+                            aria-label="Открыть на ПК">
+                        <i class="bx bx-laptop" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="mobile-header-icon-btn"
                             data-portal-style-quick-toggle
                             title="Переключить стиль интерфейса (Стандарт / Enterprise Glass)"
                             aria-label="Переключить стиль интерфейса">
@@ -381,6 +387,12 @@
     {% if user.is_authenticated %}
         <script src="{% static_version 'customers_app/js/voice_input.js' %}"
                 data-voice-url="{% url 'customers_app:voice_transcribe_api' %}"
+                defer></script>
+        <script src="{% static_version 'customers_app/js/portal_handoff.js' %}"
+                data-handoff-push="{% url 'customers_app:handoff_push_api' %}"
+                data-handoff-poll="{% url 'customers_app:handoff_poll_api' %}"
+                data-handoff-ack="{% url 'customers_app:handoff_ack_api' %}"
+                data-handoff-msg="{% url 'customers_app:handoff_send_messenger_api' %}"
                 defer></script>
     {% endif %}
     {% if portal_holiday %}
