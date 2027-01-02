@@ -9,14 +9,17 @@ from django.db.models import Q
 from django.http import HttpRequest, JsonResponse
 from django.urls import reverse
 
-from customers_app.models import DataBaseUser
+from contracts_app.models import Contract
+from customers_app.models import Counteragent, DataBaseUser
 from hrdepartment_app.models import (
     DocumentsJobDescription,
     DocumentsOrder,
     LaborProtectionInstructions,
+    OfficialMemo,
 )
 from library_app.models import HelpTopic
 from logistics_app.models import DocFlowDocument
+from tasks_app.models import Task
 
 _WORD_RE = re.compile(r"[а-яёa-z0-9-]+", re.IGNORECASE)
 
@@ -54,6 +57,14 @@ def parse_smart_query(raw_query: str) -> Dict[str, Any]:
     content_tokens: List[str] = []
 
     joined = " ".join(words)
+    if any(k in joined for k in ("договор", "контракт", "соглашени")):
+        intents.append("contract")
+    if any(k in joined for k in ("контрагент", "инн")):
+        intents.append("counteragent")
+    if any(k in joined for k in ("задач", "поручени")):
+        intents.append("task")
+    if any(k in joined for k in ("командировк",)):
+        intents.append("memo")
     if "должностн" in joined:
         intents.append("jobdescription")
     if "охран" in joined and "труд" in joined:
@@ -68,6 +79,14 @@ def parse_smart_query(raw_query: str) -> Dict[str, Any]:
     skip_for_content: Set[str] = set(_STOP_WORDS)
     for w in words:
         if w in skip_for_content:
+            continue
+        if "contract" in intents and (w.startswith("договор") or w.startswith("контракт") or w.startswith("соглашени")):
+            continue
+        if "counteragent" in intents and (w.startswith("контрагент") or w == "инн"):
+            continue
+        if "task" in intents and (w.startswith("задач") or w.startswith("поручени")):
+            continue
+        if "memo" in intents and w.startswith("командировк"):
             continue
         if "jobdescription" in intents and (w.startswith("должностн") or w.startswith("инструкц")):
             continue
@@ -134,13 +153,102 @@ def command_search_api(request: HttpRequest) -> JsonResponse:
     is_privileged = bool(request.user.is_superuser or request.user.is_staff)
 
     groups: Dict[str, List[Dict[str, Any]]] = {
+        "contract": [],
+        "counteragent": [],
         "jobdescription": [],
         "staff": [],
         "order": [],
         "lpi": [],
+        "task": [],
+        "memo": [],
         "docflow": [],
         "help": [],
     }
+
+    # 0. Договоры
+    can_view_contracts = is_privileged or request.user.has_perm("contracts_app.view_contract")
+    if can_view_contracts and (stems or all_stems):
+        c_base = (
+            Contract.objects.select_related("contract_counteragent")
+            .order_by("-date_conclusion", "-pk")
+        )
+        c_fields = [
+            "contract_number", "subject_contract", "comment",
+            "contract_counteragent__short_name", "contract_counteragent__full_name",
+            "contract_counteragent__inn",
+        ]
+        c_stems = stems if ("contract" in intents or "counteragent" in intents) else all_stems
+        for c in _filter_with_fallback(c_base, c_stems, c_fields, limit=6):
+            ca_name = (
+                (c.contract_counteragent.short_name or c.contract_counteragent.full_name)
+                if c.contract_counteragent
+                else ""
+            )
+            num_str = c.contract_number or f"#{c.pk}"
+            date_str = c.date_conclusion.strftime("%d.%m.%Y") if c.date_conclusion else ""
+            title = f"Договор № {num_str}" + (f" от {date_str}" if date_str else "")
+            sub = " • ".join(p for p in (ca_name, (c.subject_contract or "")[:70]) if p)
+            groups["contract"].append({
+                "type": "contract",
+                "group": "Договоры",
+                "title": title,
+                "subtitle": sub,
+                "url": reverse("contracts_app:detail", args=[c.pk]),
+                "icon": "bx-file-find",
+            })
+
+    # 0b. Контрагенты
+    can_view_ca = (
+        is_privileged
+        or request.user.has_perm("customers_app.view_counteragent")
+        or request.user.has_perm("contracts_app.view_contract")
+    )
+    if can_view_ca and (stems or all_stems):
+        ca_base = Counteragent.objects.all().order_by("short_name", "pk")
+        ca_fields = ["short_name", "full_name", "inn", "ogrn"]
+        ca_stems = stems if ("counteragent" in intents or "contract" in intents) else all_stems
+        for ca in _filter_with_fallback(ca_base, ca_stems, ca_fields, limit=5):
+            groups["counteragent"].append({
+                "type": "counteragent",
+                "group": "Контрагенты",
+                "title": ca.short_name or ca.full_name or f"Контрагент #{ca.pk}",
+                "subtitle": f"ИНН: {ca.inn}" if ca.inn else (ca.full_name or "")[:70],
+                "url": reverse("customers_app:counteragent", args=[ca.pk]),
+                "icon": "bx-buildings",
+            })
+
+    # 0c. Поручения (Tasks)
+    if stems or all_stems:
+        t_base = Task.objects.all().order_by("-created_at")
+        if not is_privileged:
+            t_base = t_base.filter(Q(user=request.user) | Q(responsible=request.user)).distinct()
+        t_stems = stems if "task" in intents else all_stems
+        for t in _filter_with_fallback(t_base, t_stems, ["title", "description"], limit=4):
+            groups["task"].append({
+                "type": "task",
+                "group": "Поручения",
+                "title": t.title or f"Поручение #{t.pk}",
+                "subtitle": t.get_status_display() if hasattr(t, "get_status_display") else "",
+                "url": reverse("tasks_app:task-detail", args=[t.pk]),
+                "icon": "bx-task",
+            })
+
+    # 0d. Служебные записки (OfficialMemo)
+    if stems or all_stems:
+        m_base = OfficialMemo.objects.select_related("person").order_by("-date_of_creation", "-pk")
+        if not is_privileged:
+            m_base = m_base.filter(Q(person=request.user) | Q(responsible=request.user)).distinct()
+        m_stems = stems if "memo" in intents else all_stems
+        for m in _filter_with_fallback(m_base, m_stems, ["title", "comments", "person__last_name"], limit=4):
+            person_str = (m.person.title or m.person.last_name) if m.person else ""
+            groups["memo"].append({
+                "type": "memo",
+                "group": "Служебные записки",
+                "title": m.title or f"СЗ #{m.pk}",
+                "subtitle": person_str,
+                "url": reverse("hrdepartment_app:memo", args=[m.pk]),
+                "icon": "bx-note",
+            })
 
     # 1. Должностные инструкции
     jd_stems = stems if "jobdescription" in intents else all_stems
@@ -273,7 +381,10 @@ def command_search_api(request: HttpRequest) -> JsonResponse:
             })
 
     # Порядок вывода: сначала группы из распознанного intent, затем остальные
-    default_order = ["staff", "jobdescription", "order", "lpi", "docflow", "help"]
+    default_order = [
+        "staff", "contract", "counteragent", "jobdescription",
+        "order", "task", "memo", "lpi", "docflow", "help",
+    ]
     order: List[str] = []
     for k in intents:
         if k in groups and k not in order:

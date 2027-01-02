@@ -123,3 +123,31 @@ class VoiceTranscribeApiTests(TestCase):
             parse_smart_query("найди должностную инструкцию начальника отдела кадров")["intents"],
             ["jobdescription"],
         )
+
+    def test_smart_command_search_finds_contracts_and_counteragent(self):
+        from contracts_app.models import Contract
+        from customers_app.models import AccessLevel, Counteragent
+
+        self.user.is_superuser = True
+        self.user.is_staff = True
+        self.user.save()
+
+        acc, _ = AccessLevel.objects.get_or_create(id=5, defaults={"level": 5})
+        ca = Counteragent.objects.create(short_name="ПАО мегафон", full_name="Публичное акционерное общество мегафон", inn="7812014560")
+        Contract.objects.create(
+            contract_counteragent=ca,
+            contract_number="МФ-2026/15",
+            subject_contract="Услуги корпоративной связи",
+            access=acc,
+        )
+
+        self.client.force_login(self.user)
+        resp = self.client.get(
+            reverse("customers_app:command_search_api"),
+            {"q": "найти договора с контрагентом МегаФон"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        results = resp.json()["results"]
+        self.assertTrue(any(r["type"] == "contract" for r in results), results)
+        self.assertTrue(any(r["type"] == "counteragent" for r in results), results)
+        self.assertEqual(results[0]["type"], "contract")
