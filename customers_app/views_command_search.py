@@ -168,18 +168,87 @@ def _build_tokens_q(stems: List[str], fields: List[str]) -> Q:
     return q_all
 
 
+def _extract_field_text(obj: Any, field_path: str) -> str:
+    """Безопасно извлекает строковое значение поля или связанного объекта (fk__field)."""
+    val = obj
+    for part in field_path.split("__"):
+        if val is None:
+            return ""
+        val = getattr(val, part, None)
+    return str(val).lower().replace("ё", "е") if val is not None else ""
+
+
+def _score_candidate(obj: Any, stems: List[str], fields: List[str]) -> tuple:
+    """Оценивает релевантность записи: совпадения с начала слова сильно выше середины слова.
+
+    Например, для стема «водител» слово «водителя» получает +100 (начало слова),
+    а «руководитель» / «делопроизводитель» — лишь +5 (вхождение в середину слова).
+    """
+    texts = [_extract_field_text(obj, f) for f in fields]
+    boundary_hits = 0
+    score = 0
+
+    for stem in stems:
+        if len(stem) < 2:
+            continue
+        esc = re.escape(stem)
+        start_re = re.compile(rf"(?:^|[^а-яёa-z0-9]){esc}")
+        exact_re = re.compile(rf"(?:^|[^а-яёa-z0-9]){esc}(?:$|[^а-яёa-z0-9])")
+
+        hit_boundary = False
+        hit_mid = False
+        best_stem_score = 0
+        for idx, txt in enumerate(texts):
+            if not txt:
+                continue
+            if exact_re.search(txt):
+                cand_score = 120 + (30 if idx == 0 else 0)
+                hit_boundary = True
+                if cand_score > best_stem_score:
+                    best_stem_score = cand_score
+            elif start_re.search(txt):
+                cand_score = 100 + (30 if idx == 0 else 0)
+                hit_boundary = True
+                if cand_score > best_stem_score:
+                    best_stem_score = cand_score
+            elif stem in txt:
+                hit_mid = True
+                if 5 > best_stem_score:
+                    best_stem_score = 5
+
+        if hit_boundary:
+            boundary_hits += 1
+        elif hit_mid:
+            pass
+        score += best_stem_score
+
+    return (boundary_hits, score)
+
+
 def _filter_with_fallback(qs, stems: List[str], fields: List[str], limit: int = 5):
-    """Сначала строгий AND по всем словам, затем (если пусто) — OR по самым длинным стемам."""
+    """Выбирает пул кандидатов, ранжирует по началу слова и отсеивает ложные подстроки."""
     if not stems:
         return []
-    res = list(qs.filter(_build_tokens_q(stems, fields))[:limit])
-    if res or len(stems) == 1:
-        return res
-    q_any = Q()
-    for stem in sorted(stems, key=len, reverse=True)[:3]:
-        for f in fields:
-            q_any |= Q(**{f"{f}__icontains": stem})
-    return list(qs.filter(q_any)[:limit])
+    pool_limit = max(limit * 10, 50)
+    candidates = list(qs.filter(_build_tokens_q(stems, fields))[:pool_limit])
+    if not candidates and len(stems) > 1:
+        q_any = Q()
+        for stem in sorted(stems, key=len, reverse=True)[:3]:
+            for f in fields:
+                q_any |= Q(**{f"{f}__icontains": stem})
+        candidates = list(qs.filter(q_any)[:pool_limit])
+
+    if not candidates:
+        return []
+
+    scored = [(_score_candidate(obj, stems, fields), idx, obj) for idx, obj in enumerate(candidates)]
+    has_boundary = any(sc[0][0] > 0 for sc in scored)
+    if has_boundary:
+        # Если есть настоящие совпадения с начала слова — убираем «руководитель»/«делопроизводитель»
+        scored = [sc for sc in scored if sc[0][0] > 0]
+
+    scored.sort(key=lambda item: (-item[0][0], -item[0][1], item[1]))
+    return [item[2] for item in scored[:limit]]
 
 
 # Декларативный список типовых моделей документов HR-контура

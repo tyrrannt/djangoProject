@@ -166,6 +166,55 @@ class VoiceTranscribeApiTests(TestCase):
         self.assertNotIn("Проверить премирование", titles)
         self.assertIn("Мое поручение премирование", titles)
 
+    def test_smart_search_prefers_word_start_over_substring(self):
+        from datetime import date
+        from customers_app.models import AccessLevel, Job
+        from hrdepartment_app.models import DocumentsJobDescription
+
+        self.user.is_superuser = True
+        self.user.is_staff = True
+        self.user.save()
+
+        acc, _ = AccessLevel.objects.get_or_create(id=5, defaults={"level": 5})
+        job_driver = Job.objects.create(name="Водитель автомобиля")
+        DocumentsJobDescription.objects.create(
+            document_name="Должностная инструкция водителя автомобиля",
+            document_number="ДИ-10",
+            document_job=job_driver,
+            document_date=date(2024, 1, 1),
+            access=acc,
+            actuality=True,
+        )
+        for i in range(6):
+            job_other = Job.objects.create(name=f"Руководитель отдела {i}")
+            DocumentsJobDescription.objects.create(
+                document_name=f"Должностная инструкция руководителя отдела {i}",
+                document_number=f"ДИ-{20 + i}",
+                document_job=job_other,
+                document_date=date(2026, 12, 1),
+                access=acc,
+                actuality=True,
+            )
+        job_clerk = Job.objects.create(name="Делопроизводитель")
+        DocumentsJobDescription.objects.create(
+            document_name="Должностная инструкция делопроизводителя",
+            document_number="ДИ-30",
+            document_job=job_clerk,
+            document_date=date(2026, 12, 15),
+            access=acc,
+            actuality=True,
+        )
+
+        self.client.force_login(self.user)
+        resp = self.client.get(
+            reverse("customers_app:command_search_api"),
+            {"q": "должностная инструкция водителя"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        results = resp.json()["results"]
+        self.assertEqual(len(results), 1, results)
+        self.assertEqual(results[0]["title"], "Должностная инструкция водителя автомобиля")
+
     def test_smart_command_search_finds_contracts_and_counteragent(self):
         from contracts_app.models import Contract
         from customers_app.models import AccessLevel, Counteragent
