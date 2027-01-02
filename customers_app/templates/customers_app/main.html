@@ -378,6 +378,11 @@
     <!-- Ядро клиентских скриптов портала и контроллер оболочки 2026 -->
     <script src="{% static_version 'customers_app/js/portal_core.js' %}"></script>
     <script src="{% static_version 'customers_app/js/portal_shell.js' %}" defer></script>
+    {% if user.is_authenticated %}
+        <script src="{% static_version 'customers_app/js/voice_input.js' %}"
+                data-voice-url="{% url 'customers_app:voice_transcribe_api' %}"
+                defer></script>
+    {% endif %}
     {% if portal_holiday %}
         <script src="{% static_version 'customers_app/js/portal_holidays.js' %}" defer></script>
     {% endif %}

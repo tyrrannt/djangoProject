@@ -13,6 +13,7 @@ from . import views_payroll_reports
 from . import views_staff_categories
 from . import views_tariffication
 from . import views_command_search
+from . import views_voice
 from . import views_report_access
 from .views import lock_screen, DataBaseUserViewSet, ApartmentsUsageReportView, BiometricConsentListView, \
     BiometricConsentDetailView, BiometricConsentCreateView, BiometricConsentUpdateView, BiometricConsentDeleteView, \
@@ -57,6 +58,8 @@ urlpatterns = [
     path('api/onboarding/reset/', views_onboarding.onboarding_reset_api, name='onboarding_reset'),
     # Быстрый глобальный поиск (Command Palette Ctrl+K)
     path('api/command-search/', views_command_search.command_search_api, name='command_search_api'),
+    # Локальный голосовой ввод (faster-whisper через БАРКОЛ AI)
+    path('api/voice/transcribe/', views_voice.voice_transcribe_api, name='voice_transcribe_api'),
     path("", views.index, name="index"),
     path("login/", views.login, name="login"),
     path("logout/", views.logout, name="logout"),

@@ -13,6 +13,14 @@
                        autocomplete="off"
                        spellcheck="false"
                        data-search-url="{% url 'customers_app:command_search_api' %}">
+                <span id="cmd-voice-status" class="badge bg-primary-subtle text-primary-emphasis small me-2 d-none"></span>
+                <button type="button"
+                        id="btn-cmd-voice"
+                        class="portal-cmd-voice-btn barkol-voice-btn"
+                        title="Голосовой поиск (локально через БАРКОЛ AI)"
+                        aria-label="Голосовой поиск">
+                    <i class="bx bx-microphone fs-5" aria-hidden="true"></i>
+                </button>
                 <kbd class="portal-kbd">ESC</kbd>
             </div>
             <div class="modal-body p-2">
@@ -25,7 +33,13 @@
                     <span><kbd class="portal-kbd">Enter</kbd> открыть</span>
                     <span><kbd class="portal-kbd">Esc</kbd> закрыть</span>
                 </div>
-                <span class="text-muted small d-none d-sm-inline">BARKOL Command Palette</span>
+                <div class="d-flex align-items-center gap-3">
+                    <label class="form-check form-switch mb-0 d-inline-flex align-items-center gap-1 small" title="При включении поиск запускается сразу после распознавания речи. При выключении текст вставляется для проверки.">
+                        <input type="checkbox" class="form-check-input m-0" id="cmd-voice-auto-search" checked>
+                        <span class="text-body-secondary">Автопоиск голосом</span>
+                    </label>
+                    <span class="text-muted small d-none d-sm-inline">BARKOL Command Palette</span>
+                </div>
             </div>
         </div>
     </div>

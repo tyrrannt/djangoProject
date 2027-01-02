@@ -187,6 +187,13 @@
                                 <li><a class="dropdown-item d-flex align-items-center py-1 px-3 cursor-pointer" data-mail-para-margin="12pt" onmousedown="event.preventDefault()" onclick="setMailParagraphSpacing('12pt')"><span>Обычный (12 pt)</span><i class="bx bx-check text-primary ms-auto d-none spacing-check"></i></a></li>
                             </ul>
                         </div>
+                        <!-- Кнопка голосовой диктовки письма (локальный БАРКОЛ AI) -->
+                        <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1 shadow-none py-1 px-2 barkol-voice-btn"
+                                id="btnMailVoiceDictate" style="font-size: 12px; border-radius: 6px;"
+                                title="Надиктовать текст письма голосом (локально через БАРКОЛ AI)">
+                            <i class="bx bx-microphone font-size-14"></i>
+                            <span class="d-none d-sm-inline">Диктовка</span>
+                        </button>
                         <!-- Кнопки локального AI-помощника -->
                         <button type="button" class="btn btn-outline-primary btn-sm d-none align-items-center gap-1 shadow-none py-1 px-2"
                                 id="btnMailAiDraftToggle" style="font-size: 12px; border-radius: 6px;"
@@ -257,8 +264,13 @@
                         <button type="button" class="btn-close" id="btnMailAiPanelClose" aria-label="Закрыть"></button>
                     </div>
                     <div class="mb-2">
-                        <label class="form-label small mb-1 text-muted" for="mailAiThesisInput">Краткий тезис в 1–2 строки</label>
-                        <input type="text" id="mailAiThesisInput" class="form-control form-control-sm w-100" placeholder="Например: Согласуем с понедельника, просим прислать обновлённый счёт">
+                        <label class="form-label small mb-1 text-muted" for="mailAiThesisInput">Краткий тезис в 1–2 строки (можно надиктовать голосом)</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" id="mailAiThesisInput" class="form-control" placeholder="Например: Согласуем с понедельника, просим прислать обновлённый счёт">
+                            <button type="button" class="btn btn-outline-primary barkol-voice-btn" id="btnMailVoiceThesis" title="Надиктовать тезис голосом">
+                                <i class="bx bx-microphone"></i>
+                            </button>
+                        </div>
                     </div>
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                         <div class="d-flex flex-wrap align-items-center gap-2">
