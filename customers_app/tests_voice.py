@@ -86,3 +86,40 @@ class VoiceTranscribeApiTests(TestCase):
         self.assertIn("cmd-voice-auto-search", html)
         self.assertIn("voice_input.js", html)
         self.assertIn("/users/api/voice/transcribe/", html)
+
+    def test_smart_command_search_finds_job_description_and_help(self):
+        from hrdepartment_app.models import DocumentsJobDescription
+        from customers_app.models import AccessLevel, Job
+        from library_app.models import HelpTopic
+
+        acc, _ = AccessLevel.objects.get_or_create(id=5, defaults={"level": 5})
+        job = Job.objects.create(name="Начальник отдела кадров")
+        DocumentsJobDescription.objects.create(
+            document_name="Должностная инструкция начальника отдела кадров",
+            document_number="ДИ-01",
+            document_job=job,
+            access=acc,
+            actuality=True,
+        )
+        HelpTopic.objects.create(title="Регистрация в мессенджерах", text="Подключение Telegram и MAX")
+
+        self.client.force_login(self.user)
+        search_url = reverse("customers_app:command_search_api")
+
+        r_jd = self.client.get(search_url, {"q": "найди должностную инструкцию начальника отдела кадров"})
+        self.assertEqual(r_jd.status_code, 200)
+        jd_res = r_jd.json()["results"]
+        self.assertTrue(any(item["type"] == "jobdescription" for item in jd_res), jd_res)
+        self.assertEqual(jd_res[0]["type"], "jobdescription")
+
+        r_help = self.client.get(search_url, {"q": "как подключить мессенджер"})
+        self.assertEqual(r_help.status_code, 200)
+        self.assertTrue(any(item["type"] == "help" for item in r_help.json()["results"]))
+
+        # Проверяем парсер на склонения ("Тестова" -> "тестов")
+        from customers_app.views_command_search import parse_smart_query
+        self.assertEqual(parse_smart_query("найди телефон Тестова")["stems"], ["тестов"])
+        self.assertEqual(
+            parse_smart_query("найди должностную инструкцию начальника отдела кадров")["intents"],
+            ["jobdescription"],
+        )
